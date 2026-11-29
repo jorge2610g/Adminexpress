@@ -4839,6 +4839,9 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
     final fare = TextEditingController(
       text: row?['fixed_fare']?.toString() ?? '',
     );
+    final perKm = TextEditingController(
+      text: row?['per_km']?.toString() ?? '',
+    );
     final priority = TextEditingController(
       text: row?['priority']?.toString() ?? '100',
     );
@@ -4960,18 +4963,33 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _NumberField(
-                          controller: priority,
-                          label: 'Prioridad',
+                          controller: perKm,
+                          label: 'Por km · ' +
+                              (zone['currency_code'] ?? '').toString(),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _NumberField(
+                          controller: priority,
+                          label: 'Prioridad',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(child: SizedBox()),
+                    ],
+                  ),
                   const SizedBox(height: 6),
                   const Text(
-                    'El viaje se cobra igual que uno normal (km, minutos, '
-                    'mínimo y demanda). Solo cambia la tarifa base: si el '
-                    'origen o el destino está en este sector se usa esta base '
-                    'en lugar de la de la zona.',
+                    'Si el origen o el destino está en este sector, el viaje '
+                    'cuesta la tarifa base más el precio por km (por ejemplo, '
+                    'base 10 y 1 por km: un viaje de 5 km cuesta 15, de día y '
+                    'de noche). Si dejas «Por km» vacío se usa el por km del '
+                    'servicio, como antes. Se respeta el mínimo y la demanda.',
                     style: TextStyle(fontSize: 12, color: Colors.black54),
                   ),
                   const SizedBox(height: 12),
@@ -5054,6 +5072,7 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
               'service_key': service,
               'polygon': _specialJsonPoints(points),
               'fixed_fare': _num(fare.text),
+              'per_km': perKm.text.trim().isEmpty ? null : _num(perKm.text),
               'priority': int.tryParse(priority.text.trim()) ?? 100,
               'active': active,
             },
@@ -5069,6 +5088,7 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
               'p_service_key': service,
               'p_polygon': _specialJsonPoints(points),
               'p_fixed_fare': _num(fare.text),
+              'p_per_km': perKm.text.trim().isEmpty ? null : _num(perKm.text),
               'p_priority': int.tryParse(priority.text.trim()) ?? 100,
               'p_active': active,
             },
@@ -5082,6 +5102,7 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
 
     name.dispose();
     fare.dispose();
+    perKm.dispose();
     priority.dispose();
     return saved;
   }
@@ -5203,6 +5224,9 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
                               (zone['currency_code'] ?? '').toString() +
                               ' ' +
                               (row['fixed_fare'] ?? '—').toString() +
+                              (row['per_km'] == null
+                                  ? ''
+                                  : ' + ' + row['per_km'].toString() + ' por km') +
                               ' · prioridad ' +
                               (row['priority'] ?? 100).toString(),
                         ),
