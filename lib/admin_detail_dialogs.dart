@@ -2700,6 +2700,31 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
                                                   fontWeight: FontWeight.w600,
                                                 ),
                                               ),
+                                              if (_text(trip['counterpart_name'], '').isNotEmpty) ...[
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  (trip['role'] == 'driver'
+                                                          ? 'Pasajero: '
+                                                          : 'Conductor: ') +
+                                                      _text(trip['counterpart_name']) +
+                                                      (trip['role'] == 'driver'
+                                                          ? ''
+                                                          : [
+                                                              _text(trip['driver_vehicle'], ''),
+                                                              _text(trip['driver_plate'], ''),
+                                                            ]
+                                                              .where((part) => part.isNotEmpty)
+                                                              .map((part) => ' · ' + part)
+                                                              .join()),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    color: _detailDark,
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
                                             ],
                                           ),
                                         ),
