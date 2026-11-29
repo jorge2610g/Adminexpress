@@ -7673,6 +7673,8 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   late final TextEditingController radius;
   late final TextEditingController dispatchRadius;
   late final TextEditingController timeout;
+  late final TextEditingController fixedSeconds;
+  int _loadedFixedSeconds = 30;
   late final TextEditingController radiusStep;
   late final TextEditingController timezone;
   late final TextEditingController country;
@@ -7698,6 +7700,7 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
     radius = TextEditingController();
     dispatchRadius = TextEditingController();
     timeout = TextEditingController();
+    fixedSeconds = TextEditingController();
     radiusStep = TextEditingController();
     timezone = TextEditingController();
     country = TextEditingController();
@@ -7767,6 +7770,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       radius.text = (row['service_radius_km'] ?? 30).toString();
       dispatchRadius.text = (row['dispatch_radius_km'] ?? 5).toString();
       timeout.text = (row['offer_timeout_seconds'] ?? 45).toString();
+      // Segundos de cada oferta de precio fijo: un solo valor para toda la
+      // plataforma, siempre leído del servidor.
+      try {
+        final global = _map(await supabase.rpc('admin_settings_get'));
+        _loadedFixedSeconds =
+            (global['fixed_dispatch_seconds'] as num?)?.toInt() ?? 30;
+      } catch (_) {
+        _loadedFixedSeconds = 30;
+      }
+      fixedSeconds.text = _loadedFixedSeconds.toString();
       radiusStep.text =
           (row['progressive_radius_step_km'] ?? 2).toString();
       timezone.text =
@@ -7831,6 +7844,18 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
         'support_phone': supportPhone.text.trim(),
         'support_whatsapp': supportWhatsapp.text.trim(),
       };
+
+      final fixedValue = int.tryParse(fixedSeconds.text.trim());
+      if (fixedValue == null || fixedValue < 10 || fixedValue > 120) {
+        throw 'Los segundos por conductor deben estar entre 10 y 120.';
+      }
+      if (fixedValue != _loadedFixedSeconds) {
+        await supabase.rpc(
+          'admin_fixed_dispatch_seconds_set_v1',
+          params: {'p_seconds': fixedValue},
+        );
+        _loadedFixedSeconds = fixedValue;
+      }
 
       if (environment.isPreview) {
         await environment.previewUpsert('app_settings', 'default', next);
@@ -7902,6 +7927,7 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       radius,
       dispatchRadius,
       timeout,
+      fixedSeconds,
       radiusStep,
       timezone,
       country,
@@ -8018,6 +8044,19 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
             _NumberField(
               controller: timeout,
               label: 'Duración de oferta en segundos',
+            ),
+            const SizedBox(height: 12),
+            _NumberField(
+              controller: fixedSeconds,
+              label: 'Segundos que ve el conductor cada oferta de precio fijo',
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Entre 10 y 120 segundos. Vale para toda la plataforma '
+                '(Prueba y Producción) y aplica a las ofertas nuevas.',
+                style: TextStyle(fontSize: 12),
+              ),
             ),
           ],
         );
