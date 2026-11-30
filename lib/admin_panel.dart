@@ -2641,6 +2641,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                       ),
                       drivers: drivers,
                       trips: trips,
+                      queuedTrips: queuedTrips,
                       deliveries: deliveries,
                       emergencies: emergencies,
                       selectedZone: selectedZone,
@@ -5533,10 +5534,22 @@ class _LiveSidePanelState extends State<_LiveSidePanel> {
                 ? _LiveDriverList(drivers: widget.drivers, trips: widget.trips)
                 : Column(
                     children: [
-                      if (widget.queuedTrips.isNotEmpty)
-                        _LiveQueuedSection(queuedTrips: widget.queuedTrips),
+                      if (widget.selectedTripId == null &&
+                          widget.queuedTrips.isNotEmpty)
+                        _LiveQueuedSection(queuedTrips: widget.queuedTrips)
+                      else if (widget.selectedTripId != null)
+                        _LiveQueuedSection(
+                          title: 'En espera después de este viaje',
+                          emptyText: 'Este viaje no tiene un viaje en espera.',
+                          queuedTrips: widget.queuedTrips
+                              .where((q) =>
+                                  (q['current_trip_id'] ?? '').toString() ==
+                                  widget.selectedTripId)
+                              .toList(),
+                        ),
                       Expanded(
                         child: _LiveTripList(
+                          queuedTrips: widget.queuedTrips,
                           trips: widget.trips,
                           selectedTripId: widget.selectedTripId,
                           onSelected: widget.onTripSelected,
@@ -5669,11 +5682,13 @@ class _LiveTab extends StatelessWidget {
 
 class _LiveTripList extends StatelessWidget {
   final List<Map<String, dynamic>> trips;
+  final List<Map<String, dynamic>> queuedTrips;
   final String? selectedTripId;
   final ValueChanged<String?> onSelected;
 
   const _LiveTripList({
     required this.trips,
+    this.queuedTrips = const [],
     required this.selectedTripId,
     required this.onSelected,
   });
@@ -5710,6 +5725,9 @@ class _LiveTripList extends StatelessWidget {
         final pickup = (row['pickup_address'] ?? 'Origen').toString();
         final destination =
             (row['destination_address'] ?? 'Destino').toString();
+        final waitingCount = queuedTrips
+            .where((q) => (q['current_trip_id'] ?? '').toString() == id)
+            .length;
 
         return Material(
           color: selected ? const Color(0xFFEFF6FF) : Colors.transparent,
@@ -5769,6 +5787,28 @@ class _LiveTripList extends StatelessWidget {
                                   color: adminBlue,
                                 ),
                               ),
+                            if (waitingCount > 0) ...[
+                              Container(
+                                key: const ValueKey('trip-has-queued-chip'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEF0C7),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '+$waitingCount en espera',
+                                  style: const TextStyle(
+                                    color: Color(0xFFB54708),
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                            ],
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 7,
@@ -5930,6 +5970,7 @@ class _LiveDriverList extends StatelessWidget {
 class _OperationsMap extends StatefulWidget {
   final List<Map<String, dynamic>> drivers;
   final List<Map<String, dynamic>> trips;
+  final List<Map<String, dynamic>> queuedTrips;
   final List<Map<String, dynamic>> deliveries;
   final List<Map<String, dynamic>> emergencies;
   final Map<String, dynamic>? selectedZone;
@@ -5940,6 +5981,7 @@ class _OperationsMap extends StatefulWidget {
     super.key,
     required this.drivers,
     required this.trips,
+    this.queuedTrips = const [],
     required this.deliveries,
     required this.emergencies,
     this.selectedZone,
@@ -6222,6 +6264,41 @@ class _OperationsMapState extends State<_OperationsMap> {
             tooltip: 'Punto B · ' +
                 (focusedTrip['destination_address'] ?? 'Destino').toString(),
             child: const _TripPointMarker(label: 'B', color: Color(0xFFE5484D)),
+          ),
+        );
+      }
+
+      // Viaje en espera ligado a este viaje: se ve su punto de recogida (2) y
+      // una línea desde el destino de este viaje.
+      for (final queued in widget.queuedTrips) {
+        if ((queued['current_trip_id'] ?? '').toString() !=
+            (focusedTrip['id'] ?? '').toString()) {
+          continue;
+        }
+        final queuedPoint =
+            _point(queued, 'pickup_latitude', 'pickup_longitude');
+        if (queuedPoint == null) continue;
+        cameraPoints.add(queuedPoint);
+        if (destinationPoint != null) {
+          polylines.add(
+            Polyline(
+              points: [destinationPoint, queuedPoint],
+              strokeWidth: 3,
+              color: const Color(0xFFF79009),
+            ),
+          );
+        }
+        markers.add(
+          _entityMarker(
+            point: queuedPoint,
+            tooltip: 'En espera · ' +
+                (queued['passenger_name'] ?? 'Pasajero').toString() +
+                ' · recogida ' +
+                (queued['pickup_address'] ?? '').toString(),
+            child: const _TripPointMarker(
+              label: '2',
+              color: Color(0xFFF79009),
+            ),
           ),
         );
       }
@@ -8220,8 +8297,14 @@ String _formatTime(Object? raw) {
 /// viaje. No son viajes activos todavía; se muestran aparte y sin acciones.
 class _LiveQueuedSection extends StatelessWidget {
   final List<Map<String, dynamic>> queuedTrips;
+  final String title;
+  final String? emptyText;
 
-  const _LiveQueuedSection({required this.queuedTrips});
+  const _LiveQueuedSection({
+    required this.queuedTrips,
+    this.title = 'En espera de conductor',
+    this.emptyText,
+  });
 
   String _waiting(Object? raw) {
     final at = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
@@ -8237,6 +8320,20 @@ class _LiveQueuedSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (queuedTrips.isEmpty) {
+      final text = emptyText;
+      if (text == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 10, color: adminMuted),
+          ),
+        ),
+      );
+    }
     return Container(
       key: const ValueKey('live-queued-section'),
       width: double.infinity,
@@ -8257,7 +8354,7 @@ class _LiveQueuedSection extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'En espera de conductor (${queuedTrips.length})',
+                  '$title (${queuedTrips.length})',
                   style: const TextStyle(
                     color: Color(0xFF93370D),
                     fontSize: 11,
