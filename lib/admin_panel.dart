@@ -546,6 +546,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     if (assignedZone != null && assignedZone.isNotEmpty) {
       adminCountryCode =
           access['country_code']?.toString().trim().toUpperCase();
+      _panelCountryCode = adminCountryCode;
       adminZoneId = assignedZone;
       liveZoneId = adminZoneId;
     }
@@ -1662,6 +1663,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                   onChanged: (value) {
                     setState(() {
                       adminCountryCode = value;
+                      _panelCountryCode = value;
                       adminZoneId = null;
                       liveZoneId = null;
                       revision++;
@@ -2605,6 +2607,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                         (row) => row['id']?.toString() == value,
                       );
                       adminCountryCode = _zoneCountryCode(zone);
+                      _panelCountryCode = adminCountryCode;
                     }
                     selectedLiveTripId = null;
                     revision++;
@@ -8266,8 +8269,22 @@ IconData _activityIcon(String? kind) {
   }
 }
 
+/// País de la zona que se está viendo. Las horas del panel se muestran en la
+/// hora local de la zona (Bolivia = UTC-4, sin horario de verano) y no en la
+/// del dispositivo, para que coincidan con las tarifas por horario.
+String? _panelCountryCode;
+
+DateTime? _zoneTime(Object? raw) {
+  final parsed = DateTime.tryParse(raw?.toString() ?? '');
+  if (parsed == null) return null;
+  if (_panelCountryCode == 'BO') {
+    return parsed.toUtc().subtract(const Duration(hours: 4));
+  }
+  return parsed.toLocal();
+}
+
 String _formatDate(Object? raw) {
-  final value = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
+  final value = _zoneTime(raw);
   if (value == null) return '—';
   final day = value.day.toString().padLeft(2, '0');
   final month = value.month.toString().padLeft(2, '0');
@@ -8285,7 +8302,7 @@ String _formatDate(Object? raw) {
 }
 
 String _formatTime(Object? raw) {
-  final value = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
+  final value = _zoneTime(raw);
   if (value == null) return '';
   return value.hour.toString().padLeft(2, '0') +
       ':' +
