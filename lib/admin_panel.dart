@@ -2561,6 +2561,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         final zones = data?.zones ?? const <Map<String, dynamic>>[];
         final drivers = _list(state['drivers']);
         final trips = _list(state['active_trips']);
+        final queuedTrips = _list(state['queued_trips']);
         final deliveries = _list(state['active_deliveries']);
         final emergencies = _list(state['emergencies']);
 
@@ -2617,6 +2618,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                   builder: (context, constraints) {
                     final side = _LiveSidePanel(
                       trips: trips,
+                      queuedTrips: queuedTrips,
                       drivers: drivers,
                       selectedTripId: selectedLiveTripId,
                       onTripSelected: (value) {
@@ -5387,6 +5389,7 @@ class _LiveZoneStrip extends StatelessWidget {
 
 class _LiveSidePanel extends StatefulWidget {
   final List<Map<String, dynamic>> trips;
+  final List<Map<String, dynamic>> queuedTrips;
   final List<Map<String, dynamic>> drivers;
   final String? selectedTripId;
   final ValueChanged<String?> onTripSelected;
@@ -5394,6 +5397,7 @@ class _LiveSidePanel extends StatefulWidget {
 
   const _LiveSidePanel({
     required this.trips,
+    this.queuedTrips = const [],
     required this.drivers,
     required this.selectedTripId,
     required this.onTripSelected,
@@ -5527,10 +5531,18 @@ class _LiveSidePanelState extends State<_LiveSidePanel> {
           Expanded(
             child: showDrivers
                 ? _LiveDriverList(drivers: widget.drivers, trips: widget.trips)
-                : _LiveTripList(
-                    trips: widget.trips,
-                    selectedTripId: widget.selectedTripId,
-                    onSelected: widget.onTripSelected,
+                : Column(
+                    children: [
+                      if (widget.queuedTrips.isNotEmpty)
+                        _LiveQueuedSection(queuedTrips: widget.queuedTrips),
+                      Expanded(
+                        child: _LiveTripList(
+                          trips: widget.trips,
+                          selectedTripId: widget.selectedTripId,
+                          onSelected: widget.onTripSelected,
+                        ),
+                      ),
+                    ],
                   ),
           ),
         ],
@@ -8202,4 +8214,101 @@ String _formatTime(Object? raw) {
   return value.hour.toString().padLeft(2, '0') +
       ':' +
       value.minute.toString().padLeft(2, '0');
+}
+
+/// Viajes en espera: el conductor ya aceptó, pero todavía está terminando otro
+/// viaje. No son viajes activos todavía; se muestran aparte y sin acciones.
+class _LiveQueuedSection extends StatelessWidget {
+  final List<Map<String, dynamic>> queuedTrips;
+
+  const _LiveQueuedSection({required this.queuedTrips});
+
+  String _waiting(Object? raw) {
+    final at = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
+    if (at == null) return '';
+    final minutes = DateTime.now().difference(at).inMinutes;
+    return minutes <= 0 ? 'hace menos de 1 min' : 'hace $minutes min';
+  }
+
+  String _name(Object? raw, String fallback) {
+    final text = raw?.toString().trim() ?? '';
+    return text.isEmpty ? fallback : text;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('live-queued-section'),
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFAEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFEDF89)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.hourglass_top_rounded,
+                  size: 16, color: Color(0xFFB54708)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'En espera de conductor (${queuedTrips.length})',
+                  style: const TextStyle(
+                    color: Color(0xFF93370D),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          for (final trip in queuedTrips) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFEDF89)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _name(trip['passenger_name'], 'Pasajero') +
+                        ' · conductor ' +
+                        _name(trip['driver_name'], 'sin nombre'),
+                    style: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Termina el viaje de ' +
+                        _name(trip['current_passenger_name'], 'otro pasajero') +
+                        ' · aceptado ' +
+                        _waiting(trip['queued_at']),
+                    style: const TextStyle(
+                        fontSize: 10, color: Color(0xFF667085)),
+                  ),
+                  if ((trip['pickup_address'] ?? '').toString().isNotEmpty)
+                    Text(
+                      'Recogida: ' + trip['pickup_address'].toString(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 10, color: Color(0xFF667085)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
