@@ -5534,10 +5534,9 @@ class _LiveSidePanelState extends State<_LiveSidePanel> {
                 ? _LiveDriverList(drivers: widget.drivers, trips: widget.trips)
                 : Column(
                     children: [
-                      if (widget.selectedTripId == null &&
-                          widget.queuedTrips.isNotEmpty)
-                        _LiveQueuedSection(queuedTrips: widget.queuedTrips)
-                      else if (widget.selectedTripId != null)
+                      // Solo al seleccionar un viaje: se muestra el que espera a
+                      // que ese termine. Sin selección no se agrega nada a la lista.
+                      if (widget.selectedTripId != null)
                         _LiveQueuedSection(
                           title: 'En espera después de este viaje',
                           emptyText: 'Este viaje no tiene un viaje en espera.',
