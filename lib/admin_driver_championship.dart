@@ -8,6 +8,10 @@ import 'admin_detail_dialogs.dart' show showAdminTripDetail;
 /// Servicio del campeonato en español; «*» significa todos los servicios.
 String _serviceName(String key) => friendlyService(key);
 
+String _championshipStateOf(Map<String,dynamic> row) =>
+    row['finalized_at']!=null ? 'Finalizado' :
+    _championshipState(row['state']?.toString()??'draft');
+
 String _championshipState(String state) => switch (state) {
       'draft' => 'Borrador',
       'active' => 'Activo',
@@ -34,6 +38,9 @@ class _AdminDriverChampionshipPageState
   final _first=TextEditingController();
   final _second=TextEditingController();
   final _third=TextEditingController();
+  final _goal1=TextEditingController(text:'20');
+  final _goal2=TextEditingController(text:'15');
+  final _goal3=TextEditingController(text:'10');
   final _rules=TextEditingController(text:
     'Solo cuentan viajes completados y válidos en la zona y servicio. '
     'Los viajes cancelados no suman. Los premios se entregan después de validar los resultados.');
@@ -59,7 +66,8 @@ class _AdminDriverChampionshipPageState
   @override
   void dispose(){
     _title.dispose();_first.dispose();_second.dispose();
-    _third.dispose();_rules.dispose();super.dispose();
+    _third.dispose();_goal1.dispose();_goal2.dispose();_goal3.dispose();
+    _rules.dispose();super.dispose();
   }
   void _reload(){
     _future=()async{
@@ -93,7 +101,8 @@ class _AdminDriverChampionshipPageState
     _id=null;_service='*';_state='draft';
     _starts=DateTime.now();_ends=DateTime.now().add(const Duration(days:14));
     _title.text='Campeonato Express';_first.clear();_second.clear();
-    _third.clear();_rules.text='Solo viajes completados y válidos. '
+    _third.clear();_goal1.text='20';_goal2.text='15';_goal3.text='10';
+    _rules.text='Solo viajes completados y válidos. '
       'Los viajes cancelados no suman. Premios sujetos a revisión.';
     if(mounted)setState((){});
   }
@@ -110,6 +119,9 @@ class _AdminDriverChampionshipPageState
       _first.text=item['first_prize']?.toString()??'';
       _second.text=item['second_prize']?.toString()??'';
       _third.text=item['third_prize']?.toString()??'';
+      _goal1.text=(item['goal_first']??50).toString();
+      _goal2.text=(item['goal_second']??30).toString();
+      _goal3.text=(item['goal_third']??10).toString();
       _rules.text=item['rules']?.toString()??'';
     });
   }
@@ -132,6 +144,11 @@ class _AdminDriverChampionshipPageState
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content:Text('Escribe un nombre y fechas válidas.')));return false;
     }
+    final goals=[_goal1,_goal2,_goal3].map((c)=>int.tryParse(c.text.trim())).toList();
+    if(goals.any((g)=>g==null||g<1||g>1000)){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content:Text('Las metas deben ser números entre 1 y 1000 viajes.')));return false;
+    }
     setState(()=>_saving=true);
     try {
       // Local calendar dates are stored as UTC instants; the end date is
@@ -148,6 +165,9 @@ class _AdminDriverChampionshipPageState
         'p_second_prize':_second.text.trim(),
         'p_third_prize':_third.text.trim(),
         'p_rules':_rules.text.trim(),
+        'p_goal_first':int.tryParse(_goal1.text.trim()),
+        'p_goal_second':int.tryParse(_goal2.text.trim()),
+        'p_goal_third':int.tryParse(_goal3.text.trim()),
       });
       if(!mounted)return true;
       _id=(response is Map?response['id']:null)?.toString();
@@ -168,6 +188,128 @@ class _AdminDriverChampionshipPageState
     {int maxLines=1})=>TextField(controller:controller,maxLines:maxLines,
       decoration:InputDecoration(labelText:label),
     );
+  Widget _numberInput(String label,TextEditingController controller)=>
+    TextField(controller:controller,keyboardType:TextInputType.number,
+      decoration:InputDecoration(labelText:label,suffixText:'viajes'));
+
+  String _dateTime(DateTime d)=>_format(d)+' '+d.hour.toString().padLeft(2,'0')
+    +':'+d.minute.toString().padLeft(2,'0');
+
+  /// Finalizar: elige la hora de cierre, revisa los ganadores y avisa a los conductores.
+  Future<void> _finalize(Map<String,dynamic> row) async {
+    final id=row['id']?.toString();
+    if(id==null)return;
+    DateTime? closeAt; // null = ahora
+    bool notify=true,busy=false;
+    Future<Map<String,dynamic>> preview()async{
+      final raw=await supabase.rpc('admin_driver_championship_finalize_preview',
+        params:{'p_id':id,'p_closed_at':closeAt?.toUtc().toIso8601String()});
+      return Map<String,dynamic>.from(raw as Map);
+    }
+    var future=preview();
+    await showDialog<void>(context:context,builder:(dialogContext)=>
+      StatefulBuilder(builder:(context,setLocal){
+        return AlertDialog(
+          title:const Text('Finalizar campeonato'),
+          content:SizedBox(width:520,child:SingleChildScrollView(child:
+            FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,snap){
+              if(snap.connectionState!=ConnectionState.done)
+                return const Padding(padding:EdgeInsets.all(24),
+                  child:Center(child:CircularProgressIndicator()));
+              if(snap.hasError)
+                return Text('No se pudo calcular: '+friendlyError(snap.error));
+              final d=snap.data!;
+              final winners=d['winners'] is List?List.from(d['winners'] as List):[];
+              final top=d['top'] is List?List.from(d['top'] as List):[];
+              final goals=d['goals'] is Map?Map<String,dynamic>.from(d['goals'] as Map):<String,dynamic>{};
+              final medal=['🥇','🥈','🥉'];
+              return Column(mainAxisSize:MainAxisSize.min,
+                crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(d['title']?.toString()??'',style:const TextStyle(
+                  fontWeight:FontWeight.w900,fontSize:16)),
+                const SizedBox(height:10),
+                Wrap(spacing:10,runSpacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
+                  Text('Cierre: '+(closeAt==null?'ahora (':'')
+                    +_dateTime((DateTime.tryParse(d['closed_at']?.toString()??'')??DateTime.now()).toLocal())
+                    +(closeAt==null?')':''),
+                    style:const TextStyle(fontWeight:FontWeight.w700)),
+                  OutlinedButton.icon(
+                    icon:const Icon(Icons.schedule,size:18),
+                    label:const Text('Elegir hora de cierre'),
+                    onPressed:()async{
+                      final day=await showDatePicker(context:context,
+                        initialDate:closeAt??DateTime.now(),
+                        firstDate:DateTime(2025),lastDate:DateTime(2035),
+                        helpText:'Día de cierre');
+                      if(day==null||!context.mounted)return;
+                      final time=await showTimePicker(context:context,
+                        initialTime:TimeOfDay.fromDateTime(closeAt??DateTime.now()));
+                      if(time==null)return;
+                      closeAt=DateTime(day.year,day.month,day.day,time.hour,time.minute);
+                      future=preview();setLocal((){});
+                    }),
+                ]),
+                const SizedBox(height:6),
+                Text('Solo cuentan los viajes completados hasta esa hora. '
+                  'Metas: 1.º ${goals['first']} · 2.º ${goals['second']} · 3.º ${goals['third']} viajes.',
+                  style:const TextStyle(color:Color(0xFF667085),fontSize:12)),
+                const SizedBox(height:12),
+                const Text('Ganadores',style:TextStyle(fontWeight:FontWeight.w900)),
+                if(winners.isEmpty)
+                  const Text('Nadie alcanzó la meta de ningún puesto con esta hora de cierre.',
+                    style:TextStyle(color:Color(0xFFB42318))),
+                for(final w in winners)
+                  Padding(padding:const EdgeInsets.only(top:6),child:Text(
+                    '${medal[((w['place'] as num).toInt()-1).clamp(0,2)]} '
+                    '${w['name']} · ${w['rides']} viajes · premio: '
+                    '${(w['prize']??'').toString().isEmpty?'—':w['prize']}')),
+                const SizedBox(height:12),
+                const Text('Clasificación al cierre',style:TextStyle(fontWeight:FontWeight.w900)),
+                for(final r in top.take(6))
+                  Text('${r['position']}. ${r['name']} · ${r['rides']} viajes'),
+                const SizedBox(height:12),
+                CheckboxListTile(
+                  contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,
+                  value:notify,
+                  onChanged:(v){notify=v??true;setLocal((){});},
+                  title:Text('Avisar a los conductores (${d['participants']} participantes)'),
+                  subtitle:const Text('Los ganadores reciben «¡Ganaste!» con su premio y el resto recibe el resultado.')),
+                const Text('Al finalizar, el campeonato se cierra, el ranking queda congelado y ya no se puede editar.',
+                  style:TextStyle(color:Color(0xFFB42318),fontSize:12,fontWeight:FontWeight.w700)),
+              ]);
+            }))),
+          actions:[
+            TextButton(onPressed:busy?null:()=>Navigator.pop(dialogContext),
+              child:const Text('Cancelar')),
+            FilledButton.icon(
+              icon:const Icon(Icons.flag_outlined),
+              label:Text(busy?'Finalizando…':'Finalizar campeonato'),
+              onPressed:busy?null:()async{
+                busy=true;setLocal((){});
+                try{
+                  final res=await supabase.rpc('admin_driver_championship_finalize',
+                    params:{'p_id':id,'p_closed_at':closeAt?.toUtc().toIso8601String(),
+                      'p_notify':notify});
+                  final sent=(res is Map?res['notified']:null)??0;
+                  if(dialogContext.mounted)Navigator.pop(dialogContext);
+                  if(mounted){
+                    setState(_reload);
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content:Text('Campeonato finalizado. Avisos enviados: $sent.')));
+                  }
+                }catch(e){
+                  busy=false;
+                  if(context.mounted){
+                    setLocal((){});
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content:Text('No se pudo finalizar: '+friendlyError(e))));
+                  }
+                }
+              }),
+          ]);
+      }));
+  }
+
   /// Crear o editar en una ventana emergente (el formulario ya no ocupa la página).
   Future<void> _showEditor({Map<String,dynamic>? item,Map<String,dynamic>? nextFrom}) async {
     if(nextFrom!=null){
@@ -181,6 +323,9 @@ class _AdminDriverChampionshipPageState
       _service=nextFrom['service_key']?.toString()??'*';
       _title.text=nextFrom['title']?.toString()??'Campeonato Express';
       _rules.text=nextFrom['rules']?.toString()??_rules.text;
+      _goal1.text=(nextFrom['goal_first']??20).toString();
+      _goal2.text=(nextFrom['goal_second']??15).toString();
+      _goal3.text=(nextFrom['goal_third']??10).toString();
       _state='draft';
     }else if(item==null){_newRecord();}else{_open(item);}
     await showDialog<void>(context:context,builder:(dialogContext)=>
@@ -232,6 +377,21 @@ class _AdminDriverChampionshipPageState
             _input('🥈 Segundo lugar',_second),
             const SizedBox(height:9),
             _input('🥉 Tercer lugar',_third),
+            const SizedBox(height:17),
+            const Text('Metas de viajes para ganar cada puesto',
+              style:TextStyle(fontWeight:FontWeight.w900)),
+            const SizedBox(height:4),
+            const Text('Cada puesto se entrega solo si el conductor llega a su meta. '
+              'Los conductores ven estas metas en la app.',
+              style:TextStyle(color:Color(0xFF667085),fontSize:12)),
+            const SizedBox(height:9),
+            Row(children:[
+              Expanded(child:_numberInput('🥇 1.er lugar',_goal1)),
+              const SizedBox(width:9),
+              Expanded(child:_numberInput('🥈 2.º lugar',_goal2)),
+              const SizedBox(width:9),
+              Expanded(child:_numberInput('🥉 3.er lugar',_goal3)),
+            ]),
             const SizedBox(height:13),
             _input('Reglas y condiciones',_rules,maxLines:3),
             const SizedBox(height:10),
@@ -464,16 +624,25 @@ class _AdminDriverChampionshipPageState
                   title:Text(row['title']?.toString()??''),
                   subtitle:Text(
                     _serviceName(row['service_key']?.toString()??'*')+
-                    ' · '+_championshipState(row['state']?.toString()??'draft')),
+                    ' · '+_championshipStateOf(row)+
+                    ' · metas '+(row['goal_first']??50).toString()+'/'+
+                    (row['goal_second']??30).toString()+'/'+
+                    (row['goal_third']??10).toString()+' viajes'),
                   selected:_rankId==row['id']?.toString(),
                   trailing:Row(mainAxisSize:MainAxisSize.min,children:[
                     TextButton.icon(
                       onPressed:()=>_showEditor(nextFrom:row),
                       icon:const Icon(Icons.event_repeat_outlined,size:18),
                       label:const Text('Crear el mes siguiente')),
-                    IconButton(tooltip:'Editar',
-                      icon:const Icon(Icons.edit_outlined),
-                      onPressed:()=>_showEditor(item:row)),
+                    if(row['finalized_at']==null)
+                      TextButton.icon(
+                        onPressed:()=>_finalize(row),
+                        icon:const Icon(Icons.flag_outlined,size:18),
+                        label:const Text('Finalizar')),
+                    if(row['finalized_at']==null)
+                      IconButton(tooltip:'Editar',
+                        icon:const Icon(Icons.edit_outlined),
+                        onPressed:()=>_showEditor(item:row)),
                   ]),
                   onTap:()=>setState((){
                     _rankId=row['id']?.toString();_rankService='*';_loadRanking();
