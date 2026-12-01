@@ -33,6 +33,8 @@ class _AdminDriverSubscriptionsPageState
     extends State<AdminDriverSubscriptionsPage> {
   bool loading = true;
   bool savingSettings = false;
+  bool savingTrial = false;
+  final TextEditingController trialDays = TextEditingController(text: '0');
   bool providerSaving = false;
   bool providerVerifying = false;
   String? error;
@@ -167,6 +169,14 @@ class _AdminDriverSubscriptionsPageState
       } catch (e) {
         loadError ??= 'Configuración: ' + friendlyError(e);
       }
+
+      try {
+        final trial = await supabase.rpc(
+          'admin_driver_trial_days_get_v1',
+          params: {'p_zone_key': zoneKey},
+        );
+        if (mounted) trialDays.text = (trial ?? 0).toString();
+      } catch (_) {}
 
       try {
         final driverRows = await supabase.rpc(
@@ -644,6 +654,30 @@ class _AdminDriverSubscriptionsPageState
     }
   }
 
+  Future<void> _saveTrialDays() async {
+    final zoneKey = selectedZoneKey;
+    final days = int.tryParse(trialDays.text.trim());
+    if (zoneKey == null) return;
+    if (days == null || days < 0 || days > 365) {
+      _snack('Escribe un número de días entre 0 y 365.');
+      return;
+    }
+    setState(() => savingTrial = true);
+    try {
+      await supabase.rpc(
+        'admin_driver_trial_days_set_v1',
+        params: {'p_zone_key': zoneKey, 'p_days': days},
+      );
+      _snack(days == 0
+          ? 'Regalo de bienvenida desactivado.'
+          : 'Los conductores nuevos recibirán $days días gratis al ser aprobados.');
+    } catch (e) {
+      _snack('No se pudo guardar: ' + friendlyError(e));
+    } finally {
+      if (mounted) setState(() => savingTrial = false);
+    }
+  }
+
   Future<void> _assignPlan(Map<String, dynamic> driver) async {
     if (plans.isEmpty) return;
     final validPlanIds =
@@ -1110,6 +1144,50 @@ class _AdminDriverSubscriptionsPageState
             ),
           ),
           const SizedBox(height: 16),
+          if (selectedGroup == 'general') ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Regalo de bienvenida',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Días de suscripción gratis que recibe cada conductor nuevo cuando es aprobado, para que pruebe Express. Pon 0 para desactivarlo. No cambia a los conductores que ya existen.',
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 160,
+                          child: TextField(
+                            controller: trialDays,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Días gratis',
+                            ),
+                          ),
+                        ),
+                        FilledButton.icon(
+                          onPressed: savingTrial ? null : _saveTrialDays,
+                          icon: const Icon(Icons.card_giftcard_rounded),
+                          label: const Text('Guardar regalo'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           _SettingsCard(
             enabled: enabled,
             enforce: enforce,
