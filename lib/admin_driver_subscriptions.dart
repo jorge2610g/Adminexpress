@@ -752,9 +752,10 @@ class _AdminDriverSubscriptionsPageState
     }
   }
 
+  // La vigencia la calcula el servidor (remaining_seconds); no depende del reloj del teléfono.
   bool _hasActiveSubscription(Map<String, dynamic> driver) {
-    final exp = DateTime.tryParse(driver['expires_at']?.toString() ?? '');
-    return driver['plan_id'] != null && exp != null && exp.isAfter(DateTime.now());
+    final remaining = int.tryParse(driver['remaining_seconds']?.toString() ?? '') ?? 0;
+    return driver['plan_id'] != null && remaining > 0;
   }
 
   Future<void> _removeSubscription(Map<String, dynamic> driver) async {
@@ -819,7 +820,9 @@ class _AdminDriverSubscriptionsPageState
                     : driver['email']?.toString() ?? 'Conductor'),
           ),
           content: SizedBox(
-            width: 480,
+            width: MediaQuery.of(dialogContext).size.width < 560
+                ? MediaQuery.of(dialogContext).size.width - 96
+                : 480,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -892,6 +895,83 @@ class _AdminDriverSubscriptionsPageState
     } catch (e) {
       _snack('No se pudo asignar: ' + friendlyError(e));
     }
+  }
+
+  Widget _driverCard(Map<String, dynamic> driver) {
+    final id = driver['driver_id']?.toString();
+    final hasGift = gifts.containsKey(id);
+    final active = _hasActiveSubscription(driver);
+    final name = driver['full_name']?.toString().trim().isNotEmpty == true
+        ? driver['full_name'].toString()
+        : driver['email']?.toString() ?? 'Conductor';
+    final planLine = (hasGift
+            ? '🎁 Regalo de bienvenida (' +
+                (gifts[id]!['gift_days'] ?? '').toString() +
+                ' días) · '
+            : (driver['plan_name']?.toString() ?? 'Sin plan') + ' · ') +
+        _remaining(driver['expires_at']);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const CircleAvatar(child: Icon(Icons.two_wheeler_rounded)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(planLine),
+                      Text(
+                        driver['email']?.toString() ?? '',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFF64748B)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: [
+                if (!hasGift && !active)
+                  OutlinedButton.icon(
+                    onPressed: () => _grantGift(driver),
+                    icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+                    label: const Text('Dar regalo'),
+                  ),
+                if (active)
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFB42318),
+                    ),
+                    onPressed: () => _removeSubscription(driver),
+                    child: const Text('Quitar'),
+                  ),
+                FilledButton(
+                  onPressed: () => _assignPlan(driver),
+                  child: Text(driver['plan_id'] == null ? 'Asignar' : 'Editar'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _configureProvider() async {
@@ -1439,19 +1519,21 @@ class _AdminDriverSubscriptionsPageState
               ],
             ),
           const SizedBox(height: 24),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Text(
-                  'Conductores · $channelLabel (' + visibleDrivers.length.toString() + ')',
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                  ),
+              Text(
+                'Conductores · $channelLabel (' + visibleDrivers.length.toString() + ')',
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
-              SizedBox(
-                width: 300,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300, minWidth: 220),
                 child: TextField(
                   controller: search,
                   onSubmitted: (_) => _load(),
@@ -1496,57 +1578,7 @@ class _AdminDriverSubscriptionsPageState
             _AdminSubNotice(text: 'No hay conductores de $channelLabel para mostrar.')
           else
             for (final driver in visibleDrivers)
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.two_wheeler_rounded),
-                  ),
-                  title: Text(
-                    driver['full_name']?.toString().trim().isNotEmpty == true
-                        ? driver['full_name'].toString()
-                        : driver['email']?.toString() ?? 'Conductor',
-                    style: const TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                  subtitle: Text(
-                    (gifts.containsKey(driver['driver_id']?.toString())
-                            ? '🎁 Regalo de bienvenida (' +
-                                (gifts[driver['driver_id'].toString()]!['gift_days'] ?? '')
-                                    .toString() +
-                                ' días) · '
-                            : (driver['plan_name']?.toString() ?? 'Sin plan') + ' · ') +
-                        _remaining(driver['expires_at']) +
-                        '\n' +
-                        (driver['email']?.toString() ?? ''),
-                  ),
-                  isThreeLine: true,
-                  trailing: Wrap(
-                    spacing: 8,
-                    children: [
-                      if (!gifts.containsKey(driver['driver_id']?.toString()))
-                        OutlinedButton.icon(
-                          onPressed: () => _grantGift(driver),
-                          icon: const Icon(Icons.card_giftcard_rounded, size: 18),
-                          label: const Text('Dar regalo'),
-                        ),
-                      if (_hasActiveSubscription(driver))
-                        OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFB42318),
-                          ),
-                          onPressed: () => _removeSubscription(driver),
-                          child: const Text('Quitar'),
-                        ),
-                      FilledButton(
-                        onPressed: () => _assignPlan(driver),
-                        child: Text(
-                          driver['plan_id'] == null ? 'Asignar' : 'Editar',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              _driverCard(driver),
           const SizedBox(height: 24),
           Row(
             children: [
