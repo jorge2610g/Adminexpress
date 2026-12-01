@@ -752,6 +752,52 @@ class _AdminDriverSubscriptionsPageState
     }
   }
 
+  bool _hasActiveSubscription(Map<String, dynamic> driver) {
+    final exp = DateTime.tryParse(driver['expires_at']?.toString() ?? '');
+    return driver['plan_id'] != null && exp != null && exp.isAfter(DateTime.now());
+  }
+
+  Future<void> _removeSubscription(Map<String, dynamic> driver) async {
+    final name = driver['full_name']?.toString().trim().isNotEmpty == true
+        ? driver['full_name'].toString()
+        : driver['email']?.toString() ?? 'este conductor';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Quitar suscripción · ' + name),
+        content: const Text(
+          'Su suscripción termina ahora mismo. Si la zona exige suscripción y está conectado, quedará desconectado. No se devuelve dinero. Esta acción queda registrada en el historial.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42318)),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Quitar suscripción'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await supabase.rpc(
+        'admin_driver_subscription_remove_v1',
+        params: {
+          'p_driver_id': driver['driver_id'],
+          'p_channel': widget.channel,
+          'p_notes': 'Suscripción quitada desde Adminexpress',
+        },
+      );
+      _snack('Suscripción quitada a ' + name + '.');
+      await _load();
+    } catch (e) {
+      _snack('No se pudo quitar: ' + friendlyError(e));
+    }
+  }
+
   Future<void> _assignPlan(Map<String, dynamic> driver) async {
     if (plans.isEmpty) return;
     final validPlanIds =
@@ -1482,6 +1528,14 @@ class _AdminDriverSubscriptionsPageState
                           onPressed: () => _grantGift(driver),
                           icon: const Icon(Icons.card_giftcard_rounded, size: 18),
                           label: const Text('Dar regalo'),
+                        ),
+                      if (_hasActiveSubscription(driver))
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFB42318),
+                          ),
+                          onPressed: () => _removeSubscription(driver),
+                          child: const Text('Quitar'),
                         ),
                       FilledButton(
                         onPressed: () => _assignPlan(driver),
