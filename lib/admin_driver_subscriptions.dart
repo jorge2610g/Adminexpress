@@ -40,6 +40,8 @@ class _AdminDriverSubscriptionsPageState
   String? error;
   List<Map<String, dynamic>> plans = const [];
   List<Map<String, dynamic>> drivers = const [];
+  Map<String, Map<String, dynamic>> gifts = {};
+  String giftFilter = 'all';
   List<Map<String, dynamic>> payments = const [];
   List<Map<String, dynamic>> zones = const [];
   String? selectedZoneKey;
@@ -176,6 +178,18 @@ class _AdminDriverSubscriptionsPageState
           params: {'p_zone_key': zoneKey},
         );
         if (mounted) trialDays.text = (trial ?? 0).toString();
+      } catch (_) {}
+
+      try {
+        final giftRows = await supabase.rpc(
+          'admin_driver_welcome_gifts_v1',
+          params: {'p_zone_key': zoneKey},
+        );
+        if (mounted) {
+          setState(() => gifts = {
+                for (final g in _maps(giftRows)) g['driver_id'].toString(): g,
+              });
+        }
       } catch (_) {}
 
       try {
@@ -678,6 +692,66 @@ class _AdminDriverSubscriptionsPageState
     }
   }
 
+  Future<void> _grantGift(Map<String, dynamic> driver) async {
+    final name = driver['full_name']?.toString().trim().isNotEmpty == true
+        ? driver['full_name'].toString()
+        : driver['email']?.toString() ?? 'este conductor';
+    final defaultDays = trialDays.text.trim();
+    final ctrl = TextEditingController(text: defaultDays);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Regalo de bienvenida · ' + name),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Se le activará una suscripción gratis para que pruebe Express. Después de esos días deberá pagar un plan.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Días de regalo'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Dar regalo'),
+          ),
+        ],
+      ),
+    );
+    final days = int.tryParse(ctrl.text.trim());
+    ctrl.dispose();
+    if (ok != true) return;
+    if (days == null || days <= 0 || days > 365) {
+      _snack('Escribe un número de días entre 1 y 365.');
+      return;
+    }
+    try {
+      await supabase.rpc(
+        'admin_driver_welcome_gift_grant_v1',
+        params: {
+          'p_driver_id': driver['driver_id'],
+          'p_days': days,
+          'p_channel': widget.channel,
+        },
+      );
+      _snack('Regalo de $days días activado para ' + name + '.');
+      await _load();
+    } catch (e) {
+      _snack('No se pudo dar el regalo: ' + friendlyError(e));
+    }
+  }
+
   Future<void> _assignPlan(Map<String, dynamic> driver) async {
     if (plans.isEmpty) return;
     final validPlanIds =
@@ -959,7 +1033,12 @@ class _AdminDriverSubscriptionsPageState
       (method) => method['provider_key']?.toString() == 'mercado_pago',
     );
     final channelLabel = widget.channel == 'preview' ? 'Prueba' : 'Producción';
-    final visibleDrivers = drivers;
+    final visibleDrivers = drivers.where((d) {
+      final has = gifts.containsKey(d['driver_id']?.toString());
+      if (giftFilter == 'with') return has;
+      if (giftFilter == 'without') return !has;
+      return true;
+    }).toList();
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -1157,7 +1236,7 @@ class _AdminDriverSubscriptionsPageState
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Días de suscripción gratis que recibe cada conductor nuevo cuando es aprobado, para que pruebe Express. Pon 0 para desactivarlo. No cambia a los conductores que ya existen.',
+                      'Días de suscripción gratis que recibe cada conductor nuevo cuando es aprobado, para que pruebe Express. Pon 0 para desactivarlo. No cambia a los conductores que ya existen. En la lista de conductores de abajo ves quién lo recibió (🎁) y puedes dárselo con «Dar regalo» a quien no lo tenga.',
                     ),
                     const SizedBox(height: 12),
                     Wrap(
@@ -1348,6 +1427,24 @@ class _AdminDriverSubscriptionsPageState
             'La lista solo contiene cuentas de $channelLabel. Los planes y reglas son compartidos.',
             style: const TextStyle(color: Color(0xFF64748B)),
           ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final f in const [
+                ['all', 'Todos'],
+                ['with', 'Con regalo'],
+                ['without', 'Sin regalo'],
+              ])
+                ChoiceChip(
+                  label: Text(f[0] == 'with'
+                      ? 'Con regalo (' + gifts.length.toString() + ')'
+                      : f[1]),
+                  selected: giftFilter == f[0],
+                  onSelected: (_) => setState(() => giftFilter = f[0]),
+                ),
+            ],
+          ),
           const SizedBox(height: 10),
           if (visibleDrivers.isEmpty)
             _AdminSubNotice(text: 'No hay conductores de $channelLabel para mostrar.')
@@ -1366,18 +1463,33 @@ class _AdminDriverSubscriptionsPageState
                     style: const TextStyle(fontWeight: FontWeight.w900),
                   ),
                   subtitle: Text(
-                    (driver['plan_name']?.toString() ?? 'Sin plan') +
-                        ' · ' +
+                    (gifts.containsKey(driver['driver_id']?.toString())
+                            ? '🎁 Regalo de bienvenida (' +
+                                (gifts[driver['driver_id'].toString()]!['gift_days'] ?? '')
+                                    .toString() +
+                                ' días) · '
+                            : (driver['plan_name']?.toString() ?? 'Sin plan') + ' · ') +
                         _remaining(driver['expires_at']) +
                         '\n' +
                         (driver['email']?.toString() ?? ''),
                   ),
                   isThreeLine: true,
-                  trailing: FilledButton(
-                    onPressed: () => _assignPlan(driver),
-                    child: Text(
-                      driver['plan_id'] == null ? 'Asignar' : 'Editar',
-                    ),
+                  trailing: Wrap(
+                    spacing: 8,
+                    children: [
+                      if (!gifts.containsKey(driver['driver_id']?.toString()))
+                        OutlinedButton.icon(
+                          onPressed: () => _grantGift(driver),
+                          icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+                          label: const Text('Dar regalo'),
+                        ),
+                      FilledButton(
+                        onPressed: () => _assignPlan(driver),
+                        child: Text(
+                          driver['plan_id'] == null ? 'Asignar' : 'Editar',
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
