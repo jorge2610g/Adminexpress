@@ -7675,6 +7675,9 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   late final TextEditingController timeout;
   late final TextEditingController fixedSeconds;
   int _loadedFixedSeconds = 30;
+  // Tarjeta «Elige tu viaje» deslizable del pasajero (interruptor global).
+  bool slidingCard = false;
+  bool _loadedSlidingCard = false;
   late final TextEditingController radiusStep;
   late final TextEditingController timezone;
   late final TextEditingController country;
@@ -7780,6 +7783,17 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
         _loadedFixedSeconds = 30;
       }
       fixedSeconds.text = _loadedFixedSeconds.toString();
+      try {
+        final flag = await supabase
+            .from('app_settings')
+            .select('passenger_sliding_card_enabled')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedSlidingCard = flag?['passenger_sliding_card_enabled'] == true;
+      } catch (_) {
+        _loadedSlidingCard = false;
+      }
+      slidingCard = _loadedSlidingCard;
       radiusStep.text =
           (row['progressive_radius_step_km'] ?? 2).toString();
       timezone.text =
@@ -7855,6 +7869,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_seconds': fixedValue},
         );
         _loadedFixedSeconds = fixedValue;
+      }
+
+      if (slidingCard != _loadedSlidingCard) {
+        await supabase.rpc(
+          'admin_passenger_sliding_card_set_v1',
+          params: {'p_enabled': slidingCard},
+        );
+        _loadedSlidingCard = slidingCard;
       }
 
       if (environment.isPreview) {
@@ -7978,6 +8000,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               onChanged: (value) => setState(() => deliveryEnabled = value),
               title: const Text('Delivery habilitado'),
               subtitle: const Text('Permite crear y operar entregas.'),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: slidingCard,
+              onChanged: (value) => setState(() => slidingCard = value),
+              title: const Text('Tarjeta de viaje deslizable'),
+              subtitle: const Text(
+                'En «Elige tu viaje», el pasajero ve primero solo el servicio y el precio, y desliza hacia arriba para ver todo. Apagado: la tarjeta de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+              ),
             ),
           ],
         );
