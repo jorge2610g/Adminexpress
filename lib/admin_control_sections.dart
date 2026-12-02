@@ -7678,6 +7678,8 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   // Tarjeta «Elige tu viaje» deslizable del pasajero (interruptor global).
   bool slidingCard = false;
   bool _loadedSlidingCard = false;
+  bool demandMeter = false;
+  bool _loadedDemandMeter = false;
   late final TextEditingController radiusStep;
   late final TextEditingController timezone;
   late final TextEditingController country;
@@ -7794,6 +7796,17 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
         _loadedSlidingCard = false;
       }
       slidingCard = _loadedSlidingCard;
+      try {
+        final flag = await supabase
+            .from('app_settings')
+            .select('passenger_demand_meter_enabled')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedDemandMeter = flag?['passenger_demand_meter_enabled'] == true;
+      } catch (_) {
+        _loadedDemandMeter = false;
+      }
+      demandMeter = _loadedDemandMeter;
       radiusStep.text =
           (row['progressive_radius_step_km'] ?? 2).toString();
       timezone.text =
@@ -7877,6 +7890,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_enabled': slidingCard},
         );
         _loadedSlidingCard = slidingCard;
+      }
+
+      if (demandMeter != _loadedDemandMeter) {
+        await supabase.rpc(
+          'admin_passenger_demand_meter_set_v1',
+          params: {'p_enabled': demandMeter},
+        );
+        _loadedDemandMeter = demandMeter;
       }
 
       if (environment.isPreview) {
@@ -8009,6 +8030,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               title: const Text('Tarjeta de viaje deslizable'),
               subtitle: const Text(
                 '«Elige tu viaje» pasa a una lista de servicios que sube y baja: cerrada muestra solo el servicio elegido (precio fijo u ofrece tu precio), y al deslizar aparece el resto. Apagado: la tarjeta de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: demandMeter,
+              onChanged: (value) => setState(() => demandMeter = value),
+              title: const Text('Contador de demanda para el pasajero'),
+              subtitle: const Text(
+                'Sobre el mapa aparece un contador que cambia de verde a rojo según la demanda de la zona; al tocarlo explica por qué sube el precio. Apagado: solo la etiqueta «Demanda xN» de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
               ),
             ),
           ],
