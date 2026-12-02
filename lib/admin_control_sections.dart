@@ -8008,7 +8008,7 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               onChanged: (value) => setState(() => slidingCard = value),
               title: const Text('Tarjeta de viaje deslizable'),
               subtitle: const Text(
-                'En «Elige tu viaje», el pasajero ve primero solo el servicio y el precio, y desliza hacia arriba para ver todo. Apagado: la tarjeta de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+                '«Elige tu viaje» pasa a una lista de servicios que sube y baja: cerrada muestra solo el servicio elegido (precio fijo u ofrece tu precio), y al deslizar aparece el resto. Apagado: la tarjeta de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
               ),
             ),
           ],
