@@ -66,6 +66,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   String _trigger = 'first_trip';
   String _period = 'weekly';
   bool _firstRide = false;
+  bool _autoApply = false;
   bool _sameDayCredits = false;
   bool _lifetime = true;
   bool _exclusive = false;
@@ -307,6 +308,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     _trigger = 'first_trip';
     _period = 'weekly';
     _firstRide = false;
+    _autoApply = false;
     _sameDayCredits = false;
     _lifetime = true;
     _exclusive = false;
@@ -388,6 +390,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     _trigger = config['trigger_type']?.toString() ?? 'first_trip';
     _period = config['period']?.toString() ?? 'weekly';
     _firstRide = config['first_ride_only'] == true;
+    _autoApply = config['auto_apply'] == true;
     _sameDayCredits = config['commission_start_same_day'] == true;
     _lifetime = config['lifetime'] != false;
     _exclusive = config['exclusive'] == true;
@@ -429,6 +432,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       'max_discount': double.tryParse(_maxDiscount.text.trim()),
       'min_fare': double.tryParse(_minFare.text.trim()),
       'first_ride_only': _serviceMode == 'delivery' ? false : _firstRide,
+      'auto_apply': _programType == 'coupon' && _serviceMode == 'transport' && _firstRide ? _autoApply : false,
       'max_total_uses': int.tryParse(_maxTotalUses.text.trim()),
       'uses_per_user': int.tryParse(_usesPerUser.text.trim()),
       'trip_threshold': int.tryParse(_threshold.text.trim()),
@@ -453,6 +457,82 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       'compatible_programs': _compatibleChallengeIds.toList(),
     }..removeWhere((key, value) => value == null || value == '');
     return config;
+  }
+
+  String _usageDate(String? raw) {
+    final d = DateTime.tryParse(raw ?? '')?.toLocal();
+    if (d == null) return '—';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  String _usageState(String? state) => switch (state) {
+        'redeemed' => 'Usado',
+        'reserved' => 'Reservado',
+        'released' || 'cancelled' => 'Liberado',
+        _ => state ?? '—',
+      };
+
+  Future<void> _showCouponUsage() async {
+    final id = _editingId;
+    if (id == null) return;
+    try {
+      final raw = await supabase.rpc(
+        'admin_coupon_usage_list_v1',
+        params: {'p_program_id': id, 'p_limit': 200},
+      );
+      final rows = (raw as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Historial de uso del cupón'),
+          content: SizedBox(
+            width: MediaQuery.of(dialogContext).size.width < 560
+                ? MediaQuery.of(dialogContext).size.width - 96
+                : 520,
+            child: rows.isEmpty
+                ? const Text('Nadie ha usado este cupón todavía.')
+                : ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: rows.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final r = rows[i];
+                      final auto = r['applied_via'] == 'auto';
+                      final discount = r['discount'];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(r['passenger']?.toString() ?? 'Pasajero'),
+                        subtitle: Text(
+                          _usageDate(r['created_at']?.toString()) +
+                              ' · ' +
+                              _usageState(r['state']?.toString()) +
+                              (discount == null ? '' : ' · descuento $discount'),
+                        ),
+                        trailing: Chip(
+                          label: Text(auto ? 'Automático' : 'Lo puso el cliente'),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cerrar'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo cargar el historial: ' + friendlyError(e))),
+      );
+    }
   }
 
   Future<void> _save([BuildContext? dialogContext]) async {
@@ -721,6 +801,26 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               title: const Text('Solo primer viaje'),
               value: _firstRide,
               onChanged: (value) => _refreshEditor(() => _firstRide = value),
+            ),
+          if (_serviceMode == 'transport' && _firstRide)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Aplicar automáticamente'),
+              subtitle: const Text(
+                'Encendido: la app lo pone sola al pasajero nuevo cuando está disponible. '
+                'Apagado: el cliente debe escribir el código.',
+              ),
+              value: _autoApply,
+              onChanged: (value) => _refreshEditor(() => _autoApply = value),
+            ),
+          if (_editingId != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _showCouponUsage,
+                icon: const Icon(Icons.history_rounded),
+                label: const Text('Ver historial de uso'),
+              ),
             ),
         ]);
       case 'activation':
