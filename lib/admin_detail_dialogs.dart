@@ -3134,7 +3134,8 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
                 ),
                 if (_text(request['benefit_coupon_code'], '').isNotEmpty ||
                     request['benefit_user_coupon_id'] != null ||
-                    request['benefit_discount_amount'] != null)
+                    request['benefit_coupon_program_id'] != null ||
+                    (num.tryParse(_text(request['benefit_discount_amount'], '0')) ?? 0) > 0)
                   _Section(
                     title: 'Cupón y promociones',
                     icon: Icons.local_offer_rounded,
