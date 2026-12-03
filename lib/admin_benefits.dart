@@ -481,7 +481,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   String _usageState(String? state) => switch (state) {
         'redeemed' => 'Usado',
         'reserved' => 'Reservado',
-        'released' || 'cancelled' => 'Liberado',
+        'released' || 'cancelled' => 'Viaje cancelado · el cupón no se gastó',
         _ => state ?? '—',
       };
 
@@ -507,7 +507,18 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                 : 520,
             child: rows.isEmpty
                 ? const Text('Nadie ha usado este cupón todavía.')
-                : ListView.separated(
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${rows.where((r) => r['state'] == 'redeemed').length} usos reales · '
+                        '${rows.where((r) => r['state'] == 'reserved').length} en viaje · '
+                        '${rows.where((r) => r['state'] == 'released' || r['state'] == 'cancelled').length} cancelados (no cuentan)',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 8),
+                      Flexible(child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: rows.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
@@ -529,6 +540,8 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                         ),
                       );
                     },
+                  )),
+                    ],
                   ),
           ),
           actions: [
