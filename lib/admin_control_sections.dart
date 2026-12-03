@@ -8262,16 +8262,6 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
             const Divider(height: 1),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              value: couponsWindow,
-              onChanged: (value) => setState(() => couponsWindow = value),
-              title: const Text('Cupones solo de 6:00 a 24:00'),
-              subtitle: const Text(
-                'Encendido: los cupones solo se pueden usar entre las 6:00 y las 24:00 (hora de la zona). Apagado: los cupones funcionan las 24 horas. Se aplica al guardar y rige para todos los pasajeros.',
-              ),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
               value: mapFollowCards,
               onChanged: (value) => setState(() => mapFollowCards = value),
               title: const Text('El mapa se reajusta al subir o bajar las tarjetas'),

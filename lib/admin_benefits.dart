@@ -67,6 +67,9 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   String _period = 'weekly';
   bool _firstRide = false;
   bool _autoApply = false;
+  bool _windowEnabled = true;
+  String _windowStart = '6';
+  String _windowEnd = '24';
   bool _sameDayCredits = false;
   bool _lifetime = true;
   bool _exclusive = false;
@@ -309,6 +312,9 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     _period = 'weekly';
     _firstRide = false;
     _autoApply = false;
+    _windowEnabled = true;
+    _windowStart = '6';
+    _windowEnd = '24';
     _sameDayCredits = false;
     _lifetime = true;
     _exclusive = false;
@@ -391,6 +397,9 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     _period = config['period']?.toString() ?? 'weekly';
     _firstRide = config['first_ride_only'] == true;
     _autoApply = config['auto_apply'] == true;
+    _windowEnabled = config['window_enabled'] == true;
+    _windowStart = (int.tryParse(config['window_start_hour']?.toString() ?? '') ?? 6).toString();
+    _windowEnd = (int.tryParse(config['window_end_hour']?.toString() ?? '') ?? 24).toString();
     _sameDayCredits = config['commission_start_same_day'] == true;
     _lifetime = config['lifetime'] != false;
     _exclusive = config['exclusive'] == true;
@@ -433,6 +442,9 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       'min_fare': double.tryParse(_minFare.text.trim()),
       'first_ride_only': _serviceMode == 'delivery' ? false : _firstRide,
       'auto_apply': _programType == 'coupon' && _serviceMode == 'transport' && _firstRide ? _autoApply : false,
+      'window_enabled': _programType == 'coupon' ? _windowEnabled : false,
+      'window_start_hour': int.tryParse(_windowStart) ?? 6,
+      'window_end_hour': int.tryParse(_windowEnd) ?? 24,
       'max_total_uses': int.tryParse(_maxTotalUses.text.trim()),
       'uses_per_user': int.tryParse(_usesPerUser.text.trim()),
       'trip_threshold': int.tryParse(_threshold.text.trim()),
@@ -813,6 +825,25 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               value: _autoApply,
               onChanged: (value) => _refreshEditor(() => _autoApply = value),
             ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Limitar a un horario'),
+            subtitle: const Text(
+              'Encendido: este cupón solo se puede usar dentro del horario elegido (hora de la zona). '
+              'Apagado: funciona las 24 horas. Cada cupón y cada zona tienen su propio horario.',
+            ),
+            value: _windowEnabled,
+            onChanged: (value) => _refreshEditor(() => _windowEnabled = value),
+          ),
+          if (_windowEnabled)
+            _twoColumns([
+              _dropdown('Desde (hora)', _windowStart, {
+                for (var h = 0; h < 24; h++) '$h': '$h:00',
+              }, (value) => _refreshEditor(() => _windowStart = value)),
+              _dropdown('Hasta (hora)', _windowEnd, {
+                for (var h = 1; h <= 24; h++) '$h': h == 24 ? '24:00 (medianoche)' : '$h:00',
+              }, (value) => _refreshEditor(() => _windowEnd = value)),
+            ]),
           if (_editingId != null)
             Align(
               alignment: Alignment.centerLeft,
