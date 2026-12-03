@@ -595,6 +595,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     final state = await _dashboardState(1);
     final zones = await _liveZonesCached();
     await _attachDriverMapPhotos(state);
+    await _attachTripPassengerPhotos(state);
     return (state: state, zones: zones);
   }
 
@@ -687,6 +688,40 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       ];
     } catch (_) {
       // Sin fotos: los conductores siguen visibles con el icono de respaldo.
+    }
+  }
+
+  /// Foto del pasajero de cada viaje activo, para el punto de recogida del
+  /// mapa. Si falla, el punto muestra el icono de persona.
+  Future<void> _attachTripPassengerPhotos(Map<String, dynamic> state) async {
+    final trips = _list(state['active_trips']);
+    if (trips.isEmpty) return;
+    try {
+      final value = await supabase.rpc(
+        'admin_trip_passenger_photos_v1',
+        params: {
+          'p_channel': _sectionChannel(1),
+          'p_zone_id': adminZoneId,
+        },
+      );
+      final photos = <String, String>{};
+      if (value is List) {
+        for (final row in value.whereType<Map>()) {
+          final id = row['user_id']?.toString() ?? '';
+          final url = row['photo_url']?.toString().trim() ?? '';
+          if (id.isNotEmpty && url.isNotEmpty) photos[id] = url;
+        }
+      }
+      state['active_trips'] = [
+        for (final trip in trips)
+          {
+            ...trip,
+            'passenger_photo_url':
+                photos[(trip['passenger_id'] ?? '').toString()],
+          },
+      ];
+    } catch (_) {
+      // Sin fotos: el punto de recogida usa el icono de persona.
     }
   }
 
@@ -6392,11 +6427,12 @@ class _OperationsMapState extends State<_OperationsMap> {
         markers.add(
           _entityMarker(
             point: point,
-            tooltip:
-                'Viaje · ' + (row['pickup_address'] ?? 'Origen').toString(),
-            child: const _MapDot(
-              icon: Icons.local_taxi_rounded,
-              color: adminBlue,
+            tooltip: 'Recoger a ' +
+                (row['passenger_name'] ?? 'pasajero').toString() +
+                ' · ' +
+                (row['pickup_address'] ?? 'Origen').toString(),
+            child: _PassengerPhotoDot(
+              photoUrl: row['passenger_photo_url']?.toString(),
             ),
           ),
         );
@@ -6657,6 +6693,43 @@ class _TripPointMarker extends StatelessWidget {
           color: Colors.white,
           fontSize: 15,
           fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+}
+
+/// Punto de recogida: foto del pasajero con borde morado. Sin foto, icono de
+/// persona (nunca un vehículo, que se confunde con un conductor).
+class _PassengerPhotoDot extends StatelessWidget {
+  final String? photoUrl;
+
+  const _PassengerPhotoDot({required this.photoUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    const purple = Color(0xFF7A2CF3);
+    final url = photoUrl?.trim() ?? '';
+    if (url.isEmpty) return const _PassengerMapMarker();
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: const BoxDecoration(
+        color: purple,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 8,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: _ResilientNetworkImage(
+          url: url,
+          fallbackUrl: null,
+          size: null,
+          placeholder: const _PassengerMapMarker(),
         ),
       ),
     );
