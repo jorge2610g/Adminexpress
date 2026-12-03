@@ -6,7 +6,16 @@ import 'core/admin_friendly_labels.dart';
 import 'admin_detail_dialogs.dart' show showAdminTripDetail;
 
 /// Servicio del campeonato en español; «*» significa todos los servicios.
-String _serviceName(String key) => friendlyService(key);
+String _serviceName(String key) => switch (key) {
+      '*' => 'Todos los servicios',
+      'moto' => 'Moto (Express y Plus)',
+      'motorcycle' => 'Moto Express',
+      'motorcycle_comfort' => 'Moto Plus',
+      'economy' => 'Auto Express',
+      'comfort' => 'Auto Comfort',
+      'xl' => 'Auto XL',
+      _ => friendlyService(key),
+    };
 
 String _championshipStateOf(Map<String,dynamic> row) =>
     row['finalized_at']!=null ? 'Finalizado' :
@@ -343,10 +352,12 @@ class _AdminDriverChampionshipPageState
               decoration:const InputDecoration(labelText:'Servicio'),
               items:const [
                 DropdownMenuItem(value:'*',child:Text('Todos los servicios')),
-                DropdownMenuItem(value:'economy',child:Text('Express')),
-                DropdownMenuItem(value:'motorcycle',child:Text('Moto')),
-                DropdownMenuItem(value:'comfort',child:Text('Comfort')),
-                DropdownMenuItem(value:'xl',child:Text('XL')),
+                DropdownMenuItem(value:'moto',child:Text('Moto (Express y Plus)')),
+                DropdownMenuItem(value:'motorcycle',child:Text('Solo Moto Express')),
+                DropdownMenuItem(value:'motorcycle_comfort',child:Text('Solo Moto Plus')),
+                DropdownMenuItem(value:'economy',child:Text('Auto Express')),
+                DropdownMenuItem(value:'comfort',child:Text('Auto Comfort')),
+                DropdownMenuItem(value:'xl',child:Text('Auto XL')),
               ],onChanged:(v)=>both(()=>_service=v??'*')),
             const SizedBox(height:12),
             Wrap(spacing:12,runSpacing:10,children:[
@@ -510,8 +521,9 @@ class _AdminDriverChampionshipPageState
     final champ=records.firstWhere((c)=>c['id']?.toString()==_rankId,
       orElse:()=><String,dynamic>{});
     final allServices=champ['service_key']?.toString()=='*';
-    const services=[['*','Todos'],['economy','Express'],['motorcycle','Moto'],
-      ['comfort','Comfort'],['xl','XL']];
+    const services=[['*','Todos'],['moto','Moto (Express y Plus)'],
+      ['motorcycle','Moto Express'],['motorcycle_comfort','Moto Plus'],
+      ['economy','Auto Express'],['comfort','Auto Comfort'],['xl','Auto XL']];
     return Card(child:Padding(padding:const EdgeInsets.all(16),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[

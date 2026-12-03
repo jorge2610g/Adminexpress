@@ -63,6 +63,8 @@ const Map<String, String> _serviceLabels = {
   'comfort': 'Comfort',
   'xl': 'XL',
   'motorcycle': 'Moto',
+  'motorcycle_comfort': 'Moto Plus',
+  'moto': 'Moto Express y Moto Plus',
   'delivery': 'Delivery',
   'parcel': 'Envíos',
   '*': 'Todos los servicios',
