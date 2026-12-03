@@ -7681,7 +7681,9 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   bool demandMeter = false;
   bool _loadedDemandMeter = false;
   bool motoOfferUnified = false;
+  bool serviceCarousel = false;
   bool _loadedMotoOfferUnified = false;
+  bool _loadedServiceCarousel = false;
   late final TextEditingController radiusStep;
   late final TextEditingController timezone;
   late final TextEditingController country;
@@ -7820,6 +7822,18 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
         _loadedMotoOfferUnified = false;
       }
       motoOfferUnified = _loadedMotoOfferUnified;
+      try {
+        final flag = await supabase
+            .from('app_settings')
+            .select('passenger_service_carousel_enabled')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedServiceCarousel =
+            flag?['passenger_service_carousel_enabled'] == true;
+      } catch (_) {
+        _loadedServiceCarousel = false;
+      }
+      serviceCarousel = _loadedServiceCarousel;
       radiusStep.text =
           (row['progressive_radius_step_km'] ?? 2).toString();
       timezone.text =
@@ -7919,6 +7933,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_enabled': motoOfferUnified},
         );
         _loadedMotoOfferUnified = motoOfferUnified;
+      }
+
+      if (serviceCarousel != _loadedServiceCarousel) {
+        await supabase.rpc(
+          'admin_passenger_service_carousel_set_v1',
+          params: {'p_enabled': serviceCarousel},
+        );
+        _loadedServiceCarousel = serviceCarousel;
       }
 
       if (environment.isPreview) {
@@ -8061,6 +8083,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               title: const Text('Contador de demanda para el pasajero'),
               subtitle: const Text(
                 'Sobre el mapa aparece un contador que cambia de verde a rojo según la demanda de la zona; al tocarlo explica por qué sube el precio. Apagado: solo la etiqueta «Demanda xN» de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: serviceCarousel,
+              onChanged: (value) => setState(() => serviceCarousel = value),
+              title: const Text('Carrusel de servicios en la tarjeta del pasajero'),
+              subtitle: const Text(
+                'Arriba de la tarjeta de viaje aparece un carrusel con los tipos de servicio (Moto, Auto, Motocar, Carga…) cuando la zona tiene dos o más; abajo van las variantes, Precio fijo u Ofertado, el cupón y el pago. Con un solo tipo no se muestra el carrusel. Apagado: la lista de servicios de siempre. Requiere la tarjeta deslizable encendida. Se aplica al guardar y llega con la versión de la app que lo incluya.',
               ),
             ),
             const Divider(height: 1),
