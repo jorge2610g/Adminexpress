@@ -7689,6 +7689,8 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   bool availableCoupons = false;
   bool homeSheetCollapsible = false;
   bool homeTopBanner = false;
+  bool mapFollowCards = false;
+  bool _loadedMapFollowCards = false;
   bool _loadedHomeTopBanner = false;
   bool _loadedHomeLoyaltyBar = false;
   bool _loadedCouponInOffer = false;
@@ -7910,6 +7912,17 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       try {
         final flag = await supabase
             .from('app_settings')
+            .select('map_follow_cards_enabled')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedMapFollowCards = flag?['map_follow_cards_enabled'] == true;
+      } catch (_) {
+        _loadedMapFollowCards = false;
+      }
+      mapFollowCards = _loadedMapFollowCards;
+      try {
+        final flag = await supabase
+            .from('app_settings')
             .select('passenger_offer_card_v2_enabled')
             .eq('id', true)
             .maybeSingle();
@@ -8036,6 +8049,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_enabled': serviceCarousel},
         );
         _loadedServiceCarousel = serviceCarousel;
+      }
+
+      if (mapFollowCards != _loadedMapFollowCards) {
+        await supabase.rpc(
+          'admin_map_follow_cards_set_v1',
+          params: {'p_enabled': mapFollowCards},
+        );
+        _loadedMapFollowCards = mapFollowCards;
       }
 
       if (homeTopBanner != _loadedHomeTopBanner) {
@@ -8264,6 +8285,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               title: const Text('Ofertas de conductores con el diseño nuevo'),
               subtitle: const Text(
                 'Encendido: el pasajero ve «Tienes N ofertas», foto grande del conductor, precio destacado, tiempo de llegada y distancia en etiquetas, y la cuenta regresiva dentro del botón Aceptar. Apagado: el diseño de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: mapFollowCards,
+              onChanged: (value) => setState(() => mapFollowCards = value),
+              title: const Text('El mapa se reajusta al subir o bajar las tarjetas'),
+              subtitle: const Text(
+                'Encendido: cuando una tarjeta sobre el mapa se achica o se agranda (selector de viaje, viaje activo del pasajero, panel del conductor y el inicio), el mapa se mueve solo para que lo que estaba centrado siga centrado en la parte visible. Apagado: el mapa no se mueve. Se aplica al guardar y llega con la versión de la app que lo incluya.',
               ),
             ),
             const Divider(height: 1),
