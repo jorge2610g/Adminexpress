@@ -7684,6 +7684,8 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   bool serviceCarousel = false;
   bool _loadedMotoOfferUnified = false;
   bool _loadedServiceCarousel = false;
+  bool couponsWindow = true;
+  bool _loadedCouponsWindow = true;
   late final TextEditingController radiusStep;
   late final TextEditingController timezone;
   late final TextEditingController country;
@@ -7834,6 +7836,17 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
         _loadedServiceCarousel = false;
       }
       serviceCarousel = _loadedServiceCarousel;
+      try {
+        final flag = await supabase
+            .from('app_settings')
+            .select('coupons_window_enforced')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedCouponsWindow = flag?['coupons_window_enforced'] != false;
+      } catch (_) {
+        _loadedCouponsWindow = true;
+      }
+      couponsWindow = _loadedCouponsWindow;
       radiusStep.text =
           (row['progressive_radius_step_km'] ?? 2).toString();
       timezone.text =
@@ -7941,6 +7954,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_enabled': serviceCarousel},
         );
         _loadedServiceCarousel = serviceCarousel;
+      }
+
+      if (couponsWindow != _loadedCouponsWindow) {
+        await supabase.rpc(
+          'admin_coupons_window_set_v1',
+          params: {'p_enforced': couponsWindow},
+        );
+        _loadedCouponsWindow = couponsWindow;
       }
 
       if (environment.isPreview) {
@@ -8093,6 +8114,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               title: const Text('Carrusel de servicios en la tarjeta del pasajero'),
               subtitle: const Text(
                 'Arriba de la tarjeta de viaje aparece un carrusel con los tipos de servicio (Moto, Auto, Motocar, Carga…) cuando la zona tiene dos o más; abajo van las variantes, Precio fijo u Ofertado, el cupón y el pago. Con un solo tipo no se muestra el carrusel. Apagado: la lista de servicios de siempre. Requiere la tarjeta deslizable encendida. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: couponsWindow,
+              onChanged: (value) => setState(() => couponsWindow = value),
+              title: const Text('Cupones solo de 6:00 a 24:00'),
+              subtitle: const Text(
+                'Encendido: los cupones solo se pueden usar entre las 6:00 y las 24:00 (hora de la zona). Apagado: los cupones funcionan las 24 horas. Se aplica al guardar y rige para todos los pasajeros.',
               ),
             ),
             const Divider(height: 1),
