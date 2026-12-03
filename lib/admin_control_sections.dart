@@ -1,5 +1,6 @@
 import 'admin_driver_phone_test_card.dart';
 import 'admin_feature_switches_card.dart';
+import 'admin_extra_moto_trips_card.dart';
 import 'admin_sales_advisors.dart';
 import 'dart:async';
 
@@ -8069,6 +8070,7 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
             content,
             AdminDriverPhoneTestCard(channel: widget.channel),
             const AdminFeatureSwitchesCard(),
+            AdminExtraMotoTripsCard(channel: widget.channel),
           ],
         );
         break;
