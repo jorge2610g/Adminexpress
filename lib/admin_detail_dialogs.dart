@@ -3132,6 +3132,33 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
                     ],
                   ),
                 ),
+                if (_text(request['benefit_coupon_code'], '').isNotEmpty ||
+                    request['benefit_user_coupon_id'] != null ||
+                    request['benefit_discount_amount'] != null)
+                  _Section(
+                    title: 'Cupón y promociones',
+                    icon: Icons.local_offer_rounded,
+                    child: _InfoGrid([
+                      ('Cupón', _text(request['benefit_coupon_code'], 'Beneficio de fidelidad')),
+                      (
+                        'Cómo se aplicó',
+                        request['benefit_coupon_auto'] == true
+                            ? 'Automático (la app lo puso sola)'
+                            : 'Lo puso el cliente',
+                      ),
+                      ('Tarifa original', _money(request['benefit_original_fare'], currency)),
+                      ('Descuento', _money(request['benefit_discount_amount'], currency)),
+                      ('Tarifa con descuento', _money(request['proposed_fare'], currency)),
+                      (
+                        'Estado del cupón',
+                        _text(trip['payment_status']) == 'paid' && _text(trip['status']) == 'completed'
+                            ? 'Aplicado: viaje completado y pagado'
+                            : (_text(trip['status']) == 'cancelled'
+                                ? 'Viaje cancelado: el cupón no se gastó'
+                                : 'Reservado: se aplica al completar el viaje'),
+                      ),
+                    ]),
+                  ),
                 _Section(
                   title: 'Fechas y estado',
                   icon: Icons.schedule_rounded,
