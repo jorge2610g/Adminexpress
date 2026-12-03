@@ -599,11 +599,166 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     } + extra;
   }
 
+
+  Future<void> _showChallengeProgress(Map<String, dynamic> program) async {
+    final id = program['id']?.toString();
+    if (id == null) return;
+    try {
+      final raw = await supabase.rpc(
+        'admin_driver_challenge_progress_v1',
+        params: {'p_program_id': id, 'p_channel': widget.channel},
+      );
+      final data = Map<String, dynamic>.from(raw as Map);
+      final all = ((data['rows'] as List?) ?? const [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      final goal = (data['goal'] as num?)?.toInt() ?? 0;
+      if (!mounted) return;
+      var onlyEnrolled = false;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(builder: (context, setLocal) {
+          final rows = onlyEnrolled
+              ? all.where((r) => r['enrolled'] == true).toList()
+              : all;
+          int n(Map r, String k) => (r[k] as num?)?.toInt() ?? 0;
+          final enrolled = all.where((r) => r['enrolled'] == true).toList();
+          final completed = all.where((r) => r['completed'] == true).length;
+          final withTrips = enrolled.where((r) => n(r, 'counted') > 0).length;
+          final avg = enrolled.isEmpty || goal == 0
+              ? 0
+              : (enrolled
+                          .map((r) => (n(r, 'counted') / goal).clamp(0, 1))
+                          .reduce((a, b) => a + b) /
+                      enrolled.length *
+                      100)
+                  .round();
+          final width = MediaQuery.of(dialogContext).size.width;
+          return AlertDialog(
+            title: Text('Progreso · ${program['name'] ?? 'Reto'}'),
+            content: SizedBox(
+              width: width < 620 ? width - 96 : 620,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Meta: $goal viajes · ciclo ${_usageDate(data['cycle_start']?.toString())} – ${_usageDate(data['cycle_end']?.toString())}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, runSpacing: 6, children: [
+                    Chip(label: Text('${all.length} conductores')),
+                    Chip(label: Text('${enrolled.length} inscritos')),
+                    Chip(label: Text('$withTrips con viajes')),
+                    Chip(label: Text('$completed completaron')),
+                    Chip(label: Text('Avance medio $avg%')),
+                  ]),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('Mostrar solo inscritos'),
+                    value: onlyEnrolled,
+                    onChanged: (v) => setLocal(() => onlyEnrolled = v),
+                  ),
+                  const Text(
+                    'Solo cuentan los viajes hechos después de inscribirse. «En el ciclo» muestra todos los viajes del conductor aunque no se haya inscrito.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  Flexible(
+                    child: rows.isEmpty
+                        ? const Text('No hay conductores para mostrar.')
+                        : ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: rows.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            itemBuilder: (_, i) {
+                              final r = rows[i];
+                              final counted = n(r, 'counted');
+                              final inCycle = n(r, 'in_cycle');
+                              final isEnrolled = r['enrolled'] == true;
+                              final done = r['completed'] == true;
+                              final left = (goal - counted).clamp(0, goal);
+                              final state = done
+                                  ? 'Completó'
+                                  : !isEnrolled
+                                      ? 'No inscrito'
+                                      : counted > 0
+                                          ? 'En curso'
+                                          : 'Sin viajes';
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(children: [
+                                      Expanded(
+                                        child: Text(
+                                          (r['name'] ?? 'Conductor').toString() +
+                                              ((r['phone'] ?? '').toString().isEmpty
+                                                  ? ''
+                                                  : ' · ${r['phone']}'),
+                                          style: const TextStyle(fontWeight: FontWeight.w700),
+                                        ),
+                                      ),
+                                      Chip(label: Text(state)),
+                                    ]),
+                                    if (isEnrolled && goal > 0) ...[
+                                      LinearProgressIndicator(
+                                        value: (counted / goal).clamp(0, 1).toDouble(),
+                                        minHeight: 8,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(done
+                                          ? '$counted de $goal viajes · meta cumplida'
+                                          : '$counted de $goal viajes · faltan $left'),
+                                    ] else
+                                      Text(isEnrolled
+                                          ? '$counted viajes'
+                                          : 'Sin inscribir · $inCycle viajes en el ciclo (no cuentan)'),
+                                    if (isEnrolled && inCycle > counted)
+                                      Text('En el ciclo: $inCycle viajes',
+                                          style: const TextStyle(fontSize: 12)),
+                                    if (r['enrolled_at'] != null)
+                                      Text('Inscrito ${_usageDate(r['enrolled_at']?.toString())}',
+                                          style: const TextStyle(fontSize: 12)),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cerrar'),
+              ),
+            ],
+          );
+        }),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo cargar el progreso: ' + friendlyError(e))),
+      );
+    }
+  }
+
   Future<void> _showProgramPeople(Map<String, dynamic> program) async {
     final id = program['id']?.toString();
     if (id == null) return;
     if (_programType == 'coupon') {
       await _showCouponUsage(id);
+      return;
+    }
+    if (_programType == 'driver_challenge') {
+      await _showChallengeProgress(program);
       return;
     }
     try {
