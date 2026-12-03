@@ -7688,6 +7688,8 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   bool couponInOffer = false;
   bool availableCoupons = false;
   bool homeSheetCollapsible = false;
+  bool homeTopBanner = false;
+  bool _loadedHomeTopBanner = false;
   bool _loadedHomeLoyaltyBar = false;
   bool _loadedCouponInOffer = false;
   bool _loadedAvailableCoupons = false;
@@ -7896,6 +7898,18 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       try {
         final flag = await supabase
             .from('app_settings')
+            .select('passenger_home_top_banner_enabled')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedHomeTopBanner =
+            flag?['passenger_home_top_banner_enabled'] == true;
+      } catch (_) {
+        _loadedHomeTopBanner = false;
+      }
+      homeTopBanner = _loadedHomeTopBanner;
+      try {
+        final flag = await supabase
+            .from('app_settings')
             .select('passenger_offer_card_v2_enabled')
             .eq('id', true)
             .maybeSingle();
@@ -8022,6 +8036,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_enabled': serviceCarousel},
         );
         _loadedServiceCarousel = serviceCarousel;
+      }
+
+      if (homeTopBanner != _loadedHomeTopBanner) {
+        await supabase.rpc(
+          'admin_passenger_home_top_banner_set_v1',
+          params: {'p_enabled': homeTopBanner},
+        );
+        _loadedHomeTopBanner = homeTopBanner;
       }
 
       if (homeSheetCollapsible != _loadedHomeSheetCollapsible) {
@@ -8242,6 +8264,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               title: const Text('Ofertas de conductores con el diseño nuevo'),
               subtitle: const Text(
                 'Encendido: el pasajero ve «Tienes N ofertas», foto grande del conductor, precio destacado, tiempo de llegada y distancia en etiquetas, y la cuenta regresiva dentro del botón Aceptar. Apagado: el diseño de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: homeTopBanner,
+              onChanged: (value) => setState(() => homeTopBanner = value),
+              title: const Text('Banner de anuncios arriba del mapa'),
+              subtitle: const Text(
+                'Encendido: en el inicio del pasajero el banner de anuncios (que va rotando) se ve arriba del mapa, con fondo transparente; los botones de menú y de ubicación bajan al mapa, justo encima de la tarjeta, y el mapa se encuadra solo en la zona visible entre el banner y la tarjeta (también cuando la tarjeta se achica). El banner deja de verse dentro de la tarjeta. Apagado: todo como siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
               ),
             ),
             const Divider(height: 1),
