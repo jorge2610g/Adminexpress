@@ -7686,9 +7686,11 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   bool _loadedServiceCarousel = false;
   bool homeLoyaltyBar = false;
   bool couponInOffer = false;
+  bool availableCoupons = false;
   bool homeSheetCollapsible = false;
   bool _loadedHomeLoyaltyBar = false;
   bool _loadedCouponInOffer = false;
+  bool _loadedAvailableCoupons = false;
   bool _loadedHomeSheetCollapsible = false;
   bool offerCardV2 = false;
   bool _loadedOfferCardV2 = false;
@@ -7870,6 +7872,18 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       try {
         final flag = await supabase
             .from('app_settings')
+            .select('passenger_available_coupons_enabled')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedAvailableCoupons =
+            flag?['passenger_available_coupons_enabled'] == true;
+      } catch (_) {
+        _loadedAvailableCoupons = false;
+      }
+      availableCoupons = _loadedAvailableCoupons;
+      try {
+        final flag = await supabase
+            .from('app_settings')
             .select('passenger_home_sheet_collapsible_enabled')
             .eq('id', true)
             .maybeSingle();
@@ -8016,6 +8030,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_enabled': homeSheetCollapsible},
         );
         _loadedHomeSheetCollapsible = homeSheetCollapsible;
+      }
+
+      if (availableCoupons != _loadedAvailableCoupons) {
+        await supabase.rpc(
+          'admin_passenger_available_coupons_set_v1',
+          params: {'p_enabled': availableCoupons},
+        );
+        _loadedAvailableCoupons = availableCoupons;
       }
 
       if (couponInOffer != _loadedCouponInOffer) {
@@ -8230,6 +8252,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               title: const Text('Tarjeta del inicio que se achica deslizando'),
               subtitle: const Text(
                 'Encendido: la tarjeta del inicio del pasajero tiene un asa; al deslizar hacia abajo se esconden el banner y los lugares guardados y queda solo el buscador, para ver el mapa; al deslizar hacia arriba vuelve a abrirse. Apagado: la tarjeta se ve completa como siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: availableCoupons,
+              onChanged: (value) => setState(() => availableCoupons = value),
+              title: const Text('Avisar al pasajero de sus cupones disponibles'),
+              subtitle: const Text(
+                'Encendido: si el pasajero tiene un cupón que puede usar (de aplicación automática o uno suyo) y no lo tiene puesto, ve «Tienes un cupón de 30%, ¿agregarlo?» junto al precio y en la ventana de cupón; con un toque se agrega. Sirve por si lo quitó por error. No muestra códigos privados. Apagado: no se avisa. Se aplica al guardar y llega con la versión de la app que lo incluya.',
               ),
             ),
             const Divider(height: 1),
