@@ -20,6 +20,7 @@ class _AdminExtraMotoTripsCardState extends State<AdminExtraMotoTripsCard> {
   bool _saving = false;
   bool _enabled = false;
   int _max = 3;
+  bool _previewOnly = true;
   Map<String, dynamic> _summary = const {};
   List<Map<String, dynamic>> _rows = const [];
 
@@ -47,6 +48,7 @@ class _AdminExtraMotoTripsCardState extends State<AdminExtraMotoTripsCard> {
       setState(() {
         _enabled = data['enabled'] == true;
         _max = (data['max'] as num?)?.toInt() ?? 3;
+        _previewOnly = data['preview_only'] != false;
         _summary = Map<String, dynamic>.from((data['summary'] as Map?) ?? const {});
         _rows = ((data['rows'] as List?) ?? const [])
             .map((e) => Map<String, dynamic>.from(e as Map))
@@ -63,18 +65,20 @@ class _AdminExtraMotoTripsCardState extends State<AdminExtraMotoTripsCard> {
     }
   }
 
-  Future<void> _save({bool? enabled, int? max}) async {
+  Future<void> _save({bool? enabled, int? max, bool? previewOnly}) async {
     setState(() => _saving = true);
     try {
       final raw = await supabase.rpc('admin_extra_moto_trips_set_v1', params: {
         'p_enabled': enabled ?? _enabled,
         'p_max': max ?? _max,
+        'p_preview_only': previewOnly ?? _previewOnly,
       });
       final data = Map<String, dynamic>.from(raw as Map);
       if (mounted) {
         setState(() {
           _enabled = data['enabled'] == true;
           _max = (data['max'] as num?)?.toInt() ?? _max;
+          _previewOnly = data['preview_only'] != false;
         });
       }
     } catch (e) {
@@ -137,6 +141,16 @@ class _AdminExtraMotoTripsCardState extends State<AdminExtraMotoTripsCard> {
             subtitle: const Text('Apagado = nadie puede pedir un segundo viaje mientras tenga otro activo.'),
             value: _enabled,
             onChanged: _loading || _saving ? null : (v) => _save(enabled: v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Solo cuentas de Prueba (Preview)'),
+            subtitle: const Text(
+              'Encendido = solo las cuentas de Prueba pueden pedir viajes adicionales; '
+              'Producción no cambia. Apágalo para abrir la función a todos los pasajeros.',
+            ),
+            value: _previewOnly,
+            onChanged: _loading || _saving ? null : (v) => _save(previewOnly: v),
           ),
           Row(children: [
             const Expanded(child: Text('Máximo de viajes a la vez por pasajero')),
