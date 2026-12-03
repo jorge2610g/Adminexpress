@@ -7686,6 +7686,8 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   bool _loadedServiceCarousel = false;
   bool homeLoyaltyBar = false;
   bool couponInOffer = false;
+  bool couponSequential = false;
+  bool _loadedCouponSequential = false;
   bool availableCoupons = false;
   bool homeSheetCollapsible = false;
   bool homeTopBanner = false;
@@ -7873,6 +7875,18 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
         _loadedCouponInOffer = false;
       }
       couponInOffer = _loadedCouponInOffer;
+      try {
+        final flag = await supabase
+            .from('app_settings')
+            .select('coupon_sequential_dispatch_enabled')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedCouponSequential =
+            flag?['coupon_sequential_dispatch_enabled'] == true;
+      } catch (_) {
+        _loadedCouponSequential = false;
+      }
+      couponSequential = _loadedCouponSequential;
       try {
         final flag = await supabase
             .from('app_settings')
@@ -8089,6 +8103,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_enabled': couponInOffer},
         );
         _loadedCouponInOffer = couponInOffer;
+      }
+
+      if (couponSequential != _loadedCouponSequential) {
+        await supabase.rpc(
+          'admin_coupon_sequential_dispatch_set_v1',
+          params: {'p_enabled': couponSequential},
+        );
+        _loadedCouponSequential = couponSequential;
       }
 
       if (homeLoyaltyBar != _loadedHomeLoyaltyBar) {
@@ -8335,6 +8357,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               title: const Text('Cupones también con precio ofertado'),
               subtitle: const Text(
                 'Encendido: el pasajero puede usar un cupón en «Ofrece tu precio». Con cupón la tarifa queda en el precio base por kilómetros, se oculta la barra de subir/bajar y al conductor le llega la oferta solo con Aceptar o Rechazar (sin contraoferta). En el historial el cupón queda marcado como automático o puesto por el cliente. Apagado: los cupones solo se usan con precio fijo, como ahora. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: couponSequential,
+              onChanged: (value) => setState(() => couponSequential = value),
+              title: const Text('Con cupón, el viaje va como precio fijo'),
+              subtitle: const Text(
+                'Encendido: cuando el pasajero pide un viaje con cupón, el viaje se envía como precio fijo, a un conductor a la vez, y el conductor solo puede aceptar o rechazar. Sin cupón sigue el flujo ofertado normal. En el historial el viaje queda como precio fijo con cupón (automático o puesto por el cliente). Apagado: con cupón el aviso llega a todos los conductores cercanos, como ahora. Se aplica al guardar y a las solicitudes nuevas.',
               ),
             ),
             const Divider(height: 1),
