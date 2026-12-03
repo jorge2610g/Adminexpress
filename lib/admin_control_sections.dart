@@ -7686,8 +7686,10 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   bool _loadedServiceCarousel = false;
   bool homeLoyaltyBar = false;
   bool couponInOffer = false;
+  bool homeSheetCollapsible = false;
   bool _loadedHomeLoyaltyBar = false;
   bool _loadedCouponInOffer = false;
+  bool _loadedHomeSheetCollapsible = false;
   bool offerCardV2 = false;
   bool _loadedOfferCardV2 = false;
   bool couponsWindow = true;
@@ -7868,6 +7870,18 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       try {
         final flag = await supabase
             .from('app_settings')
+            .select('passenger_home_sheet_collapsible_enabled')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedHomeSheetCollapsible =
+            flag?['passenger_home_sheet_collapsible_enabled'] == true;
+      } catch (_) {
+        _loadedHomeSheetCollapsible = false;
+      }
+      homeSheetCollapsible = _loadedHomeSheetCollapsible;
+      try {
+        final flag = await supabase
+            .from('app_settings')
             .select('passenger_offer_card_v2_enabled')
             .eq('id', true)
             .maybeSingle();
@@ -7994,6 +8008,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_enabled': serviceCarousel},
         );
         _loadedServiceCarousel = serviceCarousel;
+      }
+
+      if (homeSheetCollapsible != _loadedHomeSheetCollapsible) {
+        await supabase.rpc(
+          'admin_passenger_home_sheet_collapsible_set_v1',
+          params: {'p_enabled': homeSheetCollapsible},
+        );
+        _loadedHomeSheetCollapsible = homeSheetCollapsible;
       }
 
       if (couponInOffer != _loadedCouponInOffer) {
@@ -8198,6 +8220,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               title: const Text('Ofertas de conductores con el diseño nuevo'),
               subtitle: const Text(
                 'Encendido: el pasajero ve «Tienes N ofertas», foto grande del conductor, precio destacado, tiempo de llegada y distancia en etiquetas, y la cuenta regresiva dentro del botón Aceptar. Apagado: el diseño de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: homeSheetCollapsible,
+              onChanged: (value) => setState(() => homeSheetCollapsible = value),
+              title: const Text('Tarjeta del inicio que se achica deslizando'),
+              subtitle: const Text(
+                'Encendido: la tarjeta del inicio del pasajero tiene un asa; al deslizar hacia abajo se esconden el banner y los lugares guardados y queda solo el buscador, para ver el mapa; al deslizar hacia arriba vuelve a abrirse. Apagado: la tarjeta se ve completa como siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
               ),
             ),
             const Divider(height: 1),
