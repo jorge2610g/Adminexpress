@@ -67,6 +67,9 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   String _period = 'weekly';
   bool _firstRide = false;
   bool _autoApply = false;
+  bool _windowEnabled = true;
+  String _windowStart = '6';
+  String _windowEnd = '24';
   bool _sameDayCredits = false;
   bool _lifetime = true;
   bool _exclusive = false;
@@ -309,6 +312,9 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     _period = 'weekly';
     _firstRide = false;
     _autoApply = false;
+    _windowEnabled = true;
+    _windowStart = '6';
+    _windowEnd = '24';
     _sameDayCredits = false;
     _lifetime = true;
     _exclusive = false;
@@ -391,6 +397,9 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     _period = config['period']?.toString() ?? 'weekly';
     _firstRide = config['first_ride_only'] == true;
     _autoApply = config['auto_apply'] == true;
+    _windowEnabled = config['window_enabled'] == true;
+    _windowStart = (int.tryParse(config['window_start_hour']?.toString() ?? '') ?? 6).toString();
+    _windowEnd = (int.tryParse(config['window_end_hour']?.toString() ?? '') ?? 24).toString();
     _sameDayCredits = config['commission_start_same_day'] == true;
     _lifetime = config['lifetime'] != false;
     _exclusive = config['exclusive'] == true;
@@ -432,7 +441,10 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       'max_discount': double.tryParse(_maxDiscount.text.trim()),
       'min_fare': double.tryParse(_minFare.text.trim()),
       'first_ride_only': _serviceMode == 'delivery' ? false : _firstRide,
-      'auto_apply': _programType == 'coupon' && _serviceMode == 'transport' && _firstRide ? _autoApply : false,
+      'auto_apply': _programType == 'coupon' && _serviceMode == 'transport' ? _autoApply : false,
+      'window_enabled': _programType == 'coupon' ? _windowEnabled : false,
+      'window_start_hour': int.tryParse(_windowStart) ?? 6,
+      'window_end_hour': int.tryParse(_windowEnd) ?? 24,
       'max_total_uses': int.tryParse(_maxTotalUses.text.trim()),
       'uses_per_user': int.tryParse(_usesPerUser.text.trim()),
       'trip_threshold': int.tryParse(_threshold.text.trim()),
@@ -469,12 +481,12 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   String _usageState(String? state) => switch (state) {
         'redeemed' => 'Usado',
         'reserved' => 'Reservado',
-        'released' || 'cancelled' => 'Liberado',
+        'released' || 'cancelled' => 'Viaje cancelado · el cupón no se gastó',
         _ => state ?? '—',
       };
 
-  Future<void> _showCouponUsage() async {
-    final id = _editingId;
+  Future<void> _showCouponUsage([String? programId]) async {
+    final id = programId ?? _editingId;
     if (id == null) return;
     try {
       final raw = await supabase.rpc(
@@ -495,7 +507,18 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                 : 520,
             child: rows.isEmpty
                 ? const Text('Nadie ha usado este cupón todavía.')
-                : ListView.separated(
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${rows.where((r) => r['state'] == 'redeemed').length} usos reales · '
+                        '${rows.where((r) => r['state'] == 'reserved').length} en viaje · '
+                        '${rows.where((r) => r['state'] == 'released' || r['state'] == 'cancelled').length} cancelados (no cuentan)',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 8),
+                      Flexible(child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: rows.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
@@ -517,6 +540,8 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                         ),
                       );
                     },
+                  )),
+                    ],
                   ),
           ),
           actions: [
@@ -534,6 +559,105 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       );
     }
   }
+
+  String _peopleState(Map<String, dynamic> r) {
+    final amount = r['amount'];
+    final extra = amount == null ? '' : ' · $amount';
+    return switch (r['event']?.toString()) {
+      'used' => 'Usó',
+      'granted' => 'Otorgado',
+      'enrolled' => 'Inscrito',
+      'completed' => 'Completó',
+      'referral' => 'Referido',
+      _ => r['event']?.toString() ?? '—',
+    } + extra;
+  }
+
+  Future<void> _showProgramPeople(Map<String, dynamic> program) async {
+    final id = program['id']?.toString();
+    if (id == null) return;
+    if (_programType == 'coupon') {
+      await _showCouponUsage(id);
+      return;
+    }
+    try {
+      final raw = await supabase.rpc(
+        'admin_benefit_program_people_v1',
+        params: {'p_program_id': id, 'p_channel': widget.channel},
+      );
+      final rows = (raw as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      if (!mounted) return;
+      final people = <String>{for (final r in rows) r['user_id']?.toString() ?? ''}..remove('');
+      int count(String event) => rows.where((r) => r['event'] == event).length;
+      final summary = switch (_programType) {
+        'driver_challenge' =>
+          '${count('enrolled')} inscritos · ${count('completed')} completaron',
+        'loyalty' =>
+          '${count('granted')} otorgados sin usar · ${count('used')} ya usados',
+        'referral' || 'referral_commission' => '${count('referral')} referidos',
+        _ => '${people.length} personas',
+      };
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(program['name']?.toString() ?? 'Personas'),
+          content: SizedBox(
+            width: MediaQuery.of(dialogContext).size.width < 560
+                ? MediaQuery.of(dialogContext).size.width - 96
+                : 560,
+            child: rows.isEmpty
+                ? const Text('Todavía no hay personas en este programa.')
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(summary, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 8),
+                      Flexible(
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: rows.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (_, i) {
+                            final r = rows[i];
+                            final phone = (r['phone'] ?? '').toString();
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                (r['name'] ?? 'Sin nombre').toString() +
+                                    (phone.isEmpty ? '' : ' · $phone'),
+                              ),
+                              subtitle: Text(
+                                _usageDate(r['at']?.toString()) +
+                                    ' · ' +
+                                    (r['label'] ?? '').toString(),
+                              ),
+                              trailing: Chip(label: Text(_peopleState(r))),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cerrar'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo cargar la lista: ' + friendlyError(e))),
+      );
+    }
+  }
+
 
   Future<void> _save([BuildContext? dialogContext]) async {
     final defaultProgramName = switch (_programType) {
@@ -802,17 +926,36 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               value: _firstRide,
               onChanged: (value) => _refreshEditor(() => _firstRide = value),
             ),
-          if (_serviceMode == 'transport' && _firstRide)
+          if (_serviceMode == 'transport')
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Aplicar automáticamente'),
               subtitle: const Text(
-                'Encendido: la app lo pone sola al pasajero nuevo cuando está disponible. '
+                'Encendido: la app lo pone sola al pasajero cuando puede usarlo en esta zona (respeta primer viaje, horario y usos). '
                 'Apagado: el cliente debe escribir el código.',
               ),
               value: _autoApply,
               onChanged: (value) => _refreshEditor(() => _autoApply = value),
             ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Limitar a un horario'),
+            subtitle: const Text(
+              'Encendido: este cupón solo se puede usar dentro del horario elegido (hora de la zona). '
+              'Apagado: funciona las 24 horas. Cada cupón y cada zona tienen su propio horario.',
+            ),
+            value: _windowEnabled,
+            onChanged: (value) => _refreshEditor(() => _windowEnabled = value),
+          ),
+          if (_windowEnabled)
+            _twoColumns([
+              _dropdown('Desde (hora)', _windowStart, {
+                for (var h = 0; h < 24; h++) '$h': '$h:00',
+              }, (value) => _refreshEditor(() => _windowStart = value)),
+              _dropdown('Hasta (hora)', _windowEnd, {
+                for (var h = 1; h <= 24; h++) '$h': h == 24 ? '24:00 (medianoche)' : '$h:00',
+              }, (value) => _refreshEditor(() => _windowEnd = value)),
+            ]),
           if (_editingId != null)
             Align(
               alignment: Alignment.centerLeft,
@@ -1435,19 +1578,38 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
-                  columns: _tableHeaders.map((label) => DataColumn(label: Text(label))).toList(),
-                  rows: rows.map((row) => DataRow(
-                    cells: _tableCells(row).asMap().entries.map((cell) => DataCell(
-                      Text(cell.value, style: TextStyle(
-                        fontWeight: cell.key == 0 ? FontWeight.w700 : FontWeight.normal,
-                        color: cell.key == _tableHeaders.length - 2 && row['state'] == 'active' ? Colors.green.shade700 : _ink,
-                      )),
-                      onTap: cell.key == _tableHeaders.length - 1 ? () {
-                        _open(row);
-                        _showEditor();
-                      } : null,
-                    )).toList(),
-                  )).toList(),
+                  columns: [
+                    ..._tableHeaders.sublist(0, _tableHeaders.length - 2),
+                    'Personas',
+                    ..._tableHeaders.sublist(_tableHeaders.length - 2),
+                  ].map((label) => DataColumn(label: Text(label))).toList(),
+                  rows: rows.map((row) {
+                    final base = _tableCells(row);
+                    final n = base.length;
+                    final cells = [
+                      ...base.sublist(0, n - 2),
+                      'Ver personas ›',
+                      ...base.sublist(n - 2),
+                    ];
+                    return DataRow(
+                      cells: cells.asMap().entries.map((cell) => DataCell(
+                        Text(cell.value, style: TextStyle(
+                          fontWeight: cell.key == 0 ? FontWeight.w700 : FontWeight.normal,
+                          color: cell.key == cells.length - 2 && row['state'] == 'active'
+                              ? Colors.green.shade700
+                              : (cell.key == cells.length - 3 ? _adminBlue : _ink),
+                        )),
+                        onTap: cell.key == cells.length - 1
+                            ? () {
+                                _open(row);
+                                _showEditor();
+                              }
+                            : (cell.key == cells.length - 3
+                                ? () => _showProgramPeople(row)
+                                : null),
+                      )).toList(),
+                    );
+                  }).toList(),
                 ),
               ),
           ]),
