@@ -7680,6 +7680,8 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   bool _loadedSlidingCard = false;
   bool demandMeter = false;
   bool _loadedDemandMeter = false;
+  bool motoOfferUnified = false;
+  bool _loadedMotoOfferUnified = false;
   late final TextEditingController radiusStep;
   late final TextEditingController timezone;
   late final TextEditingController country;
@@ -7807,6 +7809,17 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
         _loadedDemandMeter = false;
       }
       demandMeter = _loadedDemandMeter;
+      try {
+        final flag = await supabase
+            .from('app_settings')
+            .select('moto_offer_unified_enabled')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedMotoOfferUnified = flag?['moto_offer_unified_enabled'] == true;
+      } catch (_) {
+        _loadedMotoOfferUnified = false;
+      }
+      motoOfferUnified = _loadedMotoOfferUnified;
       radiusStep.text =
           (row['progressive_radius_step_km'] ?? 2).toString();
       timezone.text =
@@ -7898,6 +7911,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_enabled': demandMeter},
         );
         _loadedDemandMeter = demandMeter;
+      }
+
+      if (motoOfferUnified != _loadedMotoOfferUnified) {
+        await supabase.rpc(
+          'admin_moto_offer_unified_set_v1',
+          params: {'p_enabled': motoOfferUnified},
+        );
+        _loadedMotoOfferUnified = motoOfferUnified;
       }
 
       if (environment.isPreview) {
@@ -8040,6 +8061,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               title: const Text('Contador de demanda para el pasajero'),
               subtitle: const Text(
                 'Sobre el mapa aparece un contador que cambia de verde a rojo según la demanda de la zona; al tocarlo explica por qué sube el precio. Apagado: solo la etiqueta «Demanda xN» de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: motoOfferUnified,
+              onChanged: (value) => setState(() => motoOfferUnified = value),
+              title: const Text('«Pon tu precio» único en moto'),
+              subtitle: const Text(
+                'Al ofertar en moto ya no se elige Express o Plus: la oferta es de moto económica y cada conductor indica en su oferta si trae sombrilla (el pasajero lo ve en la tarjeta del conductor). Moto Express y Moto Plus siguen con precio fijo. Apagado: la oferta se queda con el servicio elegido, como antes. Se aplica al guardar y llega con la versión de la app que lo incluya.',
               ),
             ),
           ],
