@@ -409,6 +409,32 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     _endsAt = DateTime.tryParse(item['ends_at']?.toString() ?? '');
   }
 
+  /// Horario de uso (hora de la zona). Lo comparten cupones, fidelidad y
+  /// activación: el servidor lee este horario también para los cupones que
+  /// nacen de un programa (viaje gratis, activación).
+  List<Widget> _windowFields(String noun) => [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Limitar a un horario'),
+          subtitle: Text(
+            'Encendido: $noun solo se puede usar dentro del horario elegido (hora de la zona); '
+            'fuera de ese horario no se ofrece ni se puede usar. '
+            'Apagado: funciona las 24 horas. Cada zona tiene su propio horario.',
+          ),
+          value: _windowEnabled,
+          onChanged: (value) => _refreshEditor(() => _windowEnabled = value),
+        ),
+        if (_windowEnabled)
+          _twoColumns([
+            _dropdown('Desde (hora)', _windowStart, {
+              for (var h = 0; h < 24; h++) '$h': '$h:00',
+            }, (value) => _refreshEditor(() => _windowStart = value)),
+            _dropdown('Hasta (hora)', _windowEnd, {
+              for (var h = 1; h <= 24; h++) '$h': h == 24 ? '24:00 (medianoche)' : '$h:00',
+            }, (value) => _refreshEditor(() => _windowEnd = value)),
+          ]),
+      ];
+
   Map<String, dynamic> _buildConfig() {
     final config = <String, dynamic>{
       'service_mode': _serviceMode,
@@ -442,7 +468,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       'min_fare': double.tryParse(_minFare.text.trim()),
       'first_ride_only': _serviceMode == 'delivery' ? false : _firstRide,
       'auto_apply': _programType == 'coupon' && _serviceMode == 'transport' ? _autoApply : false,
-      'window_enabled': _programType == 'coupon' ? _windowEnabled : false,
+      'window_enabled': const {'coupon', 'loyalty', 'activation'}.contains(_programType) ? _windowEnabled : false,
       'window_start_hour': int.tryParse(_windowStart) ?? 6,
       'window_end_hour': int.tryParse(_windowEnd) ?? 24,
       'max_total_uses': int.tryParse(_maxTotalUses.text.trim()),
@@ -937,25 +963,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               value: _autoApply,
               onChanged: (value) => _refreshEditor(() => _autoApply = value),
             ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Limitar a un horario'),
-            subtitle: const Text(
-              'Encendido: este cupón solo se puede usar dentro del horario elegido (hora de la zona). '
-              'Apagado: funciona las 24 horas. Cada cupón y cada zona tienen su propio horario.',
-            ),
-            value: _windowEnabled,
-            onChanged: (value) => _refreshEditor(() => _windowEnabled = value),
-          ),
-          if (_windowEnabled)
-            _twoColumns([
-              _dropdown('Desde (hora)', _windowStart, {
-                for (var h = 0; h < 24; h++) '$h': '$h:00',
-              }, (value) => _refreshEditor(() => _windowStart = value)),
-              _dropdown('Hasta (hora)', _windowEnd, {
-                for (var h = 1; h <= 24; h++) '$h': h == 24 ? '24:00 (medianoche)' : '$h:00',
-              }, (value) => _refreshEditor(() => _windowEnd = value)),
-            ]),
+          ..._windowFields('este cupón'),
           if (_editingId != null)
             Align(
               alignment: Alignment.centerLeft,
@@ -984,6 +992,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
             _dropdown('Audiencia objetivo', _audience, const {'passengers': 'Pasajeros'}, (_) => _refreshEditor(() => _audience = 'passengers')),
           ]),
           _textField('Máximo de activaciones (opcional)', _maxActivations, hint: 'Sin límite', keyboard: TextInputType.number),
+          ..._windowFields('el cupón de la recompensa'),
           _dateFields(),
         ]);
       case 'loyalty':
@@ -1008,6 +1017,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
             onChanged: (value) => _refreshEditor(() => _sameDayCredits = value),
           ),
           _infoBox('Cada N viajes pagados, el pasajero recibe un cupón para su siguiente viaje. El conductor puede recibir viajes sin comisión según esta configuración.'),
+          ..._windowFields('el viaje gratis'),
           _dateFields(),
         ]);
       case 'referral':
