@@ -7684,6 +7684,8 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   bool serviceCarousel = false;
   bool _loadedMotoOfferUnified = false;
   bool _loadedServiceCarousel = false;
+  bool homeLoyaltyBar = false;
+  bool _loadedHomeLoyaltyBar = false;
   bool offerCardV2 = false;
   bool _loadedOfferCardV2 = false;
   bool couponsWindow = true;
@@ -7841,6 +7843,18 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       try {
         final flag = await supabase
             .from('app_settings')
+            .select('passenger_home_loyalty_bar_enabled')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedHomeLoyaltyBar =
+            flag?['passenger_home_loyalty_bar_enabled'] == true;
+      } catch (_) {
+        _loadedHomeLoyaltyBar = false;
+      }
+      homeLoyaltyBar = _loadedHomeLoyaltyBar;
+      try {
+        final flag = await supabase
+            .from('app_settings')
             .select('passenger_offer_card_v2_enabled')
             .eq('id', true)
             .maybeSingle();
@@ -7967,6 +7981,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_enabled': serviceCarousel},
         );
         _loadedServiceCarousel = serviceCarousel;
+      }
+
+      if (homeLoyaltyBar != _loadedHomeLoyaltyBar) {
+        await supabase.rpc(
+          'admin_passenger_home_loyalty_bar_set_v1',
+          params: {'p_enabled': homeLoyaltyBar},
+        );
+        _loadedHomeLoyaltyBar = homeLoyaltyBar;
       }
 
       if (offerCardV2 != _loadedOfferCardV2) {
@@ -8155,6 +8177,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               title: const Text('Ofertas de conductores con el diseño nuevo'),
               subtitle: const Text(
                 'Encendido: el pasajero ve «Tienes N ofertas», foto grande del conductor, precio destacado, tiempo de llegada y distancia en etiquetas, y la cuenta regresiva dentro del botón Aceptar. Apagado: el diseño de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: homeLoyaltyBar,
+              onChanged: (value) => setState(() => homeLoyaltyBar = value),
+              title: const Text('Barra de viajes gratis en el inicio del pasajero'),
+              subtitle: const Text(
+                'Encendido: debajo del buscador aparece «Te faltan N viajes para tu viaje gratis» con una barra de avance (y «¡Tienes un viaje gratis!» cuando ya ganó el premio); al tocarla abre Beneficios. Solo se ve si la zona tiene una promoción de fidelidad activa. Apagado: no aparece. Se aplica al guardar y llega con la versión de la app que lo incluya.',
               ),
             ),
             const Divider(height: 1),
