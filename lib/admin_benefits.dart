@@ -485,8 +485,8 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         _ => state ?? '—',
       };
 
-  Future<void> _showCouponUsage() async {
-    final id = _editingId;
+  Future<void> _showCouponUsage([String? programId]) async {
+    final id = programId ?? _editingId;
     if (id == null) return;
     try {
       final raw = await supabase.rpc(
@@ -546,6 +546,105 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       );
     }
   }
+
+  String _peopleState(Map<String, dynamic> r) {
+    final amount = r['amount'];
+    final extra = amount == null ? '' : ' · $amount';
+    return switch (r['event']?.toString()) {
+      'used' => 'Usó',
+      'granted' => 'Otorgado',
+      'enrolled' => 'Inscrito',
+      'completed' => 'Completó',
+      'referral' => 'Referido',
+      _ => r['event']?.toString() ?? '—',
+    } + extra;
+  }
+
+  Future<void> _showProgramPeople(Map<String, dynamic> program) async {
+    final id = program['id']?.toString();
+    if (id == null) return;
+    if (_programType == 'coupon') {
+      await _showCouponUsage(id);
+      return;
+    }
+    try {
+      final raw = await supabase.rpc(
+        'admin_benefit_program_people_v1',
+        params: {'p_program_id': id, 'p_channel': widget.channel},
+      );
+      final rows = (raw as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      if (!mounted) return;
+      final people = <String>{for (final r in rows) r['user_id']?.toString() ?? ''}..remove('');
+      int count(String event) => rows.where((r) => r['event'] == event).length;
+      final summary = switch (_programType) {
+        'driver_challenge' =>
+          '${count('enrolled')} inscritos · ${count('completed')} completaron',
+        'loyalty' =>
+          '${count('granted')} otorgados sin usar · ${count('used')} ya usados',
+        'referral' || 'referral_commission' => '${count('referral')} referidos',
+        _ => '${people.length} personas',
+      };
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(program['name']?.toString() ?? 'Personas'),
+          content: SizedBox(
+            width: MediaQuery.of(dialogContext).size.width < 560
+                ? MediaQuery.of(dialogContext).size.width - 96
+                : 560,
+            child: rows.isEmpty
+                ? const Text('Todavía no hay personas en este programa.')
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(summary, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 8),
+                      Flexible(
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: rows.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (_, i) {
+                            final r = rows[i];
+                            final phone = (r['phone'] ?? '').toString();
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                (r['name'] ?? 'Sin nombre').toString() +
+                                    (phone.isEmpty ? '' : ' · $phone'),
+                              ),
+                              subtitle: Text(
+                                _usageDate(r['at']?.toString()) +
+                                    ' · ' +
+                                    (r['label'] ?? '').toString(),
+                              ),
+                              trailing: Chip(label: Text(_peopleState(r))),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cerrar'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo cargar la lista: ' + friendlyError(e))),
+      );
+    }
+  }
+
 
   Future<void> _save([BuildContext? dialogContext]) async {
     final defaultProgramName = switch (_programType) {
@@ -1466,19 +1565,38 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
-                  columns: _tableHeaders.map((label) => DataColumn(label: Text(label))).toList(),
-                  rows: rows.map((row) => DataRow(
-                    cells: _tableCells(row).asMap().entries.map((cell) => DataCell(
-                      Text(cell.value, style: TextStyle(
-                        fontWeight: cell.key == 0 ? FontWeight.w700 : FontWeight.normal,
-                        color: cell.key == _tableHeaders.length - 2 && row['state'] == 'active' ? Colors.green.shade700 : _ink,
-                      )),
-                      onTap: cell.key == _tableHeaders.length - 1 ? () {
-                        _open(row);
-                        _showEditor();
-                      } : null,
-                    )).toList(),
-                  )).toList(),
+                  columns: [
+                    ..._tableHeaders.sublist(0, _tableHeaders.length - 2),
+                    'Personas',
+                    ..._tableHeaders.sublist(_tableHeaders.length - 2),
+                  ].map((label) => DataColumn(label: Text(label))).toList(),
+                  rows: rows.map((row) {
+                    final base = _tableCells(row);
+                    final n = base.length;
+                    final cells = [
+                      ...base.sublist(0, n - 2),
+                      'Ver personas ›',
+                      ...base.sublist(n - 2),
+                    ];
+                    return DataRow(
+                      cells: cells.asMap().entries.map((cell) => DataCell(
+                        Text(cell.value, style: TextStyle(
+                          fontWeight: cell.key == 0 ? FontWeight.w700 : FontWeight.normal,
+                          color: cell.key == cells.length - 2 && row['state'] == 'active'
+                              ? Colors.green.shade700
+                              : (cell.key == cells.length - 3 ? _adminBlue : _ink),
+                        )),
+                        onTap: cell.key == cells.length - 1
+                            ? () {
+                                _open(row);
+                                _showEditor();
+                              }
+                            : (cell.key == cells.length - 3
+                                ? () => _showProgramPeople(row)
+                                : null),
+                      )).toList(),
+                    );
+                  }).toList(),
                 ),
               ),
           ]),
