@@ -1,3 +1,4 @@
+import 'admin_driver_phone_test_card.dart';
 import 'admin_sales_advisors.dart';
 import 'dart:async';
 
@@ -8059,6 +8060,13 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
                 style: TextStyle(fontSize: 12),
               ),
             ),
+          ],
+        );
+        content = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            content,
+            AdminDriverPhoneTestCard(channel: widget.channel),
           ],
         );
         break;
