@@ -441,7 +441,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       'max_discount': double.tryParse(_maxDiscount.text.trim()),
       'min_fare': double.tryParse(_minFare.text.trim()),
       'first_ride_only': _serviceMode == 'delivery' ? false : _firstRide,
-      'auto_apply': _programType == 'coupon' && _serviceMode == 'transport' && _firstRide ? _autoApply : false,
+      'auto_apply': _programType == 'coupon' && _serviceMode == 'transport' ? _autoApply : false,
       'window_enabled': _programType == 'coupon' ? _windowEnabled : false,
       'window_start_hour': int.tryParse(_windowStart) ?? 6,
       'window_end_hour': int.tryParse(_windowEnd) ?? 24,
@@ -814,12 +814,12 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               value: _firstRide,
               onChanged: (value) => _refreshEditor(() => _firstRide = value),
             ),
-          if (_serviceMode == 'transport' && _firstRide)
+          if (_serviceMode == 'transport')
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Aplicar automáticamente'),
               subtitle: const Text(
-                'Encendido: la app lo pone sola al pasajero nuevo cuando está disponible. '
+                'Encendido: la app lo pone sola al pasajero cuando puede usarlo en esta zona (respeta primer viaje, horario y usos). '
                 'Apagado: el cliente debe escribir el código.',
               ),
               value: _autoApply,
