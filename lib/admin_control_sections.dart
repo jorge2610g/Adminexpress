@@ -7684,6 +7684,8 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   bool serviceCarousel = false;
   bool _loadedMotoOfferUnified = false;
   bool _loadedServiceCarousel = false;
+  bool offerCardV2 = false;
+  bool _loadedOfferCardV2 = false;
   bool couponsWindow = true;
   bool _loadedCouponsWindow = true;
   late final TextEditingController radiusStep;
@@ -7839,6 +7841,17 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       try {
         final flag = await supabase
             .from('app_settings')
+            .select('passenger_offer_card_v2_enabled')
+            .eq('id', true)
+            .maybeSingle();
+        _loadedOfferCardV2 = flag?['passenger_offer_card_v2_enabled'] == true;
+      } catch (_) {
+        _loadedOfferCardV2 = false;
+      }
+      offerCardV2 = _loadedOfferCardV2;
+      try {
+        final flag = await supabase
+            .from('app_settings')
             .select('coupons_window_enforced')
             .eq('id', true)
             .maybeSingle();
@@ -7954,6 +7967,14 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           params: {'p_enabled': serviceCarousel},
         );
         _loadedServiceCarousel = serviceCarousel;
+      }
+
+      if (offerCardV2 != _loadedOfferCardV2) {
+        await supabase.rpc(
+          'admin_passenger_offer_card_v2_set_v1',
+          params: {'p_enabled': offerCardV2},
+        );
+        _loadedOfferCardV2 = offerCardV2;
       }
 
       if (couponsWindow != _loadedCouponsWindow) {
@@ -8124,6 +8145,16 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               title: const Text('Cupones solo de 6:00 a 24:00'),
               subtitle: const Text(
                 'Encendido: los cupones solo se pueden usar entre las 6:00 y las 24:00 (hora de la zona). Apagado: los cupones funcionan las 24 horas. Se aplica al guardar y rige para todos los pasajeros.',
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: offerCardV2,
+              onChanged: (value) => setState(() => offerCardV2 = value),
+              title: const Text('Ofertas de conductores con el diseño nuevo'),
+              subtitle: const Text(
+                'Encendido: el pasajero ve «Tienes N ofertas», foto grande del conductor, precio destacado, tiempo de llegada y distancia en etiquetas, y la cuenta regresiva dentro del botón Aceptar. Apagado: el diseño de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
               ),
             ),
             const Divider(height: 1),
