@@ -8262,51 +8262,11 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
             const Divider(height: 1),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              value: slidingCard,
-              onChanged: (value) => setState(() => slidingCard = value),
-              title: const Text('Tarjeta de viaje deslizable'),
-              subtitle: const Text(
-                '«Elige tu viaje» pasa a una lista de servicios que sube y baja: cerrada muestra solo el servicio elegido (precio fijo u ofrece tu precio), y al deslizar aparece el resto. Apagado: la tarjeta de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
-              ),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: demandMeter,
-              onChanged: (value) => setState(() => demandMeter = value),
-              title: const Text('Contador de demanda para el pasajero'),
-              subtitle: const Text(
-                'Sobre el mapa aparece un contador que cambia de verde a rojo según la demanda de la zona; al tocarlo explica por qué sube el precio. Apagado: solo la etiqueta «Demanda xN» de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
-              ),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: serviceCarousel,
-              onChanged: (value) => setState(() => serviceCarousel = value),
-              title: const Text('Carrusel de servicios en la tarjeta del pasajero'),
-              subtitle: const Text(
-                'Arriba de la tarjeta de viaje aparece un carrusel con los tipos de servicio (Moto, Auto, Motocar, Carga…) cuando la zona tiene dos o más; abajo van las variantes, Precio fijo u Ofertado, el cupón y el pago. Con un solo tipo no se muestra el carrusel. Apagado: la lista de servicios de siempre. Requiere la tarjeta deslizable encendida. Se aplica al guardar y llega con la versión de la app que lo incluya.',
-              ),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
               value: couponsWindow,
               onChanged: (value) => setState(() => couponsWindow = value),
               title: const Text('Cupones solo de 6:00 a 24:00'),
               subtitle: const Text(
                 'Encendido: los cupones solo se pueden usar entre las 6:00 y las 24:00 (hora de la zona). Apagado: los cupones funcionan las 24 horas. Se aplica al guardar y rige para todos los pasajeros.',
-              ),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: offerCardV2,
-              onChanged: (value) => setState(() => offerCardV2 = value),
-              title: const Text('Ofertas de conductores con el diseño nuevo'),
-              subtitle: const Text(
-                'Encendido: el pasajero ve «Tienes N ofertas», foto grande del conductor, precio destacado, tiempo de llegada y distancia en etiquetas, y la cuenta regresiva dentro del botón Aceptar. Apagado: el diseño de siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
               ),
             ),
             const Divider(height: 1),
@@ -8320,75 +8280,6 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
               ),
             ),
             const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: homeTopBanner,
-              onChanged: (value) => setState(() => homeTopBanner = value),
-              title: const Text('Banner de anuncios arriba del mapa'),
-              subtitle: const Text(
-                'Encendido: en el inicio del pasajero el banner de anuncios (que va rotando) se ve arriba del mapa, con fondo transparente; los botones de menú y de ubicación bajan al mapa, justo encima de la tarjeta, y el mapa se encuadra solo en la zona visible entre el banner y la tarjeta (también cuando la tarjeta se achica). El banner deja de verse dentro de la tarjeta. Apagado: todo como siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
-              ),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: homeSheetCollapsible,
-              onChanged: (value) => setState(() => homeSheetCollapsible = value),
-              title: const Text('Tarjeta del inicio que se achica deslizando'),
-              subtitle: const Text(
-                'Encendido: la tarjeta del inicio del pasajero tiene un asa; al deslizar hacia abajo se esconden el banner y los lugares guardados y queda solo el buscador, para ver el mapa; al deslizar hacia arriba vuelve a abrirse. Apagado: la tarjeta se ve completa como siempre. Se aplica al guardar y llega con la versión de la app que lo incluya.',
-              ),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: availableCoupons,
-              onChanged: (value) => setState(() => availableCoupons = value),
-              title: const Text('Avisar al pasajero de sus cupones disponibles'),
-              subtitle: const Text(
-                'Encendido: si el pasajero tiene un cupón que puede usar (de aplicación automática o uno suyo) y no lo tiene puesto, ve «Tienes un cupón de 30%, ¿agregarlo?» junto al precio y en la ventana de cupón; con un toque se agrega. Sirve por si lo quitó por error. No muestra códigos privados. Apagado: no se avisa. Se aplica al guardar y llega con la versión de la app que lo incluya.',
-              ),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: couponInOffer,
-              onChanged: (value) => setState(() => couponInOffer = value),
-              title: const Text('Cupones también con precio ofertado'),
-              subtitle: const Text(
-                'Encendido: el pasajero puede usar un cupón en «Ofrece tu precio». Con cupón la tarifa queda en el precio base por kilómetros, se oculta la barra de subir/bajar y al conductor le llega la oferta solo con Aceptar o Rechazar (sin contraoferta). En el historial el cupón queda marcado como automático o puesto por el cliente. Apagado: los cupones solo se usan con precio fijo, como ahora. Se aplica al guardar y llega con la versión de la app que lo incluya.',
-              ),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: couponSequential,
-              onChanged: (value) => setState(() => couponSequential = value),
-              title: const Text('Con cupón, el viaje va como precio fijo'),
-              subtitle: const Text(
-                'Encendido: cuando el pasajero pide un viaje con cupón, el viaje se envía como precio fijo, a un conductor a la vez, y el conductor solo puede aceptar o rechazar. Sin cupón sigue el flujo ofertado normal. En el historial el viaje queda como precio fijo con cupón (automático o puesto por el cliente). Apagado: con cupón el aviso llega a todos los conductores cercanos, como ahora. Se aplica al guardar y a las solicitudes nuevas.',
-              ),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: homeLoyaltyBar,
-              onChanged: (value) => setState(() => homeLoyaltyBar = value),
-              title: const Text('Barra de viajes gratis en el inicio del pasajero'),
-              subtitle: const Text(
-                'Encendido: debajo del buscador aparece «Te faltan N viajes para tu viaje gratis» con una barra de avance (y «¡Tienes un viaje gratis!» cuando ya ganó el premio); al tocarla abre Beneficios. Solo se ve si la zona tiene una promoción de fidelidad activa. Apagado: no aparece. Se aplica al guardar y llega con la versión de la app que lo incluya.',
-              ),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: motoOfferUnified,
-              onChanged: (value) => setState(() => motoOfferUnified = value),
-              title: const Text('«Pon tu precio» único en moto'),
-              subtitle: const Text(
-                'Al ofertar en moto ya no se elige Express o Plus: la oferta es de moto económica y cada conductor indica en su oferta si trae sombrilla (el pasajero lo ve en la tarjeta del conductor). Moto Express y Moto Plus siguen con precio fijo. Apagado: la oferta se queda con el servicio elegido, como antes. Se aplica al guardar y llega con la versión de la app que lo incluya.',
-              ),
-            ),
           ],
         );
         break;
