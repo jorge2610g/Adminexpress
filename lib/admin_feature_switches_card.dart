@@ -40,6 +40,8 @@ const _groups = <String, List<_Sw>>{
         'Tarjeta que se desliza durante el viaje.'),
     _Sw('moto_offer_unified_enabled', 'Pasajero', 'Oferta Moto unificada',
         'Moto Express y Moto Plus en una sola oferta.'),
+    _Sw('motocar_coming_soon_enabled', 'Pasajero', 'Motocar · Muy pronto',
+        'Muestra la tarjeta Motocar tachada con «Muy pronto». Apágalo cuando Motocar ya esté activo en la zona.'),
     _Sw('auto_trip_messages_enabled', 'Pasajero y conductor', 'Mensajes automáticos del viaje',
         'Mensajes del sistema durante el viaje.'),
   ],
