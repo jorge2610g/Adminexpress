@@ -34,10 +34,6 @@ const _groups = <String, List<_Sw>>{
         'Indicador de demanda en la solicitud.'),
     _Sw('map_follow_cards_enabled', 'Pasajero y conductor', 'El mapa sigue a las tarjetas',
         'El mapa se reajusta cuando una tarjeta se achica o agranda.'),
-    _Sw('compact_map_markers_enabled', 'Pasajero y conductor', 'Marcadores compactos del mapa',
-        'Origen, destino, pasajero y moto como un círculo pequeño con palito, y minutos de llegada sobre la moto.'),
-  ],
-  'Pasajero · pedir y negociar': [
     _Sw('passenger_offer_card_v2_enabled', 'Pasajero', 'Tarjeta de oferta nueva',
         'Nuevo diseño de la tarjeta de ofertas.'),
     _Sw('passenger_sliding_card_enabled', 'Pasajero', 'Tarjeta deslizable',
