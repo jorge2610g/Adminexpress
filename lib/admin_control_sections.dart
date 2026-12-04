@@ -4851,6 +4851,8 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
     var type = row?['zone_type']?.toString() ?? 'airport';
     // '*' = todos los servicios (valor por defecto de aeropuerto/terminal).
     var service = row?['service_key']?.toString() ?? '*';
+    // '*' = ofertado y precio fijo; 'offer' = solo ofertado; 'fixed' = solo precio fijo.
+    var priceMode = row?['price_mode']?.toString() ?? '*';
     var active = row?['active'] != false;
     var points = _specialPoints(row?['polygon']);
     final centerLat = _double(zone['center_latitude']);
@@ -4952,6 +4954,35 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  AdminDropdownField<String>(
+                    initialValue: priceMode,
+                    decoration: const InputDecoration(
+                      labelText: 'Modo de precio',
+                      helperText:
+                          'Crea un sector «ofertado» y otro «precio fijo» '
+                          'para darles tarifas distintas.',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: '*',
+                        child: Text('Ofertado y precio fijo'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'offer',
+                        child: Text('Solo ofertado'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'fixed',
+                        child: Text('Solo precio fijo'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setLocal(() => priceMode = value);
+                      }
+                    },
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -5073,6 +5104,7 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
               'name': name.text.trim(),
               'zone_type': type,
               'service_key': service,
+              'price_mode': priceMode,
               'polygon': _specialJsonPoints(points),
               'fixed_fare': _num(fare.text),
               'per_km': perKm.text.trim().isEmpty ? null : _num(perKm.text),
@@ -5089,6 +5121,7 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
               'p_name': name.text.trim(),
               'p_zone_type': type,
               'p_service_key': service,
+              'p_price_mode': priceMode,
               'p_polygon': _specialJsonPoints(points),
               'p_fixed_fare': _num(fare.text),
               'p_per_km': perKm.text.trim().isEmpty ? null : _num(perKm.text),
@@ -5219,6 +5252,11 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
                         subtitle: Text(
                           label +
                               ' · ' +
+                              (row['price_mode'] == 'offer'
+                                  ? 'ofertado · '
+                                  : row['price_mode'] == 'fixed'
+                                      ? 'precio fijo · '
+                                      : 'ofertado y fijo · ') +
                               (row['service_key'] == '*'
                                       ? 'todos los servicios'
                                       : (row['service_key'] ?? 'servicio')
