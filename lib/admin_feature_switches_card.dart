@@ -62,6 +62,8 @@ const _groups = <String, List<_Sw>>{
         'Muestra las ofertas sobre otras apps.'),
     _Sw('driver_zone_policy_enabled', 'Conductor', 'Política de zonas del conductor',
         'Aplica las reglas de zona al conductor.'),
+    _Sw('driver_in_app_navigation_enabled', 'Conductor', 'Navegación dentro de la app',
+        'Botón «Navegar» en el viaje del conductor: franja de giros, voz en español y ruta sin salir de Express. Apagado, solo queda Waze.'),
     _Sw('simulated_drivers_move_enabled', 'Pasajero', 'Conductores simulados se mueven',
         'Los conductores de demostración se mueven en el mapa.'),
   ],
