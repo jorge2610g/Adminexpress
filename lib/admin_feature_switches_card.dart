@@ -70,6 +70,8 @@ const _groups = <String, List<_Sw>>{
         'Aplica las reglas de zona al conductor.'),
     _Sw('driver_in_app_navigation_enabled', 'Conductor', 'Navegación dentro de la app',
         'Botón «Navegar» en el viaje del conductor: franja de giros, voz en español y ruta sin salir de Express. Apagado, solo queda Waze.'),
+    _Sw('driver_vector_map_test_enabled', 'Conductor', 'Prueba: mapa vectorial (web)',
+        'Solo web, en el inicio del conductor: dibuja el mapa con datos vectoriales (Mapbox GL) en vez de imágenes y muestra en pantalla cuánto tardó en cargar. Apagado, el mapa es el de siempre.'),
     _Sw('simulated_drivers_move_enabled', 'Pasajero', 'Conductores simulados se mueven',
         'Los conductores de demostración se mueven en el mapa.'),
   ],
