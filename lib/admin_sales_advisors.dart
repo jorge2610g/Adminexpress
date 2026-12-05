@@ -630,25 +630,54 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
                 const SizedBox(height: 6),
                 if (advisors.isEmpty) _empty('Todavía no hay asesores.'),
                 for (final a in advisors)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      Icons.badge_rounded,
-                      color: a['active'] == true
-                          ? const Color(0xFF0B57D0)
-                          : const Color(0xFF9CA3AF),
-                    ),
-                    title: Text(
-                      '${a['name']} · ${a['code']}'
-                      '${a['active'] == true ? '' : ' · Inactivo'}'
-                      '${a['has_account'] == true ? '' : ' · Sin cuenta'}',
-                    ),
-                    subtitle: Text(
-                      'Hoy: ${a['today']} · Registrados: ${a['attributed']} · '
-                      'Completados: ${a['registered']} · '
-                      'Por pagar: ${_money(a['to_pay'])} · Pagado: ${_money(a['paid'])}',
-                    ),
-                    trailing: Wrap(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2, right: 12),
+                              child: Icon(
+                                Icons.badge_rounded,
+                                color: a['active'] == true
+                                    ? const Color(0xFF0B57D0)
+                                    : const Color(0xFF9CA3AF),
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${a['name']} · ${a['code']}'
+                                    '${a['active'] == true ? '' : ' · Inactivo'}'
+                                    '${a['has_account'] == true ? '' : ' · Sin cuenta'}',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'Hoy: ${a['today']} · Registrados: ${a['attributed']} · '
+                                    'Completados: ${a['registered']} · '
+                                    'Por pagar: ${_money(a['to_pay'])} · Pagado: ${_money(a['paid'])}',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFF6B7280),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Wrap(
                       children: [
                         IconButton(
                           tooltip: 'Abrir página del asesor',
@@ -685,6 +714,9 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
                             icon: const Icon(Icons.edit_rounded),
                             onPressed: () => _editAdvisor(a),
                           ),
+                      ],
+                    ),
+                        ),
                       ],
                     ),
                   ),
