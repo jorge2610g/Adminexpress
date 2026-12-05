@@ -57,6 +57,12 @@ const _groups = <String, List<_Sw>>{
     _Sw('coupons_window_enforced', 'Pasajero', 'Respetar horario de los cupones',
         'Si lo apagas, los cupones funcionan a cualquier hora aunque tengan horario.'),
   ],
+  'Verificación de WhatsApp': [
+    _Sw('whatsapp_verification_enabled', 'Pasajero y conductor', 'Verificar WhatsApp en cuentas nuevas',
+        'Las cuentas creadas desde que lo enciendes deben confirmar su número con un código por WhatsApp. Las cuentas que ya existen siguen entrando igual.'),
+    _Sw('whatsapp_verification_critical_enabled', 'Pasajero y conductor', 'WhatsApp crítico (todas las cuentas)',
+        'Exige a TODAS las cuentas, también las que ya existen, verificar su WhatsApp para seguir usando la app. Enciéndelo solo cuando el envío de códigos ya funcione.'),
+  ],
   'Conductor': [
     _Sw('driver_floating_offer_enabled', 'Conductor', 'Burbuja flotante de ofertas',
         'Muestra las ofertas sobre otras apps.'),
