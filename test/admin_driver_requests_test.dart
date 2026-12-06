@@ -26,4 +26,13 @@ void main() {
       contains('Paquetería'),
     );
   });
+
+  test('el rechazo de un servicio usa su RPC con motivo y la bandeja separa servicios', () {
+    expect(AdminDriverRequestsRpc.rejectPermission,
+        'admin_reject_driver_work_permission');
+    final page = File('lib/admin_driver_requests.dart').readAsStringSync();
+    expect(page, contains('Solicitudes de servicio'));
+    expect(page, contains("'p_reason': reason"));
+    expect(page, contains("r['request_kind'] == 'service'"));
+  });
 }
