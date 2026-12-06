@@ -13,6 +13,7 @@ class AdminDriverRequestsRpc {
   static const list = 'admin_driver_requests_v1';
   static const review = 'admin_driver_profile_change_review_v1';
   static const setPermission = 'admin_set_driver_work_permission';
+  static const rejectPermission = 'admin_reject_driver_work_permission';
 
   static const serviceLabels = <String, String>{
     'ride': 'Taxi y pasajeros',
@@ -70,7 +71,7 @@ class AdminDriverRequestsPage extends StatefulWidget {
 
 class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
   int revision = 0;
-  String tab = 'pending';
+  String tab = 'services';
   String? busyId;
 
   Future<List<Map<String, dynamic>>> _load() async {
@@ -81,10 +82,18 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
       params: {
         'p_channel': widget.channel,
         'p_zone_id': zone,
-        'p_status': tab,
+        'p_status': tab == 'history' ? 'history' : 'pending',
       },
     );
-    return _rows(value);
+    final rows = _rows(value);
+    // «Solicitudes de servicio» y «Cambios de perfil» son bandejas separadas.
+    if (tab == 'services') {
+      return rows.where((r) => r['request_kind'] == 'service').toList();
+    }
+    if (tab == 'pending') {
+      return rows.where((r) => r['request_kind'] != 'service').toList();
+    }
+    return rows;
   }
 
   void _toast(Object message) {
@@ -136,20 +145,30 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
   Future<void> _decide(Map<String, dynamic> row, bool approve) async {
     if (busyId != null) return;
     String? reason;
-    if (!approve && row['request_kind'] != 'service') {
+    if (!approve) {
       reason = await _askReason();
       if (reason == null) return;
     }
     final id = row['id'].toString();
     setState(() => busyId = id);
     try {
-      if (row['request_kind'] == 'service') {
+      if (row['request_kind'] == 'service' && !approve) {
+        await supabase.rpc(
+          AdminDriverRequestsRpc.rejectPermission,
+          params: {
+            'p_driver_id': row['driver_id'],
+            'p_service_key': row['service_key'],
+            'p_channel': widget.channel,
+            'p_reason': reason,
+          },
+        );
+      } else if (row['request_kind'] == 'service') {
         await supabase.rpc(
           AdminDriverRequestsRpc.setPermission,
           params: {
             'p_driver_id': row['driver_id'],
             'p_service_key': row['service_key'],
-            'p_status': approve ? 'approved' : 'rejected',
+            'p_status': 'approved',
             'p_channel': widget.channel,
           },
         );
@@ -259,7 +278,9 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
         SegmentedButton<String>(
           showSelectedIcon: false,
           segments: const [
-            ButtonSegment(value: 'pending', label: Text('Pendientes')),
+            ButtonSegment(
+                value: 'services', label: Text('Solicitudes de servicio')),
+            ButtonSegment(value: 'pending', label: Text('Cambios de perfil')),
             ButtonSegment(value: 'history', label: Text('Historial')),
           ],
           selected: {tab},
@@ -283,7 +304,7 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
                 padding: const EdgeInsets.all(24),
                 child: Center(
                   child: Text(
-                    tab == 'pending'
+                    tab != 'history'
                         ? 'No hay solicitudes pendientes.'
                         : 'Todavía no hay solicitudes resueltas.',
                     style: const TextStyle(color: _muted),
@@ -322,7 +343,7 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
                   _RequestCard(
                     key: ValueKey(row['id']),
                     row: row,
-                    pending: tab == 'pending',
+                    pending: tab != 'history',
                     canEdit: widget.canEdit,
                     busy: busyId == row['id'].toString(),
                     onApprove: () => _decide(row, true),
@@ -526,6 +547,14 @@ class _RequestCard extends StatelessWidget {
             AdminDriverRequestsRpc.title(row),
             style: const TextStyle(color: _blue, fontWeight: FontWeight.w800),
           ),
+          if (kind == 'service' &&
+              (row['city'] ?? '').toString().isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Ciudad: ${row['city']}',
+              style: const TextStyle(color: _muted, fontSize: 12),
+            ),
+          ],
           if (kind == 'name' || kind == 'phone') ...[
             const SizedBox(height: 6),
             Text(
