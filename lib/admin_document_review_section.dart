@@ -350,6 +350,7 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(
                       '${documentReviewKindText(c['kind']?.toString())}'
+                      '${c['card_type'] == 'old' ? ' (carnet antiguo)' : c['card_type'] == 'new' ? ' (carnet nuevo)' : ''}'
                       '${c['number_tail'] != null ? ' · termina en …${c['number_tail']}' : ''}'
                       ' · ${documentReviewStatusText(c['status']?.toString())}',
                       style: const TextStyle(fontWeight: FontWeight.w800),
