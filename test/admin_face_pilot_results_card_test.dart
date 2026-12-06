@@ -1,0 +1,39 @@
+import 'dart:io';
+
+import 'package:adminexpress/admin_face_pilot_results_card.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('muestra el gasto mensual y los resultados sin imágenes', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AdminFacePilotResultsCard(
+          loader: () async => {
+            'calls_this_month': 4,
+            'monthly_cap': 90,
+            'results': [
+              {
+                'created_at': '2026-12-06T10:00:00Z',
+                'who': 'Cuenta de Prueba',
+                'liveness_live': true,
+                'similarity_score': 0.912,
+                'decision': 'pass',
+              },
+            ],
+          },
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Llamadas usadas este mes: 4 de 90'), findsOneWidget);
+    expect(find.textContaining('91.2 %'), findsOneWidget);
+    expect(find.textContaining('Aprobaría'), findsOneWidget);
+  });
+
+  test('el interruptor aparece con nombre claro en el panel', () {
+    final src = File('lib/admin_feature_switches_card.dart').readAsStringSync();
+    expect(src, contains("'luxand_face_pilot_enabled'"));
+    expect(src, contains('Piloto de verificación facial (Luxand)'));
+  });
+}
