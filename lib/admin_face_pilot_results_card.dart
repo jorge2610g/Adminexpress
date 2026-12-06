@@ -8,6 +8,13 @@ typedef FacePilotResultsLoader = Future<Map<String, dynamic>> Function();
 typedef FacePilotCandidatesLoader = Future<List<Map<String, dynamic>>> Function();
 typedef FacePilotStoredRunner = Future<Map<String, dynamic>> Function(String driverId);
 
+/// Aviso del recorte automático del carnet (vacío si no aplica).
+String facePilotCropText(Map<String, dynamic> r) {
+  if (r['document_face_found'] == false) return ' · no se encontró cara en el carnet';
+  if (r['document_auto_cropped'] == true) return ' · carnet recortado automáticamente';
+  return '';
+}
+
 String facePilotKindText(String? kind) =>
     kind == 'stored_document_vs_profile'
         ? 'carnet guardado vs foto de perfil'
@@ -226,12 +233,12 @@ class _AdminFacePilotResultsCardState extends State<AdminFacePilotResultsCard> {
                     r['test_kind'] == 'stored_document_vs_profile'
                         ? '${_date(r['created_at']?.toString())} · ${r['who']} · ${facePilotKindText(r['test_kind']?.toString())} · '
                             '${r['error'] == 'no_face_detected' ? 'no se detectó cara en una de las fotos (probablemente el carnet)' : 'parecido: ${r['similarity_score'] is num ? '${((r['similarity_score'] as num) * 100).toStringAsFixed(1)} %' : 'sin dato'}'}'
-                            '${r['error'] != null && r['error'] != 'no_face_detected' ? ' · error ${r['error']}' : ''} · solo medición'
+                            '${r['error'] != null && r['error'] != 'no_face_detected' ? ' · error ${r['error']}' : ''}${facePilotCropText(r)} · solo medición'
                         : '${_date(r['created_at']?.toString())} · ${r['who']} · '
                     'persona real: ${r['liveness_live'] == null ? 'sin dato' : (r['liveness_live'] == true ? 'sí' : 'no')} · '
                     'parecido: ${r['similarity_score'] is num ? '${((r['similarity_score'] as num) * 100).toStringAsFixed(1)} %' : 'sin dato'} · '
                     '${facePilotDecisionText(r['decision']?.toString())}'
-                    '${r['error'] != null ? ' · error ${r['error']}' : ''}',
+                    '${r['error'] != null ? ' · error ${r['error']}' : ''}${facePilotCropText(r)}',
                     style: const TextStyle(fontSize: 13),
                   ),
                 ),
