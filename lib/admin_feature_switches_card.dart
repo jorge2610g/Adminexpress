@@ -63,6 +63,10 @@ const _groups = <String, List<_Sw>>{
     _Sw('whatsapp_verification_critical_enabled', 'Pasajero y conductor', 'WhatsApp crítico (todas las cuentas)',
         'Exige a TODAS las cuentas, también las que ya existen, verificar su WhatsApp para seguir usando la app. Enciéndelo solo cuando el envío de códigos ya funcione.'),
   ],
+  'Verificación facial (piloto)': [
+    _Sw('luxand_face_pilot_enabled', 'Solo cuentas de Prueba', 'Piloto de verificación facial (Luxand)',
+        'Muestra «Probar verificación facial» a las cuentas de Prueba: compara la selfie con la foto del carnet y comprueba que sea una persona real. Es solo una medición: no reemplaza la revisión manual ni a Didit. Cada prueba gasta 2 llamadas del plan de Luxand (tope mensual en la tarjeta de abajo). Apagado, nada se envía.'),
+  ],
   'Conductor': [
     _Sw('driver_floating_offer_enabled', 'Conductor', 'Burbuja flotante de ofertas',
         'Muestra las ofertas sobre otras apps.'),
