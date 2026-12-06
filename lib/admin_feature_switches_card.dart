@@ -73,6 +73,12 @@ const _groups = <String, List<_Sw>>{
     _Sw('doc_review_enforce_enabled', 'Solo cuentas de Prueba', 'Mandar duplicados a revisión',
         'Solo funciona con el modo sombra encendido. El conductor ve «Estamos revisando tus documentos»; si su número está repetido en otra cuenta no puede ponerse en línea hasta que alguien lo resuelva en «Documentos por revisar». Los demás motivos no bloquean. Antes de encenderlo, resuelve los casos pendientes del modo sombra.'),
   ],
+  'Aprobación automática de conductores': [
+    _Sw('auto_approval_shadow_enabled', 'Solo cuentas de Prueba', 'Aprobación automática de conductores (modo sombra)',
+        'El sistema decide si habría aprobado al conductor o lo mandaría a revisión manual, y lo anota en «Aprobación automática». Una persona sigue aprobando. Necesita encendido «Leer carnets y licencias de conductores». Apagado, no decide nada.'),
+    _Sw('auto_approval_real_enabled', 'Solo cuentas de Prueba', 'Aprobación automática de conductores (modo real)',
+        'Solo funciona con el modo sombra encendido y solo en cuentas de Prueba. Aprueba solo cuando el carné, la licencia y la foto de perfil coinciden en todo; si hay cualquier duda lo deja en revisión manual. Nunca rechaza. Producción no se ve afectada.'),
+  ],
   'Conductor': [
     _Sw('driver_floating_offer_enabled', 'Conductor', 'Burbuja flotante de ofertas',
         'Muestra las ofertas sobre otras apps.'),
