@@ -7,6 +7,7 @@ import 'core/admin_ui.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
+import 'admin_driver_document_viewer.dart';
 import 'admin_environment_store.dart';
 import 'core/driver_license_review_state.dart';
 
@@ -427,6 +428,8 @@ class _DriverEditorDialog extends StatefulWidget {
 }
 
 class _DriverEditorDialogState extends State<_DriverEditorDialog> {
+  String? _viewerPath;
+  String _viewerTitle = '';
   List<Map<String, dynamic>> workPermissions = const [];
   List<Map<String, dynamic>> parcelVehicleGrants = const [];
   String? parcelGrantError;
@@ -977,94 +980,43 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     }
   }
 
-  Future<void> _openDriverAsset(String? path) async {
+  bool get _wideDocumentLayout => MediaQuery.sizeOf(context).width >= 900;
+
+  Future<void> _openDriverAsset(String? path, {String? title}) async {
     final value = path?.trim() ?? '';
     if (value.isEmpty || !mounted) return;
-    try {
-      // Keep private evidence inside the driver sheet, instead of launching a
-      // new tab with a long-lived signed URL.
-      final signed = await supabase.storage
-          .from('driver-onboarding')
-          .createSignedUrl(value, 300);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierColor: Colors.black87,
-        builder: (previewContext) {
-          final available = MediaQuery.sizeOf(previewContext);
-          return Dialog(
-            insetPadding: const EdgeInsets.all(16),
-            backgroundColor: const Color(0xFF111827),
-            child: SizedBox(
-              width: available.width > 940 ? 900 : available.width - 32,
-              height: available.height > 780 ? 700 : available.height * .84,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Vista previa del documento',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Cerrar vista previa',
-                          onPressed: () => Navigator.pop(previewContext),
-                          icon: const Icon(Icons.close, color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1, color: Color(0xFF374151)),
-                  Expanded(
-                    child: ClipRect(
-                      child: InteractiveViewer(
-                        minScale: .5,
-                        maxScale: 5,
-                        child: Center(
-                          child: Image.network(
-                            signed,
-                            fit: BoxFit.contain,
-                            loadingBuilder: (context, image, progress) =>
-                                progress == null
-                                    ? image
-                                    : const CircularProgressIndicator(
-                                        color: Colors.white,
-                                      ),
-                            errorBuilder: (context, imageError, stackTrace) =>
-                                const Padding(
-                              padding: EdgeInsets.all(20),
-                              child: Text(
-                                'No fue posible mostrar la imagen. '
-                                'Vuelve a intentar o verifica el archivo.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: Colors.white),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo mostrar el archivo: $e')),
-        );
-      }
+    final name = (title == null || title.isEmpty)
+        ? 'Vista previa del documento'
+        : title;
+    // En escritorio el archivo se ve a un lado de la lista; en pantallas
+    // angostas se abre en un diálogo, sin salir de la ficha.
+    if (_wideDocumentLayout) {
+      setState(() {
+        _viewerPath = value;
+        _viewerTitle = name;
+      });
+      return;
     }
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (previewContext) {
+        final available = MediaQuery.sizeOf(previewContext);
+        return Dialog(
+          insetPadding: const EdgeInsets.all(16),
+          backgroundColor: const Color(0xFF111827),
+          child: SizedBox(
+            width: available.width - 32,
+            height: available.height * .84,
+            child: AdminDocumentViewer(
+              path: value,
+              title: name,
+              onClose: () => Navigator.pop(previewContext),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _reviewDocument(
@@ -1193,14 +1145,6 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         'selfie' => 'Fotografía facial',
         'profile' => 'Foto de perfil',
         _ => 'Fotografía',
-      };
-
-  IconData _identityPartIcon(String slot) => switch (slot) {
-        'front' => Icons.credit_card_rounded,
-        'back' => Icons.flip_to_back_rounded,
-        'selfie' => Icons.face_rounded,
-        'profile' => Icons.account_circle_outlined,
-        _ => Icons.image_outlined,
       };
 
   Future<void> _reviewIdentityPart(
@@ -1357,8 +1301,14 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         children: [
           Row(
             children: [
-              Icon(_identityPartIcon(slot), size: 17, color: tone),
-              const SizedBox(width: 7),
+              AdminDocumentThumbnail(
+                path: path,
+                onTap: () => _openDriverAsset(
+                  path,
+                  title: _identityPartLabel(slot),
+                ),
+              ),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(
                   _identityPartLabel(slot),
@@ -1392,7 +1342,10 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
             runSpacing: 7,
             children: [
               OutlinedButton.icon(
-                onPressed: () => _openDriverAsset(path),
+                onPressed: () => _openDriverAsset(
+                  path,
+                  title: _identityPartLabel(slot),
+                ),
                 icon: const Icon(Icons.visibility_outlined, size: 16),
                 label: const Text('Ver'),
               ),
@@ -1601,10 +1554,11 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         children: [
           Row(
             children: [
-              Icon(slot == 'front' ? Icons.credit_card_rounded
-                  : slot == 'back' ? Icons.flip_to_back_rounded : Icons.face_rounded,
-                  size: 17, color: tone),
-              const SizedBox(width: 7),
+              AdminDocumentThumbnail(
+                path: path,
+                onTap: () => _openDriverAsset(path, title: label),
+              ),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(label,
                   style: const TextStyle(fontSize: 12,
@@ -1636,7 +1590,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
               runSpacing: 7,
               children: [
                 OutlinedButton.icon(
-                  onPressed: () => _openDriverAsset(path),
+                  onPressed: () => _openDriverAsset(path, title: label),
                   icon: const Icon(Icons.visibility_outlined, size: 16),
                   label: const Text('Ver'),
                 ),
@@ -1738,6 +1692,253 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     final subscription = _map(detail['subscription']);
     final qa = _map(detail['qa']);
     final partner = _map(detail['partner']);
+
+    final List<Widget> documentCards = documents.map((doc) {
+                                final status =
+                                    (doc['status'] ?? 'pending').toString();
+                                final expiry = doc['expires_at'];
+                                final rejectionNote = _text(
+                                  doc['rejection_reason'] ?? doc['notes'],
+                                  '',
+                                );
+                                final manualIdentity =
+                                    _isManualIdentityDocument(doc);
+
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 9),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: _detailSoft,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: _detailBorder),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Wrap(
+                                        spacing: 9,
+                                        runSpacing: 7,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          Text(
+                                            _friendlyDriverDocumentType(
+                                              doc['document_type'],
+                                            ),
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                          Chip(
+                                            label: Text(
+                                              _friendlyDocumentStatus(status),
+                                            ),
+                                          ),
+                                          if (manualIdentity)
+                                            const Chip(
+                                              avatar: Icon(
+                                                Icons.photo_library_outlined,
+                                                size: 15,
+                                              ),
+                                              label: Text(
+                                                'Revisión por fotografía',
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      if (_text(
+                                        doc['document_number'],
+                                        '',
+                                      ).isNotEmpty)
+                                        Text(
+                                          'Número: ' +
+                                              doc['document_number'].toString(),
+                                          style: const TextStyle(
+                                            color: _detailMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      if (expiry != null)
+                                        Text(
+                                          'Vencimiento: ' + _date(expiry),
+                                          style: const TextStyle(
+                                            color: _detailMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      if (!manualIdentity &&
+                                          status == 'rejected' &&
+                                          rejectionNote.isNotEmpty)
+                                        Text(
+                                          rejectionNote,
+                                          style: const TextStyle(
+                                            color: Color(0xFFB42318),
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      if (_text(doc['document_type'], '')
+                                          .toLowerCase() == 'driver_license') ...[
+                                        const SizedBox(height: 5),
+                                        const Text(
+                                          'Revisa frente y reverso por separado. '
+                                          'Una cara aprobada conserva su estado.',
+                                          style: TextStyle(
+                                            color: _detailMuted,
+                                            fontSize: 11,
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                        _licensePartReviewCard(doc, 'front'),
+                                        _licensePartReviewCard(doc, 'back'),
+                                      ] else if (!manualIdentity &&
+                                          _text(doc['requirement_id'], '').isNotEmpty &&
+                                          const <String>['front', 'back', 'selfie'].any(
+                                            (slot) => _map(doc['review_parts']).containsKey(slot)) &&
+                                          _text(doc['document_type'], '').toLowerCase() != 'driver_license') ...[
+                                        const SizedBox(height: 5),
+                                        const Text('Revisa por foto sin alterar las otras evidencias aprobadas.',
+                                          style: TextStyle(color: _detailMuted, fontSize: 11)),
+                                        for (final slot in const <String>['front', 'back', 'selfie'])
+                                          if (_map(doc['review_parts']).containsKey(slot))
+                                            _licensePartReviewCard(doc, slot, generic: true),
+                                      ] else if (manualIdentity) ...[
+                                        const SizedBox(height: 5),
+                                        const Text(
+                                          'Aprueba o rechaza cada fotografía por separado. '
+                                          'Una evidencia aprobada permanece aprobada aunque otra se rechace.',
+                                          style: TextStyle(
+                                            color: _detailMuted,
+                                            fontSize: 11,
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                        for (final slot in const <String>[
+                                          'front',
+                                          'back',
+                                          'selfie',
+                                          'profile',
+                                        ])
+                                          _identityPartReviewCard(doc, slot),
+                                      ] else ...[
+                                        const SizedBox(height: 9),
+                                        Wrap(
+                                          spacing: 7,
+                                          runSpacing: 8,
+                                          children: [
+                                            if (_text(
+                                              doc['front_object_path'],
+                                              '',
+                                            ).isNotEmpty)
+                                              OutlinedButton.icon(
+                                                onPressed: () =>
+                                                    _openDriverAsset(
+                                                  doc['front_object_path']
+                                                      ?.toString(),
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.credit_card_rounded,
+                                                  size: 16,
+                                                ),
+                                                label: const Text('Ver frente'),
+                                              ),
+                                            if (_text(
+                                              doc['back_object_path'],
+                                              '',
+                                            ).isNotEmpty)
+                                              OutlinedButton.icon(
+                                                onPressed: () =>
+                                                    _openDriverAsset(
+                                                  doc['back_object_path']
+                                                      ?.toString(),
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.flip_to_back_rounded,
+                                                  size: 16,
+                                                ),
+                                                label:
+                                                    const Text('Ver reverso'),
+                                              ),
+                                            if (_text(
+                                              doc['selfie_object_path'],
+                                              '',
+                                            ).isNotEmpty)
+                                              OutlinedButton.icon(
+                                                onPressed: () =>
+                                                    _openDriverAsset(
+                                                  doc['selfie_object_path']
+                                                      ?.toString(),
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.face_rounded,
+                                                  size: 16,
+                                                ),
+                                                label: const Text(
+                                                  'Ver foto facial',
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 9),
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 7,
+                                          children: [
+                                            if (status != 'verified')
+                                              FilledButton.icon(
+                                                onPressed: saving
+                                                    ? null
+                                                    : () => _reviewDocument(
+                                                          doc,
+                                                          'verified',
+                                                        ),
+                                                icon: const Icon(
+                                                  Icons
+                                                      .check_circle_outline,
+                                                  size: 17,
+                                                ),
+                                                label:
+                                                    const Text('Aprobar'),
+                                              ),
+                                            if (status != 'rejected')
+                                              OutlinedButton.icon(
+                                                onPressed: saving
+                                                    ? null
+                                                    : () => _reviewDocument(
+                                                          doc,
+                                                          'rejected',
+                                                        ),
+                                                icon: const Icon(
+                                                  Icons.cancel_outlined,
+                                                  size: 17,
+                                                ),
+                                                label:
+                                                    const Text('Rechazar'),
+                                              ),
+                                            if (status != 'pending')
+                                              TextButton.icon(
+                                                onPressed: saving
+                                                    ? null
+                                                    : () => _reviewDocument(
+                                                          doc,
+                                                          'pending',
+                                                        ),
+                                                icon: const Icon(
+                                                  Icons.restart_alt,
+                                                  size: 17,
+                                                ),
+                                                label: const Text(
+                                                  'Reabrir revisión',
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                );
+    }).toList();
 
     return _DialogFrame(
       title: 'Ficha del conductor',
@@ -2063,6 +2264,13 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                               'documento. No necesitas editar datos técnicos.',
                               style: TextStyle(color: _detailMuted, fontSize: 12),
                             ),
+                            const SizedBox(height: 10),
+                            AdminDocumentCounters(
+                              labels: documents
+                                  .map((d) => _friendlyDocumentStatus(
+                                      d['status'] ?? 'pending'))
+                                  .toList(),
+                            ),
                             const SizedBox(height: 12),
                             if (documents.isEmpty)
                               const Padding(
@@ -2072,253 +2280,38 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                                   style: TextStyle(color: _detailMuted, fontSize: 11),
                                 ),
                               )
-                            else
-                              ...documents.map((doc) {
-                                final status =
-                                    (doc['status'] ?? 'pending').toString();
-                                final expiry = doc['expires_at'];
-                                final rejectionNote = _text(
-                                  doc['rejection_reason'] ?? doc['notes'],
-                                  '',
-                                );
-                                final manualIdentity =
-                                    _isManualIdentityDocument(doc);
-
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 9),
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: _detailSoft,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: _detailBorder),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Wrap(
-                                        spacing: 9,
-                                        runSpacing: 7,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: [
-                                          Text(
-                                            _friendlyDriverDocumentType(
-                                              doc['document_type'],
-                                            ),
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                          Chip(
-                                            label: Text(
-                                              _friendlyDocumentStatus(status),
-                                            ),
-                                          ),
-                                          if (manualIdentity)
-                                            const Chip(
-                                              avatar: Icon(
-                                                Icons.photo_library_outlined,
-                                                size: 15,
-                                              ),
-                                              label: Text(
-                                                'Revisión por fotografía',
-                                              ),
-                                            ),
-                                        ],
+                            else if (_wideDocumentLayout)
+                              SizedBox(
+                                height: 620,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: SingleChildScrollView(
+                                        child: Column(children: documentCards),
                                       ),
-                                      if (_text(
-                                        doc['document_number'],
-                                        '',
-                                      ).isNotEmpty)
-                                        Text(
-                                          'Número: ' +
-                                              doc['document_number'].toString(),
-                                          style: const TextStyle(
-                                            color: _detailMuted,
-                                            fontSize: 11,
-                                          ),
-                                        ),
-                                      if (expiry != null)
-                                        Text(
-                                          'Vencimiento: ' + _date(expiry),
-                                          style: const TextStyle(
-                                            color: _detailMuted,
-                                            fontSize: 11,
-                                          ),
-                                        ),
-                                      if (!manualIdentity &&
-                                          status == 'rejected' &&
-                                          rejectionNote.isNotEmpty)
-                                        Text(
-                                          rejectionNote,
-                                          style: const TextStyle(
-                                            color: Color(0xFFB42318),
-                                            fontSize: 11,
-                                          ),
-                                        ),
-                                      if (_text(doc['document_type'], '')
-                                          .toLowerCase() == 'driver_license') ...[
-                                        const SizedBox(height: 5),
-                                        const Text(
-                                          'Revisa frente y reverso por separado. '
-                                          'Una cara aprobada conserva su estado.',
-                                          style: TextStyle(
-                                            color: _detailMuted,
-                                            fontSize: 11,
-                                            height: 1.35,
-                                          ),
-                                        ),
-                                        _licensePartReviewCard(doc, 'front'),
-                                        _licensePartReviewCard(doc, 'back'),
-                                      ] else if (!manualIdentity &&
-                                          _text(doc['requirement_id'], '').isNotEmpty &&
-                                          const <String>['front', 'back', 'selfie'].any(
-                                            (slot) => _map(doc['review_parts']).containsKey(slot)) &&
-                                          _text(doc['document_type'], '').toLowerCase() != 'driver_license') ...[
-                                        const SizedBox(height: 5),
-                                        const Text('Revisa por foto sin alterar las otras evidencias aprobadas.',
-                                          style: TextStyle(color: _detailMuted, fontSize: 11)),
-                                        for (final slot in const <String>['front', 'back', 'selfie'])
-                                          if (_map(doc['review_parts']).containsKey(slot))
-                                            _licensePartReviewCard(doc, slot, generic: true),
-                                      ] else if (manualIdentity) ...[
-                                        const SizedBox(height: 5),
-                                        const Text(
-                                          'Aprueba o rechaza cada fotografía por separado. '
-                                          'Una evidencia aprobada permanece aprobada aunque otra se rechace.',
-                                          style: TextStyle(
-                                            color: _detailMuted,
-                                            fontSize: 11,
-                                            height: 1.35,
-                                          ),
-                                        ),
-                                        for (final slot in const <String>[
-                                          'front',
-                                          'back',
-                                          'selfie',
-                                          'profile',
-                                        ])
-                                          _identityPartReviewCard(doc, slot),
-                                      ] else ...[
-                                        const SizedBox(height: 9),
-                                        Wrap(
-                                          spacing: 7,
-                                          runSpacing: 8,
-                                          children: [
-                                            if (_text(
-                                              doc['front_object_path'],
-                                              '',
-                                            ).isNotEmpty)
-                                              OutlinedButton.icon(
-                                                onPressed: () =>
-                                                    _openDriverAsset(
-                                                  doc['front_object_path']
-                                                      ?.toString(),
-                                                ),
-                                                icon: const Icon(
-                                                  Icons.credit_card_rounded,
-                                                  size: 16,
-                                                ),
-                                                label: const Text('Ver frente'),
-                                              ),
-                                            if (_text(
-                                              doc['back_object_path'],
-                                              '',
-                                            ).isNotEmpty)
-                                              OutlinedButton.icon(
-                                                onPressed: () =>
-                                                    _openDriverAsset(
-                                                  doc['back_object_path']
-                                                      ?.toString(),
-                                                ),
-                                                icon: const Icon(
-                                                  Icons.flip_to_back_rounded,
-                                                  size: 16,
-                                                ),
-                                                label:
-                                                    const Text('Ver reverso'),
-                                              ),
-                                            if (_text(
-                                              doc['selfie_object_path'],
-                                              '',
-                                            ).isNotEmpty)
-                                              OutlinedButton.icon(
-                                                onPressed: () =>
-                                                    _openDriverAsset(
-                                                  doc['selfie_object_path']
-                                                      ?.toString(),
-                                                ),
-                                                icon: const Icon(
-                                                  Icons.face_rounded,
-                                                  size: 16,
-                                                ),
-                                                label: const Text(
-                                                  'Ver foto facial',
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 9),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 7,
-                                          children: [
-                                            if (status != 'verified')
-                                              FilledButton.icon(
-                                                onPressed: saving
-                                                    ? null
-                                                    : () => _reviewDocument(
-                                                          doc,
-                                                          'verified',
-                                                        ),
-                                                icon: const Icon(
-                                                  Icons
-                                                      .check_circle_outline,
-                                                  size: 17,
-                                                ),
-                                                label:
-                                                    const Text('Aprobar'),
-                                              ),
-                                            if (status != 'rejected')
-                                              OutlinedButton.icon(
-                                                onPressed: saving
-                                                    ? null
-                                                    : () => _reviewDocument(
-                                                          doc,
-                                                          'rejected',
-                                                        ),
-                                                icon: const Icon(
-                                                  Icons.cancel_outlined,
-                                                  size: 17,
-                                                ),
-                                                label:
-                                                    const Text('Rechazar'),
-                                              ),
-                                            if (status != 'pending')
-                                              TextButton.icon(
-                                                onPressed: saving
-                                                    ? null
-                                                    : () => _reviewDocument(
-                                                          doc,
-                                                          'pending',
-                                                        ),
-                                                icon: const Icon(
-                                                  Icons.restart_alt,
-                                                  size: 17,
-                                                ),
-                                                label: const Text(
-                                                  'Reabrir revisión',
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                );
-                              }),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    SizedBox(
+                                      width: 340,
+                                      child: AdminDocumentViewer(
+                                        path: _viewerPath,
+                                        title: _viewerTitle.isEmpty
+                                            ? 'Vista previa del documento'
+                                            : _viewerTitle,
+                                        onClose: _viewerPath == null
+                                            ? null
+                                            : () => setState(() {
+                                                  _viewerPath = null;
+                                                  _viewerTitle = '';
+                                                }),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              ...documentCards,
                             const Divider(),
                             const Text(
                               'Historial de verificaciones de identidad',
