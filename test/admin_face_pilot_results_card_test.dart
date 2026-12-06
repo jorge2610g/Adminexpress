@@ -79,4 +79,11 @@ void main() {
     expect(src, contains("'luxand_face_pilot_enabled'"));
     expect(src, contains('Piloto de verificación facial (Luxand)'));
   });
+
+  test('avisa si el carnet se recortó o si no se encontró cara', () {
+    expect(facePilotCropText({'document_auto_cropped': true}), contains('recortado automáticamente'));
+    expect(facePilotCropText({'document_face_found': false}), contains('no se encontró cara en el carnet'));
+    expect(facePilotCropText({'document_auto_cropped': false}), '');
+    expect(facePilotCropText({}), '');
+  });
 }
