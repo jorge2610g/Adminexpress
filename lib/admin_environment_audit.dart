@@ -100,6 +100,10 @@ class _AdminEnvironmentAuditPageState extends State<AdminEnvironmentAuditPage> {
 
   String _who(Map<String, dynamic> row) {
     final name = (row['admin_name'] ?? '').toString().trim();
+    final details = row['details'];
+    if (name.isEmpty && details is Map && details['source'] == 'auto_approval') {
+      return 'Aprobación automática';
+    }
     return name.isEmpty ? 'Administrador' : name;
   }
 

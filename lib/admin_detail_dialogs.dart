@@ -7,6 +7,7 @@ import 'core/admin_ui.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
+import 'admin_auto_approval_section.dart';
 import 'admin_driver_document_viewer.dart';
 import 'admin_environment_store.dart';
 import 'core/driver_license_review_state.dart';
@@ -1994,6 +1995,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                             ),
                           ),
                         ),
+                      AdminAutoApprovalBadge(driverId: widget.userId),
                       // Approvals belong inside the driver's existing editor, not
                       // only in a detached helper that cannot be navigated to.
                       _Section(
