@@ -31,6 +31,49 @@ void main() {
     expect(find.textContaining('Aprobaría'), findsOneWidget);
   });
 
+  testWidgets('compara las fotos guardadas y muestra el aviso de sin cara', (tester) async {
+    String? asked;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: AdminFacePilotResultsCard(
+            loader: () async => {
+              'calls_this_month': 1,
+              'monthly_cap': 90,
+              'results': [
+                {
+                  'created_at': '2026-12-06T10:00:00Z',
+                  'who': 'Cuenta de Prueba',
+                  'test_kind': 'stored_document_vs_profile',
+                  'error': 'no_face_detected',
+                },
+              ],
+            },
+            candidatesLoader: () async => [
+              {'driver_id': 'abc', 'who': 'Cuenta de Prueba'},
+            ],
+            storedRunner: (id) async {
+              asked = id;
+              return {'ok': true, 'no_face_detected': true};
+            },
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('carnet guardado vs foto de perfil'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('face-pilot-stored-run')));
+    await tester.pumpAndSettle();
+    expect(asked, 'abc');
+    expect(find.byKey(const ValueKey('face-pilot-stored-message')), findsOneWidget);
+    expect(find.textContaining('No se detectó cara'), findsWidgets);
+  });
+
+  test('la comparación de fotos guardadas no crea interruptor nuevo', () {
+    final src = File('lib/admin_feature_switches_card.dart').readAsStringSync();
+    expect(src, isNot(contains('luxand_stored')));
+  });
+
   test('el interruptor aparece con nombre claro en el panel', () {
     final src = File('lib/admin_feature_switches_card.dart').readAsStringSync();
     expect(src, contains("'luxand_face_pilot_enabled'"));
