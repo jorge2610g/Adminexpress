@@ -67,6 +67,12 @@ const _groups = <String, List<_Sw>>{
     _Sw('luxand_face_pilot_enabled', 'Solo cuentas de Prueba', 'Piloto de verificación facial (Luxand)',
         'Muestra «Probar verificación facial» a las cuentas de Prueba: compara la selfie con la foto del carnet y comprueba que sea una persona real. Es solo una medición: no reemplaza la revisión manual ni a Didit. Cada prueba gasta 2 llamadas del plan de Luxand (tope mensual en la tarjeta de abajo). Apagado, nada se envía.'),
   ],
+  'Documentos de conductores (revisión)': [
+    _Sw('doc_review_shadow_enabled', 'Solo cuentas de Prueba', 'Leer carnets y licencias de conductores (modo sombra)',
+        'Cuando un conductor de Prueba sube su cédula o licencia, se lee la foto en segundo plano (Gemini, unos centavos por lectura) y el panel anota qué habría marcado. No afecta a nadie. Apagado, no se lee nada.'),
+    _Sw('doc_review_enforce_enabled', 'Solo cuentas de Prueba', 'Mandar duplicados a revisión',
+        'Solo funciona con el modo sombra encendido. El conductor ve «Estamos revisando tus documentos»; si su número está repetido en otra cuenta no puede ponerse en línea hasta que alguien lo resuelva en «Documentos por revisar». Los demás motivos no bloquean. Antes de encenderlo, resuelve los casos pendientes del modo sombra.'),
+  ],
   'Conductor': [
     _Sw('driver_floating_offer_enabled', 'Conductor', 'Burbuja flotante de ofertas',
         'Muestra las ofertas sobre otras apps.'),
