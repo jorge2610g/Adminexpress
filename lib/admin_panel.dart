@@ -21,6 +21,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show ResizeMode, TransformOptions;
 
 import 'core/supabase_client.dart';
+import 'admin_passenger_identity.dart';
 import 'admin_passenger_verification.dart';
 import 'admin_csv_download.dart';
 import 'admin_trip_ranking_export.dart';
@@ -3263,6 +3264,14 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         ? const SizedBox.shrink()
         : PopupMenuButton<String>(
             onSelected: (value) async {
+              if (value == 'documents') {
+                await showAdminPassengerIdentity(
+                  context,
+                  userId: userId,
+                  name: displayName,
+                );
+                return;
+              }
               if (value == 'edit') {
                 final changed = await showAdminUserEditor(
                   context,
@@ -3276,6 +3285,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'edit', child: Text('Ver / editar perfil')),
+              PopupMenuItem(value: 'documents', child: Text('Documentos')),
               PopupMenuDivider(),
               PopupMenuItem(value: 'active', child: Text('Activar')),
               PopupMenuItem(value: 'suspended', child: Text('Suspender')),
