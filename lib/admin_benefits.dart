@@ -857,7 +857,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Text(prize == null || prize.isEmpty ? summary : '$summary\n$prize'),
       children: [
-        for (final r in drivers)
+        for (final (i, r) in drivers.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Column(
@@ -866,7 +866,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                 Row(children: [
                   Expanded(
                     child: Text(
-                      (r['name'] ?? 'Conductor').toString() +
+                      '${i + 1}. ${(r['name'] ?? 'Conductor')}' +
                           ((r['phone'] ?? '').toString().isEmpty ? '' : ' · ${r['phone']}'),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
@@ -879,8 +879,12 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                     minHeight: 8,
                     borderRadius: BorderRadius.circular(6),
                   ),
-                Text('${n(r, 'counted')} de $goal viajes contados'
-                    '${n(r, 'in_cycle') > n(r, 'counted') ? ' · ${n(r, 'in_cycle')} en el ciclo' : ''}'),
+                Text(r['completed'] == true
+                    ? '${n(r, 'counted')} de $goal viajes contados · meta cumplida'
+                        '${n(r, 'prize_amount') > 0 ? ' · ganó ${n(r, 'prize_amount')}' : ''}'
+                        '${n(r, 'prize_free_trips') > 0 ? ' · ganó ${n(r, 'prize_free_trips')} viajes sin comisión' : ''}'
+                    : '${n(r, 'counted')} de $goal viajes contados · le faltaron ${(goal - n(r, 'counted')).clamp(0, goal)}'
+                        '${n(r, 'in_cycle') > n(r, 'counted') ? ' · ${n(r, 'in_cycle')} en el ciclo' : ''}'),
                 if (r['enrolled_at'] != null)
                   Text('Inscrito ${_usageDate(r['enrolled_at']?.toString())}',
                       style: const TextStyle(fontSize: 12)),
@@ -899,7 +903,12 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       return;
     }
     if (_programType == 'driver_challenge') {
-      await _showChallengeProgress(program);
+      final ended = DateTime.tryParse(program['ends_at']?.toString() ?? '');
+      if (ended != null && ended.isBefore(DateTime.now())) {
+        await _showChallengeHistory(program);
+      } else {
+        await _showChallengeProgress(program);
+      }
       return;
     }
     try {
@@ -1808,7 +1817,9 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
           config['reward_type'] == 'commission_free'
               ? '${config['commission_free_trips'] ?? config['value'] ?? 0} viajes sin comisión'
               : 'Billetera ${config['value'] ?? '—'}',
-          '${config['challenge_participants'] ?? 0}', '${config['challenge_awards'] ?? 0}', state, actions,
+          '${config['challenge_participants'] ?? 0}', '${config['challenge_awards'] ?? 0}',
+          row['state']?.toString() == 'active' && until != null && until.isBefore(DateTime.now()) ? 'Terminó' : state,
+          actions,
         ],
       _ => [row['name']?.toString() ?? '—', state, actions],
     };

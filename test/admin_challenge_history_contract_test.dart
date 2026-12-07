@@ -21,5 +21,13 @@ void main() {
     expect(source, contains("'Ganó'"));
     expect(source, contains("'No llegó'"));
     expect(source, contains('viajes contados'));
+    expect(source, contains('le faltaron'));
+    expect(source, contains('meta cumplida'));
+  });
+
+  test('un reto cuya fecha de fin ya pasó se muestra como terminado y abre el historial', () {
+    expect(source, contains("'Terminó'"));
+    expect(source, contains('_showChallengeHistory(program);'));
+    expect(source, contains('ended.isBefore(DateTime.now())'));
   });
 }
