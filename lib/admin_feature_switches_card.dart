@@ -67,6 +67,10 @@ const _groups = <String, List<_Sw>>{
     _Sw('luxand_face_pilot_enabled', 'Solo cuentas de Prueba', 'Piloto de verificación facial (Luxand)',
         'Muestra «Probar verificación facial» a las cuentas de Prueba: compara la selfie con la foto del carnet y comprueba que sea una persona real. Es solo una medición: no reemplaza la revisión manual ni a Didit. Cada prueba gasta 2 llamadas del plan de Luxand (tope mensual en la tarjeta de abajo). Apagado, nada se envía.'),
   ],
+  'Verificación del pasajero (carnet y selfie)': [
+    _Sw('passenger_identity_verification_enabled', 'Pasajero', 'Pedir carnet y selfie al pedir viaje',
+        'La primera vez el pasajero acepta los términos y sube su carnet y una selfie; los días siguientes solo una selfie. Se lee y se compara igual que a los conductores, y la foto verificada aparece en la oferta con «Pasajero verificado». Nunca bloquea: si no pasa solo, queda en revisión manual y se le vuelve a pedir. Reemplaza la verificación anterior mientras esté encendido. Apagado, no se pide nada.'),
+  ],
   'Documentos de conductores (revisión)': [
     _Sw('doc_review_shadow_enabled', 'Solo cuentas de Prueba', 'Leer carnets y licencias de conductores (modo sombra)',
         'Cuando un conductor de Prueba sube su cédula o licencia, se lee la foto en segundo plano (Gemini, unos centavos por lectura) y el panel anota qué habría marcado. No afecta a nadie. Apagado, no se lee nada.'),
