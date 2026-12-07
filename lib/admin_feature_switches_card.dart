@@ -71,6 +71,10 @@ const _groups = <String, List<_Sw>>{
     _Sw('passenger_identity_verification_enabled', 'Pasajero', 'Pedir carnet y selfie al pedir viaje',
         'La primera vez el pasajero acepta los términos y sube su carnet y una selfie; los días siguientes solo una selfie. Se lee y se compara igual que a los conductores, y la foto verificada aparece en la oferta con «Pasajero verificado». Nunca bloquea: si no pasa solo, queda en revisión manual y se le vuelve a pedir. Reemplaza la verificación anterior mientras esté encendido. Apagado, no se pide nada.'),
   ],
+  'Tarifas · lluvia': [
+    _Sw('rain_surcharge_enabled', 'Solo cuentas de Prueba', 'Cobrar adicional por lluvia (Trinidad)',
+        'Cuando llueve cerca de Trinidad se suma Bs 0,50 por km (tope Bs 5) al precio del pasajero, también en viajes de precio fijo. Es para el conductor: Express no cobra comisión sobre ese adicional ni lo paga. El pasajero ve «Adicional por lluvia + Bs X» y el conductor lo ve en la oferta. Mientras se prueba solo aplica a cuentas de Prueba. Apagado, no se cobra nada.'),
+  ],
   'Documentos de conductores (revisión)': [
     _Sw('doc_review_shadow_enabled', 'Solo cuentas de Prueba', 'Leer carnets y licencias de conductores (modo sombra)',
         'Cuando un conductor de Prueba sube su cédula o licencia, se lee la foto en segundo plano (Gemini, unos centavos por lectura) y el panel anota qué habría marcado. No afecta a nadie. Apagado, no se lee nada.'),
