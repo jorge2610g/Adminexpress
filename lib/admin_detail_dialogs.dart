@@ -8,6 +8,7 @@ import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
 import 'admin_auto_approval_section.dart';
+import 'admin_document_read_info.dart';
 import 'admin_driver_document_viewer.dart';
 import 'admin_environment_store.dart';
 import 'core/driver_license_review_state.dart';
@@ -442,6 +443,8 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
   String? error;
   List<Map<String, dynamic>> zones = const [];
   Map<String, dynamic> detail = const {};
+  List<Map<String, dynamic>> documentReads = const [];
+  String? licenseReadHint;
 
   final fullName = TextEditingController();
   final phone = TextEditingController();
@@ -513,6 +516,14 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
       } catch (_) {
         parcelReadError = 'No se pudieron consultar los permisos por vehículo.';
       }
+      // Datos leídos de los documentos: si todavía no existen en este entorno, la ficha sigue igual.
+      List<Map<String, dynamic>> loadedReads = const [];
+      try {
+        loadedReads = _maps(await supabase.rpc(
+          'admin_driver_document_reads_v1',
+          params: {'p_user_id': widget.userId, 'p_channel': widget.channel},
+        ));
+      } catch (_) {}
       final loaded = _map(detailValue);
       final user = _map(loaded['user']);
       final driver = _map(loaded['driver']);
@@ -524,6 +535,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
       fullName.text = _text(user['full_name'], '');
       phone.text = _text(user['phone'], '');
       license.text = _text(driver['license_number'], '');
+      licenseReadHint = readLicenseNumber(loadedReads);
       brand.text = _text(vehicle['brand'], '');
       model.text = _text(vehicle['model'], '');
       color.text = _text(vehicle['color'], '');
@@ -533,6 +545,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
       if (!mounted) return;
       setState(() {
         detail = loaded;
+        documentReads = loadedReads;
         zones = loadedZones;
         workPermissions = loadedWorkPermissions;
         parcelVehicleGrants = parcelGrants;
@@ -1697,7 +1710,6 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     final List<Widget> documentCards = documents.map((doc) {
                                 final status =
                                     (doc['status'] ?? 'pending').toString();
-                                final expiry = doc['expires_at'];
                                 final rejectionNote = _text(
                                   doc['rejection_reason'] ?? doc['notes'],
                                   '',
@@ -1749,26 +1761,13 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                                             ),
                                         ],
                                       ),
-                                      if (_text(
-                                        doc['document_number'],
-                                        '',
-                                      ).isNotEmpty)
-                                        Text(
-                                          'Número: ' +
-                                              doc['document_number'].toString(),
-                                          style: const TextStyle(
-                                            color: _detailMuted,
-                                            fontSize: 11,
-                                          ),
+                                      AdminDocumentReadInfo(
+                                        document: doc,
+                                        read: readForDocument(
+                                          documentReads,
+                                          doc['id'],
                                         ),
-                                      if (expiry != null)
-                                        Text(
-                                          'Vencimiento: ' + _date(expiry),
-                                          style: const TextStyle(
-                                            color: _detailMuted,
-                                            fontSize: 11,
-                                          ),
-                                        ),
+                                      ),
                                       if (!manualIdentity &&
                                           status == 'rejected' &&
                                           rejectionNote.isNotEmpty)
@@ -2212,7 +2211,12 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                             const SizedBox(height: 10),
                             TextField(
                               controller: license,
-                              decoration: const InputDecoration(labelText: 'Número de licencia'),
+                              decoration: InputDecoration(
+                                labelText: 'Número de licencia',
+                                helperText: license.text.trim().isEmpty && licenseReadHint != null
+                                    ? 'Leído de la licencia: $licenseReadHint'
+                                    : null,
+                              ),
                             ),
                           ],
                         ),
