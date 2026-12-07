@@ -19,9 +19,11 @@ void main() {
       expect(documentExpiryNotice(null, now), isNull);
     });
 
-    test('fechas sin hora y vencimiento guardado a las 03:00 UTC no se corren de día', () {
+    test('fechas sin hora; el vencimiento guardado (medianoche que termina el último día) muestra ese último día', () {
       expect(formatDay(parseDateOnly('1990-05-04')), '04/05/1990');
-      expect(formatDay(parseStoredExpiry('2027-09-14T03:00:00+00:00')), '14/09/2027');
+      expect(formatDay(parseStoredExpiry('2027-09-14T03:00:00+00:00')), '13/09/2027');
+      expect(formatDay(parseStoredExpiry('2032-02-19T03:00:00+00:00')), '18/02/2032');
+      expect(formatDay(parseStoredExpiry('2027-01-01T00:00:00+00:00')), '31/12/2026');
       expect(parseDateOnly(null), isNull);
       expect(parseDateOnly('x'), isNull);
     });
