@@ -50,6 +50,8 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   String _referralTab = 'program';
   String _discount = 'fixed';
   String _filter = 'all';
+  String _challengeView = 'current';
+  DateTimeRange? _challengeRange;
   String _referralFilter = 'all';
   String _referralTypeFilter = 'all';
   String _serviceMode = 'transport';
@@ -600,163 +602,6 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   }
 
 
-  Future<void> _showChallengeProgress(Map<String, dynamic> program) async {
-    final id = program['id']?.toString();
-    if (id == null) return;
-    try {
-      final raw = await supabase.rpc(
-        'admin_driver_challenge_progress_v1',
-        params: {'p_program_id': id, 'p_channel': widget.channel},
-      );
-      final data = Map<String, dynamic>.from(raw as Map);
-      final all = ((data['rows'] as List?) ?? const [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
-      final goal = (data['goal'] as num?)?.toInt() ?? 0;
-      if (!mounted) return;
-      var onlyEnrolled = false;
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(builder: (context, setLocal) {
-          final rows = onlyEnrolled
-              ? all.where((r) => r['enrolled'] == true).toList()
-              : all;
-          int n(Map r, String k) => (r[k] as num?)?.toInt() ?? 0;
-          final enrolled = all.where((r) => r['enrolled'] == true).toList();
-          final completed = all.where((r) => r['completed'] == true).length;
-          final withTrips = enrolled.where((r) => n(r, 'counted') > 0).length;
-          final avg = enrolled.isEmpty || goal == 0
-              ? 0
-              : (enrolled
-                          .map((r) => (n(r, 'counted') / goal).clamp(0, 1))
-                          .reduce((a, b) => a + b) /
-                      enrolled.length *
-                      100)
-                  .round();
-          final width = MediaQuery.of(dialogContext).size.width;
-          return AlertDialog(
-            title: Text('Progreso · ${program['name'] ?? 'Reto'}'),
-            content: SizedBox(
-              width: width < 620 ? width - 96 : 620,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Meta: $goal viajes · ciclo ${_usageDate(data['cycle_start']?.toString())} – ${_usageDate(data['cycle_end']?.toString())}',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(spacing: 8, runSpacing: 6, children: [
-                    Chip(label: Text('${all.length} conductores')),
-                    Chip(label: Text('${enrolled.length} inscritos')),
-                    Chip(label: Text('$withTrips con viajes')),
-                    Chip(label: Text('$completed completaron')),
-                    Chip(label: Text('Avance medio $avg%')),
-                  ]),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: const Text('Mostrar solo inscritos'),
-                    value: onlyEnrolled,
-                    onChanged: (v) => setLocal(() => onlyEnrolled = v),
-                  ),
-                  const Text(
-                    'Solo cuentan los viajes hechos después de inscribirse. «En el ciclo» muestra todos los viajes del conductor aunque no se haya inscrito.',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  const SizedBox(height: 8),
-                  Flexible(
-                    child: rows.isEmpty
-                        ? const Text('No hay conductores para mostrar.')
-                        : ListView.separated(
-                            shrinkWrap: true,
-                            itemCount: rows.length,
-                            separatorBuilder: (_, __) => const Divider(height: 1),
-                            itemBuilder: (_, i) {
-                              final r = rows[i];
-                              final counted = n(r, 'counted');
-                              final inCycle = n(r, 'in_cycle');
-                              final isEnrolled = r['enrolled'] == true;
-                              final done = r['completed'] == true;
-                              final left = (goal - counted).clamp(0, goal);
-                              final state = done
-                                  ? 'Completó'
-                                  : !isEnrolled
-                                      ? 'No inscrito'
-                                      : counted > 0
-                                          ? 'En curso'
-                                          : 'Sin viajes';
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(children: [
-                                      Expanded(
-                                        child: Text(
-                                          (r['name'] ?? 'Conductor').toString() +
-                                              ((r['phone'] ?? '').toString().isEmpty
-                                                  ? ''
-                                                  : ' · ${r['phone']}'),
-                                          style: const TextStyle(fontWeight: FontWeight.w700),
-                                        ),
-                                      ),
-                                      Chip(label: Text(state)),
-                                    ]),
-                                    if (isEnrolled && goal > 0) ...[
-                                      LinearProgressIndicator(
-                                        value: (counted / goal).clamp(0, 1).toDouble(),
-                                        minHeight: 8,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(done
-                                          ? '$counted de $goal viajes · meta cumplida'
-                                          : '$counted de $goal viajes · faltan $left'),
-                                    ] else
-                                      Text(isEnrolled
-                                          ? '$counted viajes'
-                                          : 'Sin inscribir · $inCycle viajes en el ciclo (no cuentan)'),
-                                    if (isEnrolled && inCycle > counted)
-                                      Text('En el ciclo: $inCycle viajes',
-                                          style: const TextStyle(fontSize: 12)),
-                                    if (r['enrolled_at'] != null)
-                                      Text('Inscrito ${_usageDate(r['enrolled_at']?.toString())}',
-                                          style: const TextStyle(fontSize: 12)),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                  _showChallengeHistory(program);
-                },
-                child: const Text('Semanas anteriores'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Cerrar'),
-              ),
-            ],
-          );
-        }),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo cargar el progreso: ' + friendlyError(e))),
-      );
-    }
-  }
-
   String _historyDay(String? raw, {bool endExclusive = false}) {
     var d = DateTime.tryParse(raw ?? '')?.toLocal();
     if (d == null) return '—';
@@ -765,7 +610,27 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     return '${two(d.day)}/${two(d.month)}';
   }
 
-  Future<void> _showChallengeHistory(Map<String, dynamic> program) async {
+  String _fullDay(String? raw) {
+    final d = DateTime.tryParse(raw ?? '')?.toLocal();
+    return d == null ? '—' : _formatDate(d);
+  }
+
+  Widget _challengeBox(String label, String value, {String? note, Color? color}) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF7F9FC),
+          border: Border.all(color: _line),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
+          const SizedBox(height: 4),
+          Text(value, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: color ?? _ink)),
+          if (note != null) Text(note, style: const TextStyle(color: _muted, fontSize: 11)),
+        ]),
+      );
+
+  Future<void> _showChallengeDetail(Map<String, dynamic> program) async {
     final id = program['id']?.toString();
     if (id == null) return;
     try {
@@ -778,120 +643,287 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       final cycles = ((data['cycles'] as List?) ?? const [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
+      final config = program['config'] is Map
+          ? Map<String, dynamic>.from(program['config'] as Map)
+          : <String, dynamic>{};
+      final reward = config['reward_type'] == 'commission_free'
+          ? '${config['commission_free_trips'] ?? config['value'] ?? 0} viajes sin comisión'
+          : '${config['value'] ?? '—'} en billetera';
       if (!mounted) return;
       int n(Map r, String k) => (r[k] as num?)?.toInt() ?? 0;
+      var cycleIndex = 0;
+      var filter = 'all';
       await showDialog<void>(
         context: context,
-        builder: (dialogContext) {
+        builder: (dialogContext) => StatefulBuilder(builder: (context, setLocal) {
           final width = MediaQuery.of(dialogContext).size.width;
+          final cycle = cycles.isEmpty ? null : cycles[cycleIndex];
+          final cycleEnd = DateTime.tryParse(cycle?['cycle_end']?.toString() ?? '');
+          final cycleRunning = cycleEnd != null && cycleEnd.isAfter(DateTime.now());
+          final drivers = cycle == null
+              ? <Map<String, dynamic>>[]
+              : ((cycle['drivers'] as List?) ?? const [])
+                  .map((e) => Map<String, dynamic>.from(e as Map))
+                  .toList();
+          bool done(Map r) => r['completed'] == true;
+          final shown = drivers.where((r) {
+            return switch (filter) {
+              'progress' => !done(r) && cycleRunning,
+              'done' => done(r),
+              'missed' => !done(r) && !cycleRunning,
+              _ => true,
+            };
+          }).toList();
+          final doneCount = drivers.where(done).length;
+          final progressCount = cycleRunning ? drivers.length - doneCount : 0;
+          final missedCount = cycleRunning ? 0 : drivers.length - doneCount;
+          final ended = DateTime.tryParse(program['ends_at']?.toString() ?? '');
+          final isPast = _challengeEnded(program);
+          final paid = (cycle?['paid_total'] as num?) ?? 0;
+          final freeTrips = cycle == null ? 0 : n(cycle, 'free_trips_total');
+          final prizeText = paid > 0
+              ? '$paid'
+              : freeTrips > 0
+                  ? '$freeTrips viajes sin comisión'
+                  : '0';
+          final boxWidth = width < 620 ? (width - 120) / 2 : 150.0;
           return AlertDialog(
-            title: Text('Historial · ${program['name'] ?? 'Reto'}'),
+            title: Row(children: [
+              Expanded(child: Text('${program['name'] ?? 'Reto'}')),
+              Chip(label: Text(isPast ? 'Terminó' : 'En curso')),
+            ]),
             content: SizedBox(
-              width: width < 620 ? width - 96 : 620,
-              child: cycles.isEmpty
-                  ? const Text('Todavía no hay semanas con inscritos en este reto.')
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Meta: $goal viajes por ciclo',
-                            style: const TextStyle(fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Cuentan los viajes hechos después de inscribirse.',
-                          style: TextStyle(fontSize: 12),
+              width: width < 720 ? width - 64 : 680,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(spacing: 10, runSpacing: 10, children: [
+                      SizedBox(width: boxWidth, child: _challengeBox('Meta', '$goal viajes')),
+                      SizedBox(width: boxWidth, child: _challengeBox('Recompensa', reward)),
+                      SizedBox(
+                        width: boxWidth,
+                        child: _challengeBox(
+                          'Período',
+                          _fullDay(program['starts_at']?.toString()),
+                          note: ended == null ? 'Sin fecha de fin' : 'Hasta ${_fullDay(program['ends_at']?.toString())}',
                         ),
-                        const SizedBox(height: 8),
-                        Flexible(
-                          child: ListView(
-                            shrinkWrap: true,
-                            children: [
-                              for (final c in cycles)
-                                _challengeHistoryCycle(c, goal, n),
-                            ],
+                      ),
+                    ]),
+                    const SizedBox(height: 16),
+                    if (cycle == null)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Text('Todavía no hay conductores inscritos en este reto.'),
+                      )
+                    else ...[
+                      DropdownButtonFormField<int>(
+                        initialValue: cycleIndex,
+                        decoration: const InputDecoration(
+                          labelText: 'Semana',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          for (final (i, c) in cycles.indexed)
+                            DropdownMenuItem(
+                              value: i,
+                              child: Text(
+                                '${_historyDay(c['cycle_start']?.toString())} – ${_historyDay(c['cycle_end']?.toString(), endExclusive: true)}'
+                                '${(DateTime.tryParse(c['cycle_end']?.toString() ?? '')?.isAfter(DateTime.now()) ?? false) ? ' · en curso' : ''}',
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) => setLocal(() {
+                          cycleIndex = v ?? 0;
+                          filter = 'all';
+                        }),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(spacing: 10, runSpacing: 10, children: [
+                        SizedBox(width: boxWidth, child: _challengeBox('Inscritos', '${n(cycle, 'enrolled')}')),
+                        SizedBox(width: boxWidth, child: _challengeBox('Con viajes', '${n(cycle, 'with_trips')}')),
+                        SizedBox(
+                          width: boxWidth,
+                          child: _challengeBox('Completaron', '$doneCount',
+                              color: doneCount > 0 ? Colors.green.shade700 : null),
+                        ),
+                        SizedBox(width: boxWidth, child: _challengeBox('Premio pagado', prizeText)),
+                      ]),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Cuentan los viajes completados y pagados desde que el conductor se inscribió por primera vez.',
+                        style: TextStyle(color: _muted, fontSize: 12),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 8, runSpacing: 6, children: [
+                        for (final f in <(String, String)>[
+                          ('all', 'Todos (${drivers.length})'),
+                          ('progress', 'En progreso ($progressCount)'),
+                          ('done', 'Completaron ($doneCount)'),
+                          ('missed', 'No llegaron ($missedCount)'),
+                        ])
+                          ChoiceChip(
+                            label: Text(f.$2),
+                            selected: filter == f.$1,
+                            onSelected: (_) => setLocal(() => filter = f.$1),
                           ),
-                        ),
-                      ],
-                    ),
+                      ]),
+                      const SizedBox(height: 8),
+                      if (shown.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 18),
+                          child: Text('No hay conductores en esta lista.'),
+                        )
+                      else
+                        for (final (i, r) in shown.indexed)
+                          _challengeDriverRow(i + 1, r, goal, cycleRunning, n),
+                    ],
+                  ],
+                ),
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('Cerrar'),
               ),
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  _open(program);
+                  _showEditor();
+                },
+                child: const Text('Editar'),
+              ),
             ],
           );
-        },
+        }),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo cargar el historial: ' + friendlyError(e))),
+        SnackBar(content: Text('No se pudo cargar el reto: ' + friendlyError(e))),
       );
     }
   }
 
-  Widget _challengeHistoryCycle(
-    Map<String, dynamic> c,
+  Widget _challengeDriverRow(
+    int position,
+    Map<String, dynamic> r,
     int goal,
+    bool cycleRunning,
     int Function(Map, String) n,
   ) {
-    final drivers = ((c['drivers'] as List?) ?? const [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
-    final done = n(c, 'completed');
-    final paid = (c['paid_total'] as num?) ?? 0;
-    final freeTrips = n(c, 'free_trips_total');
-    final title =
-        '${_historyDay(c['cycle_start']?.toString())} – ${_historyDay(c['cycle_end']?.toString(), endExclusive: true)}';
-    final summary = '${n(c, 'enrolled')} inscritos · ${n(c, 'with_trips')} con viajes · '
-        '${done == 0 ? 'nadie completó' : '$done completaron'}';
-    final prize = done == 0
-        ? null
-        : [
-            if (paid > 0) 'Pagado: $paid',
-            if (freeTrips > 0) '$freeTrips viajes sin comisión',
-          ].join(' · ');
-    return ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      subtitle: Text(prize == null || prize.isEmpty ? summary : '$summary\n$prize'),
-      children: [
-        for (final (i, r) in drivers.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Expanded(
-                    child: Text(
-                      '${i + 1}. ${(r['name'] ?? 'Conductor')}' +
-                          ((r['phone'] ?? '').toString().isEmpty ? '' : ' · ${r['phone']}'),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  Chip(label: Text(r['completed'] == true ? 'Ganó' : 'No llegó')),
-                ]),
-                if (goal > 0)
-                  LinearProgressIndicator(
-                    value: (n(r, 'counted') / goal).clamp(0, 1).toDouble(),
-                    minHeight: 8,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                Text(r['completed'] == true
-                    ? '${n(r, 'counted')} de $goal viajes contados · meta cumplida'
-                        '${n(r, 'prize_amount') > 0 ? ' · ganó ${n(r, 'prize_amount')}' : ''}'
-                        '${n(r, 'prize_free_trips') > 0 ? ' · ganó ${n(r, 'prize_free_trips')} viajes sin comisión' : ''}'
-                    : '${n(r, 'counted')} de $goal viajes contados · le faltaron ${(goal - n(r, 'counted')).clamp(0, goal)}'
-                        '${n(r, 'in_cycle') > n(r, 'counted') ? ' · ${n(r, 'in_cycle')} en el ciclo' : ''}'),
-                if (r['enrolled_at'] != null)
-                  Text('Inscrito ${_usageDate(r['enrolled_at']?.toString())}',
-                      style: const TextStyle(fontSize: 12)),
-              ],
+    final counted = n(r, 'counted');
+    final won = r['completed'] == true;
+    final left = (goal - counted).clamp(0, goal);
+    final state = won ? 'Ganó' : (cycleRunning ? 'En progreso' : 'No llegó');
+    final prize = [
+      if (n(r, 'prize_amount') > 0) 'ganó ${n(r, 'prize_amount')}',
+      if (n(r, 'prize_free_trips') > 0) 'ganó ${n(r, 'prize_free_trips')} viajes sin comisión',
+    ].join(' · ');
+    final detail = won
+        ? '$counted de $goal viajes · meta cumplida${prize.isEmpty ? '' : ' · $prize'}'
+        : counted >= goal && goal > 0
+            ? '$counted de $goal viajes · llegó a la meta, premio pendiente'
+            : cycleRunning
+                ? '$counted de $goal viajes · faltan $left'
+                : '$counted de $goal viajes · le faltaron $left';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: _line),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text(
+              '$position. ${(r['name'] ?? 'Conductor')}' +
+                  ((r['phone'] ?? '').toString().isEmpty ? '' : ' · ${r['phone']}'),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
-      ],
+          Chip(
+            label: Text(state),
+            backgroundColor: won ? const Color(0xFFE7F6EC) : null,
+          ),
+        ]),
+        if (goal > 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: LinearProgressIndicator(
+              value: (counted / goal).clamp(0, 1).toDouble(),
+              minHeight: 8,
+              borderRadius: BorderRadius.circular(6),
+            ),
+          ),
+        Text(detail),
+        if (r['enrolled_at'] != null)
+          Text('Inscrito ${_usageDate(r['enrolled_at']?.toString())}',
+              style: const TextStyle(fontSize: 12, color: _muted)),
+      ]),
+    );
+  }
+
+  bool _challengeEnded(Map<String, dynamic> row) {
+    final end = DateTime.tryParse(row['ends_at']?.toString() ?? '');
+    return row['state']?.toString() == 'closed' ||
+        (end != null && end.isBefore(DateTime.now()));
+  }
+
+  bool _challengeMatches(Map<String, dynamic> row) {
+    if (_challengeEnded(row) != (_challengeView == 'past')) return false;
+    final range = _challengeRange;
+    if (range == null) return true;
+    final start = DateTime.tryParse(row['starts_at']?.toString() ?? '')?.toLocal();
+    final end = DateTime.tryParse(row['ends_at']?.toString() ?? '')?.toLocal();
+    final until = DateTime(range.end.year, range.end.month, range.end.day)
+        .add(const Duration(days: 1));
+    if (start != null && !start.isBefore(until)) return false;
+    if (end != null && end.isBefore(range.start)) return false;
+    return true;
+  }
+
+  Widget _challengeFilters() {
+    final hasRange = _challengeRange != null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'current', label: Text('Actuales')),
+            ButtonSegment(value: 'past', label: Text('Anteriores')),
+          ],
+          selected: {_challengeView},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => setState(() => _challengeView = v.first),
+        ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.date_range, size: 18),
+          label: Text(hasRange
+              ? '${_formatDate(_challengeRange!.start)} – ${_formatDate(_challengeRange!.end)}'
+              : 'Filtrar por fecha'),
+          onPressed: () async {
+            final now = DateTime.now();
+            final picked = await showDateRangePicker(
+              context: context,
+              firstDate: DateTime(2025),
+              lastDate: DateTime(now.year + 1, 12, 31),
+              initialDateRange: _challengeRange,
+            );
+            if (picked != null && mounted) setState(() => _challengeRange = picked);
+          },
+        ),
+        if (hasRange)
+          TextButton(
+            onPressed: () => setState(() => _challengeRange = null),
+            child: const Text('Quitar fecha'),
+          ),
+      ]),
     );
   }
 
@@ -903,12 +935,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       return;
     }
     if (_programType == 'driver_challenge') {
-      final ended = DateTime.tryParse(program['ends_at']?.toString() ?? '');
-      if (ended != null && ended.isBefore(DateTime.now())) {
-        await _showChallengeHistory(program);
-      } else {
-        await _showChallengeProgress(program);
-      }
+      await _showChallengeDetail(program);
       return;
     }
     try {
@@ -1818,7 +1845,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               ? '${config['commission_free_trips'] ?? config['value'] ?? 0} viajes sin comisión'
               : 'Billetera ${config['value'] ?? '—'}',
           '${config['challenge_participants'] ?? 0}', '${config['challenge_awards'] ?? 0}',
-          row['state']?.toString() == 'active' && until != null && until.isBefore(DateTime.now()) ? 'Terminó' : state,
+          _challengeEnded(row) ? 'Terminó${until == null ? '' : ' ${_formatDate(until)}'}' : state,
           actions,
         ],
       _ => [row['name']?.toString() ?? '—', state, actions],
@@ -1849,6 +1876,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  if (_programType != 'driver_challenge')
                   SizedBox(
                     width: constraints.maxWidth < 420 ? constraints.maxWidth : 160,
                     child: DropdownButtonFormField<String>(
@@ -1879,6 +1907,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               }
               return Row(children: [Expanded(child: title), actions]);
             }),
+            if (_programType == 'driver_challenge') _challengeFilters(),
             const SizedBox(height: 12),
             if (rows.isEmpty)
               Padding(
@@ -2175,6 +2204,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       );
 
   bool _matchesFilter(Map<String, dynamic> row) {
+    if (_programType == 'driver_challenge') return _challengeMatches(row);
     if (_filter == 'all') return true;
     final state = row['state']?.toString() ?? 'draft';
     if (_filter == 'scheduled') {
@@ -2212,7 +2242,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         'loyalty' => 'No hay campañas de fidelidad.',
         'referral' => 'Configura el programa de referidos para conductores.',
         'referral_commission' => 'No hay configuración MLM guardada.',
-        'driver_challenge' => 'No hay retos configurados.',
+        'driver_challenge' => _challengeView == 'past' ? 'No hay retos anteriores en esas fechas.' : 'No hay retos actuales.',
         _ => 'No hay programas todavía.',
       };
 
