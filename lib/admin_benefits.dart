@@ -735,6 +735,13 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
             ),
             actions: [
               TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  _showChallengeHistory(program);
+                },
+                child: const Text('Semanas anteriores'),
+              ),
+              TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('Cerrar'),
               ),
@@ -748,6 +755,140 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         SnackBar(content: Text('No se pudo cargar el progreso: ' + friendlyError(e))),
       );
     }
+  }
+
+  String _historyDay(String? raw, {bool endExclusive = false}) {
+    var d = DateTime.tryParse(raw ?? '')?.toLocal();
+    if (d == null) return '—';
+    if (endExclusive) d = d.subtract(const Duration(seconds: 1));
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)}';
+  }
+
+  Future<void> _showChallengeHistory(Map<String, dynamic> program) async {
+    final id = program['id']?.toString();
+    if (id == null) return;
+    try {
+      final raw = await supabase.rpc(
+        'admin_driver_challenge_history_v1',
+        params: {'p_program_id': id, 'p_channel': widget.channel},
+      );
+      final data = Map<String, dynamic>.from(raw as Map);
+      final goal = (data['goal'] as num?)?.toInt() ?? 0;
+      final cycles = ((data['cycles'] as List?) ?? const [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      if (!mounted) return;
+      int n(Map r, String k) => (r[k] as num?)?.toInt() ?? 0;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) {
+          final width = MediaQuery.of(dialogContext).size.width;
+          return AlertDialog(
+            title: Text('Historial · ${program['name'] ?? 'Reto'}'),
+            content: SizedBox(
+              width: width < 620 ? width - 96 : 620,
+              child: cycles.isEmpty
+                  ? const Text('Todavía no hay semanas con inscritos en este reto.')
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Meta: $goal viajes por ciclo',
+                            style: const TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Cuentan los viajes hechos después de inscribirse.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        const SizedBox(height: 8),
+                        Flexible(
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final c in cycles)
+                                _challengeHistoryCycle(c, goal, n),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cerrar'),
+              ),
+            ],
+          );
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo cargar el historial: ' + friendlyError(e))),
+      );
+    }
+  }
+
+  Widget _challengeHistoryCycle(
+    Map<String, dynamic> c,
+    int goal,
+    int Function(Map, String) n,
+  ) {
+    final drivers = ((c['drivers'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final done = n(c, 'completed');
+    final paid = (c['paid_total'] as num?) ?? 0;
+    final freeTrips = n(c, 'free_trips_total');
+    final title =
+        '${_historyDay(c['cycle_start']?.toString())} – ${_historyDay(c['cycle_end']?.toString(), endExclusive: true)}';
+    final summary = '${n(c, 'enrolled')} inscritos · ${n(c, 'with_trips')} con viajes · '
+        '${done == 0 ? 'nadie completó' : '$done completaron'}';
+    final prize = done == 0
+        ? null
+        : [
+            if (paid > 0) 'Pagado: $paid',
+            if (freeTrips > 0) '$freeTrips viajes sin comisión',
+          ].join(' · ');
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+      subtitle: Text(prize == null || prize.isEmpty ? summary : '$summary\n$prize'),
+      children: [
+        for (final r in drivers)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(
+                    child: Text(
+                      (r['name'] ?? 'Conductor').toString() +
+                          ((r['phone'] ?? '').toString().isEmpty ? '' : ' · ${r['phone']}'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Chip(label: Text(r['completed'] == true ? 'Ganó' : 'No llegó')),
+                ]),
+                if (goal > 0)
+                  LinearProgressIndicator(
+                    value: (n(r, 'counted') / goal).clamp(0, 1).toDouble(),
+                    minHeight: 8,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                Text('${n(r, 'counted')} de $goal viajes contados'
+                    '${n(r, 'in_cycle') > n(r, 'counted') ? ' · ${n(r, 'in_cycle')} en el ciclo' : ''}'),
+                if (r['enrolled_at'] != null)
+                  Text('Inscrito ${_usageDate(r['enrolled_at']?.toString())}',
+                      style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   Future<void> _showProgramPeople(Map<String, dynamic> program) async {
