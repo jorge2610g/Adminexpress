@@ -75,6 +75,10 @@ const _groups = <String, List<_Sw>>{
     _Sw('rain_surcharge_enabled', 'Solo cuentas de Prueba', 'Cobrar adicional por lluvia (Trinidad)',
         'Cuando llueve cerca de Trinidad se suma Bs 0,50 por km (tope Bs 5) al precio del pasajero, también en viajes de precio fijo. Es para el conductor: Express no cobra comisión sobre ese adicional ni lo paga. El pasajero ve «Adicional por lluvia + Bs X» y el conductor lo ve en la oferta. Mientras se prueba solo aplica a cuentas de Prueba. Apagado, no se cobra nada.'),
   ],
+  'Pruebas · lluvia': [
+    _Sw('rain_simulation_iquique_enabled', 'Solo cuentas de Prueba', 'Lluvia simulada en Iquique',
+        'Para probar: las cuentas de Prueba a menos de 40 km de Iquique ven el aviso de lluvia y pagan el adicional como si lloviera (necesita también «Cobrar adicional por lluvia»). Taxi Producción no se toca. Apague este interruptor al terminar la prueba.'),
+  ],
   'Documentos de conductores (revisión)': [
     _Sw('doc_review_shadow_enabled', 'Solo cuentas de Prueba', 'Leer carnets y licencias de conductores (modo sombra)',
         'Cuando un conductor de Prueba sube su cédula o licencia, se lee la foto en segundo plano (Gemini, unos centavos por lectura) y el panel anota qué habría marcado. No afecta a nadie. Apagado, no se lee nada.'),
