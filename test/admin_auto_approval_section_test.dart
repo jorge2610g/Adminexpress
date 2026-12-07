@@ -30,6 +30,7 @@ void main() {
     expect(autoApprovalReasonsText([]), 'Todo coincide');
     expect(autoApprovalDecisionText('would_approve', 'shadow'), 'Habría aprobado (sombra)');
     expect(autoApprovalDecisionText('manual_review', 'real'), 'Revisión manual');
+    expect(autoApprovalDecisionText('photo_retry', 'real'), 'Se le pidió otra foto de perfil');
     expect(autoApprovalOutcomeText(null), 'Sin resultado todavía');
   });
 
