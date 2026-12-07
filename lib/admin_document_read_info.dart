@@ -12,12 +12,13 @@ DateTime? parseDateOnly(Object? raw) {
   return DateTime.utc(parsed.year, parsed.month, parsed.day);
 }
 
-/// Vencimiento guardado con hora (UTC): se toma el día en UTC para no correrlo por la zona horaria.
+/// Vencimiento guardado con hora (UTC). La app lo guarda como la medianoche que TERMINA el último día de
+/// vigencia (el día siguiente a las 00:00 del país: 03:00-05:00 UTC), así que el último día es el anterior.
 DateTime? parseStoredExpiry(Object? raw) {
   final parsed = DateTime.tryParse(raw?.toString() ?? '');
   if (parsed == null) return null;
   final utc = parsed.toUtc();
-  return DateTime.utc(utc.year, utc.month, utc.day);
+  return DateTime.utc(utc.year, utc.month, utc.day).subtract(const Duration(days: 1));
 }
 
 String formatDay(DateTime? day) {
