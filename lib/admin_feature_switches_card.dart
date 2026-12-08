@@ -24,10 +24,6 @@ class _Sw {
 
 const _groups = <String, List<_Sw>>{
   'Pasajero · inicio': [
-    _Sw('motocar_coming_soon_enabled', 'Pasajero', 'Motocar · Muy pronto',
-        'Muestra la tarjeta Motocar tachada con «Muy pronto». Apágalo cuando Motocar ya esté activo en la zona.'),
-    _Sw('auto_coming_soon_enabled', 'Pasajero', 'Auto · Muy pronto',
-        'Muestra la tarjeta Auto tachada con «Muy pronto» y no se puede elegir. Apagado, los autos funcionan como siempre.'),
     _Sw(
         'auto_trip_messages_enabled',
         'Pasajero y conductor',
