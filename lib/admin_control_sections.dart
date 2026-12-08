@@ -4,6 +4,7 @@ import 'admin_document_read_section.dart';
 import 'admin_document_review_section.dart';
 import 'admin_auto_approval_section.dart';
 import 'admin_feature_switches_card.dart';
+import 'admin_rain_status_card.dart';
 import 'admin_extra_moto_trips_card.dart';
 import 'admin_sales_advisors.dart';
 import 'dart:async';
@@ -8112,6 +8113,7 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
             content,
             AdminDriverPhoneTestCard(channel: widget.channel),
             const AdminFeatureSwitchesCard(),
+            const AdminRainStatusCard(),
             const AdminFacePilotResultsCard(),
             const AdminDocumentReadSection(),
             const AdminDocumentReviewSection(),
