@@ -24,30 +24,6 @@ class _Sw {
 
 const _groups = <String, List<_Sw>>{
   'Pasajero · inicio': [
-    _Sw('passenger_home_top_banner_enabled', 'Pasajero',
-        'Banner arriba del mapa', 'Muestra el banner superior en el inicio.'),
-    _Sw('passenger_home_loyalty_bar_enabled', 'Pasajero', 'Barra de fidelidad',
-        'Barra de progreso del viaje gratis en el inicio.'),
-    _Sw(
-        'passenger_home_sheet_collapsible_enabled',
-        'Pasajero',
-        'Tarjeta de inicio plegable',
-        'Permite achicar y agrandar la tarjeta de inicio.'),
-    _Sw('passenger_service_carousel_enabled', 'Pasajero',
-        'Carrusel de servicios', 'Selector de tipo de servicio en carrusel.'),
-    _Sw('passenger_demand_meter_enabled', 'Pasajero', 'Medidor de demanda',
-        'Indicador de demanda en la solicitud.'),
-    _Sw(
-        'map_follow_cards_enabled',
-        'Pasajero y conductor',
-        'El mapa sigue a las tarjetas',
-        'El mapa se reajusta cuando una tarjeta se achica o agranda.'),
-    _Sw('passenger_offer_card_v2_enabled', 'Pasajero',
-        'Tarjeta de oferta nueva', 'Nuevo diseño de la tarjeta de ofertas.'),
-    _Sw('passenger_sliding_card_enabled', 'Pasajero', 'Tarjeta deslizable',
-        'Tarjeta que se desliza durante el viaje.'),
-    _Sw('moto_offer_unified_enabled', 'Pasajero', 'Oferta Moto unificada',
-        'Moto Express y Moto Plus en una sola oferta.'),
     _Sw('motocar_coming_soon_enabled', 'Pasajero', 'Motocar · Muy pronto',
         'Muestra la tarjeta Motocar tachada con «Muy pronto». Apágalo cuando Motocar ya esté activo en la zona.'),
     _Sw('auto_coming_soon_enabled', 'Pasajero', 'Auto · Muy pronto',
@@ -64,11 +40,6 @@ const _groups = <String, List<_Sw>>{
         'Pasajero',
         'Lista de cupones disponibles',
         'Muestra al pasajero los cupones que puede usar.'),
-    _Sw(
-        'coupon_in_offer_mode_enabled',
-        'Pasajero',
-        'Cupón en viajes de ofertas',
-        'Permite usar cupón también cuando el pasajero negocia el precio.'),
     _Sw(
         'coupon_sequential_dispatch_enabled',
         'Conductor',
@@ -149,11 +120,6 @@ const _groups = <String, List<_Sw>>{
         'Botón para que el conductor pruebe que le llegan los avisos y suena el teléfono.'),
     _Sw('extra_moto_trips_enabled', 'Pasajero', 'Varios mototaxis a la vez',
         'Permite pedir viajes adicionales en moto pagando con QR.'),
-    _Sw(
-        'compact_map_markers_enabled',
-        'Pasajero y conductor',
-        'Marcadores compactos en el mapa',
-        'Marcadores más pequeños en el mapa.'),
   ],
   'Conductor': [
     _Sw('driver_floating_offer_enabled', 'Conductor',
