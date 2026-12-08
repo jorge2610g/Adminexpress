@@ -63,6 +63,8 @@ String autoApprovalDecisionText(String? decision, String? mode) {
       return mode == 'real' ? 'Revisión manual' : 'Revisión manual (sombra)';
     case 'photo_retry':
       return 'Se le pidió otra foto de perfil';
+    case 'document_retry':
+      return 'Se le pidió subir de nuevo sus documentos';
   }
   return 'Sin decisión';
 }
