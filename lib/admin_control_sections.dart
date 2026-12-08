@@ -2951,6 +2951,9 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
     var passengerVisible = row?['passenger_visible'] == true;
     var driverVisible = row?['driver_visible'] == true;
     var scheduled = row?['scheduled_enabled'] != false;
+    // «Muy pronto»: el servicio se ve tachado en la app y no se puede pedir.
+    final initialComingSoon = row?['coming_soon'] == true;
+    var comingSoon = initialComingSoon;
 
     final zone = zones.firstWhere(
       (item) => item['id']?.toString() == zoneId,
@@ -3049,6 +3052,18 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                         const InputDecoration(labelText: 'Orden en la app'),
                   ),
                   const SizedBox(height: 6),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: comingSoon,
+                    onChanged: (value) => setLocal(() => comingSoon = value),
+                    title: Text('Mostrar «Muy pronto» en $zoneName'),
+                    subtitle: const Text(
+                      'La app muestra este servicio tachado con «Muy pronto» y '
+                      'nadie puede pedirlo. Apágalo cuando el servicio ya esté '
+                      'activo en la zona.',
+                    ),
+                  ),
+                  const Divider(),
                   if (row?['service_key'] == 'delivery' ||
                       row?['service_key'] == 'parcel' ||
                       (row?['service_key']?.toString() ?? '')
@@ -3266,6 +3281,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
               'allow_fixed_price': fixed,
               'scheduled_enabled': scheduled,
               'sort_order': sortOrder,
+              'coming_soon': comingSoon,
             },
           );
         } else {
@@ -3303,6 +3319,16 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
             },
           );
 
+          if (comingSoon != initialComingSoon) {
+            await supabase.rpc(
+              'admin_set_zone_service_coming_soon_v1',
+              params: {
+                'p_zone_id': zoneId,
+                'p_service_key': serviceKey,
+                'p_coming_soon': comingSoon,
+              },
+            );
+          }
           if (row?['service_key'] != 'delivery' &&
               (priceMode != (row?['price_mode'] ?? 'offer').toString())) {
             await supabase.rpc(
@@ -3482,6 +3508,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                               'Sin descripción',
                           accent: enabled ? _blue : _muted,
                           chips: [
+                            if (row['coming_soon'] == true) 'Muy pronto',
                             enabled
                                 ? 'Disponible en $zoneName'
                                 : 'No disponible',
