@@ -116,6 +116,13 @@ const _groups = <String, List<_Sw>>{
         'Aprobación automática de conductores (modo real)',
         'Solo funciona con el modo sombra encendido. Aprueba solo cuando el carné, la licencia y la foto de perfil coinciden en todo; si hay cualquier duda lo deja en revisión manual. Nunca rechaza.'),
   ],
+  'Llamadas por internet': [
+    _Sw(
+        'zego_calls_enabled',
+        'Pasajero y conductor',
+        'Llamadas por internet (Zego)',
+        'Permite llamar por internet dentro del viaje, sin gastar minutos. Apagado, la llamada se hace por el teléfono normal. Necesita la versión de la app que lee este interruptor; en celulares con una versión anterior sigue apagado.'),
+  ],
   'Otros': [
     _Sw('driver_phone_test_enabled', 'Conductor', 'Probar mi teléfono',
         'Botón para que el conductor pruebe que le llegan los avisos y suena el teléfono.'),
