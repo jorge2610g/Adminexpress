@@ -94,6 +94,11 @@ const _groups = <String, List<_Sw>>{
         'Leer carnets y licencias de conductores (modo sombra)',
         'Cuando un conductor sube su cédula o licencia, se lee la foto en segundo plano (Gemini, unos centavos por lectura) y el panel anota qué habría marcado. No afecta a nadie. Apagado, no se lee nada.'),
     _Sw(
+        'didit_id_reader_enabled',
+        'Conductor',
+        'Leer el carnet con Didit',
+        'El carnet del conductor lo lee Didit (unos \$0,20 por carnet, del crédito de Didit) en vez de Gemini. Si Didit falla, lee Gemini como siempre. La cara y la prueba de vida siguen con Luxand. Apagado, solo lee Gemini.'),
+    _Sw(
         'doc_review_enforce_enabled',
         'Conductor',
         'Mandar duplicados a revisión',
