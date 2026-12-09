@@ -116,12 +116,22 @@ const _groups = <String, List<_Sw>>{
         'Aprobación automática de conductores (modo real)',
         'Solo funciona con el modo sombra encendido. Aprueba solo cuando el carné, la licencia y la foto de perfil coinciden en todo; si hay cualquier duda lo deja en revisión manual. Nunca rechaza.'),
   ],
-  'Llamadas por internet': [
+  'Llamar (viaje y envío)': [
     _Sw(
         'zego_calls_enabled',
         'Pasajero y conductor',
-        'Llamadas por internet (Zego)',
-        'Permite llamar por internet dentro del viaje, sin gastar minutos. Apagado, la llamada se hace por el teléfono normal. Necesita la versión de la app que lee este interruptor; en celulares con una versión anterior sigue apagado.'),
+        'Llamada gratis por internet',
+        'Opción «Llamada gratis por internet» de la ventana Llamar. Apagada, esa opción no aparece. Necesita la versión de la app que lee este interruptor.'),
+    _Sw(
+        'call_normal_enabled',
+        'Pasajero y conductor',
+        'Llamada normal',
+        'Opción «Llamada normal» de la ventana Llamar (abre el teléfono del equipo con el número de la otra persona). Apagada, esa opción no aparece y el número no se entrega.'),
+    _Sw(
+        'call_whatsapp_enabled',
+        'Pasajero y conductor',
+        'Mensaje por WhatsApp',
+        'Opción «Mensaje por WhatsApp» de la ventana Llamar, en taxi y en Envíos. Apagada, esa opción no aparece. Si las tres están apagadas, el botón Llamar desaparece.'),
   ],
   'Otros': [
     _Sw('driver_phone_test_enabled', 'Conductor', 'Probar mi teléfono',
