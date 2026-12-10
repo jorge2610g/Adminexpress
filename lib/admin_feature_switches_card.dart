@@ -133,6 +133,13 @@ const _groups = <String, List<_Sw>>{
         'Mensaje por WhatsApp',
         'Opción «Mensaje por WhatsApp» de la ventana Llamar, en taxi y en Envíos. Apagada, esa opción no aparece. Si las tres están apagadas, el botón Llamar desaparece.'),
   ],
+  'Pagos': [
+    _Sw(
+        'mixed_wallet_payment_enabled',
+        'Pasajero y conductor',
+        'Pago mixto: billetera + efectivo/QR',
+        'Permite pagar un viaje en taxi en parte con la billetera Express y el resto en efectivo o QR. El conductor ve cuánto cobrar. Producción debe seguir apagado hasta que todos los conductores tengan la app nueva.'),
+  ],
   'Otros': [
     _Sw('driver_phone_test_enabled', 'Conductor', 'Probar mi teléfono',
         'Botón para que el conductor pruebe que le llegan los avisos y suena el teléfono.'),
