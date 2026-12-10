@@ -139,6 +139,11 @@ const _groups = <String, List<_Sw>>{
         'Pasajero y conductor',
         'Pago mixto: billetera + efectivo/QR',
         'Permite pagar un viaje en taxi en parte con la billetera Express y el resto en efectivo o QR. El conductor ve cuánto cobrar. Producción debe seguir apagado hasta que todos los conductores tengan la app nueva.'),
+    _Sw(
+        'gift_coupons_bulk_enabled',
+        'Panel y pasajero',
+        'Cupones de regalo en tanda',
+        'Permite generar cupones de regalo para imprimir o repartir en redes y cargarlos en la cuenta del pasajero. Cada código se guarda en una sola cuenta. Apagado, no se pueden generar ni cargar.'),
   ],
   'Otros': [
     _Sw('driver_phone_test_enabled', 'Conductor', 'Probar mi teléfono',
