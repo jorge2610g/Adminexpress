@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'admin_gift_coupons.dart';
 import 'benefit_period_dates.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
@@ -1622,7 +1623,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
             _categoryButtons(),
             if (_category == 'coupon') ...[
               const SizedBox(height: 10),
-              _subTabs({'coupons': 'Cupones', 'rules': 'Reglas de Activación'}, _couponTab, (value) {
+              _subTabs({'coupons': 'Cupones', 'gifts': 'Cupones de regalo', 'rules': 'Reglas de Activación'}, _couponTab, (value) {
               setState(() {
                 _couponTab = value;
                 _clear();
@@ -1639,7 +1640,14 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               }),
             ],
             const SizedBox(height: 16),
-            if (inlineReferralSettings)
+            if (_category == 'coupon' && _couponTab == 'gifts')
+              AdminGiftCouponsPanel(
+                channel: widget.channel,
+                zoneId: widget.zoneId,
+                currency: _currencyLabel,
+                zoneLabel: _zoneLabel ?? '',
+              )
+            else if (inlineReferralSettings)
               _referralTab == 'mlm' ? _mlmSettings() : _referralSettings()
             else ...[
             if (_category == 'referral' && _referralTab == 'referrals')

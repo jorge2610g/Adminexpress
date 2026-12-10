@@ -32,6 +32,7 @@ flutter:
   assets:
     - assets/sounds/alerta_sos.wav
     - assets/branding/express_icon.png
+    - assets/branding/express_logo.png
   fonts:
     - family: Plus Jakarta Sans
       fonts:
