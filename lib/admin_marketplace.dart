@@ -83,6 +83,14 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
     // Marketplace configuration is shared across account environments. Keep
     // environment filtering only for operational records such as applications.
+    try {
+      final sections = await supabase.rpc('admin_marketplace_list_home_sections');
+      state['home_sections'] = _rows(sections)
+          .where((row) => row['zone_id']?.toString() == zoneId)
+          .toList();
+    } catch (_) {
+      state['home_sections'] = <Map<String, dynamic>>[];
+    }
     return state;
   }
 
@@ -974,6 +982,195 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     order.dispose();
   }
 
+  Future<void> _editHomeSection(Map<String, dynamic>? row) async {
+    final title = TextEditingController(text: row?['title']?.toString() ?? '');
+    final subtitle = TextEditingController(
+      text: row?['subtitle']?.toString() ?? '',
+    );
+    final key = TextEditingController(
+      text: row?['section_key']?.toString() ?? '',
+    );
+    final order = TextEditingController(
+      text: row?['sort_order']?.toString() ?? '100',
+    );
+    String type = row?['section_type']?.toString() ?? 'merchants';
+    String rule = row?['source_rule']?.toString() ?? 'popular';
+    bool active = row?['active'] != false;
+    bool visible = row == null ? true : row['production_visible'] == true;
+    const types = {
+      'merchants': 'Locales',
+      'products': 'Productos',
+      'promotions': 'Promociones',
+    };
+    const rules = {
+      'popular': 'Más pedidos',
+      'trusted': 'Locales de confianza',
+      'preferences': 'Según preferencias del usuario',
+      'deals': 'Con descuentos',
+      'lowest_price': 'Menor precio',
+      'sponsored': 'Patrocinados',
+    };
+
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text(row == null ? 'Nueva sección' : 'Editar sección'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  TextField(
+                    controller: title,
+                    decoration: const InputDecoration(labelText: 'Título'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: subtitle,
+                    decoration: const InputDecoration(labelText: 'Subtítulo'),
+                  ),
+                  if (row == null) ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: key,
+                      decoration: const InputDecoration(
+                        labelText: 'Clave interna',
+                        hintText: 'ej. nuevos_locales (sin espacios)',
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: type,
+                    decoration: const InputDecoration(labelText: 'Qué muestra'),
+                    items: types.entries
+                        .map((e) => DropdownMenuItem(
+                              value: e.key,
+                              child: Text(e.value),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setLocal(() => type = v ?? type),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: rules.containsKey(rule) ? rule : 'popular',
+                    decoration: const InputDecoration(labelText: 'Criterio'),
+                    items: rules.entries
+                        .map((e) => DropdownMenuItem(
+                              value: e.key,
+                              child: Text(e.value),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setLocal(() => rule = v ?? rule),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: order,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Orden (menor sale primero)',
+                    ),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: active,
+                    onChanged: (value) => setLocal(() => active = value),
+                    title: const Text('Sección activa'),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: visible,
+                    onChanged: (value) => setLocal(() => visible = value),
+                    title: const Text('Disponible para los usuarios'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            if (row != null)
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, 'delete'),
+                child: const Text('Eliminar'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, 'save'),
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      if (action == 'delete' && row != null) {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('¿Eliminar esta sección?'),
+            content: Text(
+              '"${row['title']}" dejará de aparecer en el inicio de Delivery.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('Eliminar'),
+              ),
+            ],
+          ),
+        );
+        if (ok == true) {
+          await supabase.rpc(
+            'admin_marketplace_delete_home_section',
+            params: {'p_id': row['id']},
+          );
+          _refresh();
+          _snack('Sección eliminada.');
+        }
+      } else if (action == 'save') {
+        if (row == null &&
+            !RegExp(r'^[a-z0-9_]+$').hasMatch(key.text.trim())) {
+          _snack('La clave solo admite minúsculas, números y guion bajo.');
+        } else {
+          await supabase.rpc(
+            'admin_marketplace_upsert_home_section',
+            params: {
+              'p_id': row?['id'],
+              'p_zone_id': row?['zone_id'] ?? widget.zoneId,
+              'p_section_key': key.text.trim(),
+              'p_title': title.text.trim(),
+              'p_subtitle': subtitle.text.trim(),
+              'p_section_type': type,
+              'p_source_rule': rule,
+              'p_sort_order': int.tryParse(order.text.trim()) ?? 100,
+              'p_active': active,
+              'p_preview_visible': visible,
+              'p_production_visible': visible,
+            },
+          );
+          _refresh();
+          _snack('Sección guardada.');
+        }
+      }
+    } catch (e) {
+      _snack(e);
+    }
+
+    title.dispose();
+    subtitle.dispose();
+    key.dispose();
+    order.dispose();
+  }
+
   Future<List<Map<String, dynamic>>> _zones() async {
     final value = await supabase.rpc(
       'admin_zone_list_for_country',
@@ -1330,6 +1527,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
               : <String, dynamic>{};
           final categories = _rows(data['categories']);
           final banners = _rows(data['banners']);
+          final homeSections = _rows(data['home_sections']);
           final merchants = _rows(data['merchants']);
 
           return ListView(
@@ -1431,6 +1629,27 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                           _tag('Disponible', row['production_visible'] == true),
                         ],
                         onTap: () => _editBanner(row),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 26),
+              _section(
+                'Secciones del inicio',
+                'Carruseles del Inicio de Delivery: título, orden y qué muestran.',
+                'Nueva sección',
+                () => _editHomeSection(null),
+                homeSections
+                    .map(
+                      (row) => _card(
+                        title: row['title']?.toString() ?? 'Sección',
+                        subtitle: row['subtitle']?.toString() ?? '',
+                        chips: [
+                          _tag('Activa', row['active'] == true),
+                          _tag('Disponible', row['production_visible'] == true),
+                          _tag('Orden ' + (row['sort_order']?.toString() ?? ''), true),
+                        ],
+                        onTap: () => _editHomeSection(row),
                       ),
                     )
                     .toList(),
