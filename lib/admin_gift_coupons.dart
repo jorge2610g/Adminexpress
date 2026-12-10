@@ -336,7 +336,8 @@ class _AdminGiftCouponsPanelState extends State<AdminGiftCouponsPanel> {
                         style: pw.TextStyle(font: bold, fontSize: 7, color: red)),
                   ]),
                 ),
-                pw.Padding(
+                pw.Expanded(
+                  child: pw.Padding(
                   padding: const pw.EdgeInsets.fromLTRB(4 * mm, 2.5 * mm, 4 * mm, 2 * mm),
                   child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
                     pw.Text('FELIZ NAVIDAD',
@@ -370,6 +371,7 @@ class _AdminGiftCouponsPanelState extends State<AdminGiftCouponsPanel> {
                     pw.Text(spec.legal,
                         style: pw.TextStyle(font: regular, fontSize: 5.5, color: snow)),
                   ]),
+                  ),
                 ),
               ]),
             ),

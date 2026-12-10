@@ -30,4 +30,9 @@ void main() {
         contains('assets/branding/express_logo.png'));
     expect(File('assets/branding/express_logo.png').existsSync(), isTrue);
   });
+
+  test('el PDF da alto acotado al contenido de la tarjeta (si no, sale vacía)', () {
+    final src = File('lib/admin_gift_coupons.dart').readAsStringSync();
+    expect(src, contains('pw.Expanded(\n                  child: pw.Padding('));
+  });
 }
