@@ -154,6 +154,11 @@ const _groups = <String, List<_Sw>>{
         'Pasajero',
         'Billetera con precio fijo',
         'Los viajes pagados con la Billetera Express usan precio fijo calculado por el servidor, sin ofertas. Si el saldo no alcanza y el pago mixto está encendido, la billetera paga lo que tiene y el resto va en efectivo. Apagado, la billetera sigue con precio ofertado.'),
+    _Sw(
+        'scheduled_fixed_price_enabled',
+        'Pasajero',
+        'Viajes programados con precio fijo',
+        'Los viajes programados usan precio fijo calculado por el servidor. Unos minutos antes de la hora salen al conductor más cercano y, cuando lo acepta, el viaje queda asignado sin que el pasajero tenga que elegir una oferta. Apagado, el programado sigue con precio ofertado.'),
   ],
   'Otros': [
     _Sw('driver_phone_test_enabled', 'Conductor', 'Probar mi teléfono',
