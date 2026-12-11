@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'admin_csv_download.dart';
 import 'admin_wallets_helpers.dart';
+import 'admin_withdrawal_settings.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
 
@@ -672,6 +673,11 @@ class _AdminWalletsPageState extends State<AdminWalletsPage>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        AdminWithdrawalSettingsCard(
+          zoneId: widget.zoneId,
+          canEdit: widget.canEdit,
+        ),
+        const SizedBox(height: 8),
         Row(children: [
           const Text('Estado:  '),
           DropdownButton<String>(
@@ -733,8 +739,11 @@ class _AdminWalletsPageState extends State<AdminWalletsPage>
             ]),
             Text('$statusText · ${_dateTime(w['created_at'])}'),
             Text('Saldo actual: ${_money(w['balance'], w['currency']?.toString())}'),
+            if (((w['fee_amount'] as num?) ?? 0) > 0)
+              Text(
+                  'Comisión: ${_money(w['fee_amount'], w['currency']?.toString())} · A pagar: ${_money(w['net_amount'], w['currency']?.toString())}'),
             if ((w['method'] ?? '').toString().isNotEmpty)
-              Text('Método: ${w['method']}'),
+              Text('Método: ${withdrawalMethodLabel(w['method']?.toString())}'),
             if ((w['destination'] ?? '').toString().isNotEmpty)
               Text('Destino: ${w['destination']}'),
             if ((w['resolution_note'] ?? '').toString().isNotEmpty)
