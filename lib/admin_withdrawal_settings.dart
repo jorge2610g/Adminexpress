@@ -228,3 +228,41 @@ class _AdminWithdrawalSettingsCardState
     );
   }
 }
+
+/// Ruta del QR adjunto a un retiro, si lo hay.
+String? withdrawalQrPath(Object? details) {
+  if (details is! Map) return null;
+  final path = details['qr_path']?.toString().trim() ?? '';
+  return path.isEmpty ? null : path;
+}
+
+/// Muestra la imagen del QR que subió el conductor (enlace temporal de 5 minutos).
+Future<void> showWithdrawalQr(BuildContext context, String path) async {
+  try {
+    final url = await supabase.storage.from('withdrawal-qr').createSignedUrl(path, 300);
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('QR del conductor'),
+        content: SizedBox(
+          width: 360,
+          child: InteractiveViewer(
+            child: Image.network(url, fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Text('No se pudo abrir la imagen.')),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+  }
+}

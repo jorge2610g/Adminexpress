@@ -18,4 +18,10 @@ void main() {
     final sw = File('lib/admin_feature_switches_card.dart').readAsStringSync();
     expect(sw, contains("'driver_withdrawals_enabled'"));
   });
+
+  test('el QR del retiro se lee de los datos estructurados', () {
+    expect(withdrawalQrPath({'qr_path': 'u/1.png'}), 'u/1.png');
+    expect(withdrawalQrPath({'bank': 'Banco Unión'}), isNull);
+    expect(withdrawalQrPath(null), isNull);
+  });
 }

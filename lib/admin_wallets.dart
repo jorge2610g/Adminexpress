@@ -746,6 +746,17 @@ class _AdminWalletsPageState extends State<AdminWalletsPage>
               Text('Método: ${withdrawalMethodLabel(w['method']?.toString())}'),
             if ((w['destination'] ?? '').toString().isNotEmpty)
               Text('Destino: ${w['destination']}'),
+            if (withdrawalQrPath(w['destination_details']) != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey('withdrawal-view-qr'),
+                  onPressed: () => showWithdrawalQr(
+                      context, withdrawalQrPath(w['destination_details'])!),
+                  icon: const Icon(Icons.qr_code_2_rounded),
+                  label: const Text('Ver QR'),
+                ),
+              ),
             if ((w['resolution_note'] ?? '').toString().isNotEmpty)
               Text('Nota: ${w['resolution_note']}'),
             if (pending && widget.canEdit) ...[
