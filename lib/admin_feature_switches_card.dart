@@ -140,6 +140,11 @@ const _groups = <String, List<_Sw>>{
         'Pago mixto: billetera + efectivo/QR',
         'Permite pagar un viaje en taxi en parte con la billetera Express y el resto en efectivo o QR. El conductor ve cuánto cobrar. Producción debe seguir apagado hasta que todos los conductores tengan la app nueva.'),
     _Sw(
+        'driver_withdrawals_enabled',
+        'Conductor y panel',
+        'Retiro de saldo del conductor',
+        'Permite al conductor retirar el saldo que Express le carga por cupones y viajes gratis de pasajeros. Recargas y bonos no se retiran. Las reglas (mínimo, límites, comisión) se fijan en Billeteras > Retiros.'),
+    _Sw(
         'gift_coupons_bulk_enabled',
         'Panel y pasajero',
         'Cupones de regalo en tanda',
