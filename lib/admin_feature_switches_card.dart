@@ -149,6 +149,11 @@ const _groups = <String, List<_Sw>>{
         'Pasajero',
         'Revisar saldo al pagar con billetera',
         'Al pedir un viaje con Billetera Express, exige saldo suficiente y muestra el saldo en la lista de pagos. Apagado, se puede pedir con billetera aunque no alcance y el cobro queda pendiente.'),
+    _Sw(
+        'wallet_fixed_price_enabled',
+        'Pasajero',
+        'Billetera con precio fijo',
+        'Los viajes pagados con la Billetera Express usan precio fijo calculado por el servidor, sin ofertas. Si el saldo no alcanza y el pago mixto está encendido, la billetera paga lo que tiene y el resto va en efectivo. Apagado, la billetera sigue con precio ofertado.'),
   ],
   'Otros': [
     _Sw('driver_phone_test_enabled', 'Conductor', 'Probar mi teléfono',
