@@ -144,6 +144,11 @@ const _groups = <String, List<_Sw>>{
         'Panel y pasajero',
         'Cupones de regalo en tanda',
         'Permite generar cupones de regalo para imprimir o repartir en redes y cargarlos en la cuenta del pasajero. Cada código se guarda en una sola cuenta. Apagado, no se pueden generar ni cargar.'),
+    _Sw(
+        'wallet_balance_check_enabled',
+        'Pasajero',
+        'Revisar saldo al pagar con billetera',
+        'Al pedir un viaje con Billetera Express, exige saldo suficiente y muestra el saldo en la lista de pagos. Apagado, se puede pedir con billetera aunque no alcance y el cobro queda pendiente.'),
   ],
   'Otros': [
     _Sw('driver_phone_test_enabled', 'Conductor', 'Probar mi teléfono',
