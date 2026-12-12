@@ -12,7 +12,7 @@ void main() {
   });
 
   test('descartar aclara que no se notifica al conductor', () {
-    expect(src, contains('Al conductor no se le notifica nada.'));
+    expect(src, contains('Al conductor no se le notifica nada ('));
   });
 
   test('encabezado indica que el conductor solo se entera al confirmar', () {
