@@ -30,6 +30,7 @@ import 'admin_control_sections.dart';
 import 'admin_comm_support_avisos.dart';
 import 'admin_dispatch_history.dart';
 import 'admin_driver_levels.dart';
+import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
 import 'admin_landing_banners.dart';
 import 'admin_debt_management.dart';
@@ -387,6 +388,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     39: 'trips',
     40: 'drivers',
     41: 'notifications',
+    42: 'notifications',
   };
 
   bool _sectionAllowed(int index) {
@@ -401,6 +403,8 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     if (index == 37) return adminAccess['role'] == 'super_admin';
     // Viajes sospechosos: revisión de irregularidades, solo super admin (el servidor lo vuelve a comprobar).
     if (index == 39) return adminAccess['role'] == 'super_admin';
+    // Tutoriales en video para conductores: solo super admin (el servidor lo vuelve a comprobar).
+    if (index == 42) return adminAccess['role'] == 'super_admin';
     // Identity review is already part of the driver record. The old standalone
     // identity entries are deliberately unreachable.
     if (index == 18 || index == 27) return false;
@@ -427,7 +431,8 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     12,
     14,
     32,
-  }; // Reports, Builds, Audit, Operadores
+    42,
+  }; // Reports, Builds, Audit, Operadores, Tutoriales
   static bool _requiresZoneScope(int selectedSection) =>
       !_globalSections.contains(selectedSection);
 
@@ -505,6 +510,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     ('Viajes sospechosos', Icons.policy_outlined),
     ('Solicitudes de conductores', Icons.how_to_reg_rounded),
     ('Soporte', Icons.support_agent_rounded),
+    ('Tutoriales', Icons.school_rounded),
   ];
 
   Future<bool> _authorized() async {
@@ -2226,6 +2232,8 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
           zoneId: adminZoneId,
           operatorOnly: adminAccess['role'] == 'operator',
         );
+      case 42:
+        return const AdminDriverTutorialsPage();
       case 41:
         return AdminSupportTicketsTab(
           channel: _sectionChannel(41),
@@ -4287,7 +4295,7 @@ class _Navigation extends StatelessWidget {
             ('MÓDULOS', [23, 25, 29, 35, 36, 37]),
             ('FINANZAS', [9, 38, 8, 22, 33]),
             ('ANÁLISIS', [10, 14]),
-            ('COMUNICACIÓN', [41, 15]),
+            ('COMUNICACIÓN', [41, 15, 42]),
             ('CONFIGURACIÓN', [16, 7, 11, 19, 12, 28, 32]),
             ('CUENTAS DE PRUEBA', [20]),
             ('HERRAMIENTAS QA', [21]),
