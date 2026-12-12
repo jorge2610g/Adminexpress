@@ -126,7 +126,7 @@ class BannerSlidesEditor extends StatelessWidget {
                         initialValue: slides[i].targetUrl,
                         enabled: enabled,
                         decoration: InputDecoration(
-                            labelText: 'URL de enlace ${i + 1} *',
+                            labelText: 'URL de enlace ${i + 1} (opcional)',
                             hintText: 'https://...'),
                         onChanged: (value) => slides[i].targetUrl = value),
                   ]),

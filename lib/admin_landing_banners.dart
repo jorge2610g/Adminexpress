@@ -304,10 +304,12 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
       if (error != null) throw StateError(error);
 
       for (var i = 0; i < slides.length; i++) {
-        final link = Uri.tryParse(slides[i].targetUrl.trim());
+        final raw = slides[i].targetUrl.trim();
+        if (raw.isEmpty) continue; // URL opcional
+        final link = Uri.tryParse(raw);
         if (link == null || link.scheme != 'https' || link.host.isEmpty) {
           throw StateError(
-              'La imagen ${i + 1} necesita su URL HTTPS de destino.');
+              'La URL de la imagen ${i + 1} debe ser HTTPS (o déjala vacía).');
         }
       }
       final startsAt = start.text.trim().isEmpty

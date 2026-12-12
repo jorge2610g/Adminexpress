@@ -7,9 +7,12 @@ String? validateBannerDraft(
     DateTime? end}) {
   if (title.trim().isEmpty) return 'El título interno es obligatorio.';
   if (!hasImage) return 'Sube una imagen para el banner.';
-  final uri = Uri.tryParse(link.trim());
-  if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
-    return 'Escribe la URL HTTPS de la promoción.';
+  // La URL es opcional; si se escribe, debe ser HTTPS válida.
+  if (link.trim().isNotEmpty) {
+    final uri = Uri.tryParse(link.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      return 'La URL de la promoción debe ser HTTPS (o déjala vacía).';
+    }
   }
   if (seconds < 3 || seconds > 60)
     return 'La duración debe estar entre 3 y 60 segundos.';
