@@ -78,3 +78,7 @@ En resumen: una sola implementación compartida, más una rama temporal `preview
 - No crear una segunda página administrativa por entorno.
 - No publicar Producción o Google Play sin autorización explícita del propietario y validaciones verdes.
 - Mantener trazabilidad con ramas/commits/migraciones y actualizar documentación cuando cambie una regla operativa.
+
+## Flujo de agentes (2026-12-12)
+
+Opus piensa y coordina; `programador` (Sonnet, `.claude/agents/programador.md`) escribe el código; `explore` (Haiku, `.claude/agents/explore.md`) lee el código antes de cambiar y revisa el diff después. El coordinador abre el PR, espera CI y publica según las reglas de arriba.
