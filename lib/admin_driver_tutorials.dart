@@ -155,6 +155,7 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
         'p_zone_ids': (t['zone_ids'] as List? ?? const []).map((e) => '$e').toList(),
         'p_sort_order': t['sort_order'],
         'p_published': t['published'] != true,
+        'p_required': t['required'] == true,
       });
       await _load();
     } catch (e) {
@@ -259,6 +260,11 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
                   style: const TextStyle(fontSize: 12)),
             ]),
           ),
+          if (t['required'] == true)
+            const Padding(
+              padding: EdgeInsets.only(right: 6),
+              child: Chip(label: Text('Obligatorio')),
+            ),
           Chip(label: Text(published ? 'Publicado' : 'Oculto')),
           PopupMenuButton<String>(
             onSelected: (v) {
@@ -295,6 +301,7 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
   final _order = TextEditingController(text: '0');
   String _category = 'primeros_pasos';
   bool _published = true;
+  bool _required = false;
   final Set<String> _zoneIds = <String>{};
   XFile? _video;
   int _videoBytes = 0;
@@ -316,6 +323,7 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
       _order.text = '${t['sort_order'] ?? 0}';
       _category = '${t['category'] ?? 'general'}';
       _published = t['published'] != false;
+      _required = t['required'] == true;
       _zoneIds.addAll((t['zone_ids'] as List? ?? const []).map((e) => '$e'));
     }
   }
@@ -409,6 +417,7 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
         'p_zone_ids': _zoneIds.toList(),
         'p_sort_order': int.tryParse(_order.text.trim()) ?? 0,
         'p_published': _published,
+        'p_required': _required,
       });
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -525,6 +534,14 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
                 title: const Text('Publicado'),
                 value: _published,
                 onChanged: (v) => setState(() => _published = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Obligatorio'),
+                subtitle: const Text(
+                    'Los conductores que nunca completaron un servicio deben verlo completo para conectarse.'),
+                value: _required,
+                onChanged: (v) => setState(() => _required = v),
               ),
               if (_error != null)
                 Padding(

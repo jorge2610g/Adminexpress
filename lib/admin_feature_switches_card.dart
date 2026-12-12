@@ -145,6 +145,11 @@ const _groups = <String, List<_Sw>>{
         'Retiro de saldo del conductor',
         'Permite al conductor retirar el saldo que Express le carga por cupones y viajes gratis de pasajeros. Recargas y bonos no se retiran. Las reglas (mínimo, límites, comisión) se fijan en Billeteras > Retiros.'),
     _Sw(
+        'driver_tutorials_required_enabled',
+        'Conductor y panel',
+        'Videos tutoriales obligatorios',
+        'Los conductores que nunca completaron un viaje o delivery deben ver completos los tutoriales marcados como obligatorios para poder conectarse. Los demás conductores no se bloquean. Producción apagado hasta que todos tengan la app con tutoriales.'),
+    _Sw(
         'gift_coupons_bulk_enabled',
         'Panel y pasajero',
         'Cupones de regalo en tanda',
