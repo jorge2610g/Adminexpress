@@ -684,11 +684,11 @@ class _AdminTripIntegrityPageState extends State<AdminTripIntegrityPage> {
             children: [
               Text(confirm
                   ? (redo
-                      ? 'El viaje vuelve a quedar confirmado como irregular y no suma al campeonato. Si al descartarlo se había levantado una advertencia, vuelve a contarse. Una suspensión no se reaplica sola: si corresponde, aplícala desde las acciones del conductor.'
-                      : 'El viaje queda confirmado como irregular y no suma al campeonato.')
+                      ? 'Si el viaje nunca generó aviso, ahora se le envía al conductor. El viaje vuelve a quedar confirmado como irregular y no suma al campeonato. Si al descartarlo se había levantado una advertencia, vuelve a contarse. Una suspensión no se reaplica sola: si corresponde, aplícala desde las acciones del conductor.'
+                      : 'El viaje queda confirmado como irregular y no suma al campeonato. Recién ahora se le envía al conductor el aviso o la sanción que le corresponda según sus avisos anteriores.')
                   : undo
                       ? 'Se deshace la confirmación: el viaje queda como normal, vuelve a sumar al campeonato y se revierte el aviso o la sanción que generó (si se suspendió al conductor, se levanta y se le avisa).'
-                      : 'El viaje queda como normal y vuelve a sumar al campeonato.'),
+                      : 'El viaje queda como normal y vuelve a sumar al campeonato. Al conductor no se le notifica nada (solo si tenía una suspensión por este viaje, se le avisa que se levantó).'),
               const SizedBox(height: 12),
               TextField(
                 controller: controller,
@@ -714,16 +714,24 @@ class _AdminTripIntegrityPageState extends State<AdminTripIntegrityPage> {
     );
     if (ok != true || !mounted) return;
     try {
-      await supabase.rpc('admin_trip_integrity_review', params: {
+      final result = await supabase.rpc('admin_trip_integrity_review', params: {
         'p_flag_id': flag['id'],
         'p_decision': decision,
         'p_note': controller.text.trim(),
       });
       if (!mounted) return;
       setState(_reload);
+      final hadAction = flag['action_taken'] != null;
+      final action = result is Map ? result['action']?.toString() : null;
+      final notified = !hadAction &&
+          const {'warning', 'suspension', 'escalation'}.contains(action);
+      final confirmText = notified
+          ? 'Irregularidad confirmada. Se notificó al conductor.'
+          : 'Irregularidad confirmada. No se envió aviso al conductor '
+              '(ya estaba suspendido, en revisión o el viaje es antiguo).';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(confirm
-              ? (redo ? 'Irregularidad confirmada de nuevo.' : 'Irregularidad confirmada.')
+              ? (redo && hadAction ? 'Irregularidad confirmada de nuevo.' : confirmText)
               : undo
                   ? 'Confirmación deshecha: el viaje quedó como normal.'
                   : 'Aviso descartado.')));
@@ -825,7 +833,8 @@ class _AdminTripIntegrityPageState extends State<AdminTripIntegrityPage> {
                       style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
                   Text(
                       'Viajes que terminaron antes de lo previsto, fuera de ruta o con patrones repetidos. '
-                      'Mientras no se revisen, no suman al Campeonato Express.',
+                      'Quedan pendientes de revisión y no suman al Campeonato Express. '
+                      'El conductor solo se entera si confirmas la irregularidad.',
                       style: TextStyle(fontSize: 12, color: Color(0xFF667085))),
                 ]),
               ),
