@@ -2087,6 +2087,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                             ),
                             const SizedBox(height: 10),
                             TextFormField(
+                              key: ValueKey('driver-email-${_text(user['email'], '')}'),
                               initialValue: _text(user['email'], ''),
                               readOnly: true,
                               decoration: const InputDecoration(

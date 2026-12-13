@@ -61,16 +61,53 @@ Deno.serve(async req => {
   });
   if (checkError || !check) return respond({ error: 'No se pudo verificar la cuenta del conductor.' }, 500);
   if (check.is_driver !== true) return respond({ error: 'Este usuario no es conductor.' }, 404);
+
+  // Aislamiento por entorno y zona: quien no es super_admin solo toca su entorno y su zona.
+  const { data: access, error: accessError } = await caller.rpc('admin_access_context');
+  if (accessError || !access || access.allowed !== true) {
+    return respond({ error: 'Solo Admin puede cambiar el correo de un conductor.' }, 403);
+  }
+  const driverEnv = String(check.environment ?? 'production');
+  const allowedEnvs: string[] = Array.isArray(access.allowed_environments) ? access.allowed_environments : [];
+  const outOfScope = access.role !== 'super_admin' && (
+    !allowedEnvs.includes(driverEnv) ||
+    (access.zone_id && check.zone_id && String(access.zone_id) !== String(check.zone_id)) ||
+    (access.zone_id && !check.zone_id)
+  );
+  if (outOfScope) return respond({ error: 'Este conductor no pertenece a tu entorno o zona.' }, 403);
+  if (access.role === 'super_admin' && !allowedEnvs.includes(driverEnv)) {
+    return respond({ error: 'Este conductor no pertenece a tu entorno o zona.' }, 403);
+  }
+
   const oldEmail = String(check.old_email ?? '').trim();
-  if (oldEmail && oldEmail.toLowerCase() === newEmail) {
+  if (!oldEmail) {
+    return respond({ error: 'La cuenta no tiene correo actual; no se puede cambiar desde aquí.' }, 400);
+  }
+  if (oldEmail.toLowerCase() === newEmail) {
     return respond({ error: 'El correo nuevo es igual al actual.' }, 400);
   }
   if (check.email_in_use === true) {
     return respond({ error: 'Ese correo ya pertenece a otra cuenta de Express.' }, 409);
   }
   // Sin identidad de correo y sin Gmail, el conductor no tendría cómo entrar: se fuerza contraseña.
-  if (check.has_email_identity !== true && !newEmail.endsWith('@gmail.com')) generatePassword = true;
+  if (check.has_email_identity !== true && !/@(gmail|googlemail)\.com$/.test(newEmail)) generatePassword = true;
 
+  const finalize = (stage: 'pre' | 'post') => admin.rpc('admin_driver_email_change_finalize', {
+    p_user_id: userId,
+    p_old_email: oldEmail,
+    p_new_email: newEmail,
+    p_actor: identity.user.id,
+    p_stage: stage,
+  });
+
+  // (b) Antes de cambiar: quita identidades del correo viejo y cierra sesiones. Si el cambio
+  // falla después, el correo no cambió y se puede reintentar sin problema.
+  const { data: pre, error: preError } = await finalize('pre');
+  if (preError) {
+    return respond({ error: 'No se pudieron quitar los accesos del correo anterior. No se cambió nada; intenta de nuevo.' }, 500);
+  }
+
+  // (c) Cambio del correo.
   const password = generatePassword ? temporaryPassword() : undefined;
   const updates: Record<string, unknown> = { email: newEmail, email_confirm: true };
   if (password) updates.password = password;
@@ -80,31 +117,23 @@ Deno.serve(async req => {
     if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
       return respond({ error: 'Ese correo ya pertenece a otra cuenta de Express.' }, 409);
     }
-    return respond({ error: 'Supabase no pudo actualizar el correo.' }, 400);
+    return respond({ error: 'Supabase no pudo actualizar el correo. Intenta de nuevo.' }, 400);
   }
 
-  const { data: result, error: finalizeError } = await admin.rpc('admin_driver_email_change_finalize', {
-    p_user_id: userId,
-    p_old_email: oldEmail,
-    p_new_email: newEmail,
-    p_actor: identity.user.id,
-  });
-  if (finalizeError) {
-    return respond({
-      error: 'El correo se cambió, pero no se pudieron cerrar las sesiones ni quitar los accesos del correo anterior. Avisa al equipo técnico.',
-      user_id: userId,
-      email: newEmail,
-      temporary_password: password ?? null,
-    }, 500);
-  }
+  // (d) Repetición idempotente por si hubo un inicio de sesión con Google entre (b) y (c).
+  // Es de mejor esfuerzo: un fallo aquí solo se avisa.
+  const { data: post, error: postError } = await finalize('post');
 
   return respond({
     user_id: userId,
-    old_email: oldEmail || null,
+    old_email: oldEmail,
     email: newEmail,
     temporary_password: password ?? null,
-    removed_identities: result?.removed_identities ?? 0,
-    closed_sessions: result?.closed_sessions ?? 0,
+    removed_identities: (pre?.removed_identities ?? 0) + (post?.removed_identities ?? 0),
+    closed_sessions: (pre?.closed_sessions ?? 0) + (post?.closed_sessions ?? 0),
+    warning: postError
+      ? 'El correo se cambió, pero no se pudo repetir la limpieza final de accesos del correo anterior.'
+      : null,
     password_disclosure: password
       ? 'Se muestra una sola vez. Entrégala al conductor por un canal seguro.'
       : null,
