@@ -8,6 +8,7 @@ import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
 import 'admin_auto_approval_section.dart';
+import 'admin_driver_email_change.dart';
 import 'admin_document_read_info.dart';
 import 'admin_driver_document_viewer.dart';
 import 'admin_environment_store.dart';
@@ -992,6 +993,22 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         saving = false;
       });
     }
+  }
+
+  Future<void> _changeEmail() async {
+    final user = _map(detail['user']);
+    final newEmail = await showDriverEmailChangeFlow(
+      context,
+      userId: widget.userId,
+      currentEmail: _text(user['email'], ''),
+    );
+    if (newEmail == null || !mounted) return;
+    setState(() {
+      detail = {
+        ...detail,
+        'user': {...user, 'email': newEmail},
+      };
+    });
   }
 
   bool get _wideDocumentLayout => MediaQuery.sizeOf(context).width >= 900;
@@ -2076,7 +2093,15 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                                 labelText: 'Correo (solo lectura)',
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: _changeEmail,
+                                icon: const Icon(Icons.alternate_email_rounded, size: 18),
+                                label: const Text('Cambiar correo'),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
                             LayoutBuilder(
                               builder: (_, c) {
                                 final w = c.maxWidth < 560 ? c.maxWidth : (c.maxWidth - 10) / 2;
