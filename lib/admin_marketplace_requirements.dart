@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'core/admin_restaurant_ui.dart';
 import 'core/supabase_client.dart';
 
 class AdminMarketplaceRequirementsPage extends StatefulWidget {
@@ -212,87 +213,237 @@ class _AdminMarketplaceRequirementsPageState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Requisitos de restaurantes')),
-        body: ListView(padding: const EdgeInsets.all(20), children: [
-          const Text(
-              'Configura qué documentos se solicitan en cada ciudad. Los cambios se guardan por separado para Prueba y Producción.',
-              style: TextStyle(color: Color(0xFF64748B))),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            value: zoneId,
-            decoration: const InputDecoration(
-                labelText: 'Ciudad', border: OutlineInputBorder()),
-            items: zones
-                .map((z) => DropdownMenuItem<String>(
-                    value: z['id']?.toString(),
-                    child: Text(
-                        '${z['city'] ?? z['name'] ?? 'Ciudad'} · ${z['country_code'] ?? ''}')))
-                .toList(),
-            onChanged: _selectZone,
-          ),
-          const SizedBox(height: 14),
-          Card(
-              child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          const Expanded(
-                              child: Text('Requisitos de esta ciudad',
-                                  style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800))),
-                          FilledButton.icon(
-                              onPressed: zoneId == null ? null : () => _edit(),
-                              icon: const Icon(Icons.add),
-                              label: const Text('Añadir'))
-                        ]),
-                        const SizedBox(height: 8),
-                        if (loading) const LinearProgressIndicator(),
-                        if (!loading && requirements.isEmpty)
-                          const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 16),
-                              child: Text(
-                                  'No hay requisitos añadidos para esta ciudad.')),
-                        for (final row in requirements)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: CircleAvatar(
-                                child: Icon(row['active'] == true
-                                    ? Icons.description_outlined
-                                    : Icons.pause_circle_outline)),
-                            title:
-                                Text(row['label']?.toString() ?? 'Requisito'),
-                            subtitle: Text(
-                                '${row['required'] == true ? 'Obligatorio' : 'Opcional'} · ${row['active'] == true ? 'Activo' : 'Desactivado'}${(row['description'] ?? '').toString().isEmpty ? '' : '\n${row['description']}'}'),
-                            isThreeLine: (row['description'] ?? '')
-                                .toString()
-                                .isNotEmpty,
-                            trailing: PopupMenuButton<String>(
-                              onSelected: (value) {
-                                if (value == 'edit') _edit(row: row);
-                                if (value == 'delete') _delete(row);
-                                if (value == 'toggle')
-                                  _edit(row: {
-                                    ...row,
-                                    'active': row['active'] != true
-                                  });
-                              },
-                              itemBuilder: (_) => [
-                                const PopupMenuItem(
-                                    value: 'edit', child: Text('Editar')),
-                                PopupMenuItem(
-                                    value: 'toggle',
-                                    child: Text(row['active'] == true
-                                        ? 'Desactivar'
-                                        : 'Activar')),
-                                const PopupMenuItem(
-                                    value: 'delete', child: Text('Eliminar')),
-                              ],
-                            ),
-                          ),
-                      ]))),
-        ]),
+        backgroundColor: RestUi.bg,
+        appBar: AppBar(
+          title: const Text('Requisitos de restaurantes'),
+          backgroundColor: Colors.white,
+          foregroundColor: RestUi.ink,
+          elevation: 0,
+        ),
+        body: AdminRequirementsView(
+          zones: zones,
+          requirements: requirements,
+          zoneId: zoneId,
+          loading: loading,
+          onSelectZone: _selectZone,
+          onAdd: () => _edit(),
+          onEdit: (row) => _edit(row: row),
+          onDelete: _delete,
+          onToggle: (row) => _edit(row: {...row, 'active': row['active'] != true}),
+        ),
       );
+}
+
+String _zoneLabel(Map<String, dynamic> z) =>
+    '${z['city'] ?? z['name'] ?? 'Ciudad'}';
+
+/// Pantalla de requisitos: ciudades a la izquierda (desplegable en móvil), cifras y lista de
+/// documentos con etiquetas. Solo presentación; las acciones llegan por callbacks.
+class AdminRequirementsView extends StatelessWidget {
+  const AdminRequirementsView({
+    super.key,
+    required this.zones,
+    required this.requirements,
+    required this.zoneId,
+    required this.loading,
+    required this.onSelectZone,
+    required this.onAdd,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onToggle,
+  });
+
+  final List<Map<String, dynamic>> zones;
+  final List<Map<String, dynamic>> requirements;
+  final String? zoneId;
+  final bool loading;
+  final Future<void> Function(String? id) onSelectZone;
+  final VoidCallback onAdd;
+  final void Function(Map<String, dynamic> row) onEdit;
+  final void Function(Map<String, dynamic> row) onDelete;
+  final void Function(Map<String, dynamic> row) onToggle;
+
+  String get _zoneName {
+    for (final z in zones) {
+      if (z['id']?.toString() == zoneId) return _zoneLabel(z);
+    }
+    return 'esta ciudad';
+  }
+
+  Widget _cityPicker(bool wide) {
+    if (!wide) {
+      return DropdownButtonFormField<String>(
+        initialValue: zones.any((z) => z['id']?.toString() == zoneId) ? zoneId : null,
+        isExpanded: true,
+        decoration: const InputDecoration(
+            labelText: 'Ciudad', border: OutlineInputBorder(), filled: true,
+            fillColor: Colors.white),
+        items: zones
+            .map((z) => DropdownMenuItem<String>(
+                value: z['id']?.toString(),
+                child: Text('${_zoneLabel(z)} · ${z['country_code'] ?? ''}')))
+            .toList(),
+        onChanged: onSelectZone,
+      );
+    }
+    final countries = <String>[];
+    for (final z in zones) {
+      final c = '${z['country_code'] ?? ''}';
+      if (!countries.contains(c)) countries.add(c);
+    }
+    return RestCard(
+      title: 'Ciudades',
+      icon: Icons.public,
+      margin: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final c in countries) ...[
+          if (c.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 4),
+              child: Text(c,
+                  style: const TextStyle(
+                      fontSize: 11, fontWeight: FontWeight.w700, color: RestUi.muted)),
+            ),
+          for (final z in zones.where((z) => '${z['country_code'] ?? ''}' == c))
+            Material(
+              color: z['id']?.toString() == zoneId ? RestUi.soft : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => onSelectZone(z['id']?.toString()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                  child: Row(children: [
+                    Expanded(
+                        child: Text(_zoneLabel(z),
+                            style: TextStyle(
+                                fontWeight: z['id']?.toString() == zoneId
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: z['id']?.toString() == zoneId
+                                    ? RestUi.navy
+                                    : RestUi.ink))),
+                  ]),
+                ),
+              ),
+            ),
+        ],
+      ]),
+    );
+  }
+
+  Widget _row(Map<String, dynamic> row) {
+    final active = row['active'] == true;
+    final required = row['required'] == true;
+    final desc = (row['description'] ?? '').toString();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: RestUi.line),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration:
+              BoxDecoration(color: RestUi.soft, borderRadius: BorderRadius.circular(10)),
+          child: Icon(active ? Icons.description_outlined : Icons.pause_circle_outline,
+              color: RestUi.navy, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(row['label']?.toString() ?? 'Requisito',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+            if (desc.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(desc,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: RestUi.muted, fontSize: 12.5)),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(spacing: 6, runSpacing: 4, children: [
+                RestChip(required ? 'Obligatorio' : 'Opcional',
+                    tone: required ? RestChipTone.red : RestChipTone.slate),
+                RestChip(active ? 'Activo' : 'Desactivado',
+                    tone: active ? RestChipTone.green : RestChipTone.slate),
+              ]),
+            ),
+          ]),
+        ),
+        PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'edit') onEdit(row);
+            if (value == 'delete') onDelete(row);
+            if (value == 'toggle') onToggle(row);
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'edit', child: Text('Editar')),
+            PopupMenuItem(value: 'toggle', child: Text(active ? 'Desactivar' : 'Activar')),
+            const PopupMenuItem(value: 'delete', child: Text('Eliminar')),
+          ],
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeCount = requirements.where((r) => r['active'] == true).length;
+    final requiredCount =
+        requirements.where((r) => r['active'] == true && r['required'] == true).length;
+    final list = RestCard(
+      title: 'Documentos que se piden en $_zoneName',
+      icon: Icons.description_outlined,
+      subtitle:
+          'Configura qué documentos se solicitan en cada ciudad. Los cambios se guardan por separado para Prueba y Producción.',
+      margin: EdgeInsets.zero,
+      trailing: FilledButton.icon(
+        style: FilledButton.styleFrom(backgroundColor: RestUi.navy),
+        onPressed: zoneId == null ? null : onAdd,
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('Añadir'),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (loading) const LinearProgressIndicator(),
+        if (!loading && requirements.isEmpty)
+          const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text('No hay requisitos añadidos para esta ciudad.')),
+        for (final row in requirements) _row(row),
+      ]),
+    );
+    final kpis = RestResponsiveRow(breakpoint: 420, children: [
+      RestKpi(label: 'Requisitos activos', value: '$activeCount'),
+      RestKpi(label: 'Obligatorios', value: '$requiredCount'),
+    ]);
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= 900;
+      return ListView(
+        padding: EdgeInsets.all(box.maxWidth < 600 ? 12 : 24),
+        children: [
+          if (wide)
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 260, child: _cityPicker(true)),
+              const SizedBox(width: 18),
+              Expanded(
+                  child: Column(children: [kpis, const SizedBox(height: 16), list])),
+            ])
+          else ...[
+            _cityPicker(false),
+            const SizedBox(height: 14),
+            kpis,
+            const SizedBox(height: 14),
+            list,
+          ],
+        ],
+      );
+    });
+  }
 }

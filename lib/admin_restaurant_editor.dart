@@ -10,6 +10,8 @@ import 'admin_image_upload_field.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'business_hours.dart';
 import 'core/admin_friendly_error.dart';
+import 'core/admin_money.dart';
+import 'core/admin_restaurant_ui.dart';
 import 'core/supabase_client.dart';
 
 /// Editor completo de un restaurante para el administrador: datos, fotos, ubicación en el mapa,
@@ -23,7 +25,14 @@ class AdminRestaurantEditorPage extends StatefulWidget {
     required this.zones,
     this.defaultZoneId,
     this.onEditServices,
+    @visibleForTesting this.preloadedDetail,
+    @visibleForTesting this.preloadedUsers,
   });
+
+  /// Solo para pruebas: detalle ya cargado (misma forma que `admin_marketplace_merchant_detail`);
+  /// si viene, no se consulta la red.
+  final Map<String, dynamic>? preloadedDetail;
+  final List<Map<String, dynamic>>? preloadedUsers;
 
   /// null = restaurante nuevo.
   final Map<String, dynamic>? merchant;
@@ -37,8 +46,6 @@ class AdminRestaurantEditorPage extends StatefulWidget {
 }
 
 class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
-  static const _line = Color(0xFFE4E7EC);
-
   String? _id;
   Map<String, dynamic> _row = {};
   bool _loading = true;
@@ -81,7 +88,19 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     _zoneId = widget.merchant?['zone_id']?.toString() ?? widget.defaultZoneId;
     _categoryKey = widget.merchant?['category_key']?.toString() ??
         (widget.categories.isEmpty ? '' : widget.categories.first['category_key']?.toString() ?? '');
-    _load();
+    if (widget.preloadedDetail != null) {
+      _applyDetail(widget.preloadedDetail!);
+      _users = widget.preloadedUsers ?? const [];
+      _loading = false;
+    }
+    for (final c in [_name, _logo, _cover, _tags, _etaMin, _etaMax, _fee, _address]) {
+      c.addListener(_onEdit);
+    }
+    if (widget.preloadedDetail == null) _load();
+  }
+
+  void _onEdit() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -105,6 +124,39 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     return n.toStringAsFixed(decimals).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
+  int? _productCount;
+
+  void _applyDetail(Map<String, dynamic> detail) {
+    final m = detail['merchant'] is Map
+        ? Map<String, dynamic>.from(detail['merchant'] as Map)
+        : Map<String, dynamic>.from(widget.merchant ?? {});
+    _productCount = detail['products'] is List ? (detail['products'] as List).length : null;
+    _row = m;
+    _zoneId = m['zone_id']?.toString() ?? _zoneId;
+    _categoryKey = m['category_key']?.toString() ?? _categoryKey;
+    _name.text = m['name']?.toString() ?? '';
+    _description.text = m['description']?.toString() ?? '';
+    _logo.text = m['image_url']?.toString() ?? '';
+    _cover.text = m['cover_image_url']?.toString() ?? '';
+    _address.text = m['address']?.toString() ?? '';
+    _minimum.text = _numText(m['minimum_order']);
+    _etaMin.text = m['eta_min_minutes']?.toString() ?? '15';
+    _etaMax.text = m['eta_max_minutes']?.toString() ?? '40';
+    _fee.text = _numText(m['delivery_fee']);
+    _order.text = m['sort_order']?.toString() ?? '100';
+    _transfer.text = m['transfer_instructions']?.toString() ?? '';
+    _tags.text = (m['tags'] is List ? (m['tags'] as List).join(', ') : '');
+    _active = m['active'] != false;
+    _visible = m['production_visible'] == true || m['preview_visible'] == true;
+    _sponsored = m['is_sponsored'] == true;
+    _openOverride = m['open_override'] != false;
+    _rating = double.tryParse(m['rating']?.toString() ?? '') ?? 5;
+    _hours = parseBusinessHours(m['business_hours']);
+    final lat = double.tryParse(m['latitude']?.toString() ?? '');
+    final lng = double.tryParse(m['longitude']?.toString() ?? '');
+    if (lat != null && lng != null) _point = LatLng(lat, lng);
+  }
+
   Future<void> _load() async {
     if (_id == null) {
       setState(() => _loading = false);
@@ -113,33 +165,9 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     try {
       final detail = await supabase.rpc('admin_marketplace_merchant_detail',
           params: {'p_merchant_id': _id});
-      final m = detail is Map && detail['merchant'] is Map
-          ? Map<String, dynamic>.from(detail['merchant'] as Map)
-          : Map<String, dynamic>.from(widget.merchant ?? {});
-      _row = m;
-      _zoneId = m['zone_id']?.toString() ?? _zoneId;
-      _categoryKey = m['category_key']?.toString() ?? _categoryKey;
-      _name.text = m['name']?.toString() ?? '';
-      _description.text = m['description']?.toString() ?? '';
-      _logo.text = m['image_url']?.toString() ?? '';
-      _cover.text = m['cover_image_url']?.toString() ?? '';
-      _address.text = m['address']?.toString() ?? '';
-      _minimum.text = _numText(m['minimum_order']);
-      _etaMin.text = m['eta_min_minutes']?.toString() ?? '15';
-      _etaMax.text = m['eta_max_minutes']?.toString() ?? '40';
-      _fee.text = _numText(m['delivery_fee']);
-      _order.text = m['sort_order']?.toString() ?? '100';
-      _transfer.text = m['transfer_instructions']?.toString() ?? '';
-      _tags.text = (m['tags'] is List ? (m['tags'] as List).join(', ') : '');
-      _active = m['active'] != false;
-      _visible = m['production_visible'] == true || m['preview_visible'] == true;
-      _sponsored = m['is_sponsored'] == true;
-      _openOverride = m['open_override'] != false;
-      _rating = double.tryParse(m['rating']?.toString() ?? '') ?? 5;
-      _hours = parseBusinessHours(m['business_hours']);
-      final lat = double.tryParse(m['latitude']?.toString() ?? '');
-      final lng = double.tryParse(m['longitude']?.toString() ?? '');
-      if (lat != null && lng != null) _point = LatLng(lat, lng);
+      _applyDetail(detail is Map
+          ? Map<String, dynamic>.from(detail)
+          : <String, dynamic>{'merchant': widget.merchant ?? {}});
       await _loadUsers();
     } catch (e) {
       if (mounted) _snack('No se pudo cargar el restaurante: ${friendlyError(e)}');
@@ -375,25 +403,12 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
   }
 
   // ── Construcción ──
-  Widget _section(String title, List<Widget> children, {String? hint}) => Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: _line),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          if (hint != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Text(hint, style: const TextStyle(fontSize: 12, color: Color(0xFF667085))),
-            ),
-          const SizedBox(height: 14),
-          ...children,
-        ]),
+  Widget _section(String title, List<Widget> children, {String? hint, IconData? icon}) =>
+      RestCard(
+        title: title,
+        subtitle: hint,
+        icon: icon,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
       );
 
   Widget _gap([double h = 12]) => SizedBox(height: h);
@@ -593,52 +608,184 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     ]);
   }
 
-  Widget _tabPage(Widget section) => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 860),
-              child: section,
-            ),
-          ),
-        ],
-      );
+  String _zoneName() {
+    for (final z in widget.zones) {
+      if (z['id']?.toString() == _zoneId) return '${z['name'] ?? z['zone_key'] ?? ''}';
+    }
+    return '';
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    final isNew = _id == null;
-    final tabs = <(String, IconData, Widget)>[
-      (
-        'Datos',
-        Icons.storefront_outlined,
-        _section('Datos del restaurante', [
-          DropdownButtonFormField<String>(
-            initialValue: widget.zones.any((z) => z['id']?.toString() == _zoneId) ? _zoneId : null,
-            decoration: const InputDecoration(labelText: 'Zona'),
-            items: [
-              for (final z in widget.zones)
-                DropdownMenuItem(
-                    value: z['id']?.toString(),
-                    child: Text('${z['name'] ?? z['zone_key'] ?? 'Zona'}')),
+  String _categoryName() {
+    for (final c in widget.categories) {
+      if (c['category_key']?.toString() == _categoryKey) return c['name']?.toString() ?? '';
+    }
+    return '';
+  }
+
+  List<String> _tagList() => [
+        for (final t in _tags.text.split(','))
+          if (t.trim().isNotEmpty) t.trim(),
+      ];
+
+  Widget _hero() {
+    final sub = [_categoryName(), _zoneName(), _address.text.trim()]
+        .where((e) => e.isNotEmpty)
+        .join(' · ');
+    return RestHero(
+      name: _name.text.trim().isEmpty ? 'Nuevo restaurante' : _name.text.trim(),
+      subtitle: sub,
+      logoUrl: _logo.text,
+      radius: 18,
+      chips: [
+        RestChip(_active ? 'Activo' : 'Inactivo',
+            tone: _active ? RestChipTone.green : RestChipTone.red),
+        RestChip(_visible ? 'Visible para clientes' : 'Oculto para clientes',
+            tone: _visible ? RestChipTone.blue : RestChipTone.slate),
+        RestChip(_openOverride ? 'Recibiendo pedidos' : 'Pedidos en pausa',
+            tone: _openOverride ? RestChipTone.green : RestChipTone.amber),
+        RestChip('${_etaMin.text.trim()}–${_etaMax.text.trim()} min', tone: RestChipTone.glass),
+      ],
+    );
+  }
+
+  /// «Así lo ve el cliente»: se arma con lo que hay escrito en los campos.
+  Widget _customerPreview() {
+    final cover = _cover.text.trim();
+    final tags = _tagList();
+    final fee = double.tryParse(_fee.text.trim().replaceAll(',', '.'));
+    final gradient = Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+            colors: [Color(0xFFF97316), Color(0xFFDC2626)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight),
+      ),
+      child: const Center(child: Icon(Icons.restaurant, size: 44, color: Colors.white70)),
+    );
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: RestUi.line),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          height: 130,
+          width: double.infinity,
+          child: cover.isEmpty
+              ? gradient
+              : Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => gradient),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('ASÍ LO VE EL CLIENTE',
+                style: TextStyle(
+                    fontSize: 11, fontWeight: FontWeight.w700, color: RestUi.muted, letterSpacing: .4)),
+            const SizedBox(height: 4),
+            Text(_name.text.trim().isEmpty ? 'Nombre del restaurante' : _name.text.trim(),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(
+              [
+                'Calificación ${_rating.toStringAsFixed(1)}',
+                '${_etaMin.text.trim()}–${_etaMax.text.trim()} min',
+                if (fee != null) 'Envío ${adminMoney(fee, null)}',
+              ].join(' · '),
+              style: const TextStyle(color: RestUi.muted, fontSize: 13),
+            ),
+            if (tags.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final t in tags) RestChip(t, tone: RestChipTone.blue),
+              ]),
             ],
-            onChanged: (v) => setState(() => _zoneId = v),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  /// «Estado del local»: lista de comprobaciones con los datos ya cargados.
+  Widget _statusCard() {
+    final items = <(bool, String)>[
+      (_logo.text.trim().isNotEmpty && _cover.text.trim().isNotEmpty, 'Logo y portada'),
+      (_point != null, 'Ubicación en el mapa'),
+      (_hours.values.any((v) => v.isNotEmpty), 'Horarios configurados'),
+      if (_productCount != null)
+        (_productCount! > 0, _productCount == 1 ? '1 producto' : '$_productCount productos'),
+      if (_id != null) (_users.any((u) => u['active'] == true), 'Cuenta con acceso'),
+    ];
+    final ok = items.where((e) => e.$1).length;
+    final pct = items.isEmpty ? 0.0 : ok / items.length;
+    return RestCard(
+      title: 'Estado del local',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Text('Perfil completo')),
+          Text('${(pct * 100).round()}%',
+              style: const TextStyle(fontWeight: FontWeight.w800, color: RestUi.navy)),
+        ]),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: LinearProgressIndicator(
+            value: pct,
+            minHeight: 7,
+            backgroundColor: const Color(0xFFE2E8F0),
+            color: RestUi.navy,
           ),
-          _gap(),
-          DropdownButtonFormField<String>(
-            initialValue: widget.categories.any((c) => c['category_key']?.toString() == _categoryKey)
-                ? _categoryKey
-                : null,
-            decoration: const InputDecoration(labelText: 'Categoría'),
-            items: [
-              for (final c in widget.categories)
-                DropdownMenuItem(
-                    value: c['category_key']?.toString(), child: Text(c['name']?.toString() ?? '')),
-            ],
-            onChanged: (v) => setState(() => _categoryKey = v ?? ''),
+        ),
+        const SizedBox(height: 12),
+        for (final it in items)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(children: [
+              Icon(it.$1 ? Icons.check_circle : Icons.warning_amber_rounded,
+                  size: 18, color: it.$1 ? const Color(0xFF16A34A) : const Color(0xFFD97706)),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: Text(it.$1 ? it.$2 : '${it.$2} (falta)',
+                      style: TextStyle(fontWeight: it.$1 ? FontWeight.w500 : FontWeight.w700))),
+            ]),
           ),
-          _gap(),
-          TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nombre')),
+      ]),
+    );
+  }
+
+  Widget _datosCards() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _section('Información del negocio', [
+          RestResponsiveRow(breakpoint: 600, children: [
+            TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nombre')),
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue:
+                  widget.categories.any((c) => c['category_key']?.toString() == _categoryKey)
+                      ? _categoryKey
+                      : null,
+              decoration: const InputDecoration(labelText: 'Categoría'),
+              items: [
+                for (final c in widget.categories)
+                  DropdownMenuItem(
+                      value: c['category_key']?.toString(), child: Text(c['name']?.toString() ?? '')),
+              ],
+              onChanged: (v) => setState(() => _categoryKey = v ?? ''),
+            ),
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: widget.zones.any((z) => z['id']?.toString() == _zoneId) ? _zoneId : null,
+              decoration: const InputDecoration(labelText: 'Zona'),
+              items: [
+                for (final z in widget.zones)
+                  DropdownMenuItem(
+                      value: z['id']?.toString(),
+                      child: Text('${z['name'] ?? z['zone_key'] ?? 'Zona'}')),
+              ],
+              onChanged: (v) => setState(() => _zoneId = v),
+            ),
+          ]),
           _gap(),
           TextField(
               controller: _description,
@@ -649,72 +796,118 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
               controller: _tags,
               decoration: const InputDecoration(
                   labelText: 'Etiquetas', helperText: 'Separadas por coma: pizza, familiar')),
-          _gap(),
-          TextField(
-              controller: _order,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                  labelText: 'Orden en la lista', helperText: 'Menor número aparece primero')),
-          SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _active,
-              onChanged: (v) => setState(() => _active = v),
-              title: const Text('Restaurante activo')),
-          SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _visible,
-              onChanged: (v) => setState(() => _visible = v),
-              title: const Text('Disponible para los clientes en la app')),
-          SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _sponsored,
-              onChanged: (v) => setState(() => _sponsored = v),
-              title: const Text('Destacado (patrocinado)')),
+        ], hint: 'Lo que ven los clientes en la app.', icon: Icons.storefront_outlined),
+        RestResponsiveRow(breakpoint: 640, gap: 16, children: [
+          _section('Visibilidad', [
+            RestSwitchRow(
+                first: true,
+                title: 'Restaurante activo',
+                subtitle: 'Puede recibir pedidos y entrar a su panel',
+                value: _active,
+                onChanged: (v) => setState(() => _active = v)),
+            RestSwitchRow(
+                title: 'Disponible para los clientes en la app',
+                subtitle: 'Aparece en la lista de Delivery',
+                value: _visible,
+                onChanged: (v) => setState(() => _visible = v)),
+            RestSwitchRow(
+                title: 'Destacado (patrocinado)',
+                subtitle: 'Sale primero en secciones patrocinadas',
+                value: _sponsored,
+                onChanged: (v) => setState(() => _sponsored = v)),
+          ], hint: 'Controla dónde aparece el local.', icon: Icons.visibility_outlined),
+          _section('Posición en la lista', [
+            TextField(
+                controller: _order,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    labelText: 'Orden en la lista', helperText: 'Menor número aparece primero')),
+          ], hint: 'Menor número aparece primero.', icon: Icons.swap_vert_rounded),
         ]),
-      ),
+      ]);
+
+  Widget _datosPage() => LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth >= 980;
+        return ListView(
+          padding: EdgeInsets.all(box.maxWidth < 600 ? 12 : 20),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1180),
+                child: wide
+                    ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: _datosCards()),
+                        const SizedBox(width: 20),
+                        SizedBox(
+                            width: 320,
+                            child: Column(children: [_customerPreview(), _statusCard()])),
+                      ])
+                    : Column(children: [_customerPreview(), _datosCards(), _statusCard()]),
+              ),
+            ),
+          ],
+        );
+      });
+
+  Widget _tabPage(Widget section) => LayoutBuilder(
+        builder: (context, box) => ListView(
+          padding: EdgeInsets.all(box.maxWidth < 600 ? 12 : 20),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: section,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final isNew = _id == null;
+    final tabs = <(String, IconData, Widget)>[
+      ('Datos', Icons.storefront_outlined, _datosPage()),
       (
         'Fotos',
         Icons.photo_library_outlined,
-        _section('Fotos', [
+        _tabPage(_section('Fotos', [
           AdminImageUploadField(controller: _logo, label: 'Logo'),
           _gap(16),
           AdminImageUploadField(controller: _cover, label: 'Portada'),
-        ], hint: 'Se eligen de la galería y se suben solas.'),
+        ], hint: 'Se eligen de la galería y se suben solas.', icon: Icons.photo_library_outlined)),
       ),
       (
         'Ubicación',
         Icons.place_outlined,
-        _section('Ubicación', [_mapEditor()],
-            hint: 'De aquí sale el punto de recogida de los repartidores.'),
+        _tabPage(_section('Ubicación', [_mapEditor()],
+            hint: 'De aquí sale el punto de recogida de los repartidores.',
+            icon: Icons.place_outlined)),
       ),
       (
         'Horarios',
         Icons.schedule_outlined,
-        _section('Horarios', [_hoursEditor()],
-            hint: 'Los clientes ven estos horarios. Un día sin tramos aparece cerrado.'),
+        _tabPage(_section('Horarios', [_hoursEditor()],
+            hint: 'Los clientes ven estos horarios. Un día sin tramos aparece cerrado.',
+            icon: Icons.schedule_outlined)),
       ),
       (
         'Pedidos y envío',
         Icons.receipt_long_outlined,
-        _section('Pedidos y envío', [
-          Row(children: [
-            Expanded(
-                child: TextField(
-                    controller: _minimum,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Pedido mínimo'))),
-            const SizedBox(width: 12),
-            Expanded(
-                child: TextField(
-                    controller: _etaMin,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Preparación mín. (min)'))),
-            const SizedBox(width: 12),
-            Expanded(
-                child: TextField(
-                    controller: _etaMax,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Preparación máx. (min)'))),
+        _tabPage(_section('Pedidos y envío', [
+          RestResponsiveRow(breakpoint: 560, children: [
+            TextField(
+                controller: _minimum,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Pedido mínimo')),
+            TextField(
+                controller: _etaMin,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Preparación mín. (min)')),
+            TextField(
+                controller: _etaMax,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Preparación máx. (min)')),
           ]),
           _gap(),
           TextField(
@@ -729,24 +922,25 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
               maxLines: 3,
               decoration: const InputDecoration(
                   labelText: 'Datos para pagos por transferencia', hintText: 'Banco, cuenta, titular…')),
-          SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
+          RestSwitchRow(
+              title: 'Recibiendo pedidos ahora',
+              subtitle: 'Si lo apagas, los clientes ven el local en pausa',
               value: _openOverride,
-              onChanged: (v) => setState(() => _openOverride = v),
-              title: const Text('Recibiendo pedidos ahora')),
-        ]),
+              onChanged: (v) => setState(() => _openOverride = v)),
+        ], hint: 'Mínimo, tiempos de preparación y cobro por transferencia.', icon: Icons.receipt_long_outlined)),
       ),
       (
         'Credenciales',
         Icons.key_outlined,
-        _section('Cuentas de acceso y servicios', [_accessSection()],
-            hint: 'Quién entra al portal del restaurante y qué servicios tiene.'),
+        _tabPage(_section('Cuentas de acceso y servicios', [_accessSection()],
+            hint: 'Quién entra al portal del restaurante y qué servicios tiene.',
+            icon: Icons.key_outlined)),
       ),
     ];
     return DefaultTabController(
       length: tabs.length,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF4F6FA),
+        backgroundColor: RestUi.bg,
         appBar: AppBar(
           title: Text(isNew ? 'Nuevo restaurante' : 'Editar · ${_name.text}'),
           backgroundColor: Colors.white,
@@ -757,6 +951,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
               padding: const EdgeInsets.only(right: 12),
               child: FilledButton.icon(
                 onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(backgroundColor: RestUi.navy),
                 icon: _saving
                     ? const SizedBox(
                         width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
@@ -765,18 +960,35 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
               ),
             ),
           ],
-          bottom: TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [for (final t in tabs) Tab(icon: Icon(t.$2, size: 20), text: t.$1)],
-          ),
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
-            : TabBarView(
-                physics: const NeverScrollableScrollPhysics(),
-                children: [for (final t in tabs) _tabPage(t.$3)],
-              ),
+            : Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                  child: Center(
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1180), child: _hero()),
+                  ),
+                ),
+                Material(
+                  color: Colors.white,
+                  child: TabBar(
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    labelColor: RestUi.navy,
+                    indicatorColor: RestUi.navy,
+                    tabs: [for (final t in tabs) Tab(icon: Icon(t.$2, size: 20), text: t.$1)],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: TabBarView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [for (final t in tabs) t.$3],
+                  ),
+                ),
+              ]),
       ),
     );
   }
