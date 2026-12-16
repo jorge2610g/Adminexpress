@@ -88,7 +88,8 @@ final _requirements = <Map<String, dynamic>>[
   {'id': 'r4', 'label': 'Fotos del local', 'description': 'Fachada y cocina', 'required': false, 'active': false},
 ];
 
-Widget _editor() => AdminRestaurantEditorPage(
+Widget _editor({Map<String, dynamic>? commission}) => AdminRestaurantEditorPage(
+      preloadedCommission: commission,
       merchant: _merchant,
       categories: _categories,
       zones: [for (final z in _zones) Map<String, dynamic>.from(z)],
@@ -199,6 +200,32 @@ void main() {
     expect(find.text('Ir al panel del restaurante'), findsOneWidget);
   });
 
+  testWidgets('comisión de Express: tarjeta, ejemplo en vivo y validación', (tester) async {
+    await _show(tester, _editor(commission: {'commission_percent': 10, 'is_default': true}),
+        const Size(1440, 900));
+    await tester.tap(find.text('Pedidos y envío'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Comisión de Express'), findsOneWidget);
+    expect(find.text('Valor por defecto'), findsOneWidget);
+    expect(find.text('Pedido de CLP 10.000 → comisión CLP 1.000'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('commission_percent')), '2,5');
+    await tester.pump();
+    expect(find.text('Pedido de CLP 10.000 → comisión CLP 250'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('commission_percent')), '150');
+    await tester.pump();
+    expect(find.text('Escribe un porcentaje entre 0 y 100.'), findsOneWidget);
+    expect(find.textContaining('Pedido de CLP 10.000'), findsNothing);
+  });
+
+  testWidgets('sin función de comisión en el servidor la tarjeta no aparece', (tester) async {
+    await _show(tester, _editor(), const Size(1440, 900));
+    await tester.tap(find.text('Pedidos y envío'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Comisión de Express'), findsNothing);
+  });
+
   testWidgets('la ficha rápida no inventa cifras', (tester) async {
     await _show(tester, _quick(), const Size(1440, 900));
     expect(find.text('Ir al panel del restaurante'), findsOneWidget);
@@ -215,6 +242,15 @@ void main() {
   });
 
   if (_golden) {
+    testWidgets('golden admin_restaurante_pedidos_comision', (tester) async {
+      await _show(tester, _editor(commission: {'commission_percent': 10, 'is_default': true}),
+          const Size(1440, 1000));
+      await tester.tap(find.text('Pedidos y envío'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/admin_restaurante_pedidos_comision.png'));
+    });
     for (final e in {
       'admin_restaurante_editar_datos': _editor,
       'admin_restaurante_ficha_rapida': _quick,

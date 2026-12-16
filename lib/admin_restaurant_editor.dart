@@ -27,7 +27,12 @@ class AdminRestaurantEditorPage extends StatefulWidget {
     this.onEditServices,
     @visibleForTesting this.preloadedDetail,
     @visibleForTesting this.preloadedUsers,
+    @visibleForTesting this.preloadedCommission,
   });
+
+  /// Solo para pruebas: respuesta de `admin_marketplace_merchant_commission_get`
+  /// ({commission_percent, is_default}); si viene, no se consulta la red para la comisión.
+  final Map<String, dynamic>? preloadedCommission;
 
   /// Solo para pruebas: detalle ya cargado (misma forma que `admin_marketplace_merchant_detail`);
   /// si viene, no se consulta la red.
@@ -81,6 +86,45 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
   List<Map<String, dynamic>> _users = const [];
   final _newUserEmail = TextEditingController();
 
+  // Comisión de Express: tarjeta oculta si el servidor aún no tiene la función.
+  final _commission = TextEditingController();
+  bool _commissionAvailable = false;
+  bool _commissionIsDefault = false;
+  double? _commissionInitial;
+
+  /// Porcentaje escrito (admite coma o punto); null si no es un número.
+  double? get _commissionValue =>
+      double.tryParse(_commission.text.trim().replaceAll(',', '.'));
+
+  String? get _commissionError {
+    final v = _commissionValue;
+    if (v == null || v.isNaN || v < 0 || v > 100) return 'Escribe un porcentaje entre 0 y 100.';
+    return null;
+  }
+
+  void _applyCommission(Map<String, dynamic> data) {
+    final v = double.tryParse(data['commission_percent']?.toString() ?? '');
+    if (v == null) return;
+    _commissionInitial = v;
+    _commissionIsDefault = data['is_default'] == true;
+    _commission.text = _numText(v);
+    if (_commission.text.isEmpty) _commission.text = '0';
+    _commissionAvailable = true;
+  }
+
+  Future<void> _loadCommission() async {
+    if (_id == null) return;
+    try {
+      final value = await supabase
+          .rpc('admin_marketplace_merchant_commission_get', params: {'p_merchant_id': _id});
+      if (value is Map && mounted) {
+        setState(() => _applyCommission(Map<String, dynamic>.from(value)));
+      }
+    } catch (_) {
+      // La función aún no existe en el servidor: la tarjeta queda oculta.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -91,9 +135,10 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     if (widget.preloadedDetail != null) {
       _applyDetail(widget.preloadedDetail!);
       _users = widget.preloadedUsers ?? const [];
+      if (widget.preloadedCommission != null) _applyCommission(widget.preloadedCommission!);
       _loading = false;
     }
-    for (final c in [_name, _logo, _cover, _tags, _etaMin, _etaMax, _fee, _address]) {
+    for (final c in [_name, _logo, _cover, _tags, _etaMin, _etaMax, _fee, _address, _commission]) {
       c.addListener(_onEdit);
     }
     if (widget.preloadedDetail == null) _load();
@@ -107,7 +152,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
   void dispose() {
     for (final c in [
       _name, _description, _logo, _cover, _address, _search, _minimum, _etaMin, _etaMax,
-      _fee, _order, _transfer, _tags, _newUserEmail
+      _fee, _order, _transfer, _tags, _newUserEmail, _commission
     ]) {
       c.dispose();
     }
@@ -169,6 +214,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
           ? Map<String, dynamic>.from(detail)
           : <String, dynamic>{'merchant': widget.merchant ?? {}});
       await _loadUsers();
+      await _loadCommission();
     } catch (e) {
       if (mounted) _snack('No se pudo cargar el restaurante: ${friendlyError(e)}');
     } finally {
@@ -247,6 +293,9 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
         }
       }
     }
+    if (_commissionAvailable && _commissionError != null) {
+      return _snack('Comisión de Express: ${_commissionError!}');
+    }
     setState(() => _saving = true);
     try {
       final saved = await supabase.rpc('admin_marketplace_upsert_merchant', params: {
@@ -289,6 +338,12 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
         'p_merchant_id': id,
         'p_cover_image_url': _cover.text.trim(),
       });
+      if (_commissionAvailable && _commissionValue != _commissionInitial) {
+        await supabase.rpc('admin_marketplace_merchant_commission_set',
+            params: {'p_merchant_id': id, 'p_percent': _commissionValue});
+        _commissionInitial = _commissionValue;
+        _commissionIsDefault = false;
+      }
       if (!mounted) return;
       if (_id == null) {
         _id = id;
@@ -412,6 +467,40 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
       );
 
   Widget _gap([double h = 12]) => SizedBox(height: h);
+
+  Widget _commissionCard() {
+    final error = _commission.text.trim().isEmpty ? null : _commissionError;
+    final pct = _commissionValue;
+    final example = pct != null && pct >= 0 && pct <= 100
+        ? 'Pedido de CLP 10.000 → comisión ${adminMoney(10000 * pct / 100, 'CLP')}'
+        : null;
+    return RestCard(
+      title: 'Comisión de Express',
+      icon: Icons.percent,
+      subtitle: 'Se cobra sobre el subtotal de productos y se suma, junto al cargo de servicio, '
+          'a la deuda del local en el corte semanal. Pon 0 para no cobrar comisión.',
+      trailing: _commissionIsDefault
+          ? const RestChip('Valor por defecto', tone: RestChipTone.blue)
+          : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: 220,
+          child: TextField(
+            key: const Key('commission_percent'),
+            controller: _commission,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+                labelText: 'Comisión %', suffixText: '%', errorText: error),
+          ),
+        ),
+        if (example != null) ...[
+          _gap(),
+          Text(example,
+              style: const TextStyle(color: RestUi.muted, fontWeight: FontWeight.w600)),
+        ],
+      ]),
+    );
+  }
 
   Future<void> _pickTime(String day, int i, bool from) async {
     final list = _hours[day]!;
@@ -894,7 +983,8 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
       (
         'Pedidos y envío',
         Icons.receipt_long_outlined,
-        _tabPage(_section('Pedidos y envío', [
+        _tabPage(Column(children: [
+          _section('Pedidos y envío', [
           RestResponsiveRow(breakpoint: 560, children: [
             TextField(
                 controller: _minimum,
@@ -927,7 +1017,9 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
               subtitle: 'Si lo apagas, los clientes ven el local en pausa',
               value: _openOverride,
               onChanged: (v) => setState(() => _openOverride = v)),
-        ], hint: 'Mínimo, tiempos de preparación y cobro por transferencia.', icon: Icons.receipt_long_outlined)),
+        ], hint: 'Mínimo, tiempos de preparación y cobro por transferencia.', icon: Icons.receipt_long_outlined),
+          if (_commissionAvailable) _commissionCard(),
+        ])),
       ),
       (
         'Credenciales',
