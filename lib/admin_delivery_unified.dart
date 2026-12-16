@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_hero.dart';
+import 'core/admin_money.dart';
+import 'core/admin_restaurant_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/supabase_client.dart';
@@ -10,6 +12,7 @@ import 'admin_marketplace_phase2.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'admin_delivery_settlements.dart';
 import 'admin_delivery_dashboard.dart';
+import 'business_hours.dart';
 
 /// Admin central: a single Delivery menu, shared merchant IDs, scoped by zone
 /// and the authenticated account's runtime. No writes happen on page load.
@@ -386,90 +389,218 @@ class _UnifiedMerchantDialogState extends State<_UnifiedMerchantDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => Dialog(child: ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 800, maxHeight: 740),
+  Widget build(BuildContext context) => Dialog(
+    clipBehavior: Clip.antiAlias,
+    backgroundColor: RestUi.bg,
+    child: ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 860, maxHeight: 760),
     child: FutureBuilder<Map<String, dynamic>>(
       future: info,
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return Center(child: snapshot.hasError ?
+          return SizedBox(height: 160, child: Center(child: snapshot.hasError ?
             Text('${friendlyError(snapshot.error)}') :
-            const CircularProgressIndicator());
+            const CircularProgressIndicator()));
         }
         final raw = snapshot.data!;
         final row = raw['merchant'] is Map
             ? Map<String, dynamic>.from(raw['merchant'] as Map)
             : widget.merchant;
-        final products = _products(raw['products']);
-        final visible = row['production_visible'] == true;
-        return ListView(padding: const EdgeInsets.all(21), children: [
-          Row(children: [
-            const Icon(Icons.storefront, color: Color(0xFF2563EB)),
-            const SizedBox(width: 9),
-            Expanded(child: Text(row['name']?.toString() ?? 'Comercio',
-              style: Theme.of(context).textTheme.titleLarge)),
-            IconButton(onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close)),
-          ]),
-          Text('Catálogo compartido · '
-            '${row['active'] != true ? 'Inactivo' : visible ?
-              'Activo' : 'Pendiente de publicar'}'),
-          const Divider(),
-          if (widget.readOnly) const Padding(
-            padding: EdgeInsets.only(bottom: 10),
-            child: Text('Vista administrativa de solo lectura. No es una sesión del dueño del restaurante.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-          ),
-          const Text('Perfil y visibilidad',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-          Text('Categoría: ${friendlyCategory((row['category_key'] ?? '-').toString())}'),
-          Text('Dirección: ${row['address'] ?? 'Sin configurar'}'),
-          Text('Tiempo de entrega: ${row['eta_min_minutes'] ?? '-'}-'
-            '${row['eta_max_minutes'] ?? '-'} minutos'),
-          Text('Productos: ${products.length}'),
-          const SizedBox(height: 12),
-          const Text('Publicidad del negocio',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Negocio destacado / patrocinado'),
-            subtitle: const Text('Prioriza el local en las secciones '
-                'patrocinadas de Delivery.'),
-            value: row['is_sponsored'] == true,
-            onChanged: widget.readOnly || busy ? null :
-              (v) => _updatePromotion(row, v),
-          ),
-          const Text('Productos destacados',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-          for (final p in products)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(p['name']?.toString() ?? 'Producto'),
-              subtitle: Text('${p['currency_code'] ?? ''} ${p['price'] ?? ''}'),
-              value: p['is_featured'] == true,
-              onChanged: widget.readOnly || busy ? null :
-                (v) => _updateFeaturedProduct(p, v),
-            ),
-          const SizedBox(height: 14),
-          Wrap(spacing: 10, runSpacing: 9, children: [
-            OutlinedButton.icon(onPressed: widget.readOnly ? null : widget.openProducts,
-              icon: const Icon(Icons.restaurant_menu),
-              label: const Text('Ir al panel del restaurante')),
-            OutlinedButton.icon(
-              onPressed: widget.readOnly || busy ? null :
-                () => _bannerForMerchant(row),
-              icon: const Icon(Icons.campaign),
-              label: const Text('Crear banner del local')),
-          ]),
-          const SizedBox(height: 12),
-          const Text('Para editar la ubicación, métodos de cobro y beneficios '
-            'Express Plus utiliza la pestaña Tarifas y Plus de este mismo '
-            'módulo Delivery.', style: TextStyle(fontSize: 12)),
-        ]);
+        return MerchantQuickView(
+          row: row,
+          products: _products(raw['products']),
+          channel: widget.channel,
+          readOnly: widget.readOnly,
+          busy: busy,
+          onClose: () => Navigator.pop(context),
+          onSponsored: (v) => _updatePromotion(row, v),
+          onFeatured: _updateFeaturedProduct,
+          onOpenPanel: widget.openProducts,
+          onBanner: () => _bannerForMerchant(row),
+        );
       },
     ),
   ));
+}
+
+String _merchantStatusLabel(Map<String, dynamic> row) {
+  final visible = row['production_visible'] == true;
+  return row['active'] != true ? 'Inactivo'
+      : visible ? 'Activo' : 'Pendiente de publicar';
+}
+
+List<Widget> _merchantChips(Map<String, dynamic> row, String channel) {
+  final status = _merchantStatusLabel(row);
+  final mode = switch (row['courier_mode']?.toString()) {
+    'courier' => 'Solo repartidor',
+    'both' => 'Menú + repartidor',
+    'menu' => 'Solo menú',
+    _ => '',
+  };
+  final eta = (row['eta_min_minutes'] != null && row['eta_max_minutes'] != null)
+      ? '${row['eta_min_minutes']}–${row['eta_max_minutes']} min' : '';
+  return [
+    RestChip(status,
+      tone: status == 'Activo' ? RestChipTone.green
+          : status == 'Inactivo' ? RestChipTone.red : RestChipTone.amber),
+    if (mode.isNotEmpty) RestChip(mode, tone: RestChipTone.blue),
+    RestChip(channel == 'preview' ? 'Prueba' : 'Producción',
+      tone: RestChipTone.amber),
+    if (eta.isNotEmpty) RestChip(eta, tone: RestChipTone.glass, icon: Icons.timer_outlined),
+  ];
+}
+
+String _merchantSubtitle(Map<String, dynamic> row) => [
+  friendlyCategory((row['category_key'] ?? '').toString()),
+  (row['address'] ?? '').toString(),
+].where((e) => e.trim().isNotEmpty && e != '-').join(' · ');
+
+/// Ficha rápida del local: cabecera, cifras que ya trae el detalle, publicidad y
+/// productos destacados. Solo presentación; las acciones llegan por callbacks.
+class MerchantQuickView extends StatelessWidget {
+  final Map<String, dynamic> row;
+  final List<Map<String, dynamic>> products;
+  final String channel;
+  final bool readOnly;
+  final bool busy;
+  final VoidCallback onClose;
+  final ValueChanged<bool> onSponsored;
+  final Future<void> Function(Map<String, dynamic> product, bool featured) onFeatured;
+  final VoidCallback onOpenPanel;
+  final VoidCallback onBanner;
+
+  const MerchantQuickView({
+    super.key,
+    required this.row, required this.products, required this.channel,
+    required this.readOnly, required this.busy, required this.onClose,
+    required this.onSponsored, required this.onFeatured,
+    required this.onOpenPanel, required this.onBanner,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final rating = double.tryParse('${row['rating'] ?? ''}');
+    final featured = products.where((p) => p['is_featured'] == true).length;
+    final kpis = [
+      RestKpi(label: 'Productos', value: '${products.length}',
+        icon: Icons.restaurant_menu_outlined),
+      RestKpi(label: 'Destacados', value: '$featured',
+        icon: Icons.star_border_rounded),
+      if (rating != null)
+        RestKpi(label: 'Calificación', value: rating.toStringAsFixed(1),
+          icon: Icons.star_rounded),
+    ];
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      RestHero(
+        name: row['name']?.toString() ?? 'Comercio',
+        subtitle: _merchantSubtitle(row),
+        logoUrl: row['image_url']?.toString(),
+        chips: _merchantChips(row, channel),
+        onClose: onClose,
+      ),
+      const SizedBox(height: 14),
+      if (readOnly) const Padding(
+        padding: EdgeInsets.only(bottom: 10),
+        child: Text('Vista administrativa de solo lectura. No es una sesión del dueño del restaurante.',
+          style: TextStyle(fontSize: 12, color: RestUi.muted)),
+      ),
+      RestResponsiveRow(breakpoint: 520, children: kpis),
+      const SizedBox(height: 14),
+      RestResponsiveRow(breakpoint: 640, gap: 14, children: [
+        RestCard(
+          title: 'Publicidad',
+          icon: Icons.campaign_outlined,
+          margin: EdgeInsets.zero,
+          child: Column(children: [
+            RestSwitchRow(
+              first: true,
+              title: 'Negocio destacado / patrocinado',
+              subtitle: 'Prioriza el local en las secciones patrocinadas de Delivery.',
+              value: row['is_sponsored'] == true,
+              onChanged: readOnly || busy ? null : onSponsored,
+            ),
+            Container(
+              padding: const EdgeInsets.only(top: 8),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Color(0xFFF1F5F9)))),
+              child: Row(children: [
+                const Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Banner del local',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    SizedBox(height: 2),
+                    Text('Crea un banner informativo para Delivery.',
+                      style: TextStyle(color: RestUi.muted, fontSize: 12)),
+                  ])),
+                TextButton(
+                  onPressed: readOnly || busy ? null : onBanner,
+                  child: const Text('Crear')),
+              ]),
+            ),
+          ]),
+        ),
+        RestCard(
+          title: 'Productos destacados',
+          icon: Icons.star_outline_rounded,
+          margin: EdgeInsets.zero,
+          child: products.isEmpty
+            ? const Text('Este negocio no tiene productos registrados.',
+                style: TextStyle(color: RestUi.muted))
+            : Column(children: [
+                for (var i = 0; i < products.length; i++)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(border: i == 0 ? null
+                      : const Border(top: BorderSide(color: Color(0xFFF1F5F9)))),
+                    child: Row(children: [
+                      Container(
+                        width: 38, height: 38,
+                        decoration: BoxDecoration(color: RestUi.soft,
+                          borderRadius: BorderRadius.circular(10)),
+                        child: const Icon(Icons.lunch_dining_outlined,
+                          size: 20, color: RestUi.navy)),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(products[i]['name']?.toString() ?? 'Producto',
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Text(adminMoney(products[i]['price'],
+                              products[i]['currency_code']?.toString()),
+                            style: const TextStyle(color: RestUi.muted, fontSize: 12)),
+                        ])),
+                      Switch(
+                        value: products[i]['is_featured'] == true,
+                        activeThumbColor: RestUi.navy,
+                        onChanged: readOnly || busy ? null
+                          : (v) => onFeatured(products[i], v)),
+                    ]),
+                  ),
+              ]),
+        ),
+      ]),
+      const SizedBox(height: 16),
+      Wrap(spacing: 10, runSpacing: 9, crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: RestUi.navy),
+            onPressed: readOnly ? null : onOpenPanel,
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: const Text('Ir al panel del restaurante')),
+          OutlinedButton.icon(
+            onPressed: readOnly || busy ? null : onBanner,
+            icon: const Icon(Icons.campaign_outlined, size: 18),
+            label: const Text('Crear banner del local')),
+          const Text('Acceso temporal de 30 min · queda registrado',
+            style: TextStyle(fontSize: 12, color: RestUi.muted)),
+        ]),
+      const SizedBox(height: 12),
+      const Text('Para editar la ubicación, métodos de cobro y beneficios '
+        'Express Plus utiliza la pestaña Tarifas y Plus de este mismo '
+        'módulo Delivery.',
+        style: TextStyle(fontSize: 12, color: RestUi.muted)),
+    ]);
+  }
 }
 
 
@@ -496,7 +627,7 @@ class _DeliveryMerchantPreviewState extends State<_DeliveryMerchantPreview> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF1F5F9),
+    backgroundColor: RestUi.bg,
     appBar: AppBar(
       title: const Text('Vista administrativa del local'),
       leading: IconButton(
@@ -521,134 +652,162 @@ class _DeliveryMerchantPreviewState extends State<_DeliveryMerchantPreview> {
           ? (raw['products'] as List).whereType<Map>()
             .map((p) => Map<String, dynamic>.from(p)).toList()
           : <Map<String, dynamic>>[];
-        final featured = products.where(
-          (p) => p['is_featured'] == true).length;
-        return LayoutBuilder(builder: (context, bounds) {
-          final width = bounds.maxWidth;
-          final columns = width >= 1050 ? 3
-              : width >= 620 ? 2 : 1;
-          return ListView(
-            padding: EdgeInsets.all(width < 600 ? 12 : 20),
-            children: [
-              Card(child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('RESUMEN DEL LOCAL · SOLO LECTURA',
-                      style: TextStyle(fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF2563EB))),
-                    const SizedBox(height: 8),
-                    Text(merchant['name']?.toString() ?? 'Restaurante',
-                      style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 5),
-                    Text(friendlyCategory(merchant['category_key']?.toString() ?? 'Comercio')
-                      + ' · ' + (widget.channel == 'preview' ? 'Prueba' : 'Producción'),
-                      style: const TextStyle(color: Color(0xFF64748B))),
-                    const SizedBox(height: 7),
-                    Text(merchant['address']?.toString() ??
-                        'Sin dirección configurada',
-                      style: const TextStyle(fontSize: 12)),
-                    const Divider(height: 24),
-                    const Text('Esta es una vista administrativa. Para '
-                      'gestionar pedidos y productos, el propietario debe '
-                      'acceder con su propia cuenta al portal de restaurantes.',
-                      style: TextStyle(fontSize: 12,
-                        color: Color(0xFF475569))),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.open_in_new_rounded),
-                      label: const Text('Abrir portal de propietarios'),
-                      onPressed: () => launchUrl(
-                        Uri.parse('https://expressviajes.online/restaurantes/'),
-                        mode: LaunchMode.externalApplication),
-                    ),
-                  ],
-                ),
-              )),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(child: _previewMetric('Productos',
-                  products.length.toString(), Icons.restaurant_menu_outlined)),
-                const SizedBox(width: 9),
-                Expanded(child: _previewMetric('Destacados',
-                  featured.toString(), Icons.star_border_rounded)),
-              ]),
-              const SizedBox(height: 18),
-              Text('Productos del local', style: Theme.of(context)
-                .textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900)),
-              const SizedBox(height: 10),
-              if (products.isEmpty)
-                const Card(child: Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text('Este negocio no tiene productos registrados.'),
-                )),
-              if (products.isNotEmpty)
-                GridView.builder(
-                  itemCount: products.length,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    mainAxisSpacing: 10, crossAxisSpacing: 10,
-                    mainAxisExtent: 110,
-                  ),
-                  itemBuilder: (context, index) {
-                    final p = products[index];
-                    return Card(child: Padding(
-                      padding: const EdgeInsets.all(13),
-                      child: Row(children: [
-                        const Icon(Icons.lunch_dining_outlined,
-                          color: Color(0xFF2563EB)),
-                        const SizedBox(width: 12),
-                        Expanded(child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(p['name']?.toString() ?? 'Producto',
-                              maxLines: 2, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13,
-                                fontWeight: FontWeight.w800)),
-                            const SizedBox(height: 4),
-                            Text((p['currency_code']?.toString() ?? '')
-                              + ' ' + (p['price']?.toString() ?? ''),
-                              style: const TextStyle(fontSize: 12,
-                                color: Color(0xFF64748B))),
-                            if (p['is_featured'] == true)
-                              const Text('★ Destacado',
-                                style: TextStyle(fontSize: 11,
-                                  color: Color(0xFFB45309))),
-                          ],
-                        )),
-                      ]),
-                    ));
-                  },
-                ),
-            ],
-          );
-        });
+        return MerchantLocalView(
+          merchant: merchant,
+          products: products,
+          channel: widget.channel,
+          onOpenPanel: () => goToRestaurantPanel(context, merchant),
+          onOpenPortal: () => launchUrl(
+            Uri.parse('https://expressviajes.online/restaurantes/'),
+            mode: LaunchMode.externalApplication),
+        );
       },
     ),
   );
+}
 
-  Widget _previewMetric(String label, String count, IconData icon) =>
-    Card(child: Padding(
-      padding: const EdgeInsets.all(15),
-      child: Row(children: [
-        Icon(icon, color: const Color(0xFF2563EB)),
-        const SizedBox(width: 10),
-        Expanded(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: const TextStyle(
-              color: Color(0xFF64748B), fontSize: 11)),
-            Text(count, style: const TextStyle(fontSize: 21,
-              fontWeight: FontWeight.w900)),
+/// Vista administrativa de solo lectura del local. Solo presentación.
+class MerchantLocalView extends StatelessWidget {
+  final Map<String, dynamic> merchant;
+  final List<Map<String, dynamic>> products;
+  final String channel;
+  final VoidCallback onOpenPanel;
+  final VoidCallback onOpenPortal;
+
+  const MerchantLocalView({
+    super.key,
+    required this.merchant, required this.products, required this.channel,
+    required this.onOpenPanel, required this.onOpenPortal,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final featured = products.where((p) => p['is_featured'] == true).length;
+    final rating = double.tryParse('${merchant['rating'] ?? ''}');
+    final hours = parseBusinessHours(merchant['business_hours']);
+    final hasHours = !businessHoursEmpty(merchant['business_hours']);
+    final kpis = [
+      RestKpi(label: 'Productos', value: '${products.length}',
+        icon: Icons.restaurant_menu_outlined),
+      RestKpi(label: 'Destacados', value: '$featured',
+        icon: Icons.star_border_rounded),
+      if (rating != null)
+        RestKpi(label: 'Calificación', value: rating.toStringAsFixed(1),
+          icon: Icons.star_rounded),
+    ];
+    final productsCard = RestCard(
+      title: 'Productos del local',
+      icon: Icons.lunch_dining_outlined,
+      margin: EdgeInsets.zero,
+      child: products.isEmpty
+        ? const Text('Este negocio no tiene productos registrados.',
+            style: TextStyle(color: RestUi.muted))
+        : Column(children: [
+            for (var i = 0; i < products.length; i++)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(border: i == 0 ? null
+                  : const Border(top: BorderSide(color: Color(0xFFF1F5F9)))),
+                child: Row(children: [
+                  Container(
+                    width: 40, height: 40,
+                    decoration: BoxDecoration(color: RestUi.soft,
+                      borderRadius: BorderRadius.circular(10)),
+                    child: const Icon(Icons.lunch_dining_outlined,
+                      size: 20, color: RestUi.navy)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(
+                    products[i]['name']?.toString() ?? 'Producto',
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700))),
+                  const SizedBox(width: 8),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text(adminMoney(products[i]['price'],
+                        products[i]['currency_code']?.toString()),
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                    if (products[i]['is_featured'] == true)
+                      const Text('★ Destacado', style: TextStyle(
+                        fontSize: 11, color: Color(0xFFB45309))),
+                  ]),
+                ]),
+              ),
+          ]),
+    );
+    final side = <Widget>[
+      if (hasHours) RestCard(
+        title: 'Horario',
+        icon: Icons.schedule_outlined,
+        child: Column(children: [
+          for (final day in businessHourDayKeys)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 90, child: Text(businessHourDayNames[day]!,
+                  style: const TextStyle(fontWeight: FontWeight.w700))),
+                Expanded(child: hours[day]!.isEmpty
+                  ? const Text('Cerrado', style: TextStyle(color: RestUi.muted))
+                  : Wrap(spacing: 6, runSpacing: 4, children: [
+                      for (final r in hours[day]!)
+                        RestChip('${r.from}–${r.to}', tone: RestChipTone.blue),
+                    ])),
+              ]),
+            ),
+        ]),
+      ),
+      RestCard(
+        title: 'Solo lectura',
+        icon: Icons.lock_outline_rounded,
+        margin: EdgeInsets.zero,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Esta es una vista administrativa. Para gestionar pedidos '
+            'y productos, el propietario debe acceder con su propia cuenta al '
+            'portal de restaurantes.',
+            style: TextStyle(fontSize: 12, color: Color(0xFF475569))),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.open_in_new_rounded),
+            label: const Text('Abrir portal de propietarios'),
+            onPressed: onOpenPortal,
+          ),
+        ]),
+      ),
+    ];
+    return LayoutBuilder(builder: (context, bounds) {
+      final width = bounds.maxWidth;
+      final wide = width >= 900;
+      return ListView(
+        padding: EdgeInsets.all(width < 600 ? 12 : 20),
+        children: [
+          RestHero(
+            name: merchant['name']?.toString() ?? 'Restaurante',
+            subtitle: _merchantSubtitle(merchant),
+            logoUrl: merchant['image_url']?.toString(),
+            chips: _merchantChips(merchant, channel),
+            actions: [
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white, foregroundColor: RestUi.navy),
+                onPressed: onOpenPanel,
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: const Text('Ir al panel del restaurante')),
+            ],
+          ),
+          const SizedBox(height: 14),
+          RestResponsiveRow(breakpoint: 520, children: kpis),
+          const SizedBox(height: 14),
+          if (wide)
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(flex: 3, child: productsCard),
+              const SizedBox(width: 16),
+              Expanded(flex: 2, child: Column(children: side)),
+            ])
+          else ...[
+            productsCard,
+            const SizedBox(height: 14),
+            ...side,
           ],
-        )),
-      ]),
-    ));
+        ],
+      );
+    });
+  }
 }
