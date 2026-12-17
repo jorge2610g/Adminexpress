@@ -170,6 +170,13 @@ const _groups = <String, List<_Sw>>{
         'Viajes programados con precio fijo',
         'Los viajes programados usan precio fijo calculado por el servidor. Unos minutos antes de la hora salen al conductor más cercano y, cuando lo acepta, el viaje queda asignado sin que el pasajero tenga que elegir una oferta. Apagado, el programado sigue con precio ofertado.'),
   ],
+  'Restaurantes': [
+    _Sw(
+        'marketplace_courier_live_map_enabled',
+        'Restaurante',
+        'Mapa en vivo del repartidor',
+        'En «Mis solicitudes» del local aparece «Ver en el mapa» mientras el repartidor lleva el pedido: mapa con su posición, tiempo estimado y chat. Se cierra solo al terminar el viaje. Apagado, el botón no aparece y no se entrega ninguna ubicación. Producción apagado hasta probarlo en Prueba.'),
+  ],
   'Otros': [
     _Sw('driver_phone_test_enabled', 'Conductor', 'Probar mi teléfono',
         'Botón para que el conductor pruebe que le llegan los avisos y suena el teléfono.'),
