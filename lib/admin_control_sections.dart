@@ -2088,7 +2088,9 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
 
     Future<void> loadServices(String channel) async {
       if (currentZoneId.isEmpty) return;
-      zoneServiceRows = _list(await supabase.rpc(
+      // Se carga todo en variables locales y se asigna al final: si algo falla
+      // a medias, el editor conserva intactos los datos del entorno anterior.
+      final nextRows = _list(await supabase.rpc(
         'admin_zone_service_list_env_v1',
         params: {'p_zone_id': currentZoneId, 'p_channel': channel},
       ));
@@ -2099,23 +2101,29 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
           'p_zone_id': currentZoneId,
         },
       );
+      var nextSettings = <String, dynamic>{};
+      var nextHasMerchants = false;
+      var nextChannelEnabled = false;
       if (marketData is Map) {
         final state = Map<String, dynamic>.from(marketData);
         if (state['settings'] is Map) {
-          marketSettings = Map<String, dynamic>.from(state['settings'] as Map);
+          nextSettings = Map<String, dynamic>.from(state['settings'] as Map);
         }
         final merchants = state['merchants'];
         // Los comercios demo viven solo en Prueba; en Producción se exige que
         // el comercio sea visible en Producción.
-        marketHasVisibleMerchants = merchants is List &&
+        nextHasMerchants = merchants is List &&
             merchants.whereType<Map>().any((merchant) =>
                 merchant['active'] == true &&
                 (channel == 'preview' ||
                     merchant['production_visible'] == true));
-        marketChannelEnabled =
-            marketSettings[channel == 'preview'
-                ? 'preview_enabled' : 'production_enabled'] == true;
+        nextChannelEnabled = nextSettings[channel == 'preview'
+            ? 'preview_enabled' : 'production_enabled'] == true;
       }
+      zoneServiceRows = nextRows;
+      marketSettings = nextSettings;
+      marketHasVisibleMerchants = nextHasMerchants;
+      marketChannelEnabled = nextChannelEnabled;
     }
 
     if (currentZoneId.isNotEmpty) {
