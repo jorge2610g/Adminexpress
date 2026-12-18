@@ -2111,13 +2111,14 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
             marketSettings =
                 Map<String, dynamic>.from(state['settings'] as Map);
           }
-          final availabilityKey = _environment.isPreview
-              ? 'preview_visible' : 'production_visible';
+          // En Prueba los comercios demo viven solo en Prueba (no son visibles en
+          // Producción), así que basta con que estén activos en la zona.
           final merchants = state['merchants'];
           marketHasVisibleMerchants = merchants is List &&
               merchants.whereType<Map>().any((merchant) =>
                   merchant['active'] == true &&
-                  merchant[availabilityKey] == true);
+                  (_environment.isPreview ||
+                      merchant['production_visible'] == true));
           marketChannelEnabled =
               marketSettings[_environment.isPreview
                   ? 'preview_enabled' : 'production_enabled'] == true;
