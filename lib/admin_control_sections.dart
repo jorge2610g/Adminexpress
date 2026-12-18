@@ -2074,54 +2074,53 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
     var marketSettings = <String, dynamic>{};
     var marketHasVisibleMerchants = false;
     var marketChannelEnabled = false;
+    // Los servicios de la zona se configuran por entorno (Prueba / Producción):
+    // la misma zona, con filas independientes en cada uno.
+    var servicesChannel = 'production';
+    var servicesLoading = false;
+    try {
+      final productionAllowed = await supabase.rpc(
+        'admin_environment_allowed',
+        params: {'p_channel': 'production'},
+      );
+      if (productionAllowed != true) servicesChannel = 'preview';
+    } catch (_) {}
+
+    Future<void> loadServices(String channel) async {
+      if (currentZoneId.isEmpty) return;
+      zoneServiceRows = _list(await supabase.rpc(
+        'admin_zone_service_list_env_v1',
+        params: {'p_zone_id': currentZoneId, 'p_channel': channel},
+      ));
+      final marketData = await supabase.rpc(
+        'admin_marketplace_state_scoped',
+        params: {
+          'p_country_code': row?['country_code']?.toString() ?? '',
+          'p_zone_id': currentZoneId,
+        },
+      );
+      if (marketData is Map) {
+        final state = Map<String, dynamic>.from(marketData);
+        if (state['settings'] is Map) {
+          marketSettings = Map<String, dynamic>.from(state['settings'] as Map);
+        }
+        final merchants = state['merchants'];
+        // Los comercios demo viven solo en Prueba; en Producción se exige que
+        // el comercio sea visible en Producción.
+        marketHasVisibleMerchants = merchants is List &&
+            merchants.whereType<Map>().any((merchant) =>
+                merchant['active'] == true &&
+                (channel == 'preview' ||
+                    merchant['production_visible'] == true));
+        marketChannelEnabled =
+            marketSettings[channel == 'preview'
+                ? 'preview_enabled' : 'production_enabled'] == true;
+      }
+    }
+
     if (currentZoneId.isNotEmpty) {
       try {
-        zoneServiceRows = _list(await supabase.rpc(
-          'admin_zone_service_list',
-          params: {'p_zone_id': currentZoneId},
-        ));
-        if (_environment.isPreview) {
-          final byKey = <String, Map<String, dynamic>>{
-            for (final service in zoneServiceRows)
-              service['service_key'].toString():
-                  Map<String, dynamic>.from(service),
-          };
-          final overrides = await _environment.previewList('zone_services');
-          for (final override in overrides) {
-            if (override['zone_id']?.toString() != currentZoneId) continue;
-            final key = override['service_key']?.toString();
-            if (key == null || key.isEmpty) continue;
-            byKey[key] = <String, dynamic>{
-              ...?byKey[key],
-              ...override,
-            };
-          }
-          zoneServiceRows = byKey.values.toList();
-        }
-        final marketData = await supabase.rpc(
-          'admin_marketplace_state_scoped',
-          params: {
-            'p_country_code': row?['country_code']?.toString() ?? '',
-            'p_zone_id': currentZoneId,
-          },
-        );
-        if (marketData is Map) {
-          final state = Map<String, dynamic>.from(marketData);
-          if (state['settings'] is Map) {
-            marketSettings =
-                Map<String, dynamic>.from(state['settings'] as Map);
-          }
-          final availabilityKey = _environment.isPreview
-              ? 'preview_visible' : 'production_visible';
-          final merchants = state['merchants'];
-          marketHasVisibleMerchants = merchants is List &&
-              merchants.whereType<Map>().any((merchant) =>
-                  merchant['active'] == true &&
-                  merchant[availabilityKey] == true);
-          marketChannelEnabled =
-              marketSettings[_environment.isPreview
-                  ? 'preview_enabled' : 'production_enabled'] == true;
-        }
+        await loadServices(servicesChannel);
       } catch (error) {
         if (mounted) {
           _snack(context, 'No fue posible consultar los servicios: ${friendlyError(error)}');
@@ -2129,25 +2128,32 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
         return;
       }
     }
-    final effectiveRides = zoneServiceRows.any((service) =>
-        zonePassengerRideServiceKeys.contains(
-          service['service_key']?.toString(),
-        ) && zonePassengerServiceActive(service));
-    final effectiveParcel = zoneServiceRows.any((service) =>
-        service['service_key'] == 'parcel' &&
-        zonePassengerServiceActive(service));
-    final effectiveDelivery = zoneServiceRows.any((service) =>
-        service['service_key'] == 'delivery' &&
-        zonePassengerServiceActive(service));
-    // A zone's saved order is a visibility allow-list, not evidence that a
-    // service is operational. Never show a stale checked box in Admin.
-    var showRides = row == null || (landingOrder.contains('ride') && effectiveRides);
-    var showParcels = row != null &&
-        landingOrder.contains('delivery') &&
-        (effectiveParcel || effectiveDelivery);
-    var showMarket = row != null &&
-        landingOrder.contains('market') &&
-        marketChannelEnabled && marketHasVisibleMerchants;
+    var showRides = row == null;
+    var showParcels = false;
+    var showMarket = false;
+    void recomputeShowFlags() {
+      final effectiveRides = zoneServiceRows.any((service) =>
+          zonePassengerRideServiceKeys.contains(
+            service['service_key']?.toString(),
+          ) && zonePassengerServiceActive(service));
+      final effectiveParcel = zoneServiceRows.any((service) =>
+          service['service_key'] == 'parcel' &&
+          zonePassengerServiceActive(service));
+      final effectiveDelivery = zoneServiceRows.any((service) =>
+          service['service_key'] == 'delivery' &&
+          zonePassengerServiceActive(service));
+      // Lo guardado en la zona es una lista de visibilidad, no prueba de que el
+      // servicio opere: nunca mostrar una casilla marcada por herencia.
+      showRides = row == null ||
+          (landingOrder.contains('ride') && effectiveRides);
+      showParcels = row != null &&
+          landingOrder.contains('delivery') &&
+          (effectiveParcel || effectiveDelivery);
+      showMarket = row != null &&
+          landingOrder.contains('market') &&
+          marketChannelEnabled && marketHasVisibleMerchants;
+    }
+    recomputeShowFlags();
     var active = row?['active'] != false;
     var driverRegistrationEnabled =
         row?['driver_registration_enabled'] != false;
@@ -2368,6 +2374,39 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
                           ),
                         ),
                         const SizedBox(height: 8),
+                        SegmentedButton<String>(
+                          segments: const [
+                            ButtonSegment(value: 'preview', label: Text('Prueba')),
+                            ButtonSegment(value: 'production', label: Text('Producción')),
+                          ],
+                          selected: {servicesChannel},
+                          onSelectionChanged: servicesLoading
+                              ? null
+                              : (selection) async {
+                                  final next = selection.first;
+                                  setLocal(() => servicesLoading = true);
+                                  try {
+                                    await loadServices(next);
+                                    servicesChannel = next;
+                                    recomputeShowFlags();
+                                  } catch (error) {
+                                    if (mounted) {
+                                      _snack(context, 'No fue posible consultar los servicios: ${friendlyError(error)}');
+                                    }
+                                  }
+                                  setLocal(() => servicesLoading = false);
+                                },
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          servicesChannel == 'preview'
+                              ? 'Estás configurando los servicios de Prueba. Producción no cambia.'
+                              : 'Estás configurando los servicios de Producción. Prueba no cambia.',
+                          style: const TextStyle(
+                            color: _muted, fontSize: 11, height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
                         Material(type: MaterialType.transparency, child: CheckboxListTile(
                           contentPadding: EdgeInsets.zero,
                           value: showRides,
@@ -2531,31 +2570,18 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
           final key = serviceRow['service_key']!.toString();
           final desiredEnabled = serviceRow['enabled'] == true;
           final desiredVisible = serviceRow['passenger_visible'] == true;
-          if (_environment.isPreview) {
-            await _environment.previewUpsert(
-              'zone_services',
-              savedZoneId.toString() + ':' + key,
-              <String, dynamic>{
-                ...serviceRow,
-                'zone_id': savedZoneId.toString(),
-                'service_key': key,
-                'enabled': desiredEnabled,
-                'passenger_visible': desiredVisible,
-              },
-            );
-          } else {
-            await supabase.rpc('admin_set_zone_service', params: {
-              'p_zone_id': savedZoneId,
-              'p_service_key': key,
-              'p_enabled': desiredEnabled,
-              'p_passenger_visible': desiredVisible,
-              'p_driver_visible': serviceRow['driver_visible'] == true,
-              'p_allow_bidding': serviceRow['allow_bidding'] != false,
-              'p_allow_fixed_price': serviceRow['allow_fixed_price'] != false,
-              'p_scheduled_enabled': serviceRow['scheduled_enabled'] != false,
-              'p_sort_order': (serviceRow['sort_order'] as num?)?.toInt() ?? 100,
-            });
-          }
+          await supabase.rpc('admin_set_zone_service_env_v1', params: {
+            'p_channel': servicesChannel,
+            'p_zone_id': savedZoneId,
+            'p_service_key': key,
+            'p_enabled': desiredEnabled,
+            'p_passenger_visible': desiredVisible,
+            'p_driver_visible': serviceRow['driver_visible'] == true,
+            'p_allow_bidding': serviceRow['allow_bidding'] != false,
+            'p_allow_fixed_price': serviceRow['allow_fixed_price'] != false,
+            'p_scheduled_enabled': serviceRow['scheduled_enabled'] != false,
+            'p_sort_order': (serviceRow['sort_order'] as num?)?.toInt() ?? 100,
+          });
         }
 
         // Market has a separate global commercial readiness gate. Enable
@@ -2564,9 +2590,9 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
         if (showMarket && !marketChannelEnabled) {
           await supabase.rpc('admin_marketplace_update_settings', params: {
             'p_preview_enabled':
-                _environment.isPreview || marketSettings['preview_enabled'] == true,
+                servicesChannel == 'preview' || marketSettings['preview_enabled'] == true,
             'p_production_enabled':
-                _environment.isProduction || marketSettings['production_enabled'] == true,
+                servicesChannel == 'production' || marketSettings['production_enabled'] == true,
             'p_module_name': marketSettings['module_name']?.toString() ??
                 'Express Delivery',
             'p_search_placeholder':
@@ -2613,7 +2639,9 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
               'passenger_landing_order': landingModules,
             },
           );
-        } else {
+        } else if (servicesChannel == 'production') {
+          // La portada de pasajeros se guarda en la zona (compartida): solo se
+          // actualiza al configurar Producción, para que Prueba no la pise.
           await supabase.rpc(
             'admin_update_zone_landing',
             params: {
