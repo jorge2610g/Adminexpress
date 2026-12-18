@@ -1,3 +1,10 @@
+## 2026-12-18 · Estado del panel y cambios del 2026-12-09 al 2026-12-18
+
+- Este registro no se llevó entre el 2026-11-26 y el 2026-12-18; el historial completo está en los PR de GitHub. Estado verificado de Express en `Expressdelivery/docs/CURRENT_STATE_HANDOFF_20261027.md`.
+- **Publicado:** `admin.expressviajes.online` sirve `4b817a9` (#339), desplegado el 2026-12-16 (1.0.2+47).
+- **Unido sin publicar:** #340 (interruptor del mapa en vivo del repartidor) y #342 (editor de zona: servicios por entorno con selector Prueba/Producción). `main` = `dad45c3`. El despliegue solo corre con `[deploy-admin-central]` en el mensaje del commit o con el workflow manual («PUBLICAR ADMIN CENTRAL»).
+- Unidos del 2026-12-09 al 2026-12-18: interruptores de Didit y de llamadas por internet, normal y WhatsApp (#317–#319); editor de secciones del inicio de Delivery (#320); pago mixto billetera + efectivo (#321); cupones de regalo en tanda con PDF (#322, #323); revisar saldo, billetera y viajes programados con precio fijo (#324–#326); reglas y QR de retiro del conductor (#327, #328); sección Tutoriales y tutoriales obligatorios por alcance (#329, #330, #332); posiciones de pantalla completa y URL de banner opcional (#331, #333); agentes `programador`/`explore` (#334); textos de viajes sospechosos (#335); cambiar correo del conductor (#336); buscador por nombre, correo y teléfono (#337); rediseño de restaurantes y comisión de Express (#338, #339).
+
 ## 2026-11-25 · Banners: validación persistente, calendario y datos internos
 
 - El formulario valida antes de cerrarse y conserva todos los campos si faltan datos o falla el guardado. El error se muestra dentro del diálogo y solo se cierra después de guardar correctamente.
