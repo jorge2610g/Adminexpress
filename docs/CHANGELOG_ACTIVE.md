@@ -1,3 +1,7 @@
+## 2026-12-18 · Panel publicado con #340 y #342
+
+- `admin.expressviajes.online` sirve `bda07ec` (desplegado el 2026-12-18 01:16 UTC con el workflow manual, run 50199566009, en verde). Incluye el interruptor del mapa en vivo del repartidor (#340) y el selector Prueba/Producción de servicios de zona (#342). Sin QA visual con sesión.
+
 ## 2026-12-18 · Estado del panel y cambios del 2026-12-09 al 2026-12-18
 
 - Este registro no se llevó entre el 2026-11-26 y el 2026-12-18; el historial completo está en los PR de GitHub. Estado verificado de Express en `Expressdelivery/docs/CURRENT_STATE_HANDOFF_20261027.md`.
