@@ -1,3 +1,8 @@
+## 2026-12-19 · Documentación reorganizada y panel con #345
+
+- Publicado `ca34981` (#345, «Mostrar datos» Prueba/Producción arriba en Zonas y portada guardada por entorno), 1.0.2+47, el 2026-12-19 04:24 UTC.
+- `docs/START_HERE_ADMINEXPRESS.md` reescrito como punto de partida (mapa del código, cómo publicar con `[deploy-admin-central]`, estado). Los documentos de octubre pasaron a `docs/historico/` (sin instrucciones vigentes). `AGENTS.md`, `README.md` y `CLAUDE.md` apuntan a la lista nueva. Se quitó el aviso obsoleto de una app «Express Repartidor» separada.
+
 ## 2026-12-18 · Panel publicado con #340 y #342
 
 - `admin.expressviajes.online` sirve `bda07ec` (desplegado el 2026-12-18 01:16 UTC con el workflow manual, run 50199566009, en verde). Incluye el interruptor del mapa en vivo del repartidor (#340) y el selector Prueba/Producción de servicios de zona (#342). Sin QA visual con sesión.

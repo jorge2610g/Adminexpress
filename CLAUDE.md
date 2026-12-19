@@ -48,10 +48,12 @@ La autorización documental **no sustituye** los permisos técnicos del proveedo
 Leer en este orden antes de cambiar arquitectura:
 
 1. `AGENTS.md`
-2. `docs/START_HERE_ADMINEXPRESS.md`
-3. `docs/AI_HANDOFF_2026-10-11.md`
-4. `docs/admin-central-access.md`
-5. `docs/CHANGELOG_ACTIVE.md`
+2. `docs/START_HERE_ADMINEXPRESS.md` (punto de partida, mapa del código, cómo publicar y estado)
+3. `docs/admin-central-access.md`
+4. `docs/CHANGELOG_ACTIVE.md`
+5. Estado y pendientes del proyecto entero: `Expressdelivery/docs/ESTADO_ACTUAL.md`
+
+`docs/historico/` es solo historia.
 
 Los documentos marcados **HISTÓRICO / SUPERADO** no son instrucciones vigentes.
 

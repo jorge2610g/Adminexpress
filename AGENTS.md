@@ -1,5 +1,3 @@
-> **ACTUALIZACIÓN OBLIGATORIA 2026-10-14:** Antes de administrar o mover Delivery/Restaurante/Repartidor leer `docs/EXPRESS_FOUR_APPS_CODE_AUDIT_20261014.md`. Express Principal conserva cinco funciones (cliente Taxi, Envíos, Delivery; conductor Taxi, Envíos). La nueva Express Repartidor solo maneja pedidos de comercios, la nueva Express Restaurante solo el negocio, y Adminexpress permanece independiente. No eliminar código merchant, liquidaciones, backend o rutas antes de migración, push y QA E2E. El mockup aprobado NO es una app construida.
-
 # AGENTS.md — Adminexpress
 
 ## ACTUALIZACIÓN PRIORITARIA DEL PROPIETARIO (2026-10-26): UN SOLO ADMIN CON CONFIGURACIÓN COMPARTIDA
@@ -7,7 +5,7 @@
 - El backend asigna el contexto por cuenta. Las secciones operativas pueden filtrar Prueba/Producción para administradores autorizados, manteniendo cada viaje, pedido, pago y cuenta dentro de su contexto. El filtro de interfaz no sustituye RLS/RPC ni altera la configuración compartida.
 - No volver a separar el panel, crear Admin Preview, duplicar ciudades/servicios ni hacer un cambio global de sesión para ver operaciones de otro contexto.
 - Esta directiva reemplaza la afirmación anterior “No existe selector manual Preview/Producción dentro de la misma cuenta” únicamente respecto del filtro interno por sección. La sesión y sus autorizaciones siguen siendo obligatorias; no se amplían permisos por mostrar el filtro.
-- Leer `docs/UNIFIED_ACCOUNT_ENVIRONMENT_HANDOFF_20261026.md` antes de editar separación de entornos o configuración común.
+- Antecedentes de la unificación por cuenta: `docs/historico/UNIFIED_ACCOUNT_ENVIRONMENT_HANDOFF_20261026.md`.
 
 ## ACLARACIÓN PRIORITARIA DEL PROPIETARIO (2026-10-13): MISMO CÓDIGO EN PRUEBA Y PRODUCCIÓN
 
@@ -46,11 +44,12 @@
 
 ## Leer antes de editar
 
-1. `docs/START_HERE_ADMINEXPRESS.md`
-2. `docs/AI_HANDOFF_2026-10-11.md`
-3. `docs/AI_AGENT_POLICY.md`
-4. `docs/admin-central-access.md`
-5. `docs/CHANGELOG_ACTIVE.md`
+1. `docs/START_HERE_ADMINEXPRESS.md` (punto de partida, mapa del código, cómo publicar y estado)
+2. `docs/AI_AGENT_POLICY.md`
+3. `docs/admin-central-access.md`
+4. `docs/CHANGELOG_ACTIVE.md`
+
+La idea de una app «Express Repartidor» separada quedó revocada: los repartidores usan la app Express. `docs/historico/` es solo historia.
 
 Los archivos marcados **HISTÓRICO / SUPERADO** sirven solo para trazabilidad.
 

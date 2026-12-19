@@ -1,5 +1,3 @@
-> **Continuidad 2026-10-14:** [Auditoría de código y separación de las cuatro aplicaciones](docs/EXPRESS_FOUR_APPS_CODE_AUDIT_20261014.md). Adminexpress permanece como **único panel global**; Principal conserva cinco funciones y las nuevas apps Restaurante/Repartidor están por construir, sin migración terminada. No borrar módulos de comercio o liquidaciones hasta validar reemplazos.
-
 # Adminexpress
 
 Panel administrativo web de **Express**.
@@ -105,9 +103,11 @@ Ver:
 Leer en este orden:
 
 1. `AGENTS.md`
-2. `docs/START_HERE_ADMINEXPRESS.md`
-3. `docs/AI_HANDOFF_2026-10-11.md`
-4. `docs/admin-central-access.md`
-5. `docs/CHANGELOG_ACTIVE.md`
+2. `docs/START_HERE_ADMINEXPRESS.md` (punto de partida, mapa del código, cómo publicar y estado)
+3. `docs/admin-central-access.md`
+4. `docs/CHANGELOG_ACTIVE.md`
+5. Estado y pendientes del proyecto entero: `Expressdelivery/docs/ESTADO_ACTUAL.md`
+
+`docs/historico/` es solo historia.
 
 Documentos anteriores que describan dos páginas, `ADMIN_ENV`, selector manual de entorno o Preview pinneado por SHA están superados.
