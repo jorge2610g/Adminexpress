@@ -16,7 +16,7 @@ No editar este archivo para autorizar una versión Preview ni reintroducir su l�
 Fuente de verdad:
 
 - `AGENTS.md`
-- `docs/AI_HANDOFF_2026-10-11.md`
+- `docs/START_HERE_ADMINEXPRESS.md`
 - `docs/admin-central-access.md`
 
 El contenido anterior permanece disponible en el historial de Git para auditoría.

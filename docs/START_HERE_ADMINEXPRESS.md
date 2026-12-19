@@ -1,119 +1,66 @@
-> **PRIMERO — corte 2026-10-14:** `docs/EXPRESS_FOUR_APPS_CODE_AUDIT_20261014.md` registra código existente, funcionalidades retiradas y plan de separación de cuatro aplicaciones con un solo Supabase. Los documentos del 2026-10-11 no reflejan todavía la nueva decisión de Repartidor/Restaurante.
+# Adminexpress: empieza aquí
 
-# ADMINEXPRESS — START HERE
+Punto de partida para cualquier persona o IA que trabaje en el panel. Actualizado el 2026-12-19. Las reglas del propietario están en `CLAUDE.md` y mandan sobre este archivo. Todo se escribe en español.
 
-> **Última actualización:** 2026-10-11  
-> Este es el punto de entrada vigente.
+## 1. Qué es
 
-## 1. Qué es Adminexpress
+Panel web de administración de Express. Hay **una sola web**: `https://admin.expressviajes.online/` (`lib/main.dart`). La versión publicada se ve en `/version.json`.
 
-`Adminexpress` es el frontend administrativo web de Express.
+- **Backend compartido con la app:** Supabase `zgpijrznvaskgcmauwxx`.
+- **App y web de pasajeros y conductores:** repositorio `jorge2610g/Expressdelivery`, que tiene la guía general del proyecto en `docs/START_HERE.md` y el estado en `docs/ESTADO_ACTUAL.md`.
+- `/preview/` es solo una redirección heredada. No existe un panel de Preview aparte.
 
-URL canónica:
+## 2. Acceso y entornos
 
-`https://admin.expressviajes.online/`
+- **Prueba y Producción las decide la cuenta** (`account_runtime_bindings.environment`), no la URL ni el build.
+- El rol, la zona y los módulos salen de `admin_access_context()`.
+- Las secciones de operaciones pueden **filtrar** por Prueba o Producción («Mostrar datos», arriba en Zonas). El filtro no cambia la configuración compartida ni concede permisos.
+- Los operadores delegados trabajan solo en su zona (`docs/OPERADORES_DELEGACION_ZONAL.md`).
+- **Interruptores por alcance** (entorno + país + zona) con `feature_switch_enabled_v1`, en la tarjeta «Funciones de la app» (`lib/admin_feature_switches_card.dart`). Solo se crean en funciones grandes y por orden del propietario. No se borran sin orden.
 
-Aplicación operativa móvil:
+## 3. Mapa del código
 
-`jorge2610g/Expressdelivery`
+| Archivo | Contenido |
+|---|---|
+| `lib/admin_panel.dart` | Estructura del panel, menú y secciones |
+| `lib/admin_control_sections.dart` (~10 000 líneas) | Zonas, tarifas, servicios, portada y ajustes por zona |
+| `lib/admin_marketplace*.dart`, `lib/admin_delivery_*.dart` | Market: locales, pedidos, liquidaciones y comisiones |
+| `lib/admin_driver_*.dart` | Conductores: documentos, solicitudes, tutoriales, prioridad, niveles y suscripciones |
+| `lib/admin_benefits.dart`, `lib/admin_gift_coupons.dart` | Beneficios y cupones |
+| `lib/admin_single_app_release.dart` | Builds y actualizaciones de la app (`app_releases`) |
+| `lib/admin_environment_*.dart` | Entorno de la cuenta y reportes por entorno |
+| `lib/partner_panel.dart` | Panel de socios |
+| `lib/core/` | Arranque y UI común |
+| `supabase/migrations/` | Migraciones propias del panel. La mayoría de las migraciones están en Expressdelivery |
 
-No volver a copiar el panel administrativo al APK/AAB.
+## 4. Cómo se trabaja
 
-## 2. Arquitectura actual
+1. Trabajar en la rama de la sesión, hacer un cambio mínimo y correr `flutter analyze` y `flutter test`.
+2. Abrir el PR en borrador, marcarlo listo, esperar el CI en verde y unir con squash.
+3. **Publicar:** `deploy-web.yml` solo despliega si el mensaje del commit unido lleva `[deploy-admin-central]`, o con el workflow manual. Poner esa marca en el título del squash cuando el cambio deba publicarse.
+4. Comprobar `https://admin.expressviajes.online/version.json`.
+5. Anotar el cambio en `docs/CHANGELOG_ACTIVE.md`.
+6. Los cambios de base de datos son migraciones nuevas, probadas antes con rollback.
+7. No mover `docs/PREVIEW_AUTHORIZED.md`: lo lee el workflow `validate-deploy-guard.yml`.
 
-Existe una sola web y un solo Supabase principal:
+## 5. Estado (2026-12-19)
 
-`zgpijrznvaskgcmauwxx`
+- **Publicado:** 1.0.2+47, commit `ca34981` (#345, «Mostrar datos» Prueba/Producción arriba y portada por entorno), el 2026-12-19 04:24 UTC.
+- **Últimas uniones:** #340 (mapa en vivo del repartidor), #342 (servicios de zona por entorno) y #345.
+- Los pendientes del proyecto entero están en `Expressdelivery/docs/ESTADO_ACTUAL.md`.
 
-Preview y Producción se separan por **usuario**, no por URL.
+## 6. Documentos
 
-La cuenta define:
-
-- entorno;
-- rol;
-- zona/ciudad;
-- módulos permitidos.
-
-`/preview/` es solo una redirección de compatibilidad.
-
-## 3. Seguridad de acceso
-
-RPC principales:
-
-- `admin_current_runtime_environment()`
-- `admin_environment_allowed(p_channel)`
-- `admin_access_context()`
-- `admin_set_panel_access_v2(...)`
-
-Datos de autorización:
-
-- `admin_users`
-- `account_runtime_bindings`
-
-Nunca confiar únicamente en que un botón esté oculto. La autorización debe existir también en backend.
-
-## 4. Roles y operadores
-
-Roles implementados:
-
-- `super_admin`
-- `zone_monitor`
-- `operator` (zona fija, Producción y módulos preparados/asignados)
-
-Los operadores por ciudad usan el **mismo panel**. Se les asigna zona y módulos, no una nueva página.
-
-## 5. Regla de paridad Preview / Producción
-
-Todo cambio funcional o backend debe validarse también en Preview con el mismo código antes del merge.
-
-Se usa una rama temporal `preview/<slug>` como rama de validación, nunca como segunda implementación permanente.
-
-Los cambios visuales puros pueden omitirla si no alteran comportamiento.
-
-Leer: `docs/PREVIEW_PRODUCTION_PARITY_RULE.md`.
-
-## 5. Identidad de conductor
-
-La revisión de documentos e identidad está dentro de la ficha del conductor.
-
-No recrear opciones laterales separadas de identidad.
-
-## 6. Deploy web
-
-Workflow:
-
-`.github/workflows/deploy-web.yml`
-
-Construye un solo bundle raíz.
-
-No volver a:
-
-- `ADMIN_ENV`;
-- build `/preview/`;
-- selector Preview/Producción;
-- `_previewScopedModules`;
-- `PREVIEW_AUTHORIZED` como selector de otro bundle.
-
-## 7. App Builder Android
-
-Adminexpress crea `build_jobs`. Expressdelivery/GitHub Actions compila APK/AAB.
-
-La identidad de firma debe permanecer estable.
-
-No regenerar keystore ni publicar Play Store sin autorización explícita.
-
-## 8. IA / agentes
-
-Todas las IAs autorizadas —incluyendo Claude/Cloud— pueden programar en el repositorio según `docs/AI_AGENT_POLICY.md`.
-
-No existe una regla vigente de “Claude solo revisa”.
-
-## 9. Documentos a leer
-
-1. `AGENTS.md`
-2. `docs/AI_HANDOFF_2026-10-11.md`
-3. `docs/AI_AGENT_POLICY.md`
-4. `docs/admin-central-access.md`
-5. `docs/CHANGELOG_ACTIVE.md`
-
-Los documentos marcados **HISTÓRICO / SUPERADO** no deben usarse para diseñar cambios nuevos.
+| Archivo | Tema |
+|---|---|
+| `docs/CHANGELOG_ACTIVE.md` | Registro de cambios del panel (lo más nuevo arriba) |
+| `docs/admin-central-access.md` | Acceso por usuario |
+| `docs/PREVIEW_PRODUCTION_PARITY_RULE.md` | Paridad entre Prueba y Producción |
+| `docs/AI_AGENT_POLICY.md` | Política de agentes de IA |
+| `docs/OPERADORES_DELEGACION_ZONAL.md` | Operadores por zona |
+| `docs/DEUDAS_ADMIN_ZONAL_2026-10-23.md` | Deudas y ajustes por zona |
+| `docs/ZONE_CANCELLATION_FEES.md` | Cobros por cancelación |
+| `docs/CURRENCY_FARE_ROUNDING_2026-10-12.md` | Redondeo de tarifas |
+| `docs/GOOGLE_PLAY_PRODUCTION_AUTO_SYNC.md` | Sincronización con Play Producción |
+| `docs/ADMOB_ADMIN_CONTROLS.md` | AdMob retirado |
+| `docs/historico/` | **Solo historia.** No da instrucciones |
