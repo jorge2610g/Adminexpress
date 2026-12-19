@@ -745,12 +745,16 @@ class AdminZonesPage extends StatefulWidget {
   final String channel;
   final String? countryCode;
   final String? zoneId;
+  // Entorno elegido arriba en «Mostrar datos»: el editor configura los
+  // servicios y la portada de pasajeros de ese entorno.
+  final String servicesChannel;
 
   const AdminZonesPage({
     super.key,
     this.channel = 'production',
     this.countryCode,
     this.zoneId,
+    this.servicesChannel = 'production',
   });
 
   @override
@@ -2065,10 +2069,16 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
     );
     // One source of truth: the checked modules and their actual passenger
     // availability. The old landing mode/order/default controls are retired.
-    final rawLandingOrder = row?['passenger_landing_order'];
-    final landingOrder = rawLandingOrder is List
-        ? rawLandingOrder.map((item) => item.toString()).toList()
-        : <String>['ride', 'delivery', 'market'];
+    // La portada de pasajeros se guarda por entorno: Prueba tiene su propia lista.
+    List<String> landingOrderFor(String channel) {
+      final raw = channel == 'preview'
+          ? (row?['passenger_landing_order_preview'] ??
+              row?['passenger_landing_order'])
+          : row?['passenger_landing_order'];
+      return raw is List
+          ? raw.map((item) => item.toString()).toList()
+          : <String>['ride', 'delivery', 'market'];
+    }
     final currentZoneId = row?['id']?.toString() ?? '';
     var zoneServiceRows = <Map<String, dynamic>>[];
     var marketSettings = <String, dynamic>{};
@@ -2076,8 +2086,8 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
     var marketChannelEnabled = false;
     // Los servicios de la zona se configuran por entorno (Prueba / Producción):
     // la misma zona, con filas independientes en cada uno.
-    var servicesChannel = 'production';
-    var servicesLoading = false;
+    var servicesChannel =
+        widget.servicesChannel == 'preview' ? 'preview' : 'production';
     try {
       final productionAllowed = await supabase.rpc(
         'admin_environment_allowed',
@@ -2140,6 +2150,7 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
     var showParcels = false;
     var showMarket = false;
     void recomputeShowFlags() {
+      final landingOrder = landingOrderFor(servicesChannel);
       final effectiveRides = zoneServiceRows.any((service) =>
           zonePassengerRideServiceKeys.contains(
             service['service_key']?.toString(),
@@ -2382,36 +2393,15 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        SegmentedButton<String>(
-                          segments: const [
-                            ButtonSegment(value: 'preview', label: Text('Prueba')),
-                            ButtonSegment(value: 'production', label: Text('Producción')),
-                          ],
-                          selected: {servicesChannel},
-                          onSelectionChanged: servicesLoading
-                              ? null
-                              : (selection) async {
-                                  final next = selection.first;
-                                  setLocal(() => servicesLoading = true);
-                                  try {
-                                    await loadServices(next);
-                                    servicesChannel = next;
-                                    recomputeShowFlags();
-                                  } catch (error) {
-                                    if (mounted) {
-                                      _snack(context, 'No fue posible consultar los servicios: ${friendlyError(error)}');
-                                    }
-                                  }
-                                  setLocal(() => servicesLoading = false);
-                                },
-                        ),
-                        const SizedBox(height: 4),
                         Text(
                           servicesChannel == 'preview'
-                              ? 'Estás configurando los servicios de Prueba. Producción no cambia.'
-                              : 'Estás configurando los servicios de Producción. Prueba no cambia.',
+                              ? 'Estás configurando los servicios de Prueba. Producción no cambia. '
+                                  'Cámbialo arriba en «Mostrar datos».'
+                              : 'Estás configurando los servicios de Producción. Prueba no cambia. '
+                                  'Cámbialo arriba en «Mostrar datos».',
                           style: const TextStyle(
-                            color: _muted, fontSize: 11, height: 1.4,
+                            color: _blue, fontSize: 11, height: 1.4,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -2647,9 +2637,18 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
               'passenger_landing_order': landingModules,
             },
           );
-        } else if (servicesChannel == 'production') {
-          // La portada de pasajeros se guarda en la zona (compartida): solo se
-          // actualiza al configurar Producción, para que Prueba no la pise.
+        } else if (servicesChannel == 'preview') {
+          // Prueba tiene su propia lista de servicios en la portada.
+          await supabase.rpc(
+            'admin_update_zone_landing_order_env_v1',
+            params: {
+              'p_zone_id': savedZoneId,
+              'p_channel': 'preview',
+              'p_order': landingModules,
+            },
+          );
+        } else {
+          // Producción: portada completa de la zona (título, texto y servicios).
           await supabase.rpc(
             'admin_update_zone_landing',
             params: {

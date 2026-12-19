@@ -299,7 +299,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     return raw is List && raw.map((e) => e.toString()).contains(permission);
   }
   static const Set<int> _environmentFilteredSections = <int>{
-    0, 1, 2, 3, 4, 5, 6, 9, 13, 15, 18, 21, 22, 23, 24, 25, 26, 29, 30,
+    0, 1, 2, 3, 4, 5, 6, 7, 9, 13, 15, 18, 21, 22, 23, 24, 25, 26, 29, 30,
     31, 33, 35, 36, 39, 40, 41,
   };
 
@@ -2155,9 +2155,11 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                 child: TabBarView(
                   children: [
                     AdminZonesPage(
+                      key: ValueKey('zones-${_sectionChannel(7)}'),
                       channel: 'production',
                       countryCode: adminCountryCode,
                       zoneId: adminZoneId,
+                      servicesChannel: _sectionChannel(7),
                     ),
                     AdminGeoSafetyPage(
                       channel: 'production',
