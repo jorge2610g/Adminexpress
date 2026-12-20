@@ -1,3 +1,7 @@
+## 2026-12-20 · Interruptores de liberar pedido y nuevo inicio del pasajero (PR pendiente)
+
+- Panel: dos interruptores por alcance nuevos en Control de funciones: `marketplace_pickup_release_enabled` (grupo Restaurantes) y `passenger_service_bar_enabled` (grupo Pasajero). Ya existen en el backend de Expressdelivery: Prueba encendido, Producción apagado.
+
 ## 2026-12-19 · Documentación reorganizada y panel con #345
 
 - Publicado `ca34981` (#345, «Mostrar datos» Prueba/Producción arriba en Zonas y portada guardada por entorno), 1.0.2+47, el 2026-12-19 04:24 UTC.
