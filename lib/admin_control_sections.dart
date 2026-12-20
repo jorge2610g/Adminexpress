@@ -875,8 +875,17 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if ((_environment.isPreview && row != null))
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'El nombre y la descripción del servicio son los mismos en Prueba y Producción.',
+                        style: TextStyle(fontSize: 11, color: _muted),
+                      ),
+                    ),
                   TextField(
                     controller: name,
+                    enabled: !(_environment.isPreview && row != null),
                     decoration: const InputDecoration(
                       labelText: 'Nombre del sindicato o aliado',
                     ),
@@ -2952,18 +2961,13 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
       );
     }
 
-    final zoneRows = _environment.isPreview
-        ? (await _environment.previewList('service_zones'))
-            .where((row) => row['id']?.toString() == selectedScopeZoneId)
-            .toList()
-        : _list(
-            await supabase.rpc(
-              'admin_zone_list_for_country',
-              params: {'p_country_code': countryCode},
-            ),
-          )
-            .where((row) => row['id']?.toString() == selectedScopeZoneId)
-            .toList();
+    // Las zonas son las mismas en ambos entornos; solo los servicios cambian.
+    final zoneRows = _list(
+      await supabase.rpc(
+        'admin_zone_list_for_country',
+        params: {'p_country_code': countryCode},
+      ),
+    ).where((row) => row['id']?.toString() == selectedScopeZoneId).toList();
     if (zoneRows.isEmpty) {
       return (
         zones: zoneRows,
@@ -3104,6 +3108,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: description,
+                    enabled: !(_environment.isPreview && row != null),
                     maxLines: 3,
                     decoration: const InputDecoration(labelText: 'Descripción'),
                   ),
@@ -3124,9 +3129,11 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                         child: Text('Cualquiera'),
                       ),
                     ],
-                    onChanged: (value) {
-                      if (value != null) setLocal(() => vehicle = value);
-                    },
+                    onChanged: (_environment.isPreview && row != null)
+                        ? null
+                        : (value) {
+                            if (value != null) setLocal(() => vehicle = value);
+                          },
                   ),
                   const SizedBox(height: 10),
                   TextField(
@@ -3196,8 +3203,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                     onChanged: (value) => setLocal(() => bidding = value),
                     title: const Text('Permitir ofertas'),
                   ),
-                  if (!_environment.isPreview &&
-                      row?['service_key'] != 'delivery' &&
+                  if (row?['service_key'] != 'delivery' &&
                       parcelKey != null &&
                       row?['service_key'] != 'parcel')
                     const Padding(
@@ -3206,8 +3212,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                           style: TextStyle(
                               fontWeight: FontWeight.w900, fontSize: 14)),
                     ),
-                  if (!_environment.isPreview &&
-                      row?['service_key'] != 'delivery')
+                  if (row?['service_key'] != 'delivery')
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: AdminDropdownField<String>(
@@ -3254,7 +3259,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                         },
                       ),
                     ),
-                  if (!_environment.isPreview && parcelKey != null) ...[
+                  if (parcelKey != null) ...[
                     const SizedBox(height: 4),
                     Text(
                         row?['service_key'] == 'parcel'

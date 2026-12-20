@@ -9,8 +9,8 @@ void main() {
     expect(src, contains('admin_set_zone_service_price_mode_env_v1'));
     expect(src, contains('Ambos · el pasajero elige'));
     expect(src, contains('uno por'));
-    // Solo en Producción: en Prueba no se guarda este modo.
-    expect(src, contains('!_environment.isPreview &&'));
+    // El modo se muestra y se guarda en ambos entornos, con el canal elegido.
+    expect(src, isNot(contains('!_environment.isPreview &&')));
     // El interruptor viejo "Permitir precio fijo" ya no se muestra.
     expect(src, isNot(contains("title: const Text('Permitir precio fijo')")));
   });

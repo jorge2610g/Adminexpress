@@ -81,8 +81,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     );
     final state =
         value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
-    // Marketplace configuration is shared across account environments. Keep
-    // environment filtering only for operational records such as applications.
+    // Cada entorno (Prueba / Producción) tiene sus propias columnas de
+    // visibilidad y disponibilidad; el panel muestra las del entorno elegido.
     try {
       final sections = await supabase.rpc('admin_marketplace_list_home_sections');
       state['home_sections'] = _rows(sections)
