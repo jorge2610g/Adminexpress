@@ -1,3 +1,7 @@
+## 2026-12-20 · Delivery: encabezados propios y alta de comercios por el administrador (PR pendiente)
+
+- Panel: Restaurantes y Supermercado tienen encabezado y conteo propios (sin «Express Market / configuración compartida»); los botones y diálogos dicen supermercado en esa pestaña. El editor del comercio suma «Crear cuenta de acceso» (Edge `admin-create-app-user`, solo super_admin): muestra la contraseña temporal una vez y vincula el correo como dueño. Solicitudes y requisitos de restaurantes quedan ocultos con `kMerchantSelfSignupEnabled = false` (se muestran si hay solicitudes pendientes).
+
 ## 2026-12-20 · Delivery: pestaña Supermercado separada de Restaurantes (PR pendiente)
 
 - Panel: en Delivery hay una pestaña nueva «Supermercado» tras «Restaurantes». Restaurantes lista solo comercios con category_key distinto de `markets`; Supermercado solo `markets`, con las mismas tarjetas y acciones, y «Nuevo comercio» crea con la categoría de cada pestaña. Solicitudes, demos y requisitos de restaurantes quedan solo en Restaurantes. Los botones del Resumen apuntan a las pestañas desplazadas.

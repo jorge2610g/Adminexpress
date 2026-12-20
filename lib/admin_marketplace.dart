@@ -18,6 +18,40 @@ const _bg = Color(0xFFF1F5F9);
 /// Clave de categoría de los supermercados en `marketplace_merchants.category_key`.
 const kMarketsCategoryKey = 'markets';
 
+/// Desactivado por el propietario 2026-12-20: los comercios los crea el administrador y no
+/// se registran solos. Cambiar a true para reactivar solicitudes y requisitos de alta.
+const bool kMerchantSelfSignupEnabled = false;
+
+/// Textos del encabezado y de las acciones según la pestaña de Delivery.
+/// `category` null = módulo completo (Express Market, configuración compartida).
+({String title, String subtitle, String noun, String newLabel})
+    merchantTabLabels(
+  String? category,
+) {
+  if (category == kMarketsCategoryKey) {
+    return (
+      title: 'Supermercados',
+      subtitle: 'Supermercados de la zona seleccionada.',
+      noun: 'supermercado',
+      newLabel: 'Nuevo supermercado',
+    );
+  }
+  if (category != null) {
+    return (
+      title: 'Restaurantes',
+      subtitle: 'Restaurantes de la zona seleccionada.',
+      noun: 'restaurante',
+      newLabel: 'Nuevo restaurante',
+    );
+  }
+  return (
+    title: 'Express Market',
+    subtitle: 'Una sola configuración compartida para todas las cuentas.',
+    noun: 'comercio',
+    newLabel: 'Nuevo comercio',
+  );
+}
+
 /// Supermercado = category_key 'markets'; 'restaurants' = el resto; null = sin filtro.
 List<Map<String, dynamic>> filterMerchantsByCategory(
   List<Map<String, dynamic>> rows,
@@ -26,7 +60,8 @@ List<Map<String, dynamic>> filterMerchantsByCategory(
   if (category == null) return rows;
   final markets = category == kMarketsCategoryKey;
   return rows
-      .where((r) => (r['category_key']?.toString() == kMarketsCategoryKey) == markets)
+      .where((r) =>
+          (r['category_key']?.toString() == kMarketsCategoryKey) == markets)
       .toList();
 }
 
@@ -44,7 +79,8 @@ class AdminMarketplacePage extends StatefulWidget {
   final String? merchantCategory;
 
   /// Acciones extra por restaurante (se agregan al menú de cada tarjeta).
-  final List<({String label, void Function(Map<String, dynamic> merchant) onTap})>
+  final List<
+          ({String label, void Function(Map<String, dynamic> merchant) onTap})>
       merchantActions;
 
   const AdminMarketplacePage({
@@ -67,9 +103,13 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   late Future<List<Map<String, dynamic>>> applicationsFuture;
 
   bool get _isMarkets => widget.merchantCategory == kMarketsCategoryKey;
+  bool get _isTab => widget.merchantCategory != null;
+  ({String title, String subtitle, String noun, String newLabel}) get _labels =>
+      merchantTabLabels(widget.merchantCategory);
 
   /// Aplica el filtro de categoría a los comercios (supermercado vs. restaurantes).
-  List<Map<String, dynamic>> _filterMerchants(List<Map<String, dynamic>> rows) =>
+  List<Map<String, dynamic>> _filterMerchants(
+          List<Map<String, dynamic>> rows) =>
       filterMerchantsByCategory(rows, widget.merchantCategory);
 
   @override
@@ -110,7 +150,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     // Cada entorno (Prueba / Producción) tiene sus propias columnas de
     // visibilidad y disponibilidad; el panel muestra las del entorno elegido.
     try {
-      final sections = await supabase.rpc('admin_marketplace_list_home_sections');
+      final sections =
+          await supabase.rpc('admin_marketplace_list_home_sections');
       state['home_sections'] = _rows(sections)
           .where((row) => row['zone_id']?.toString() == zoneId)
           .toList();
@@ -342,9 +383,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         : '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}';
     final logo = row['logo_url']?.toString() ?? '';
     final cover = row['cover_image_url']?.toString() ?? '';
-    final requirements = row['requirements'] is List
-        ? (row['requirements'] as List).length
-        : 0;
+    final requirements =
+        row['requirements'] is List ? (row['requirements'] as List).length : 0;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -359,8 +399,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
           final infoWidth = constraints.maxWidth >= 760
               ? 230.0
               : constraints.maxWidth >= 500
-              ? 210.0
-              : constraints.maxWidth;
+                  ? 210.0
+                  : constraints.maxWidth;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -546,118 +586,123 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   }
 
   Widget _applicationsSection() => FutureBuilder<List<Map<String, dynamic>>>(
-    future: applicationsFuture,
-    builder: (context, snapshot) {
-      if (snapshot.hasError) {
-        return Card(
-          child: ListTile(
-            leading: const Icon(Icons.error_outline, color: Colors.red),
-            title: const Text('Solicitudes de restaurantes'),
-            subtitle: const Text('No se pudieron cargar las solicitudes.'),
-            trailing: IconButton(
-              onPressed: _refresh,
-              icon: const Icon(Icons.refresh),
-            ),
-          ),
-        );
-      }
-      final rows = snapshot.data ?? const <Map<String, dynamic>>[];
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.storefront_rounded, color: _blue, size: 22),
-                  const SizedBox(width: 9),
-                  const Expanded(
-                    child: Text(
-                      'Solicitudes de restaurantes',
-                      style: TextStyle(
-                        color: _ink,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF2FF),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${rows.length} pendientes',
-                      style: const TextStyle(
-                        color: _blue,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    tooltip: 'Actualizar solicitudes',
-                    onPressed: _refresh,
-                    icon: const Icon(Icons.refresh_rounded, size: 19),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 5),
-              Text(
-                'Revisa cada solicitud antes de aprobarla en ${widget.channel == 'preview' ? 'Preview' : 'Producción'}. '
-                '${widget.zoneId == null ? 'Selecciona una zona activa para aprobar.' : 'Zona activa lista para revisar.'}',
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 12,
-                  height: 1.35,
+        future: applicationsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            if (!kMerchantSelfSignupEnabled) return const SizedBox.shrink();
+            return Card(
+              child: ListTile(
+                leading: const Icon(Icons.error_outline, color: Colors.red),
+                title: const Text('Solicitudes de restaurantes'),
+                subtitle: const Text('No se pudieron cargar las solicitudes.'),
+                trailing: IconButton(
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh),
                 ),
               ),
-              if (snapshot.connectionState == ConnectionState.waiting &&
-                  !snapshot.hasData) ...[
-                const SizedBox(height: 12),
-                const LinearProgressIndicator(),
-              ],
-              const SizedBox(height: 14),
-              if (rows.isEmpty &&
-                  snapshot.connectionState == ConnectionState.done)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE7ECF3)),
-                  ),
-                  child: const Row(
+            );
+          }
+          final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+          // Autoregistro desactivado: solo se muestra si quedan solicitudes pendientes.
+          if (!kMerchantSelfSignupEnabled && rows.isEmpty)
+            return const SizedBox.shrink();
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Icon(Icons.inbox_outlined, color: _muted),
-                      SizedBox(width: 10),
-                      Expanded(
+                      const Icon(Icons.storefront_rounded,
+                          color: _blue, size: 22),
+                      const SizedBox(width: 9),
+                      const Expanded(
                         child: Text(
-                          'No hay solicitudes pendientes.',
+                          'Solicitudes de restaurantes',
                           style: TextStyle(
-                            color: _muted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                            color: _ink,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAF2FF),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${rows.length} pendientes',
+                          style: const TextStyle(
+                            color: _blue,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: 'Actualizar solicitudes',
+                        onPressed: _refresh,
+                        icon: const Icon(Icons.refresh_rounded, size: 19),
+                      ),
                     ],
                   ),
-                ),
-              for (final row in rows) _applicationCard(row),
-            ],
-          ),
-        ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Revisa cada solicitud antes de aprobarla en ${widget.channel == 'preview' ? 'Preview' : 'Producción'}. '
+                    '${widget.zoneId == null ? 'Selecciona una zona activa para aprobar.' : 'Zona activa lista para revisar.'}',
+                    style: const TextStyle(
+                      color: _muted,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !snapshot.hasData) ...[
+                    const SizedBox(height: 12),
+                    const LinearProgressIndicator(),
+                  ],
+                  const SizedBox(height: 14),
+                  if (rows.isEmpty &&
+                      snapshot.connectionState == ConnectionState.done)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE7ECF3)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.inbox_outlined, color: _muted),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'No hay solicitudes pendientes.',
+                              style: TextStyle(
+                                color: _muted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  for (final row in rows) _applicationCard(row),
+                ],
+              ),
+            ),
+          );
+        },
       );
-    },
-  );
 
   Future<void> _openRestaurantRequirements() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -680,9 +725,11 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
 
   /// Valor del entorno elegido en «Mostrar datos» para una columna
   /// `preview_*` / `production_*` del registro.
-  bool _envFlag(Map<String, dynamic>? row, String suffix, {bool whenNew = true}) {
+  bool _envFlag(Map<String, dynamic>? row, String suffix,
+      {bool whenNew = true}) {
     if (row == null) return whenNew;
-    return row['${_isPreviewChannel ? 'preview' : 'production'}_$suffix'] == true;
+    return row['${_isPreviewChannel ? 'preview' : 'production'}_$suffix'] ==
+        true;
   }
 
   /// Parámetros `p_preview_<suffix>` / `p_production_<suffix>`: el valor
@@ -692,7 +739,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     String suffix,
     bool value,
   ) {
-    final other = row?['${_isPreviewChannel ? 'production' : 'preview'}_$suffix'] == true;
+    final other =
+        row?['${_isPreviewChannel ? 'production' : 'preview'}_$suffix'] == true;
     return {
       'p_preview_$suffix': _isPreviewChannel ? value : other,
       'p_production_$suffix': _isPreviewChannel ? other : value,
@@ -1183,8 +1231,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
           _snack('Sección eliminada.');
         }
       } else if (action == 'save') {
-        if (row == null &&
-            !RegExp(r'^[a-z0-9_]+$').hasMatch(key.text.trim())) {
+        if (row == null && !RegExp(r'^[a-z0-9_]+$').hasMatch(key.text.trim())) {
           _snack('La clave solo admite minúsculas, números y guion bajo.');
         } else {
           await supabase.rpc(
@@ -1237,7 +1284,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         : (double.tryParse(v.toString()) ?? 0)
             .toStringAsFixed(2)
             .replaceFirst(RegExp(r'\.?0+$'), '');
-    final courierFare = TextEditingController(text: money(row['courier_flat_fare']));
+    final courierFare =
+        TextEditingController(text: money(row['courier_flat_fare']));
     final menuFee = TextEditingController(text: money(row['menu_flat_fee']));
     Widget pricingChoice({
       required String value,
@@ -1272,7 +1320,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: flatField,
-                  helperText: 'En la moneda de la zona. Se cobra igual para cualquier destino.',
+                  helperText:
+                      'En la moneda de la zona. Se cobra igual para cualquier destino.',
                 ),
               ),
             ),
@@ -1298,7 +1347,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       DropdownMenuItem(
                           value: 'menu', child: Text('Solo pedidos con menú')),
                       DropdownMenuItem(
-                          value: 'courier', child: Text('Solo solicitar repartidor')),
+                          value: 'courier',
+                          child: Text('Solo solicitar repartidor')),
                       DropdownMenuItem(value: 'both', child: Text('Ambos')),
                     ],
                     onChanged: (v) => setLocal(() => mode = v ?? 'menu'),
@@ -1329,7 +1379,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                     const SizedBox(height: 18),
                     const Text('Solicitar repartidor',
                         style: TextStyle(fontWeight: FontWeight.w800)),
-                    const Text('El delivery que se le paga al repartidor en cada solicitud.',
+                    const Text(
+                        'El delivery que se le paga al repartidor en cada solicitud.',
                         style: TextStyle(fontSize: 12)),
                     pricingChoice(
                       value: courierPricing,
@@ -1392,7 +1443,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         categories: categories,
         zones: zones,
         defaultZoneId: widget.zoneId,
-        initialCategoryKey: row == null ? _newMerchantCategoryKey(categories) : null,
+        initialCategoryKey:
+            row == null ? _newMerchantCategoryKey(categories) : null,
         onEditServices: _editCourier,
         channel: widget.channel,
       ),
@@ -1406,7 +1458,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     if (widget.merchantCategory == null) return null;
     final keys = categories.map((c) => c['category_key']?.toString()).toList();
     if (keys.contains('restaurants')) return 'restaurants';
-    return keys.firstWhere((k) => k != null && k != kMarketsCategoryKey, orElse: () => null);
+    return keys.firstWhere((k) => k != null && k != kMarketsCategoryKey,
+        orElse: () => null);
   }
 
   Future<void> _openProducts(Map<String, dynamic> merchant) =>
@@ -1591,22 +1644,22 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Express Market',
-                          style: TextStyle(
+                          _labels.title,
+                          style: const TextStyle(
                             color: _ink,
                             fontSize: 26,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Text(
-                          'Una sola configuración compartida para todas las cuentas.',
-                          style: TextStyle(color: _muted),
+                          _labels.subtitle,
+                          style: const TextStyle(color: _muted),
                         ),
                       ],
                     ),
@@ -1630,87 +1683,112 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                 runSpacing: 8,
                 children: [
                   _tag('Disponible', _envFlag(settings, 'enabled')),
-                  _tag(categories.length.toString() + ' categorías', true),
-                  _tag(banners.length.toString() + ' banners', true),
-                  _tag(merchants.length.toString() + ' comercios', true),
+                  if (!_isTab) ...[
+                    _tag(categories.length.toString() + ' categorías', true),
+                    _tag(banners.length.toString() + ' banners', true),
+                  ],
+                  if (widget.showMerchants)
+                    _tag(
+                      merchants.length.toString() +
+                          (_isTab
+                              ? (_isMarkets
+                                  ? ' supermercados'
+                                  : ' restaurantes')
+                              : ' comercios'),
+                      true,
+                    ),
                 ],
               ),
               const SizedBox(height: 24),
               if (widget.showMerchants && !_isMarkets) _applicationsSection(),
-              if (widget.showMerchants && !_isMarkets) const SizedBox(height: 22),
-              if (widget.showMerchants && !_isMarkets)
+              if (widget.showMerchants &&
+                  !_isMarkets &&
+                  kMerchantSelfSignupEnabled)
+                const SizedBox(height: 22),
+              if (widget.showMerchants &&
+                  !_isMarkets &&
+                  kMerchantSelfSignupEnabled)
                 Card(
                   child: ListTile(
-                    leading: const CircleAvatar(child: Icon(Icons.fact_check_outlined)),
-                    title: const Text('Requisitos de restaurantes', style: TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: const Text('Añade, edita o desactiva documentos por ciudad.'),
+                    leading: const CircleAvatar(
+                        child: Icon(Icons.fact_check_outlined)),
+                    title: const Text('Requisitos de restaurantes',
+                        style: TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: const Text(
+                        'Añade, edita o desactiva documentos por ciudad.'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _openRestaurantRequirements,
                   ),
                 ),
-              if (widget.showMerchants && !_isMarkets) const SizedBox(height: 22),
+              if (widget.showMerchants &&
+                  !_isMarkets &&
+                  kMerchantSelfSignupEnabled)
+                const SizedBox(height: 22),
               if (widget.showPromos) ...[
-              _section(
-                'Categorías',
-                'Orden, icono y disponibilidad compartidos.',
-                'Nueva categoría',
-                () => _editCategory(null),
-                categories
-                    .map(
-                      (row) => _card(
-                        title: row['name']?.toString() ?? 'Categoría',
-                        subtitle: row['category_key']?.toString() ?? '',
-                        chips: [
-                          _tag('Activa', row['active'] == true),
-                          _tag('Disponible', _envFlag(row, 'visible')),
-                        ],
-                        onTap: () => _editCategory(row),
-                      ),
-                    )
-                    .toList(),
-              ),
-              const SizedBox(height: 26),
-              _section(
-                'Banners y promociones',
-                'Contenido promocional del Home.',
-                'Nuevo banner',
-                () => _editBanner(null),
-                banners
-                    .map(
-                      (row) => _card(
-                        title: row['title']?.toString() ?? 'Banner',
-                        subtitle: row['subtitle']?.toString() ?? '',
-                        chips: [
-                          _tag('Activo', row['active'] == true),
-                          _tag('Disponible', _envFlag(row, 'visible')),
-                        ],
-                        onTap: () => _editBanner(row),
-                      ),
-                    )
-                    .toList(),
-              ),
-              const SizedBox(height: 26),
-              _section(
-                'Secciones del inicio',
-                'Carruseles del Inicio de Delivery: título, orden y qué muestran.',
-                'Nueva sección',
-                () => _editHomeSection(null),
-                homeSections
-                    .map(
-                      (row) => _card(
-                        title: row['title']?.toString() ?? 'Sección',
-                        subtitle: row['subtitle']?.toString() ?? '',
-                        chips: [
-                          _tag('Activa', row['active'] == true),
-                          _tag('Disponible', _envFlag(row, 'visible')),
-                          _tag('Orden ' + (row['sort_order']?.toString() ?? ''), true),
-                        ],
-                        onTap: () => _editHomeSection(row),
-                      ),
-                    )
-                    .toList(),
-              ),
-              const SizedBox(height: 26),
+                _section(
+                  'Categorías',
+                  'Orden, icono y disponibilidad compartidos.',
+                  'Nueva categoría',
+                  () => _editCategory(null),
+                  categories
+                      .map(
+                        (row) => _card(
+                          title: row['name']?.toString() ?? 'Categoría',
+                          subtitle: row['category_key']?.toString() ?? '',
+                          chips: [
+                            _tag('Activa', row['active'] == true),
+                            _tag('Disponible', _envFlag(row, 'visible')),
+                          ],
+                          onTap: () => _editCategory(row),
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: 26),
+                _section(
+                  'Banners y promociones',
+                  'Contenido promocional del Home.',
+                  'Nuevo banner',
+                  () => _editBanner(null),
+                  banners
+                      .map(
+                        (row) => _card(
+                          title: row['title']?.toString() ?? 'Banner',
+                          subtitle: row['subtitle']?.toString() ?? '',
+                          chips: [
+                            _tag('Activo', row['active'] == true),
+                            _tag('Disponible', _envFlag(row, 'visible')),
+                          ],
+                          onTap: () => _editBanner(row),
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: 26),
+                _section(
+                  'Secciones del inicio',
+                  'Carruseles del Inicio de Delivery: título, orden y qué muestran.',
+                  'Nueva sección',
+                  () => _editHomeSection(null),
+                  homeSections
+                      .map(
+                        (row) => _card(
+                          title: row['title']?.toString() ?? 'Sección',
+                          subtitle: row['subtitle']?.toString() ?? '',
+                          chips: [
+                            _tag('Activa', row['active'] == true),
+                            _tag('Disponible', _envFlag(row, 'visible')),
+                            _tag(
+                                'Orden ' +
+                                    (row['sort_order']?.toString() ?? ''),
+                                true),
+                          ],
+                          onTap: () => _editHomeSection(row),
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: 26),
               ],
               if (widget.showMerchants &&
                   !_isMarkets &&
@@ -1728,7 +1806,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                 _section(
                   'Comercios y productos',
                   'Locales, tiempos, costo de envío y catálogo.',
-                  'Nuevo comercio',
+                  _labels.newLabel,
                   () => _editMerchant(null, categories),
                   merchants
                       .map(
@@ -1760,7 +1838,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                               FilledButton.tonalIcon(
                                 onPressed: () => _openProducts(row),
                                 icon: const Icon(Icons.open_in_new, size: 18),
-                                label: Text(_isMarkets ? 'Ir al panel del comercio' : 'Ir al panel del restaurante'),
+                                label: Text('Ir al panel del ${_labels.noun}'),
                               ),
                               PopupMenuButton<String>(
                                 tooltip: 'Configuración de Express',
@@ -1768,8 +1846,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                                   if (value == 'courier') {
                                     _editCourier(row);
                                   } else if (value.startsWith('x')) {
-                                    widget
-                                        .merchantActions[int.parse(value.substring(1))]
+                                    widget.merchantActions[
+                                            int.parse(value.substring(1))]
                                         .onTap(row);
                                   } else {
                                     _editMerchant(row, categories);
@@ -1778,18 +1856,20 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                                 itemBuilder: (_) => [
                                   PopupMenuItem(
                                     value: 'edit',
-                                    child: Text(_isMarkets
-                                        ? 'Editar comercio (todos los datos)'
-                                        : 'Editar restaurante (todos los datos)'),
+                                    child: Text(
+                                        'Editar ${_labels.noun} (todos los datos)'),
                                   ),
                                   const PopupMenuItem(
                                     value: 'courier',
                                     child: Text('Servicios y tarifas'),
                                   ),
-                                  for (var i = 0; i < widget.merchantActions.length; i++)
+                                  for (var i = 0;
+                                      i < widget.merchantActions.length;
+                                      i++)
                                     PopupMenuItem(
                                       value: 'x$i',
-                                      child: Text(widget.merchantActions[i].label),
+                                      child:
+                                          Text(widget.merchantActions[i].label),
                                     ),
                                 ],
                               ),
