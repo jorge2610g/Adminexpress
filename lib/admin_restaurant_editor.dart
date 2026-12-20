@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import 'admin_image_upload_field.dart';
 import 'admin_restaurant_panel_access.dart';
+import 'admin_service_home.dart';
 import 'business_hours.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
@@ -230,6 +231,49 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
 
   int? _productCount;
 
+  // Categorías del local (etiquetas del servicio).
+  List<Map<String, dynamic>> _serviceCats = const [];
+  Set<String> _tagKeys = {};
+  String? _tagsLoadedFor;
+
+  Future<void> _loadServiceCats() async {
+    final service = serviceForMerchantCategory(_categoryKey);
+    final stamp = '$service|$_zoneId';
+    if (_tagsLoadedFor == stamp) return;
+    _tagsLoadedFor = stamp;
+    try {
+      final value = await supabase.rpc(
+        'admin_marketplace_list_service_categories',
+        params: {'p_merchant_category_key': service, 'p_zone_id': _zoneId},
+      );
+      if (!mounted || value is! List) return;
+      setState(() => _serviceCats = value
+          .whereType<Map>()
+          .map((r) => Map<String, dynamic>.from(r))
+          .toList());
+    } catch (_) {
+      _tagsLoadedFor = null;
+    }
+  }
+
+  Widget _serviceTagsBlock() {
+    _loadServiceCats();
+    if (_serviceCats.isEmpty) {
+      return const Text('Este servicio aún no tiene categorías.');
+    }
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      for (final c in _serviceCats)
+        FilterChip(
+          label: Text(c['name']?.toString() ?? ''),
+          selected: _tagKeys.contains(c['tag_key']?.toString()),
+          onSelected: (on) => setState(() {
+            final k = c['tag_key']?.toString() ?? '';
+            on ? _tagKeys.add(k) : _tagKeys.remove(k);
+          }),
+        ),
+    ]);
+  }
+
   void _applyDetail(Map<String, dynamic> detail) {
     final m = detail['merchant'] is Map
         ? Map<String, dynamic>.from(detail['merchant'] as Map)
@@ -251,6 +295,10 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     _order.text = m['sort_order']?.toString() ?? '100';
     _transfer.text = m['transfer_instructions']?.toString() ?? '';
     _tags.text = (m['tags'] is List ? (m['tags'] as List).join(', ') : '');
+    _tagKeys = {
+      if (m['tag_keys'] is List)
+        for (final t in m['tag_keys'] as List) t.toString(),
+    };
     _active = m['active'] != false;
     _visible = m[_isPreview ? 'preview_visible' : 'production_visible'] == true;
     _otherVisible =
@@ -404,6 +452,10 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
         'p_latitude': _point?.latitude,
         'p_longitude': _point?.longitude,
         'p_transfer_instructions': _transfer.text.trim(),
+      });
+      await supabase.rpc('admin_marketplace_set_merchant_tags', params: {
+        'p_merchant_id': id,
+        'p_tag_keys': _tagKeys.toList(),
       });
       await supabase.rpc('admin_marketplace_set_merchant_media', params: {
         'p_merchant_id': id,
@@ -1113,6 +1165,9 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
             ],
             hint: 'Lo que ven los clientes en la app.',
             icon: Icons.storefront_outlined),
+        _section('Categorías del local', [_serviceTagsBlock()],
+            hint: 'Dónde aparece este local dentro de su servicio en la app.',
+            icon: Icons.category_outlined),
         RestResponsiveRow(breakpoint: 640, gap: 16, children: [
           _section(
               'Visibilidad',

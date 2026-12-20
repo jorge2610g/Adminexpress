@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'core/admin_friendly_error.dart';
 
 import 'core/supabase_client.dart';
+import 'admin_image_upload_field.dart';
 import 'admin_restaurant_editor.dart';
+import 'admin_service_home.dart';
 import 'admin_marketplace_demos.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'admin_marketplace_requirements.dart';
@@ -101,6 +103,12 @@ class AdminMarketplacePage extends StatefulWidget {
 class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   late Future<Map<String, dynamic>> future;
   late Future<List<Map<String, dynamic>>> applicationsFuture;
+
+  /// Servicio elegido en el selector de «Banners y categorías»: null = General.
+  String? _service;
+
+  /// El selector solo existe en la pestaña de banners (sin comercios).
+  bool get _hasServiceSelector => widget.showPromos && !widget.showMerchants;
 
   bool get _isMarkets => widget.merchantCategory == kMarketsCategoryKey;
   bool get _isTab => widget.merchantCategory != null;
@@ -976,6 +984,10 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     final order = TextEditingController(
       text: row?['sort_order']?.toString() ?? '100',
     );
+    final image =
+        TextEditingController(text: row?['image_url']?.toString() ?? '');
+    final bannerService =
+        row == null ? _service : row['merchant_category_key']?.toString();
     bool active = row?['active'] != false;
     bool visible = _envFlag(row, 'visible');
 
@@ -1011,6 +1023,13 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       hintText: 'blue, yellow, green, purple',
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: image,
+                    decoration: const InputDecoration(labelText: 'Foto (URL)'),
+                  ),
+                  const SizedBox(height: 10),
+                  AdminImageUploadField(controller: image, label: 'Subir foto'),
                   const SizedBox(height: 10),
                   TextField(
                     controller: order,
@@ -1050,8 +1069,13 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     if (save == true) {
       try {
         await supabase.rpc(
-          'admin_marketplace_upsert_banner',
+          'admin_marketplace_upsert_banner_v2',
           params: {
+            'p_merchant_category_key':
+                (bannerService == null || bannerService.isEmpty)
+                    ? null
+                    : bannerService,
+            'p_image_url': image.text.trim(),
             'p_id': row?['id'],
             'p_title': title.text.trim(),
             'p_subtitle': subtitle.text.trim(),
@@ -1073,6 +1097,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     subtitle.dispose();
     cta.dispose();
     style.dispose();
+    image.dispose();
     order.dispose();
   }
 
@@ -1235,8 +1260,16 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
           _snack('La clave solo admite minúsculas, números y guion bajo.');
         } else {
           await supabase.rpc(
-            'admin_marketplace_upsert_home_section',
+            'admin_marketplace_upsert_home_section_v2',
             params: {
+              'p_merchant_category_key': row == null
+                  ? _service
+                  : (row['merchant_category_key']?.toString().isEmpty ?? true)
+                      ? null
+                      : row['merchant_category_key'],
+              'p_config': row?['config'] ?? <String, dynamic>{},
+              'p_starts_at': row?['starts_at'],
+              'p_ends_at': row?['ends_at'],
               'p_id': row?['id'],
               'p_zone_id': row?['zone_id'] ?? widget.zoneId,
               'p_section_key': key.text.trim(),
@@ -1635,8 +1668,12 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
               ? Map<String, dynamic>.from(data['settings'] as Map)
               : <String, dynamic>{};
           final categories = _rows(data['categories']);
-          final banners = _rows(data['banners']);
-          final homeSections = _rows(data['home_sections']);
+          final banners = _hasServiceSelector
+              ? filterByService(_rows(data['banners']), _service)
+              : _rows(data['banners']);
+          final homeSections = _hasServiceSelector
+              ? filterByService(_rows(data['home_sections']), _service)
+              : _rows(data['home_sections']);
           final merchants = _filterMerchants(_rows(data['merchants']));
 
           return ListView(
@@ -1724,7 +1761,15 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                   !_isMarkets &&
                   kMerchantSelfSignupEnabled)
                 const SizedBox(height: 22),
+              if (_hasServiceSelector) ...[
+                ServiceScopeSelector(
+                  value: _service,
+                  onChanged: (v) => setState(() => _service = v),
+                ),
+                const SizedBox(height: 22),
+              ],
               if (widget.showPromos) ...[
+                if (!_hasServiceSelector || _service == null) ...[
                 _section(
                   'Categorías',
                   'Orden, icono y disponibilidad compartidos.',
@@ -1745,6 +1790,16 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       .toList(),
                 ),
                 const SizedBox(height: 26),
+                ] else ...[
+                  AdminServiceCategoriesSection(
+                    key: ValueKey(
+                        'svc-$_service-${widget.zoneId}-${widget.channel}'),
+                    service: _service!,
+                    zoneId: widget.zoneId,
+                    channel: widget.channel,
+                  ),
+                  const SizedBox(height: 26),
+                ],
                 _section(
                   'Banners y promociones',
                   'Contenido promocional del Home.',
