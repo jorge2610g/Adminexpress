@@ -1,3 +1,7 @@
+## 2026-12-20 · Delivery: banners, categorías y secciones por servicio (PR pendiente)
+
+- Panel: «Banners y categorías» tiene selector General | Restaurantes | Supermercado. Cada servicio edita sus propios banners (ahora con foto), secciones del inicio y «Categorías del servicio» (nombre, etiqueta, foto, orden, activa, disponible). El editor del comercio suma «Categorías del local» (chips de su servicio). Usa las RPC `_v2` y de categorías de servicio.
+
 ## 2026-12-20 · Delivery: encabezados propios y alta de comercios por el administrador (PR pendiente)
 
 - Panel: Restaurantes y Supermercado tienen encabezado y conteo propios (sin «Express Market / configuración compartida»); los botones y diálogos dicen supermercado en esa pestaña. El editor del comercio suma «Crear cuenta de acceso» (Edge `admin-create-app-user`, solo super_admin): muestra la contraseña temporal una vez y vincula el correo como dueño. Solicitudes y requisitos de restaurantes quedan ocultos con `kMerchantSelfSignupEnabled = false` (se muestran si hay solicitudes pendientes).
