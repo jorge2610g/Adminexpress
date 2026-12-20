@@ -1,3 +1,7 @@
+## 2026-12-20 · Delivery: pestaña Supermercado separada de Restaurantes (PR pendiente)
+
+- Panel: en Delivery hay una pestaña nueva «Supermercado» tras «Restaurantes». Restaurantes lista solo comercios con category_key distinto de `markets`; Supermercado solo `markets`, con las mismas tarjetas y acciones, y «Nuevo comercio» crea con la categoría de cada pestaña. Solicitudes, demos y requisitos de restaurantes quedan solo en Restaurantes. Los botones del Resumen apuntan a las pestañas desplazadas.
+
 ## 2026-12-20 · El panel muestra el motivo real de los errores del servidor (PR pendiente)
 
 - Panel: `friendlyError` muestra el mensaje en español de las funciones del servidor (`raise exception`, código P0001), p. ej. «No existe una cuenta Express con ese correo». Los demás errores SQL siguen con el mensaje genérico.

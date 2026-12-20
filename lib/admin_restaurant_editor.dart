@@ -26,6 +26,7 @@ class AdminRestaurantEditorPage extends StatefulWidget {
     this.defaultZoneId,
     this.onEditServices,
     this.channel = 'production',
+    this.initialCategoryKey,
     @visibleForTesting this.preloadedDetail,
     @visibleForTesting this.preloadedUsers,
     @visibleForTesting this.preloadedCommission,
@@ -39,6 +40,9 @@ class AdminRestaurantEditorPage extends StatefulWidget {
   /// si viene, no se consulta la red.
   final Map<String, dynamic>? preloadedDetail;
   final List<Map<String, dynamic>>? preloadedUsers;
+
+  /// Categoría preseleccionada al crear un comercio nuevo (p. ej. 'markets').
+  final String? initialCategoryKey;
 
   /// null = restaurante nuevo.
   final Map<String, dynamic>? merchant;
@@ -138,6 +142,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     _id = widget.merchant?['id']?.toString();
     _zoneId = widget.merchant?['zone_id']?.toString() ?? widget.defaultZoneId;
     _categoryKey = widget.merchant?['category_key']?.toString() ??
+        widget.initialCategoryKey ??
         (widget.categories.isEmpty ? '' : widget.categories.first['category_key']?.toString() ?? '');
     if (widget.preloadedDetail != null) {
       _applyDetail(widget.preloadedDetail!);
