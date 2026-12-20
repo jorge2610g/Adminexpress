@@ -299,8 +299,8 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     return raw is List && raw.map((e) => e.toString()).contains(permission);
   }
   static const Set<int> _environmentFilteredSections = <int>{
-    0, 1, 2, 3, 4, 5, 6, 7, 9, 13, 15, 18, 21, 22, 23, 24, 25, 26, 29, 30,
-    31, 33, 35, 36, 39, 40, 41,
+    0, 1, 2, 3, 4, 5, 6, 7, 9, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 29, 30,
+    31, 33, 34, 35, 36, 39, 40, 41,
   };
 
   String _sectionChannel(int sectionIndex) {
@@ -2243,7 +2243,8 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         );
       case 16:
         return AdminServicesPage(
-          channel: 'production',
+          key: ValueKey('services-${_sectionChannel(16)}-$adminZoneId'),
+          channel: _sectionChannel(16),
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
         );
@@ -2390,7 +2391,8 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         );
       case 34:
         return AdminMarketplaceRequirementsPage(
-          channel: 'production',
+          key: ValueKey('market-requirements-${_sectionChannel(34)}'),
+          channel: _sectionChannel(34),
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
         );

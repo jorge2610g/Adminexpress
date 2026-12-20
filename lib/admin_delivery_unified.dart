@@ -375,8 +375,9 @@ class _UnifiedMerchantDialogState extends State<_UnifiedMerchantDialog> {
         'p_title': name, 'p_subtitle': description,
         'p_cta_label': row['name']?.toString() ?? '',
         'p_style_key': 'blue', 'p_active': true,
-        'p_preview_visible': true,
-        'p_production_visible': true,
+        // Banner nuevo: visible solo en el entorno elegido.
+        'p_preview_visible': widget.channel == 'preview',
+        'p_production_visible': widget.channel != 'preview',
         'p_sort_order': 100,
       });
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -423,14 +424,15 @@ class _UnifiedMerchantDialogState extends State<_UnifiedMerchantDialog> {
   ));
 }
 
-String _merchantStatusLabel(Map<String, dynamic> row) {
-  final visible = row['production_visible'] == true;
+String _merchantStatusLabel(Map<String, dynamic> row, String channel) {
+  final visible =
+      row[channel == 'preview' ? 'preview_visible' : 'production_visible'] == true;
   return row['active'] != true ? 'Inactivo'
       : visible ? 'Activo' : 'Pendiente de publicar';
 }
 
 List<Widget> _merchantChips(Map<String, dynamic> row, String channel) {
-  final status = _merchantStatusLabel(row);
+  final status = _merchantStatusLabel(row, channel);
   final mode = switch (row['courier_mode']?.toString()) {
     'courier' => 'Solo repartidor',
     'both' => 'Menú + repartidor',

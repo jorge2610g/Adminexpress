@@ -14,7 +14,7 @@ Panel web de administración de Express. Hay **una sola web**: `https://admin.ex
 
 - **Prueba y Producción las decide la cuenta** (`account_runtime_bindings.environment`), no la URL ni el build.
 - El rol, la zona y los módulos salen de `admin_access_context()`.
-- Las secciones de operaciones pueden **filtrar** por Prueba o Producción («Mostrar datos», arriba en Zonas). El filtro no cambia la configuración compartida ni concede permisos.
+- Las secciones de operaciones pueden **filtrar** por Prueba o Producción («Mostrar datos», arriba en Zonas). Servicios de zona, Restaurante, Supermercado y todo Market (locales, categorías, banners, secciones de inicio, disponibilidad) son independientes por entorno: lo que se ve y se edita es el entorno elegido, y al guardar el otro entorno conserva su valor. El filtro no concede permisos.
 - Los operadores delegados trabajan solo en su zona (`docs/OPERADORES_DELEGACION_ZONAL.md`).
 - **Interruptores por alcance** (entorno + país + zona) con `feature_switch_enabled_v1`, en la tarjeta «Funciones de la app» (`lib/admin_feature_switches_card.dart`). Solo se crean en funciones grandes y por orden del propietario. No se borran sin orden.
 

@@ -6,7 +6,7 @@ void main() {
   test('el servicio por zona elige entre ofertas, precio fijo o ambos', () {
     final src = File('lib/admin_control_sections.dart').readAsStringSync();
     expect(src, contains("row?['price_mode'] ?? 'offer'"));
-    expect(src, contains('admin_set_zone_service_price_mode_v1'));
+    expect(src, contains('admin_set_zone_service_price_mode_env_v1'));
     expect(src, contains('Ambos · el pasajero elige'));
     expect(src, contains('uno por'));
     // Solo en Producción: en Prueba no se guarda este modo.
