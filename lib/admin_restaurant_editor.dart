@@ -188,7 +188,10 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     ]) {
       c.addListener(_onEdit);
     }
-    if (widget.preloadedDetail == null) _load();
+    if (widget.preloadedDetail == null) {
+      _startServiceCats();
+      _load();
+    }
   }
 
   void _onEdit() {
@@ -234,30 +237,64 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
   // Categorías del local (etiquetas del servicio).
   List<Map<String, dynamic>> _serviceCats = const [];
   Set<String> _tagKeys = {};
-  String? _tagsLoadedFor;
+  // Las etiquetas se guardan solo si el detalle las trajo o el usuario las cambió.
+  bool _tagsLoaded = false;
+  bool _tagsChanged = false;
+  bool _catsLoading = false;
+  bool _catsError = false;
+  String? _catsStamp;
 
-  Future<void> _loadServiceCats() async {
+  /// Dispara la carga de categorías una vez por servicio y zona. No se llama
+  /// desde build; los errores se reintentan solo con el botón «Reintentar».
+  /// El llamador es responsable de reconstruir (setState) si hace falta.
+  void _startServiceCats({bool force = false}) {
     final service = serviceForMerchantCategory(_categoryKey);
     final stamp = '$service|$_zoneId';
-    if (_tagsLoadedFor == stamp) return;
-    _tagsLoadedFor = stamp;
+    if (!force && _catsStamp == stamp) return;
+    _catsStamp = stamp;
+    _catsLoading = true;
+    _catsError = false;
+    _serviceCats = const [];
+    _fetchServiceCats(service, stamp);
+  }
+
+  Future<void> _fetchServiceCats(String service, String stamp) async {
     try {
       final value = await supabase.rpc(
         'admin_marketplace_list_service_categories',
         params: {'p_merchant_category_key': service, 'p_zone_id': _zoneId},
       );
-      if (!mounted || value is! List) return;
-      setState(() => _serviceCats = value
-          .whereType<Map>()
-          .map((r) => Map<String, dynamic>.from(r))
-          .toList());
+      if (!mounted || _catsStamp != stamp) return;
+      setState(() {
+        _serviceCats = value is List
+            ? value
+                .whereType<Map>()
+                .map((r) => Map<String, dynamic>.from(r))
+                .toList()
+            : const [];
+        _catsLoading = false;
+      });
     } catch (_) {
-      _tagsLoadedFor = null;
+      if (!mounted || _catsStamp != stamp) return;
+      setState(() {
+        _catsLoading = false;
+        _catsError = true;
+      });
     }
   }
 
   Widget _serviceTagsBlock() {
-    _loadServiceCats();
+    if (_catsLoading) return const Text('Cargando…');
+    if (_catsError) {
+      return Row(children: [
+        const Flexible(
+            child: Text('No se pudieron cargar las categorías del servicio.')),
+        TextButton(
+          onPressed: () => setState(() => _startServiceCats(force: true)),
+          child: const Text('Reintentar'),
+        ),
+      ]);
+    }
     if (_serviceCats.isEmpty) {
       return const Text('Este servicio aún no tiene categorías.');
     }
@@ -269,6 +306,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
           onSelected: (on) => setState(() {
             final k = c['tag_key']?.toString() ?? '';
             on ? _tagKeys.add(k) : _tagKeys.remove(k);
+            _tagsChanged = true;
           }),
         ),
     ]);
@@ -295,10 +333,13 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     _order.text = m['sort_order']?.toString() ?? '100';
     _transfer.text = m['transfer_instructions']?.toString() ?? '';
     _tags.text = (m['tags'] is List ? (m['tags'] as List).join(', ') : '');
+    _tagsLoaded = m['tag_keys'] is List;
     _tagKeys = {
       if (m['tag_keys'] is List)
         for (final t in m['tag_keys'] as List) t.toString(),
     };
+    _tagsChanged = false;
+    _startServiceCats();
     _active = m['active'] != false;
     _visible = m[_isPreview ? 'preview_visible' : 'production_visible'] == true;
     _otherVisible =
@@ -453,10 +494,6 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
         'p_longitude': _point?.longitude,
         'p_transfer_instructions': _transfer.text.trim(),
       });
-      await supabase.rpc('admin_marketplace_set_merchant_tags', params: {
-        'p_merchant_id': id,
-        'p_tag_keys': _tagKeys.toList(),
-      });
       await supabase.rpc('admin_marketplace_set_merchant_media', params: {
         'p_merchant_id': id,
         'p_cover_image_url': _cover.text.trim(),
@@ -467,8 +504,29 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
         _commissionInitial = _commissionValue;
         _commissionIsDefault = false;
       }
+      var tagsFailed = false;
+      if (_tagsLoaded || _tagsChanged) {
+        try {
+          await supabase.rpc('admin_marketplace_set_merchant_tags', params: {
+            'p_merchant_id': id,
+            'p_tag_keys': _tagKeys.toList(),
+          });
+          _tagsLoaded = true;
+          _tagsChanged = false;
+        } catch (_) {
+          tagsFailed = true;
+        }
+      }
       if (!mounted) return;
-      if (_id == null) {
+      if (tagsFailed) {
+        _snack(
+            'Comercio guardado, pero no se pudieron guardar las categorías del local');
+        if (_id == null) {
+          _id = id;
+          setState(() => _row = {..._row, 'id': id, 'name': name});
+          await _loadUsers();
+        }
+      } else if (_id == null) {
         _id = id;
         _snack(
             '${_isMarket ? 'Supermercado creado' : 'Restaurante creado'}. Ahora puedes vincular su cuenta.');
@@ -1132,7 +1190,14 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                           value: c['category_key']?.toString(),
                           child: Text(c['name']?.toString() ?? '')),
                   ],
-                  onChanged: (v) => setState(() => _categoryKey = v ?? ''),
+                  onChanged: (v) => setState(() {
+                    if ((v ?? '') != _categoryKey) {
+                      _categoryKey = v ?? '';
+                      _tagKeys = {};
+                      _tagsChanged = true;
+                      _startServiceCats();
+                    }
+                  }),
                 ),
                 DropdownButtonFormField<String>(
                   isExpanded: true,

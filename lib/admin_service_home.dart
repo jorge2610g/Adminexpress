@@ -31,6 +31,49 @@ String serviceForMerchantCategory(String? categoryKey) =>
     categoryKey == kServiceMarkets ? kServiceMarkets : kServiceRestaurants;
 
 /// Clave de etiqueta a partir del nombre: minúsculas, sin tildes, con guion bajo.
+/// Parámetros de `admin_marketplace_upsert_home_section_v2`. Siempre manda
+/// `p_country_code` (el de la fila al editar, si no el país elegido) y, al
+/// editar, conserva `config`, `starts_at` y `ends_at` de la fila completa.
+Map<String, dynamic> homeSectionUpsertParams({
+  required Map<String, dynamic>? row,
+  required String? zoneId,
+  required String? countryCode,
+  required String? service,
+  required String key,
+  required String title,
+  required String subtitle,
+  required String type,
+  required String rule,
+  required int sortOrder,
+  required bool active,
+  required bool previewVisible,
+  required bool productionVisible,
+}) {
+  final rowCountry = row?['country_code']?.toString();
+  final rowService = row?['merchant_category_key']?.toString();
+  final svc = row == null ? service : rowService;
+  return {
+    'p_id': row?['id'],
+    'p_zone_id': row?['zone_id'] ?? zoneId,
+    'p_country_code': (rowCountry != null && rowCountry.isNotEmpty)
+        ? rowCountry
+        : countryCode,
+    'p_section_key': key,
+    'p_title': title,
+    'p_subtitle': subtitle,
+    'p_section_type': type,
+    'p_source_rule': rule,
+    'p_config': row?['config'] ?? <String, dynamic>{},
+    'p_sort_order': sortOrder,
+    'p_active': active,
+    'p_preview_visible': previewVisible,
+    'p_production_visible': productionVisible,
+    'p_starts_at': row?['starts_at'],
+    'p_ends_at': row?['ends_at'],
+    'p_merchant_category_key': (svc == null || svc.isEmpty) ? null : svc,
+  };
+}
+
 String tagKeyFromName(String name) {
   const from = 'áàäâãéèëêíìïîóòöôõúùüûñç';
   const to = 'aaaaaeeeeiiiiooooouuuunc';
@@ -115,7 +158,10 @@ class _AdminServiceCategoriesSectionState
         .toList();
   }
 
-  void _refresh() => setState(() => future = _load());
+  void _refresh() {
+    if (!mounted) return;
+    setState(() => future = _load());
+  }
 
   void _snack(Object message) {
     if (!mounted) return;
@@ -249,22 +295,21 @@ class _AdminServiceCategoriesSectionState
         if (name.text.trim().isEmpty || key.isEmpty) {
           _snack('Escribe el nombre de la categoría.');
         } else {
-          final otherVisible = row?[
-                  '${_isPreview ? 'production' : 'preview'}_visible'] ==
-              true;
-          await supabase.rpc('admin_marketplace_upsert_service_category',
-              params: {
-                'p_id': row?['id'],
-                'p_merchant_category_key': widget.service,
-                'p_zone_id': zoneId,
-                'p_tag_key': key,
-                'p_name': name.text.trim(),
-                'p_image_url': image.text.trim(),
-                'p_sort_order': int.tryParse(order.text.trim()) ?? 100,
-                'p_active': active,
-                'p_preview_visible': _isPreview ? visible : otherVisible,
-                'p_production_visible': _isPreview ? otherVisible : visible,
-              });
+          final otherVisible =
+              row?['${_isPreview ? 'production' : 'preview'}_visible'] == true;
+          await supabase
+              .rpc('admin_marketplace_upsert_service_category', params: {
+            'p_id': row?['id'],
+            'p_merchant_category_key': widget.service,
+            'p_zone_id': zoneId,
+            'p_tag_key': key,
+            'p_name': name.text.trim(),
+            'p_image_url': image.text.trim(),
+            'p_sort_order': int.tryParse(order.text.trim()) ?? 100,
+            'p_active': active,
+            'p_preview_visible': _isPreview ? visible : otherVisible,
+            'p_production_visible': _isPreview ? otherVisible : visible,
+          });
           _refresh();
           _snack('Categoría guardada.');
         }
@@ -363,7 +408,8 @@ class _AdminServiceCategoriesSectionState
                         'Etiqueta: ${row['tag_key'] ?? ''} · Orden ${row['sort_order'] ?? ''}'),
                     trailing: Wrap(spacing: 6, children: [
                       Chip(
-                        label: Text(row['active'] == true ? 'Activa' : 'Inactiva'),
+                        label:
+                            Text(row['active'] == true ? 'Activa' : 'Inactiva'),
                       ),
                       Chip(
                         label: Text(_envFlag(row) ? 'Disponible' : 'Oculta'),

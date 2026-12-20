@@ -160,12 +160,60 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     try {
       final sections =
           await supabase.rpc('admin_marketplace_list_home_sections');
-      state['home_sections'] = _rows(sections)
+      final listed = _rows(sections)
           .where((row) => row['zone_id']?.toString() == zoneId)
           .toList();
+      // La lista no trae config, starts_at, ends_at ni country_code: se
+      // completan con la fila completa de admin_marketplace_v2_state (por id).
+      // Si no se pudo, la fila queda sin esos campos y el guardado los pide.
+      try {
+        final v2 = await supabase
+            .rpc('admin_marketplace_v2_state', params: {'p_zone_id': zoneId});
+        final full = <String, Map<String, dynamic>>{};
+        if (v2 is Map) {
+          for (final r in _rows(v2['home_sections'])) {
+            full[r['id']?.toString() ?? ''] = r;
+          }
+        }
+        for (final row in listed) {
+          final f = full[row['id']?.toString()];
+          if (f == null) continue;
+          for (final k in const [
+            'config',
+            'starts_at',
+            'ends_at',
+            'country_code'
+          ]) {
+            if (f.containsKey(k)) row[k] = f[k];
+          }
+        }
+      } catch (_) {}
+      state['home_sections'] = listed;
     } catch (_) {
       state['home_sections'] = <Map<String, dynamic>>[];
     }
+    // El estado por zona puede no traer las columnas nuevas de banners:
+    // se completan desde admin_marketplace_state (por id).
+    try {
+      final banners = _rows(state['banners']);
+      if (banners.any((b) => !b.containsKey('merchant_category_key'))) {
+        final plain = await supabase.rpc('admin_marketplace_state');
+        final full = <String, Map<String, dynamic>>{};
+        if (plain is Map) {
+          for (final r in _rows(plain['banners'])) {
+            full[r['id']?.toString() ?? ''] = r;
+          }
+        }
+        for (final b in banners) {
+          final f = full[b['id']?.toString()];
+          if (f == null) continue;
+          for (final k in const ['merchant_category_key', 'image_url']) {
+            if (!b.containsKey(k) && f.containsKey(k)) b[k] = f[k];
+          }
+        }
+        state['banners'] = banners;
+      }
+    } catch (_) {}
     return state;
   }
 
@@ -177,10 +225,13 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         .toList();
   }
 
-  void _refresh() => setState(() {
-        future = _load();
-        applicationsFuture = _loadApplications();
-      });
+  void _refresh() {
+    if (!mounted) return;
+    setState(() {
+      future = _load();
+      applicationsFuture = _loadApplications();
+    });
+  }
 
   Future<void> _reviewApplication(
     Map<String, dynamic> row, {
@@ -1068,6 +1119,11 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
 
     if (save == true) {
       try {
+        if (row != null && !row.containsKey('merchant_category_key')) {
+          _snack(
+              'No se pudo leer el servicio del banner. Recarga e intenta de nuevo.');
+          return;
+        }
         await supabase.rpc(
           'admin_marketplace_upsert_banner_v2',
           params: {
@@ -1259,28 +1315,35 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         if (row == null && !RegExp(r'^[a-z0-9_]+$').hasMatch(key.text.trim())) {
           _snack('La clave solo admite minúsculas, números y guion bajo.');
         } else {
+          if (row != null &&
+              !(row.containsKey('config') &&
+                  row.containsKey('starts_at') &&
+                  row.containsKey('ends_at'))) {
+            _snack('No se pudo leer la sección completa (config y fechas). '
+                'Recarga e intenta de nuevo; no se guardó nada.');
+            return;
+          }
           await supabase.rpc(
             'admin_marketplace_upsert_home_section_v2',
-            params: {
-              'p_merchant_category_key': row == null
-                  ? _service
-                  : (row['merchant_category_key']?.toString().isEmpty ?? true)
-                      ? null
-                      : row['merchant_category_key'],
-              'p_config': row?['config'] ?? <String, dynamic>{},
-              'p_starts_at': row?['starts_at'],
-              'p_ends_at': row?['ends_at'],
-              'p_id': row?['id'],
-              'p_zone_id': row?['zone_id'] ?? widget.zoneId,
-              'p_section_key': key.text.trim(),
-              'p_title': title.text.trim(),
-              'p_subtitle': subtitle.text.trim(),
-              'p_section_type': type,
-              'p_source_rule': rule,
-              'p_sort_order': int.tryParse(order.text.trim()) ?? 100,
-              'p_active': active,
-              ..._envParams(row, 'visible', visible),
-            },
+            params: homeSectionUpsertParams(
+              row: row,
+              zoneId: widget.zoneId,
+              countryCode: widget.countryCode,
+              service: _service,
+              key: key.text.trim(),
+              title: title.text.trim(),
+              subtitle: subtitle.text.trim(),
+              type: type,
+              rule: rule,
+              sortOrder: int.tryParse(order.text.trim()) ?? 100,
+              active: active,
+              previewVisible:
+                  _envParams(row, 'visible', visible)['p_preview_visible']
+                      as bool,
+              productionVisible:
+                  _envParams(row, 'visible', visible)['p_production_visible']
+                      as bool,
+            ),
           );
           _refresh();
           _snack('Sección guardada.');
@@ -1770,26 +1833,26 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
               ],
               if (widget.showPromos) ...[
                 if (!_hasServiceSelector || _service == null) ...[
-                _section(
-                  'Categorías',
-                  'Orden, icono y disponibilidad compartidos.',
-                  'Nueva categoría',
-                  () => _editCategory(null),
-                  categories
-                      .map(
-                        (row) => _card(
-                          title: row['name']?.toString() ?? 'Categoría',
-                          subtitle: row['category_key']?.toString() ?? '',
-                          chips: [
-                            _tag('Activa', row['active'] == true),
-                            _tag('Disponible', _envFlag(row, 'visible')),
-                          ],
-                          onTap: () => _editCategory(row),
-                        ),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 26),
+                  _section(
+                    'Categorías',
+                    'Orden, icono y disponibilidad compartidos.',
+                    'Nueva categoría',
+                    () => _editCategory(null),
+                    categories
+                        .map(
+                          (row) => _card(
+                            title: row['name']?.toString() ?? 'Categoría',
+                            subtitle: row['category_key']?.toString() ?? '',
+                            chips: [
+                              _tag('Activa', row['active'] == true),
+                              _tag('Disponible', _envFlag(row, 'visible')),
+                            ],
+                            onTap: () => _editCategory(row),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 26),
                 ] else ...[
                   AdminServiceCategoriesSection(
                     key: ValueKey(
