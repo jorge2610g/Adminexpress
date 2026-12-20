@@ -1,3 +1,7 @@
+## 2026-12-20 · El panel muestra el motivo real de los errores del servidor (PR pendiente)
+
+- Panel: `friendlyError` muestra el mensaje en español de las funciones del servidor (`raise exception`, código P0001), p. ej. «No existe una cuenta Express con ese correo». Los demás errores SQL siguen con el mensaje genérico.
+
 ## 2026-12-20 · Módulos y Market respetan «Mostrar datos» Prueba/Producción (PR pendiente)
 
 - Panel: Servicios (sección 16) y Requisitos de comercios pasan al selector «Mostrar datos» y usan las funciones `_env_v1`. Market (ajustes, categorías, banners, secciones de inicio, fase 2) y la ficha del local leen y guardan solo el entorno elegido y conservan el otro. El editor de zona agrega el estado de Restaurante y Supermercado (Activo / Muy pronto / Oculto) con `admin_zone_market_modules_v1` y `admin_set_zone_market_module_v1`.
