@@ -281,7 +281,7 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
               ], color: const Color(0xFF15803D)),
             ]),
             action: 'Ver pedidos',
-            tab: 4,
+            tab: 5,
           ),
           _panel(
             'Envíos',
@@ -325,7 +325,7 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
                   color: const Color(0xFFB7791F)),
             ]),
             action: 'Ver envíos directos',
-            tab: 5,
+            tab: 6,
           ),
           _panel(
             'Liquidaciones de restaurantes',
@@ -340,7 +340,7 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
                           icon: Icons.account_balance_wallet_outlined),
                   ]),
             action: 'Ver liquidaciones',
-            tab: 6,
+            tab: 7,
           ),
         ]);
       },

@@ -102,6 +102,7 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
     final choices = <(String, IconData)>[
       ('Resumen', Icons.dashboard_outlined),
       ('Restaurantes', Icons.storefront),
+      ('Supermercado', Icons.shopping_cart_outlined),
       ('Banners y categorías', Icons.campaign),
       ('Tarifas y Plus', Icons.local_shipping),
       ('Pedidos', Icons.receipt_long),
@@ -121,31 +122,44 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
         zoneId: widget.zoneId,
         countryCode: widget.countryCode,
         showPromos: false,
+        merchantCategory: 'restaurants',
         merchantActions: [
           (label: 'Promociones y destacados', onTap: _openMerchant),
           (label: 'Vista del local (como la ve el cliente)', onTap: _previewMerchant),
         ],
       ),
       2 => AdminMarketplacePage(
+        key: ValueKey('markets-${widget.channel}-${widget.zoneId}'),
+        channel: widget.channel,
+        zoneId: widget.zoneId,
+        countryCode: widget.countryCode,
+        showPromos: false,
+        merchantCategory: 'markets',
+        merchantActions: [
+          (label: 'Promociones y destacados', onTap: _openMerchant),
+          (label: 'Vista del local (como la ve el cliente)', onTap: _previewMerchant),
+        ],
+      ),
+      3 => AdminMarketplacePage(
         key: ValueKey('promos-${widget.channel}-${widget.zoneId}'),
         channel: widget.channel,
         zoneId: widget.zoneId,
         countryCode: widget.countryCode,
         showMerchants: false,
       ),
-      3 => AdminMarketplacePhase2Page(
+      4 => AdminMarketplacePhase2Page(
         key: ValueKey('logistics-${widget.channel}-${widget.zoneId}'),
         channel: widget.channel, zoneId: widget.zoneId,
         countryCode: widget.countryCode,
       ),
-      4 => AdminMarketplacePhase2Page(
+      5 => AdminMarketplacePhase2Page(
         key: ValueKey('orders-${widget.channel}-${widget.zoneId}'),
         ordersOnly: true, channel: widget.channel,
         zoneId: widget.zoneId, countryCode: widget.countryCode,
       ),
-      5 => widget.buildDirectDeliveries?.call() ??
+      6 => widget.buildDirectDeliveries?.call() ??
           const Center(child: Text('Envíos no disponibles para esta cuenta.')),
-      6 => AdminDeliverySettlementsPage(
+      7 => AdminDeliverySettlementsPage(
         key: ValueKey('settlements-${widget.channel}-${widget.zoneId}'),
         channel: widget.channel, zoneId: widget.zoneId,
       ),

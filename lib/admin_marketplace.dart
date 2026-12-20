@@ -15,6 +15,21 @@ const _ink = Color(0xFF0F172A);
 const _muted = Color(0xFF64748B);
 const _bg = Color(0xFFF1F5F9);
 
+/// Clave de categoría de los supermercados en `marketplace_merchants.category_key`.
+const kMarketsCategoryKey = 'markets';
+
+/// Supermercado = category_key 'markets'; 'restaurants' = el resto; null = sin filtro.
+List<Map<String, dynamic>> filterMerchantsByCategory(
+  List<Map<String, dynamic>> rows,
+  String? category,
+) {
+  if (category == null) return rows;
+  final markets = category == kMarketsCategoryKey;
+  return rows
+      .where((r) => (r['category_key']?.toString() == kMarketsCategoryKey) == markets)
+      .toList();
+}
+
 class AdminMarketplacePage extends StatefulWidget {
   final String channel;
   final String? countryCode;
@@ -23,6 +38,10 @@ class AdminMarketplacePage extends StatefulWidget {
 
   /// Muestra categorías y banners (se puede ocultar para no repetirlos en otra pestaña).
   final bool showPromos;
+
+  /// Categoría de comercios que lista: 'markets' (supermercados) o 'restaurants'
+  /// (todo lo demás, es decir, category_key distinto de 'markets'). null = todos.
+  final String? merchantCategory;
 
   /// Acciones extra por restaurante (se agregan al menú de cada tarjeta).
   final List<({String label, void Function(Map<String, dynamic> merchant) onTap})>
@@ -35,6 +54,7 @@ class AdminMarketplacePage extends StatefulWidget {
     this.zoneId,
     this.showMerchants = true,
     this.showPromos = true,
+    this.merchantCategory,
     this.merchantActions = const [],
   });
 
@@ -45,6 +65,12 @@ class AdminMarketplacePage extends StatefulWidget {
 class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   late Future<Map<String, dynamic>> future;
   late Future<List<Map<String, dynamic>>> applicationsFuture;
+
+  bool get _isMarkets => widget.merchantCategory == kMarketsCategoryKey;
+
+  /// Aplica el filtro de categoría a los comercios (supermercado vs. restaurantes).
+  List<Map<String, dynamic>> _filterMerchants(List<Map<String, dynamic>> rows) =>
+      filterMerchantsByCategory(rows, widget.merchantCategory);
 
   @override
   void initState() {
@@ -1366,11 +1392,21 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         categories: categories,
         zones: zones,
         defaultZoneId: widget.zoneId,
+        initialCategoryKey: row == null ? _newMerchantCategoryKey(categories) : null,
         onEditServices: _editCourier,
         channel: widget.channel,
       ),
     ));
     if (mounted) _refresh();
+  }
+
+  /// Categoría con la que se crea un comercio nuevo según la pestaña.
+  String? _newMerchantCategoryKey(List<Map<String, dynamic>> categories) {
+    if (_isMarkets) return kMarketsCategoryKey;
+    if (widget.merchantCategory == null) return null;
+    final keys = categories.map((c) => c['category_key']?.toString()).toList();
+    if (keys.contains('restaurants')) return 'restaurants';
+    return keys.firstWhere((k) => k != null && k != kMarketsCategoryKey, orElse: () => null);
   }
 
   Future<void> _openProducts(Map<String, dynamic> merchant) =>
@@ -1548,7 +1584,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
           final categories = _rows(data['categories']);
           final banners = _rows(data['banners']);
           final homeSections = _rows(data['home_sections']);
-          final merchants = _rows(data['merchants']);
+          final merchants = _filterMerchants(_rows(data['merchants']));
 
           return ListView(
             padding: const EdgeInsets.all(22),
@@ -1600,9 +1636,9 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                 ],
               ),
               const SizedBox(height: 24),
-              if (widget.showMerchants) _applicationsSection(),
-              if (widget.showMerchants) const SizedBox(height: 22),
-              if (widget.showMerchants)
+              if (widget.showMerchants && !_isMarkets) _applicationsSection(),
+              if (widget.showMerchants && !_isMarkets) const SizedBox(height: 22),
+              if (widget.showMerchants && !_isMarkets)
                 Card(
                   child: ListTile(
                     leading: const CircleAvatar(child: Icon(Icons.fact_check_outlined)),
@@ -1612,7 +1648,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                     onTap: _openRestaurantRequirements,
                   ),
                 ),
-              if (widget.showMerchants) const SizedBox(height: 22),
+              if (widget.showMerchants && !_isMarkets) const SizedBox(height: 22),
               if (widget.showPromos) ...[
               _section(
                 'Categorías',
@@ -1677,6 +1713,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
               const SizedBox(height: 26),
               ],
               if (widget.showMerchants &&
+                  !_isMarkets &&
                   widget.channel == 'preview' &&
                   widget.zoneId != null &&
                   widget.zoneId!.isNotEmpty)
@@ -1723,7 +1760,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                               FilledButton.tonalIcon(
                                 onPressed: () => _openProducts(row),
                                 icon: const Icon(Icons.open_in_new, size: 18),
-                                label: const Text('Ir al panel del restaurante'),
+                                label: Text(_isMarkets ? 'Ir al panel del comercio' : 'Ir al panel del restaurante'),
                               ),
                               PopupMenuButton<String>(
                                 tooltip: 'Configuración de Express',
@@ -1739,9 +1776,11 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                                   }
                                 },
                                 itemBuilder: (_) => [
-                                  const PopupMenuItem(
+                                  PopupMenuItem(
                                     value: 'edit',
-                                    child: Text('Editar restaurante (todos los datos)'),
+                                    child: Text(_isMarkets
+                                        ? 'Editar comercio (todos los datos)'
+                                        : 'Editar restaurante (todos los datos)'),
                                   ),
                                   const PopupMenuItem(
                                     value: 'courier',
