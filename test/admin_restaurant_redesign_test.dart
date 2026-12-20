@@ -200,6 +200,25 @@ void main() {
     expect(find.text('Ir al panel del restaurante'), findsOneWidget);
   });
 
+  testWidgets('la visibilidad del editor sigue el entorno elegido', (tester) async {
+    // Producción visible, Prueba oculto: en Prueba el local sale oculto.
+    final merchant = {..._merchant, 'production_visible': true, 'preview_visible': false};
+    Widget editor(String channel) => AdminRestaurantEditorPage(
+          channel: channel,
+          merchant: merchant,
+          categories: _categories,
+          zones: [for (final z in _zones) Map<String, dynamic>.from(z)],
+          preloadedDetail: {'merchant': merchant, 'products': _products},
+          preloadedUsers: _users,
+          preloadedCommission: null,
+        );
+    await _show(tester, editor('preview'), const Size(1440, 900));
+    expect(find.text('Oculto para clientes'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+    await _show(tester, editor('production'), const Size(1440, 900));
+    expect(find.text('Visible para clientes'), findsWidgets);
+  });
+
   testWidgets('comisión de Express: tarjeta, ejemplo en vivo y validación', (tester) async {
     await _show(tester, _editor(commission: {'commission_percent': 10, 'is_default': true}),
         const Size(1440, 900));

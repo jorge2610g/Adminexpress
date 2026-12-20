@@ -875,8 +875,17 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if ((_environment.isPreview && row != null))
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'El nombre y la descripción del servicio son los mismos en Prueba y Producción.',
+                        style: TextStyle(fontSize: 11, color: _muted),
+                      ),
+                    ),
                   TextField(
                     controller: name,
+                    enabled: !(_environment.isPreview && row != null),
                     decoration: const InputDecoration(
                       labelText: 'Nombre del sindicato o aliado',
                     ),
@@ -2084,6 +2093,13 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
     var marketSettings = <String, dynamic>{};
     var marketHasVisibleMerchants = false;
     var marketChannelEnabled = false;
+    // Estado de Restaurante y Supermercado en esta zona, del entorno elegido.
+    var marketModulesAvailable = false;
+    var marketModuleStates = <String, String>{
+      'restaurants': 'active',
+      'markets': 'active',
+    };
+    var marketModuleInitial = <String, String>{...marketModuleStates};
     // Los servicios de la zona se configuran por entorno (Prueba / Producción):
     // la misma zona, con filas independientes en cada uno.
     var servicesChannel =
@@ -2120,15 +2136,37 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
           nextSettings = Map<String, dynamic>.from(state['settings'] as Map);
         }
         final merchants = state['merchants'];
-        // Los comercios demo viven solo en Prueba; en Producción se exige que
-        // el comercio sea visible en Producción.
+        // Cada entorno tiene su propia visibilidad del comercio.
         nextHasMerchants = merchants is List &&
             merchants.whereType<Map>().any((merchant) =>
                 merchant['active'] == true &&
-                (channel == 'preview' ||
-                    merchant['production_visible'] == true));
+                merchant['${channel == 'preview' ? 'preview' : 'production'}_visible'] == true);
         nextChannelEnabled = nextSettings[channel == 'preview'
             ? 'preview_enabled' : 'production_enabled'] == true;
+      }
+      try {
+        final raw = await supabase.rpc('admin_zone_market_modules_v1',
+            params: {'p_zone_id': currentZoneId, 'p_channel': channel});
+        final next = <String, String>{
+          'restaurants': 'active',
+          'markets': 'active',
+        };
+        if (raw is List) {
+          for (final item in raw.whereType<Map>()) {
+            final key = item['module_key']?.toString();
+            final state = item['state']?.toString();
+            if (key != null && next.containsKey(key) &&
+                (state == 'active' || state == 'coming_soon' || state == 'hidden')) {
+              next[key] = state!;
+            }
+          }
+        }
+        marketModuleStates = next;
+        marketModuleInitial = <String, String>{...next};
+        marketModulesAvailable = true;
+      } catch (_) {
+        // La función aún no existe en la base: el bloque queda deshabilitado.
+        marketModulesAvailable = false;
       }
       zoneServiceRows = nextRows;
       marketSettings = nextSettings;
@@ -2437,6 +2475,38 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
                                   setLocal(() => showMarket = value == true)
                               : null,
                         )),
+                        const SizedBox(height: 6),
+                        Text(
+                          marketModulesAvailable
+                              ? 'Estado de Restaurante y Supermercado en esta zona (${servicesChannel == 'preview' ? 'Prueba' : 'Producción'}).'
+                              : 'Estado de Restaurante y Supermercado no disponible todavía: la base de datos aún no tiene esta función.',
+                          style: const TextStyle(
+                            color: _muted, fontSize: 11, height: 1.4,
+                          ),
+                        ),
+                        for (final module in const <(String, String)>[
+                          ('restaurants', 'Restaurante'),
+                          ('markets', 'Supermercado'),
+                        ])
+                          Row(children: [
+                            Expanded(child: Text(module.$2,
+                                style: const TextStyle(fontWeight: FontWeight.w700))),
+                            DropdownButton<String>(
+                              value: marketModuleStates[module.$1],
+                              items: const [
+                                DropdownMenuItem(value: 'active', child: Text('Activo')),
+                                DropdownMenuItem(value: 'coming_soon', child: Text('Muy pronto')),
+                                DropdownMenuItem(value: 'hidden', child: Text('Oculto')),
+                              ],
+                              onChanged: marketModulesAvailable
+                                  ? (value) => setLocal(() {
+                                        if (value != null) {
+                                          marketModuleStates[module.$1] = value;
+                                        }
+                                      })
+                                  : null,
+                            ),
+                          ]),
                         const Divider(height: 22),
                         Row(children: [
                           const Icon(Icons.auto_awesome_rounded,
@@ -2580,6 +2650,18 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
             'p_scheduled_enabled': serviceRow['scheduled_enabled'] != false,
             'p_sort_order': (serviceRow['sort_order'] as num?)?.toInt() ?? 100,
           });
+        }
+
+        if (marketModulesAvailable) {
+          for (final entry in marketModuleStates.entries) {
+            if (entry.value == marketModuleInitial[entry.key]) continue;
+            await supabase.rpc('admin_set_zone_market_module_v1', params: {
+              'p_zone_id': savedZoneId,
+              'p_channel': servicesChannel,
+              'p_module_key': entry.key,
+              'p_state': entry.value,
+            });
+          }
         }
 
         // Market has a separate global commercial readiness gate. Enable
@@ -2879,18 +2961,13 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
       );
     }
 
-    final zoneRows = _environment.isPreview
-        ? (await _environment.previewList('service_zones'))
-            .where((row) => row['id']?.toString() == selectedScopeZoneId)
-            .toList()
-        : _list(
-            await supabase.rpc(
-              'admin_zone_list_for_country',
-              params: {'p_country_code': countryCode},
-            ),
-          )
-            .where((row) => row['id']?.toString() == selectedScopeZoneId)
-            .toList();
+    // Las zonas son las mismas en ambos entornos; solo los servicios cambian.
+    final zoneRows = _list(
+      await supabase.rpc(
+        'admin_zone_list_for_country',
+        params: {'p_country_code': countryCode},
+      ),
+    ).where((row) => row['id']?.toString() == selectedScopeZoneId).toList();
     if (zoneRows.isEmpty) {
       return (
         zones: zoneRows,
@@ -2905,37 +2982,13 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
     final zone = zoneRows.firstWhere(
       (row) => row['id']?.toString() == zoneId,
     );
-    List<Map<String, dynamic>> serviceRows;
-    if (_environment.isPreview) {
-      final catalog = await _environment.previewList('service_catalog');
-      final overrides = (await _environment.previewList('zone_services'))
-          .where((row) => row['zone_id']?.toString() == zoneId)
-          .toList();
-      final byKey = <String, Map<String, dynamic>>{
-        for (final row in catalog)
-          if (row['service_key'] != null)
-            row['service_key'].toString(): Map<String, dynamic>.from(row),
-      };
-      for (final override in overrides) {
-        final key = override['service_key']?.toString();
-        if (key == null || key.isEmpty) continue;
-        byKey[key] = <String, dynamic>{
-          ...?byKey[key],
-          ...override,
-        };
-      }
-      serviceRows = byKey.values.toList()
-        ..sort((a, b) =>
-            ((a['sort_order'] as num?)?.toInt() ?? 100)
-                .compareTo((b['sort_order'] as num?)?.toInt() ?? 100));
-    } else {
-      serviceRows = _list(
-        await supabase.rpc(
-          'admin_zone_service_list',
-          params: {'p_zone_id': zoneId},
-        ),
-      );
-    }
+    // Servicios de la zona del entorno elegido en «Mostrar datos».
+    final serviceRows = _list(
+      await supabase.rpc(
+        'admin_zone_service_list_env_v1',
+        params: {'p_zone_id': zoneId, 'p_channel': widget.channel},
+      ),
+    );
 
     return (zones: zoneRows, services: serviceRows, zone: zone);
   }
@@ -3055,6 +3108,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: description,
+                    enabled: !(_environment.isPreview && row != null),
                     maxLines: 3,
                     decoration: const InputDecoration(labelText: 'Descripción'),
                   ),
@@ -3075,9 +3129,11 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                         child: Text('Cualquiera'),
                       ),
                     ],
-                    onChanged: (value) {
-                      if (value != null) setLocal(() => vehicle = value);
-                    },
+                    onChanged: (_environment.isPreview && row != null)
+                        ? null
+                        : (value) {
+                            if (value != null) setLocal(() => vehicle = value);
+                          },
                   ),
                   const SizedBox(height: 10),
                   TextField(
@@ -3147,8 +3203,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                     onChanged: (value) => setLocal(() => bidding = value),
                     title: const Text('Permitir ofertas'),
                   ),
-                  if (!_environment.isPreview &&
-                      row?['service_key'] != 'delivery' &&
+                  if (row?['service_key'] != 'delivery' &&
                       parcelKey != null &&
                       row?['service_key'] != 'parcel')
                     const Padding(
@@ -3157,8 +3212,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                           style: TextStyle(
                               fontWeight: FontWeight.w900, fontSize: 14)),
                     ),
-                  if (!_environment.isPreview &&
-                      row?['service_key'] != 'delivery')
+                  if (row?['service_key'] != 'delivery')
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: AdminDropdownField<String>(
@@ -3205,7 +3259,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                         },
                       ),
                     ),
-                  if (!_environment.isPreview && parcelKey != null) ...[
+                  if (parcelKey != null) ...[
                     const SizedBox(height: 4),
                     Text(
                         row?['service_key'] == 'parcel'
@@ -3282,44 +3336,9 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
       try {
         final serviceKey = key.text.trim();
         final sortOrder = int.tryParse(order.text.trim()) ?? 100;
-        if (_environment.isPreview) {
-          final base = <String, dynamic>{
-            ...?row,
-            'service_key': serviceKey,
-            'name': name.text.trim(),
-            'description': description.text.trim(),
-            'icon_key': row?['icon_key'] ?? 'local_taxi',
-            'vehicle_type': vehicle,
-            'enabled': true,
-            'allow_bidding': bidding,
-            'allow_fixed_price': fixed,
-            'passenger_visible': true,
-            'driver_visible': true,
-            'scheduled_enabled': scheduled,
-            'sort_order': sortOrder,
-          };
-          await _environment.previewUpsert(
-            'service_catalog',
-            serviceKey,
-            base,
-          );
-          await _environment.previewUpsert(
-            'zone_services',
-            zoneId + ':' + serviceKey,
-            <String, dynamic>{
-              'zone_id': zoneId,
-              'service_key': serviceKey,
-              'enabled': enabled,
-              'passenger_visible': passengerVisible,
-              'driver_visible': driverVisible,
-              'allow_bidding': bidding,
-              'allow_fixed_price': fixed,
-              'scheduled_enabled': scheduled,
-              'sort_order': sortOrder,
-              'coming_soon': comingSoon,
-            },
-          );
-        } else {
+          // La definición (nombre, descripción) es del catálogo; en Prueba solo
+          // se crea si el servicio es nuevo, nunca se reescribe uno existente.
+          if (!_environment.isPreview || row == null) {
           await supabase.rpc(
             'admin_upsert_service',
             params: {
@@ -3338,10 +3357,12 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
               'p_sort_order': sortOrder,
             },
           );
+          }
 
           await supabase.rpc(
-            'admin_set_zone_service',
+            'admin_set_zone_service_env_v1',
             params: {
+              'p_channel': widget.channel,
               'p_zone_id': zoneId,
               'p_service_key': serviceKey,
               'p_enabled': enabled,
@@ -3356,8 +3377,9 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
 
           if (comingSoon != initialComingSoon) {
             await supabase.rpc(
-              'admin_set_zone_service_coming_soon_v1',
+              'admin_set_zone_service_coming_soon_env_v1',
               params: {
+                'p_channel': widget.channel,
                 'p_zone_id': zoneId,
                 'p_service_key': serviceKey,
                 'p_coming_soon': comingSoon,
@@ -3367,8 +3389,9 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
           if (row?['service_key'] != 'delivery' &&
               (priceMode != (row?['price_mode'] ?? 'offer').toString())) {
             await supabase.rpc(
-              'admin_set_zone_service_price_mode_v1',
+              'admin_set_zone_service_price_mode_env_v1',
               params: {
+                'p_channel': widget.channel,
                 'p_zone_id': zoneId,
                 'p_service_key': serviceKey,
                 'p_price_mode': priceMode,
@@ -3377,15 +3400,15 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
           }
           if (parcelKey != null && parcelMode != initialParcelMode) {
             await supabase.rpc(
-              'admin_set_zone_service_price_mode_v1',
+              'admin_set_zone_service_price_mode_env_v1',
               params: {
+                'p_channel': widget.channel,
                 'p_zone_id': zoneId,
                 'p_service_key': parcelKey,
                 'p_price_mode': parcelMode,
               },
             );
           }
-        }
 
         if (mounted) {
           setState(() => revision++);

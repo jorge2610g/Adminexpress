@@ -1,3 +1,7 @@
+## 2026-12-20 · Módulos y Market respetan «Mostrar datos» Prueba/Producción (PR pendiente)
+
+- Panel: Servicios (sección 16) y Requisitos de comercios pasan al selector «Mostrar datos» y usan las funciones `_env_v1`. Market (ajustes, categorías, banners, secciones de inicio, fase 2) y la ficha del local leen y guardan solo el entorno elegido y conservan el otro. El editor de zona agrega el estado de Restaurante y Supermercado (Activo / Muy pronto / Oculto) con `admin_zone_market_modules_v1` y `admin_set_zone_market_module_v1`.
+
 ## 2026-12-20 · Interruptores de liberar pedido y nuevo inicio del pasajero (PR pendiente)
 
 - Panel: dos interruptores por alcance nuevos en Control de funciones: `marketplace_pickup_release_enabled` (grupo Restaurantes) y `passenger_service_bar_enabled` (grupo Pasajero). Ya existen en el backend de Expressdelivery: Prueba encendido, Producción apagado.

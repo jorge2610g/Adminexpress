@@ -32,6 +32,27 @@ class AdminMarketplacePhase2Page extends StatefulWidget {
 
 class _AdminMarketplacePhase2PageState
     extends State<AdminMarketplacePhase2Page> {
+
+  bool get _isPreviewChannel => widget.channel == 'preview';
+
+  /// Valor del entorno elegido en «Mostrar datos».
+  bool _envFlag(Map<String, dynamic> row, String suffix) =>
+      row['${_isPreviewChannel ? 'preview' : 'production'}_$suffix'] == true;
+
+  /// El valor va solo al entorno activo; el otro conserva el suyo.
+  Map<String, dynamic> _envParams(
+    Map<String, dynamic> row,
+    String suffix,
+    bool value,
+  ) {
+    final other =
+        row['${_isPreviewChannel ? 'production' : 'preview'}_$suffix'] == true;
+    return {
+      'p_preview_$suffix': _isPreviewChannel ? value : other,
+      'p_production_$suffix': _isPreviewChannel ? other : value,
+    };
+  }
+
   late Future<Map<String, dynamic>> future;
 
   @override
@@ -167,7 +188,7 @@ class _AdminMarketplacePhase2PageState
       text: row['priority_driver_bonus']?.toString() ?? '0',
     );
 
-    var available = row['production_enabled'] == true;
+    var available = _envFlag(row, 'enabled');
     var priority = row['priority_enabled'] == true;
     var tips = row['tips_enabled'] == true;
     var cash = row['cash_enabled'] == true;
@@ -402,8 +423,7 @@ class _AdminMarketplacePhase2PageState
         'admin_marketplace_update_zone_phase2',
         params: {
           'p_zone_id': row['zone_id'],
-          'p_preview_enabled': available,
-          'p_production_enabled': available,
+          ..._envParams(row, 'enabled', available),
           'p_customer_base_fee': double.tryParse(customerBase.text.trim()) ?? 0,
           'p_customer_per_km': double.tryParse(customerKm.text.trim()) ?? 0,
           'p_customer_min_fee': double.tryParse(customerMin.text.trim()) ?? 0,
@@ -473,7 +493,7 @@ class _AdminMarketplacePhase2PageState
     );
 
     var active = row['active'] == true;
-    var visible = row['production_visible'] == true;
+    var visible = _envFlag(row, 'visible');
     var freeDelivery = row['free_delivery'] == true;
 
     final save = await showDialog<bool>(
@@ -581,8 +601,7 @@ class _AdminMarketplacePhase2PageState
           'p_name': name.text.trim(),
           'p_monthly_price': monthlyPrice,
           'p_active': active,
-          'p_preview_visible': visible,
-          'p_production_visible': visible,
+          ..._envParams(row, 'visible', visible),
           'p_free_delivery': freeDelivery,
           'p_included_priority_deliveries':
               int.tryParse(priority.text.trim()) ?? 0,

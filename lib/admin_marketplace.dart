@@ -81,8 +81,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     );
     final state =
         value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
-    // Marketplace configuration is shared across account environments. Keep
-    // environment filtering only for operational records such as applications.
+    // Cada entorno (Prueba / Producción) tiene sus propias columnas de
+    // visibilidad y disponibilidad; el panel muestra las del entorno elegido.
     try {
       final sections = await supabase.rpc('admin_marketplace_list_home_sections');
       state['home_sections'] = _rows(sections)
@@ -650,8 +650,31 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         .showSnackBar(SnackBar(content: Text(message.toString())));
   }
 
+  bool get _isPreviewChannel => widget.channel == 'preview';
+
+  /// Valor del entorno elegido en «Mostrar datos» para una columna
+  /// `preview_*` / `production_*` del registro.
+  bool _envFlag(Map<String, dynamic>? row, String suffix, {bool whenNew = true}) {
+    if (row == null) return whenNew;
+    return row['${_isPreviewChannel ? 'preview' : 'production'}_$suffix'] == true;
+  }
+
+  /// Parámetros `p_preview_<suffix>` / `p_production_<suffix>`: el valor
+  /// elegido va solo al entorno activo; el otro conserva su valor actual.
+  Map<String, dynamic> _envParams(
+    Map<String, dynamic>? row,
+    String suffix,
+    bool value,
+  ) {
+    final other = row?['${_isPreviewChannel ? 'production' : 'preview'}_$suffix'] == true;
+    return {
+      'p_preview_$suffix': _isPreviewChannel ? value : other,
+      'p_production_$suffix': _isPreviewChannel ? other : value,
+    };
+  }
+
   Future<void> _editSettings(Map<String, dynamic> settings) async {
-    final sharedAvailability = settings['production_enabled'] == true;
+    final channelAvailability = _envFlag(settings, 'enabled', whenNew: false);
     final module = TextEditingController(
       text: settings['module_name']?.toString() ?? 'Express Market',
     );
@@ -738,8 +761,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         await supabase.rpc(
           'admin_marketplace_update_settings',
           params: {
-            'p_preview_enabled': sharedAvailability,
-            'p_production_enabled': sharedAvailability,
+            ..._envParams(settings, 'enabled', channelAvailability),
             'p_module_name': module.text.trim(),
             'p_search_placeholder': search.text.trim(),
             'p_hero_title': hero.text.trim(),
@@ -771,7 +793,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       text: row?['sort_order']?.toString() ?? '100',
     );
     bool active = row?['active'] != false;
-    bool visible = row == null ? true : row['production_visible'] == true;
+    bool visible = _envFlag(row, 'visible');
 
     final save = await showDialog<bool>(
       context: context,
@@ -849,8 +871,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
             'p_name': name.text.trim(),
             'p_icon_key': icon.text.trim(),
             'p_active': active,
-            'p_preview_visible': visible,
-            'p_production_visible': visible,
+            ..._envParams(row, 'visible', visible),
             'p_sort_order': int.tryParse(order.text.trim()) ?? 100,
           },
         );
@@ -882,7 +903,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       text: row?['sort_order']?.toString() ?? '100',
     );
     bool active = row?['active'] != false;
-    bool visible = row == null ? true : row['production_visible'] == true;
+    bool visible = _envFlag(row, 'visible');
 
     final save = await showDialog<bool>(
       context: context,
@@ -963,8 +984,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
             'p_cta_label': cta.text.trim(),
             'p_style_key': style.text.trim(),
             'p_active': active,
-            'p_preview_visible': visible,
-            'p_production_visible': visible,
+            ..._envParams(row, 'visible', visible),
             'p_sort_order': int.tryParse(order.text.trim()) ?? 100,
           },
         );
@@ -996,7 +1016,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     String type = row?['section_type']?.toString() ?? 'merchants';
     String rule = row?['source_rule']?.toString() ?? 'popular';
     bool active = row?['active'] != false;
-    bool visible = row == null ? true : row['production_visible'] == true;
+    bool visible = _envFlag(row, 'visible');
     const types = {
       'merchants': 'Locales',
       'products': 'Productos',
@@ -1153,8 +1173,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
               'p_source_rule': rule,
               'p_sort_order': int.tryParse(order.text.trim()) ?? 100,
               'p_active': active,
-              'p_preview_visible': visible,
-              'p_production_visible': visible,
+              ..._envParams(row, 'visible', visible),
             },
           );
           _refresh();
@@ -1348,6 +1367,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         zones: zones,
         defaultZoneId: widget.zoneId,
         onEditServices: _editCourier,
+        channel: widget.channel,
       ),
     ));
     if (mounted) _refresh();
@@ -1573,7 +1593,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _tag('Disponible', settings['production_enabled'] == true),
+                  _tag('Disponible', _envFlag(settings, 'enabled')),
                   _tag(categories.length.toString() + ' categorías', true),
                   _tag(banners.length.toString() + ' banners', true),
                   _tag(merchants.length.toString() + ' comercios', true),
@@ -1606,7 +1626,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                         subtitle: row['category_key']?.toString() ?? '',
                         chips: [
                           _tag('Activa', row['active'] == true),
-                          _tag('Disponible', row['production_visible'] == true),
+                          _tag('Disponible', _envFlag(row, 'visible')),
                         ],
                         onTap: () => _editCategory(row),
                       ),
@@ -1626,7 +1646,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                         subtitle: row['subtitle']?.toString() ?? '',
                         chips: [
                           _tag('Activo', row['active'] == true),
-                          _tag('Disponible', row['production_visible'] == true),
+                          _tag('Disponible', _envFlag(row, 'visible')),
                         ],
                         onTap: () => _editBanner(row),
                       ),
@@ -1646,7 +1666,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                         subtitle: row['subtitle']?.toString() ?? '',
                         chips: [
                           _tag('Activa', row['active'] == true),
-                          _tag('Disponible', row['production_visible'] == true),
+                          _tag('Disponible', _envFlag(row, 'visible')),
                           _tag('Orden ' + (row['sort_order']?.toString() ?? ''), true),
                         ],
                         onTap: () => _editHomeSection(row),
@@ -1685,7 +1705,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                               ' min',
                           chips: [
                             _tag('Activo', row['active'] == true),
-                            _tag('Disponible', row['production_visible'] == true),
+                            _tag('Disponible', _envFlag(row, 'visible')),
                             _tag(
                               switch (row['courier_mode']?.toString()) {
                                 'courier' => 'Solo repartidor',

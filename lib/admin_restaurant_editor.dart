@@ -25,6 +25,7 @@ class AdminRestaurantEditorPage extends StatefulWidget {
     required this.zones,
     this.defaultZoneId,
     this.onEditServices,
+    this.channel = 'production',
     @visibleForTesting this.preloadedDetail,
     @visibleForTesting this.preloadedUsers,
     @visibleForTesting this.preloadedCommission,
@@ -41,6 +42,10 @@ class AdminRestaurantEditorPage extends StatefulWidget {
 
   /// null = restaurante nuevo.
   final Map<String, dynamic>? merchant;
+
+  /// Entorno elegido en «Mostrar datos»: la visibilidad se lee y se guarda
+  /// solo en la columna de este entorno.
+  final String channel;
   final List<Map<String, dynamic>> categories;
   final List<Map<String, dynamic>> zones;
   final String? defaultZoneId;
@@ -60,6 +65,8 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
   String _categoryKey = '';
   bool _active = true;
   bool _visible = true;
+  bool _otherVisible = false;
+  bool get _isPreview => widget.channel == 'preview';
   bool _sponsored = false;
   bool _openOverride = true;
   double _rating = 5;
@@ -192,7 +199,9 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     _transfer.text = m['transfer_instructions']?.toString() ?? '';
     _tags.text = (m['tags'] is List ? (m['tags'] as List).join(', ') : '');
     _active = m['active'] != false;
-    _visible = m['production_visible'] == true || m['preview_visible'] == true;
+    _visible = m[_isPreview ? 'preview_visible' : 'production_visible'] == true;
+    _otherVisible =
+        m[_isPreview ? 'production_visible' : 'preview_visible'] == true;
     _sponsored = m['is_sponsored'] == true;
     _openOverride = m['open_override'] != false;
     _rating = double.tryParse(m['rating']?.toString() ?? '') ?? 5;
@@ -306,8 +315,8 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
         'p_description': _description.text.trim(),
         'p_image_url': _logo.text.trim(),
         'p_active': _active,
-        'p_preview_visible': _visible,
-        'p_production_visible': _visible,
+        'p_preview_visible': _isPreview ? _visible : _otherVisible,
+        'p_production_visible': _isPreview ? _otherVisible : _visible,
         'p_rating': _rating,
         'p_eta_min_minutes': int.tryParse(_etaMin.text.trim()) ?? 15,
         'p_eta_max_minutes': int.tryParse(_etaMax.text.trim()) ?? 40,
@@ -896,7 +905,9 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                 onChanged: (v) => setState(() => _active = v)),
             RestSwitchRow(
                 title: 'Disponible para los clientes en la app',
-                subtitle: 'Aparece en la lista de Delivery',
+                subtitle: _isPreview
+                    ? 'Aparece en la lista de Delivery (Prueba)'
+                    : 'Aparece en la lista de Delivery (Producción)',
                 value: _visible,
                 onChanged: (v) => setState(() => _visible = v)),
             RestSwitchRow(
