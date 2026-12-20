@@ -169,6 +169,11 @@ const _groups = <String, List<_Sw>>{
         'Pasajero',
         'Viajes programados con precio fijo',
         'Los viajes programados usan precio fijo calculado por el servidor. Unos minutos antes de la hora salen al conductor más cercano y, cuando lo acepta, el viaje queda asignado sin que el pasajero tenga que elegir una oferta. Apagado, el programado sigue con precio ofertado.'),
+    _Sw(
+        'passenger_service_bar_enabled',
+        'Pasajero',
+        'Nuevo inicio con barra de servicios',
+        'El inicio del pasajero muestra abajo una barra flotante con Viajes, Restaurante, Envíos y Supermercado; cada uno abre su pantalla de siempre. Un servicio sin cobertura se ve tachado con «Muy pronto». Historial, Pagos y Perfil pasan al botón de cuenta arriba a la derecha. Apagado, el inicio se ve como antes. Producción apagado hasta probarlo en Prueba.'),
   ],
   'Restaurantes': [
     _Sw(
@@ -176,6 +181,11 @@ const _groups = <String, List<_Sw>>{
         'Restaurante',
         'Mapa en vivo del repartidor',
         'En «Mis solicitudes» del local aparece «Ver en el mapa» mientras el repartidor lleva el pedido: mapa con su posición, tiempo estimado y chat. Se cierra solo al terminar el viaje. Apagado, el botón no aparece y no se entrega ninguna ubicación. Producción apagado hasta probarlo en Prueba.'),
+    _Sw(
+        'marketplace_pickup_release_enabled',
+        'Restaurante',
+        'El local libera el pedido al retirar',
+        'El repartidor no puede marcar el pedido como recogido hasta que el local lo libere. Si el local cobró (transferencia o Mercado Pago) elige «Ya le pagué el envío» o «El cliente paga en efectivo»; en efectivo, «Liberar pedido». Antes del retiro el local puede cambiar el pago entre transferencia y efectivo. Todo queda en el historial del pedido. Apagado, el retiro funciona como antes con «Ya le pagué». Producción apagado hasta probarlo en Prueba.'),
   ],
   'Otros': [
     _Sw('driver_phone_test_enabled', 'Conductor', 'Probar mi teléfono',
