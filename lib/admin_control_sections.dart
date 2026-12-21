@@ -38,6 +38,7 @@ import 'admin_comm_support_avisos.dart';
 import 'admin_live_meeting.dart';
 import 'core/admin_zone_coverage_label.dart';
 import 'core/admin_zone_passenger_services.dart';
+import 'core/admin_service_bar_order.dart';
 
 const Color _blue = Color(0xFF2563EB);
 const Color _dark = Color(0xFF0F172A);
@@ -2100,6 +2101,10 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
       'markets': 'active',
     };
     var marketModuleInitial = <String, String>{...marketModuleStates};
+    // Orden de los botones de servicio de la barra inferior del pasajero.
+    var barOrderAvailable = false;
+    var barOrder = <String>[...serviceBarDefaultOrder];
+    var barOrderSaving = false;
     // Los servicios de la zona se configuran por entorno (Prueba / Producción):
     // la misma zona, con filas independientes en cada uno.
     var servicesChannel =
@@ -2168,6 +2173,14 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
         // La función aún no existe en la base: el bloque queda deshabilitado.
         marketModulesAvailable = false;
       }
+      try {
+        final rawOrder = await supabase.rpc('admin_zone_service_bar_order_v1',
+            params: {'p_zone_id': currentZoneId, 'p_channel': channel});
+        barOrder = normalizeServiceBarOrder(rawOrder);
+        barOrderAvailable = true;
+      } catch (_) {
+        barOrderAvailable = false;
+      }
       zoneServiceRows = nextRows;
       marketSettings = nextSettings;
       marketHasVisibleMerchants = nextHasMerchants;
@@ -2184,6 +2197,26 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
         return;
       }
     }
+    // Estado de cada servicio de la barra en esta zona; null si no se conoce.
+    String? barServiceState(String key) {
+      if (key == 'restaurants' || key == 'markets') {
+        if (!marketModulesAvailable) return null;
+        switch (marketModuleStates[key]) {
+          case 'active': return 'Activo';
+          case 'coming_soon': return 'Muy pronto';
+          default: return 'Apagado';
+        }
+      }
+      final keys = key == 'ride' ? zonePassengerRideServiceKeys : zonePassengerParcelServiceKeys;
+      final on = zoneServiceRows.any((service) =>
+          keys.contains(service['service_key']?.toString()) &&
+          zonePassengerServiceActive(service));
+      return on ? 'Activo' : 'Apagado';
+    }
+    List<String> barVisibleKeys() => serviceBarVisibleKeys(barOrder, {
+          for (final key in serviceBarDefaultOrder)
+            if (barServiceState(key) == 'Activo') key,
+        });
     var showRides = row == null;
     var showParcels = false;
     var showMarket = false;
@@ -2507,6 +2540,112 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
                                   : null,
                             ),
                           ]),
+                        const Divider(height: 22),
+                        // Barra de la app: orden de los botones de servicio.
+                        const Text('Barra de la app',
+                            style: TextStyle(fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 4),
+                        if (!barOrderAvailable || currentZoneId.isEmpty)
+                          const Text(
+                            'El orden de la barra no está disponible todavía: la base de datos aún no tiene esta función.',
+                            style: TextStyle(color: _muted, fontSize: 11, height: 1.4),
+                          )
+                        else ...[
+                          const Text(
+                            'En la app solo se ven los servicios activos en la zona, en este orden. '
+                            'Si la zona tiene un solo servicio activo, la app muestra Inicio, Historial, Billetera y Perfil.',
+                            style: TextStyle(color: _muted, fontSize: 11, height: 1.4),
+                          ),
+                          const SizedBox(height: 4),
+                          for (var i = 0; i < barOrder.length; i++)
+                            Builder(builder: (_) {
+                              final key = barOrder[i];
+                              final label = serviceBarLabels[key] ?? key;
+                              final state = barServiceState(key);
+                              return Row(children: [
+                                SizedBox(width: 24, child: Text('${i + 1}',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w900, color: _muted))),
+                                Expanded(child: Text(label,
+                                    style: const TextStyle(fontWeight: FontWeight.w700))),
+                                if (state != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: Text(state,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: state == 'Activo' ? _blue : _muted,
+                                        )),
+                                  ),
+                                IconButton(
+                                  tooltip: 'Subir $label',
+                                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                                  icon: const Icon(Icons.arrow_upward_rounded),
+                                  onPressed: i == 0 || barOrderSaving
+                                      ? null
+                                      : () => setLocal(() =>
+                                          barOrder = moveServiceBarItem(barOrder, i, -1)),
+                                ),
+                                IconButton(
+                                  tooltip: 'Bajar $label',
+                                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                                  icon: const Icon(Icons.arrow_downward_rounded),
+                                  onPressed: i == barOrder.length - 1 || barOrderSaving
+                                      ? null
+                                      : () => setLocal(() =>
+                                          barOrder = moveServiceBarItem(barOrder, i, 1)),
+                                ),
+                              ]);
+                            }),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Vista previa: ${serviceBarPreviewText([
+                              for (final key in barVisibleKeys()) serviceBarLabels[key] ?? key,
+                            ])}',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(spacing: 8, runSpacing: 4, children: [
+                            FilledButton(
+                              onPressed: barOrderSaving
+                                  ? null
+                                  : () async {
+                                      setLocal(() => barOrderSaving = true);
+                                      try {
+                                        final res = await supabase.rpc(
+                                          'admin_set_zone_service_bar_order_v1',
+                                          params: {
+                                            'p_zone_id': currentZoneId,
+                                            'p_channel': servicesChannel,
+                                            'p_order': barOrder,
+                                          },
+                                        );
+                                        if (res is Map && res['order'] != null) {
+                                          barOrder = normalizeServiceBarOrder(res['order']);
+                                        }
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(content: Text('Orden de la barra guardado.')),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (mounted) _snack(context, e);
+                                      } finally {
+                                        setLocal(() => barOrderSaving = false);
+                                      }
+                                    },
+                              child: const Text('Guardar orden'),
+                            ),
+                            TextButton(
+                              onPressed: barOrderSaving
+                                  ? null
+                                  : () => setLocal(() =>
+                                      barOrder = [...serviceBarDefaultOrder]),
+                              child: const Text('Volver al orden normal'),
+                            ),
+                          ]),
+                        ],
                         const Divider(height: 22),
                         Row(children: [
                           const Icon(Icons.auto_awesome_rounded,
