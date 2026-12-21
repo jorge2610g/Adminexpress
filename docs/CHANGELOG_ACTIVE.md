@@ -1,3 +1,7 @@
+## 2026-12-21 · Agente revisor renombrado a `explorador` (PR pendiente)
+
+- El agente `explore` (Haiku) pasa a llamarse `explorador` (`.claude/agents/explorador.md`) para no confundirse con el agente «Explore» que trae Claude Code. Sin cambios en el panel.
+
 ## 2026-12-21 · Barra de la app: orden de los botones por zona (rama claude/orden-barra-servicios)
 
 - Panel: en el editor de zona, «Barra de la app» ordena Viajes, Restaurante, Envíos y Supermercado (subir/bajar, estado, vista previa, «Guardar orden» y «Volver al orden normal») por zona y entorno. Usa las RPC `admin_zone_service_bar_order_v1` y `admin_set_zone_service_bar_order_v1`.
