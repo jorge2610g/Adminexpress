@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'core/admin_map_provider.dart';
+
 /// Pick exactly ONE authoritative geographic mode for the whole operating zone.
 /// The DB RPC enforces the same invariant transactionally.
 class AdminZoneCoverageEditor extends StatelessWidget {
@@ -120,10 +122,7 @@ class AdminZoneCoverageEditor extends StatelessWidget {
               },
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.express.admin',
-              ),
+              const AdminMapTiles(),
               if (!isPolygon && _lat != null && _lng != null) ...[
                 CircleLayer(circles: [
                   CircleMarker(
@@ -171,6 +170,7 @@ class AdminZoneCoverageEditor extends StatelessWidget {
                       ),
                     ),
                 ]),
+              const AdminMapAttribution(),
             ],
           ),
         ),

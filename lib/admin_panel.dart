@@ -1,6 +1,5 @@
 import 'admin_sales_advisors.dart';
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,12 +7,12 @@ import 'package:flutter/services.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_labels.dart';
+import 'core/admin_map_provider.dart';
 import 'core/admin_money.dart';
 import 'core/admin_page_visibility.dart';
 import 'core/admin_ui.dart';
 
 import 'package:flutter_map/flutter_map.dart';
-import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6127,51 +6126,7 @@ class _OperationsMapState extends State<_OperationsMap> {
     final to = _point(trip, 'destination_latitude', 'destination_longitude');
     if (from == null || to == null) return const <LatLng>[];
 
-    final fallback = <LatLng>[from, to];
-    try {
-      final uri = Uri.parse(
-        'https://router.project-osrm.org/route/v1/driving/' +
-            from.longitude.toString() +
-            ',' +
-            from.latitude.toString() +
-            ';' +
-            to.longitude.toString() +
-            ',' +
-            to.latitude.toString() +
-            '?overview=full&geometries=geojson',
-      );
-      final response = await http.get(uri).timeout(const Duration(seconds: 5));
-      if (response.statusCode != 200) return fallback;
-
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map || decoded['routes'] is! List) return fallback;
-      final routes = decoded['routes'] as List;
-      if (routes.isEmpty || routes.first is! Map) return fallback;
-      final geometry = (routes.first as Map)['geometry'];
-      if (geometry is! Map || geometry['coordinates'] is! List) {
-        return fallback;
-      }
-
-      final points = <LatLng>[];
-      for (final raw in geometry['coordinates'] as List) {
-        if (raw is! List || raw.length < 2) continue;
-        final lng = _toDouble(raw[0]);
-        final lat = _toDouble(raw[1]);
-        if (lat == null || lng == null) continue;
-        if (!lat.isFinite ||
-            !lng.isFinite ||
-            lat < -90 ||
-            lat > 90 ||
-            lng < -180 ||
-            lng > 180) {
-          continue;
-        }
-        points.add(LatLng(lat, lng));
-      }
-      return points.length >= 2 ? points : fallback;
-    } catch (_) {
-      return fallback;
-    }
+    return AdminMapProvider.route(from, to);
   }
 
   static ({LatLng center, double zoom}) _cameraFor(
@@ -6541,10 +6496,7 @@ class _OperationsMapState extends State<_OperationsMap> {
         initialZoom: camera.zoom,
       ),
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.express.delivery',
-        ),
+        const AdminMapTiles(),
         if (!focused &&
             zoneLat != null &&
             zoneLng != null &&
@@ -6563,9 +6515,7 @@ class _OperationsMapState extends State<_OperationsMap> {
           ),
         if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
         if (markers.isNotEmpty) MarkerLayer(markers: markers),
-        const RichAttributionWidget(
-          attributions: [TextSourceAttribution('OpenStreetMap contributors')],
-        ),
+        const AdminMapAttribution(),
       ],
     );
 

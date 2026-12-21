@@ -1,3 +1,9 @@
+## 2026-12-21 · Mapas del panel en Mapbox (rama claude/panel-mapbox)
+
+- Los 6 mapas, la búsqueda de dirección del editor de comercios y la ruta del viaje usan solo Mapbox; se quitan OpenStreetMap, Nominatim y OSRM. Todo pasa por `lib/core/admin_map_provider.dart`.
+- La búsqueda se centra en la zona del comercio (unos 40 km), como en la app. El consumo de mapas y rutas del panel se suma al contador mensual de Mapbox.
+- El token público llega al compilar desde el secreto `MAPBOX_PUBLIC_TOKEN`. El CI no deja unir ni publicar si falta o si Mapbox lo rechaza para el dominio del panel.
+
 ## 2026-12-21 · Agente revisor renombrado a `explorador` (PR pendiente)
 
 - El agente `explore` (Haiku) pasa a llamarse `explorador` (`.claude/agents/explorador.md`) para no confundirse con el agente «Explore» que trae Claude Code. Sin cambios en el panel.

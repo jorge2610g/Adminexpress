@@ -14,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'partner_panel.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
+import 'core/admin_map_provider.dart';
 import 'core/admin_money.dart';
 import 'core/admin_hero.dart';
 import 'core/admin_ui.dart';
@@ -4229,10 +4230,7 @@ class _PolygonEditor extends StatelessWidget {
               onTap: (_, point) => onAdd(point),
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.express.delivery.admin',
-              ),
+              const AdminMapTiles(),
               if (points.length >= 3)
                 PolygonLayer(
                   polygons: [
@@ -4277,9 +4275,7 @@ class _PolygonEditor extends StatelessWidget {
                       ),
                   ],
                 ),
-              const RichAttributionWidget(
-                attributions: [TextSourceAttribution('OpenStreetMap contributors')],
-              ),
+              const AdminMapAttribution(),
             ],
           ),
           Positioned(

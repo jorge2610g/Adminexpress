@@ -6,6 +6,7 @@ import 'core/admin_dropdown_field.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'core/admin_map_provider.dart';
 import 'core/supabase_client.dart';
 
 class AdminLoadLabPage extends StatefulWidget {
@@ -589,11 +590,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
                     initialZoom: 13.5,
                   ),
                   children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.express.admin',
-                    ),
+                    const AdminMapTiles(),
                     MarkerLayer(
                       markers: [
                         ...drivers.map((row) {
@@ -634,11 +631,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
                         }).whereType<Marker>(),
                       ],
                     ),
-                    const RichAttributionWidget(
-                      attributions: [
-                        TextSourceAttribution('OpenStreetMap contributors'),
-                      ],
-                    ),
+                    const AdminMapAttribution(),
                   ],
                 ),
                 Positioned(

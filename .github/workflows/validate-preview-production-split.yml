@@ -115,5 +115,31 @@ jobs:
       - name: Validate scheduled push notifications contract
         run: flutter test test/admin_notification_schedules_contract_test.dart
 
+      - name: Verify Mapbox public token on the admin domain
+        shell: bash
+        env:
+          MAPBOX_PUBLIC_TOKEN: ${{ secrets.MAPBOX_PUBLIC_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "$MAPBOX_PUBLIC_TOKEN" != pk.* ]]; then
+            echo "::error::Falta el secreto MAPBOX_PUBLIC_TOKEN (debe empezar por pk.)."
+            exit 1
+          fi
+          check() {
+            local code
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+              -H 'Referer: https://admin.expressviajes.online/' \
+              -H 'Origin: https://admin.expressviajes.online' \
+              "$2&access_token=$MAPBOX_PUBLIC_TOKEN")"
+            echo "$1: HTTP $code"
+            [[ "$code" == 200 ]] || { echo "::error::Mapbox rechaza $1 desde el panel (HTTP $code)."; exit 1; }
+          }
+          check mapa "https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/12/1250/2286?fresh=1"
+          check ruta "https://api.mapbox.com/directions/v5/mapbox/driving-traffic/-70.1357,-20.2307;-70.1400,-20.2200?overview=full"
+          check busqueda "https://api.mapbox.com/search/searchbox/v1/forward?q=plaza&country=cl&limit=1"
+
+      - name: Validate Mapbox-only maps
+        run: flutter test test/admin_map_provider_test.dart
+
       - name: Compile canonical Adminexpress Web
-        run: flutter build web --release --base-href /
+        run: flutter build web --release --base-href / --dart-define="MAPBOX_PUBLIC_TOKEN=${{ secrets.MAPBOX_PUBLIC_TOKEN }}"

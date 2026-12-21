@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'admin_detail_dialogs.dart' show showAdminTripDetail;
+import 'core/admin_map_provider.dart';
 import 'core/supabase_client.dart';
 
 /// Motivos de una irregularidad, en español claro para quien revisa.
@@ -1033,10 +1034,7 @@ class _TrailMap extends StatelessWidget {
           child: FlutterMap(
             options: options,
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.express.admin',
-              ),
+              const AdminMapTiles(),
               PolylineLayer(polylines: [
                 if (approach.length >= 2)
                   Polyline(points: approach, strokeWidth: 3, color: const Color(0xFF98A2B3)),
@@ -1071,6 +1069,7 @@ class _TrailMap extends StatelessWidget {
                       child: const Icon(Icons.flag_rounded,
                           color: Color(0xFF101828), size: 24)),
               ]),
+              const AdminMapAttribution(),
             ],
           ),
         ),

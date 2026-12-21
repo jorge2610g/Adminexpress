@@ -1,9 +1,6 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
@@ -12,6 +9,7 @@ import 'admin_restaurant_panel_access.dart';
 import 'admin_service_home.dart';
 import 'business_hours.dart';
 import 'core/admin_friendly_error.dart';
+import 'core/admin_map_provider.dart';
 import 'core/admin_money.dart';
 import 'core/admin_restaurant_ui.dart';
 import 'core/supabase_client.dart';
@@ -396,25 +394,17 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
       final country = zone.isEmpty
           ? ''
           : (zone.first['country_code']?.toString() ?? '').toLowerCase();
-      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
-        'format': 'jsonv2',
-        'q': q,
-        'limit': '6',
-        'accept-language': 'es',
-        if (country.length == 2) 'countrycodes': country,
-      });
-      final response = await http.get(uri);
-      final data = jsonDecode(response.body);
+      final lat =
+          double.tryParse(zone.firstOrNull?['center_latitude']?.toString() ?? '');
+      final lng = double.tryParse(
+          zone.firstOrNull?['center_longitude']?.toString() ?? '');
+      final places = await AdminMapProvider.searchPlaces(
+        query: q,
+        countryCode: country,
+        near: lat == null || lng == null ? null : LatLng(lat, lng),
+      );
       if (!mounted) return;
-      setState(() => _results = [
-            if (data is List)
-              for (final r in data.whereType<Map>())
-                (
-                  label: r['display_name']?.toString() ?? '',
-                  lat: double.tryParse(r['lat']?.toString() ?? '') ?? 0,
-                  lng: double.tryParse(r['lon']?.toString() ?? '') ?? 0,
-                ),
-          ]);
+      setState(() => _results = places);
       if (_results.isEmpty)
         _snack('No encontré esa dirección. Marca el punto en el mapa.');
     } catch (_) {
@@ -904,10 +894,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                 onTap: (_, p) => _pickPoint(p),
               ),
               children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'online.expressviajes.admin',
-                ),
+                const AdminMapTiles(),
                 if (_point != null)
                   MarkerLayer(markers: [
                     Marker(
@@ -919,6 +906,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                           size: 44, color: Color(0xFFC2413B)),
                     ),
                   ]),
+                const AdminMapAttribution(),
               ],
             ),
           ),
