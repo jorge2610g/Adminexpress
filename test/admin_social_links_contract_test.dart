@@ -8,8 +8,8 @@ void main() {
 
   test('Configuración tiene la pestaña Redes sociales con su tarjeta', () {
     expect(settings, contains("'Redes sociales',\n      'Asesores de ventas',\n      'Enlaces de descarga',\n    ];"));
-    expect(settings, contains('case 8:\n        content = AdminSocialLinksSettingsCard('));
-    expect(settings, contains("settingsTab == 7 || settingsTab == 8 || settingsTab == 9"));
+    expect(settings, contains('case 6:\n        content = AdminSocialLinksSettingsCard('));
+    expect(settings, contains("settingsTab == 5 || settingsTab == 6 || settingsTab == 7"));
     expect(settings, contains("title: 'Redes sociales'"));
   });
 

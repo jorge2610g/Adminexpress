@@ -7801,24 +7801,17 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
   late final TextEditingController rideMin;
   late final TextEditingController deliveryMin;
   late final TextEditingController commission;
-  late final TextEditingController radius;
   late final TextEditingController dispatchRadius;
   late final TextEditingController timeout;
   late final TextEditingController fixedSeconds;
   int _loadedFixedSeconds = 30;
   late final TextEditingController radiusStep;
-  late final TextEditingController timezone;
-  late final TextEditingController country;
-  late final TextEditingController supportPhone;
-  late final TextEditingController supportWhatsapp;
 
   bool cash = true;
   bool card = false;
   bool wallet = false;
   bool smsPassengerEnabled = false;
   bool smsDriverEnabled = false;
-  bool rideEnabled = true;
-  bool deliveryEnabled = true;
   String dispatchMode = 'broadcast';
 
   @override
@@ -7828,15 +7821,10 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
     rideMin = TextEditingController();
     deliveryMin = TextEditingController();
     commission = TextEditingController();
-    radius = TextEditingController();
     dispatchRadius = TextEditingController();
     timeout = TextEditingController();
     fixedSeconds = TextEditingController();
     radiusStep = TextEditingController();
-    timezone = TextEditingController();
-    country = TextEditingController();
-    supportPhone = TextEditingController();
-    supportWhatsapp = TextEditingController();
     _reloadForChannel();
   }
 
@@ -7898,7 +7886,6 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       rideMin.text = (row['min_ride_fare'] ?? 5).toString();
       deliveryMin.text = (row['min_delivery_fare'] ?? 5).toString();
       commission.text = (row['commission_percent'] ?? 0).toString();
-      radius.text = (row['service_radius_km'] ?? 30).toString();
       dispatchRadius.text = (row['dispatch_radius_km'] ?? 5).toString();
       timeout.text = (row['offer_timeout_seconds'] ?? 45).toString();
       // Segundos de cada oferta de precio fijo: un solo valor para toda la
@@ -7913,11 +7900,6 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       fixedSeconds.text = _loadedFixedSeconds.toString();
       radiusStep.text =
           (row['progressive_radius_step_km'] ?? 2).toString();
-      timezone.text =
-          (row['timezone'] ?? 'America/Santiago').toString();
-      country.text = (row['default_country'] ?? 'Chile').toString();
-      supportPhone.text = row['support_phone']?.toString() ?? '';
-      supportWhatsapp.text = row['support_whatsapp']?.toString() ?? '';
       cash = row['allow_cash'] != false;
       card = row['allow_card'] == true;
       wallet = row['allow_wallet'] == true;
@@ -7925,8 +7907,6 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           row['sms_verification_passenger_enabled'] == true;
       smsDriverEnabled =
           row['sms_verification_driver_enabled'] == true;
-      rideEnabled = row['ride_enabled'] != false;
-      deliveryEnabled = row['delivery_enabled'] != false;
       dispatchMode = (row['dispatch_mode'] ?? 'broadcast').toString();
     } catch (e) {
       if (mounted &&
@@ -7958,22 +7938,15 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
         'min_ride_fare': _num(rideMin.text) ?? 0,
         'min_delivery_fare': _num(deliveryMin.text) ?? 0,
         'commission_percent': _num(commission.text) ?? 0,
-        'service_radius_km': _num(radius.text) ?? 30,
         'allow_cash': cash,
         'allow_card': card,
         'allow_wallet': wallet,
         'sms_verification_passenger_enabled': smsPassengerEnabled,
         'sms_verification_driver_enabled': smsDriverEnabled,
-        'ride_enabled': rideEnabled,
-        'delivery_enabled': deliveryEnabled,
         'dispatch_mode': dispatchMode,
         'dispatch_radius_km': _num(dispatchRadius.text) ?? 5,
         'offer_timeout_seconds': int.tryParse(timeout.text) ?? 45,
         'progressive_radius_step_km': _num(radiusStep.text) ?? 2,
-        'timezone': timezone.text.trim(),
-        'default_country': country.text.trim(),
-        'support_phone': supportPhone.text.trim(),
-        'support_whatsapp': supportWhatsapp.text.trim(),
       };
 
       final fixedValue = int.tryParse(fixedSeconds.text.trim());
@@ -7999,12 +7972,15 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
             'p_min_ride_fare': next['min_ride_fare'],
             'p_min_delivery_fare': next['min_delivery_fare'],
             'p_commission_percent': next['commission_percent'],
-            'p_service_radius_km': next['service_radius_km'],
+            // Radio, taxi/delivery globales, zona horaria, país y teléfonos de
+            // soporte ya no se editan aquí: nada en la app ni en el servidor los
+            // lee. Se reenvía el valor guardado para no cambiarlo.
+            'p_service_radius_km': next['service_radius_km'] ?? 30,
             'p_allow_cash': next['allow_cash'],
             'p_allow_card': next['allow_card'],
             'p_allow_wallet': next['allow_wallet'],
-            'p_ride_enabled': next['ride_enabled'],
-            'p_delivery_enabled': next['delivery_enabled'],
+            'p_ride_enabled': next['ride_enabled'] != false,
+            'p_delivery_enabled': next['delivery_enabled'] != false,
             'p_dispatch_mode': next['dispatch_mode'],
             'p_dispatch_radius_km': next['dispatch_radius_km'],
             'p_offer_timeout_seconds': next['offer_timeout_seconds'],
@@ -8055,15 +8031,10 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       rideMin,
       deliveryMin,
       commission,
-      radius,
       dispatchRadius,
       timeout,
       fixedSeconds,
       radiusStep,
-      timezone,
-      country,
-      supportPhone,
-      supportWhatsapp,
     ]) {
       controller.dispose();
     }
@@ -8076,11 +8047,9 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
 
     const tabs = [
       'General',
-      'Servicios',
       'Pagos',
       'Operación',
       'Tarifas',
-      'Soporte',
       'Seguridad',
       'Admin',
       'Redes sociales',
@@ -8091,30 +8060,6 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
     Widget content;
     switch (settingsTab) {
       case 1:
-        content = _SettingsCard(
-          title: 'Servicios',
-          subtitle: 'Activa o desactiva verticales sin eliminar sus datos.',
-          children: [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: rideEnabled,
-              onChanged: (value) => setState(() => rideEnabled = value),
-              title: const Text('Taxi / Viajes habilitados'),
-              subtitle: const Text('Permite solicitar viajes desde Express Rider.'),
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: deliveryEnabled,
-              onChanged: (value) => setState(() => deliveryEnabled = value),
-              title: const Text('Delivery habilitado'),
-              subtitle: const Text('Permite crear y operar entregas.'),
-            ),
-            const Divider(height: 1),
-          ],
-        );
-        break;
-      case 2:
         content = _SettingsCard(
           title: 'Métodos de pago',
           subtitle: 'Controla qué medios pueden usar los clientes.',
@@ -8142,7 +8087,7 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           ],
         );
         break;
-      case 3:
+      case 2:
         content = _SettingsCard(
           title: 'Operación y dispatch',
           subtitle: 'Define cómo se distribuyen las solicitudes a conductores.',
@@ -8207,7 +8152,7 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           ],
         );
         break;
-      case 4:
+      case 3:
         content = _SettingsCard(
           title: 'Tarifas globales y alcance',
           subtitle: 'Valores generales antes de aplicar reglas por servicio o zona.',
@@ -8218,8 +8163,6 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
             const SizedBox(height: 12),
             _NumberField(controller: commission, label: 'Comisión global %'),
             const SizedBox(height: 12),
-            _NumberField(controller: radius, label: 'Radio máximo km'),
-            const SizedBox(height: 12),
             TextField(
               controller: currency,
               decoration: const InputDecoration(labelText: 'Moneda'),
@@ -8227,34 +8170,7 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           ],
         );
         break;
-      case 5:
-        content = _SettingsCard(
-          title: 'Localización y soporte',
-          subtitle: 'Datos regionales y canales de atención.',
-          children: [
-            TextField(
-              controller: timezone,
-              decoration: const InputDecoration(labelText: 'Zona horaria'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: country,
-              decoration: const InputDecoration(labelText: 'País'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: supportPhone,
-              decoration: const InputDecoration(labelText: 'Teléfono de soporte'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: supportWhatsapp,
-              decoration: const InputDecoration(labelText: 'WhatsApp de soporte'),
-            ),
-          ],
-        );
-        break;
-      case 6:
+      case 4:
         content = _SettingsCard(
           title: 'Verificación de teléfono por SMS',
           subtitle:
@@ -8293,20 +8209,20 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           ],
         );
         break;
-      case 7:
+      case 5:
         content = AdminAdMobSettingsPage(channel: widget.channel);
         break;
-      case 8:
+      case 6:
         content = AdminSocialLinksSettingsCard(
           canEdit: widget.canEditSocialLinks,
         );
         break;
-      case 9:
+      case 7:
         content = AdminSalesAdvisorsPage(
           canEdit: widget.canEditSocialLinks,
         );
         break;
-      case 10:
+      case 8:
         content = AdminAppDownloadLinksCard(
           canEdit: widget.canEditSocialLinks,
         );
@@ -8314,25 +8230,6 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
       default:
         content = Column(
           children: [
-            _SettingsCard(
-              title: 'Módulos',
-              subtitle: 'Configuración rápida de la plataforma.',
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: rideEnabled,
-                  onChanged: (value) => setState(() => rideEnabled = value),
-                  title: const Text('Taxi habilitado'),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: deliveryEnabled,
-                  onChanged: (value) => setState(() => deliveryEnabled = value),
-                  title: const Text('Delivery habilitado'),
-                ),
-              ],
-            ),
             _SettingsCard(
               title: 'Resumen operativo',
               subtitle: 'Parámetros principales de la empresa.',
@@ -8360,7 +8257,7 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
           title: 'Configuración',
           subtitle: 'Administra los parámetros generales de Express Delivery.',
           action: FilledButton.icon(
-            onPressed: loading || saving || settingsTab == 7 || settingsTab == 8 || settingsTab == 9 || settingsTab == 10
+            onPressed: loading || saving || settingsTab == 5 || settingsTab == 6 || settingsTab == 7 || settingsTab == 8
                 ? null
                 : _save,
             icon: saving
@@ -8472,6 +8369,9 @@ class _AdminAdvancedSettingsPageState extends State<AdminAdvancedSettingsPage> {
         'p_max_driver_request_radius_km': next['max_driver_request_radius_km'] ?? 15,
         'p_max_visible_requests_driver':
             (next['max_visible_requests_driver'] as num?)?.toInt() ?? 20,
+        // Contraofertas, chat, llamadas (calls_enabled), SOS, lugares guardados y
+        // versión mínima ya no se editan: nada en la app ni en el servidor los lee.
+        // Se reenvía el valor guardado para no cambiarlo.
         'p_allow_counteroffers': next['allow_counteroffers'] != false,
         'p_min_driver_offer': next['min_driver_offer'] ?? 1,
         'p_max_driver_offer': next['max_driver_offer'] ?? 9999,
@@ -8681,17 +8581,13 @@ class _AdminAdvancedSettingsPageState extends State<AdminAdvancedSettingsPage> {
   }
 
   Future<void> _safety(Map<String, dynamic> row) async {
-    var chat = row['chat_enabled'] != false;
-    var calls = row['calls_enabled'] != false;
     var share = row['share_trip_enabled'] != false;
-    var sos = row['sos_enabled'] != false;
-    var saved = row['saved_places_enabled'] != false;
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('Funciones de seguridad y contacto'),
+          title: const Text('Compartir viaje'),
           content: SizedBox(
             width: 520,
             child: Column(
@@ -8699,41 +8595,13 @@ class _AdminAdvancedSettingsPageState extends State<AdminAdvancedSettingsPage> {
               children: [
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  value: sos,
-                  onChanged: (v) => setLocal(() => sos = v),
-                  title: const Text('Botón SOS'),
-                  secondary: const Icon(Icons.sos_rounded),
-                ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
                   value: share,
                   onChanged: (v) => setLocal(() => share = v),
                   title: const Text('Compartir viaje'),
+                  subtitle: const Text(
+                    'Permite crear el enlace para seguir el viaje en el mapa. Las llamadas se encienden en Configuración › Operación › Interruptores.',
+                  ),
                   secondary: const Icon(Icons.share_location_outlined),
-                ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  value: chat,
-                  onChanged: (v) => setLocal(() => chat = v),
-                  title: const Text('Chat pasajero ↔ conductor'),
-                  secondary: const Icon(Icons.chat_bubble_outline_rounded),
-                ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  value: calls,
-                  onChanged: (v) => setLocal(() => calls = v),
-                  title: const Text('Llamadas por ZEGO (dentro de la app)'),
-                  subtitle: Text(calls
-                      ? 'Activas: ofrecen llamar por internet o por teléfono normal.'
-                      : 'Apagadas: solo llamada por teléfono normal con el número registrado.'),
-                  secondary: const Icon(Icons.call_outlined),
-                ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  value: saved,
-                  onChanged: (v) => setLocal(() => saved = v),
-                  title: const Text('Lugares guardados'),
-                  secondary: const Icon(Icons.bookmark_outline_rounded),
                 ),
               ],
             ),
@@ -8754,11 +8622,7 @@ class _AdminAdvancedSettingsPageState extends State<AdminAdvancedSettingsPage> {
 
     if (ok == true) {
       await _save(row, {
-        'chat_enabled': chat,
-        'calls_enabled': calls,
         'share_trip_enabled': share,
-        'sos_enabled': sos,
-        'saved_places_enabled': saved,
       });
     }
   }
@@ -8859,55 +8723,11 @@ class _AdminAdvancedSettingsPageState extends State<AdminAdvancedSettingsPage> {
       text: row['maintenance_message']?.toString() ?? '',
     );
 
-    List<Map<String, dynamic>> builds = const [];
-    try {
-      builds = _list(await supabase.rpc('admin_build_list'));
-    } catch (_) {}
-
-    final seen = <String>{};
-    final versions = <Map<String, dynamic>>[];
-    for (final build in builds) {
-      if (build['platform']?.toString() != 'android') continue;
-      if (build['status']?.toString() != 'ready') continue;
-      final value = build['version_name']?.toString().trim() ?? '';
-      if (value.isEmpty || !seen.add(value)) continue;
-      versions.add({
-        'version': value,
-        'build': build['build_number'],
-        'created_at': build['created_at'],
-      });
-    }
-    versions.sort((a, b) {
-      final aBuild = a['build'] is num
-          ? (a['build'] as num).toInt()
-          : int.tryParse(a['build']?.toString() ?? '') ?? 0;
-      final bBuild = b['build'] is num
-          ? (b['build'] as num).toInt()
-          : int.tryParse(b['build']?.toString() ?? '') ?? 0;
-      return bBuild.compareTo(aBuild);
-    });
-
-    final currentMinimum =
-        row['minimum_app_version']?.toString().trim() ?? '';
-    if (currentMinimum.isNotEmpty &&
-        !versions.any((v) => v['version'] == currentMinimum)) {
-      versions.add({
-        'version': currentMinimum,
-        'build': null,
-        'created_at': null,
-      });
-    }
-
-    if (!mounted) return;
-    String selectedVersion = currentMinimum;
-    final latestVersion =
-        versions.isEmpty ? null : versions.first['version']?.toString();
-
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('Mantenimiento y versión mínima'),
+          title: const Text('Mantenimiento'),
           content: SizedBox(
             width: 580,
             child: SingleChildScrollView(
@@ -8933,74 +8753,12 @@ class _AdminAdvancedSettingsPageState extends State<AdminAdvancedSettingsPage> {
                           'Estamos actualizando Express. Vuelve en unos minutos.',
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  AdminDropdownField<String>(
-                    initialValue: selectedVersion,
-                    decoration: const InputDecoration(
-                      labelText: 'Versión mínima permitida',
-                      helperText:
-                          'Las versiones inferiores a la elegida quedan bloqueadas.',
-                    ),
-                    items: [
-                      const DropdownMenuItem(
-                        value: '',
-                        child: Text('Permitir todas las versiones'),
-                      ),
-                      ...versions.map((entry) {
-                        final value = entry['version']?.toString() ?? '';
-                        final build = entry['build'];
-                        final latest = value == latestVersion;
-                        return DropdownMenuItem(
-                          value: value,
-                          child: Text(
-                            latest
-                                ? 'v$value · Bloquear todas las anteriores'
-                                : 'v$value' +
-                                    (build == null
-                                        ? ''
-                                        : ' · build ' + build.toString()),
-                          ),
-                        );
-                      }),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setLocal(() => selectedVersion = value);
-                      }
-                    },
-                  ),
                   const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(11),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF4F8FF),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFD5E3FF)),
-                    ),
-                    child: Text(
-                      selectedVersion.isEmpty
-                          ? 'No se forzará una actualización por versión.'
-                          : 'Solo podrán operar v' +
-                              selectedVersion +
-                              ' o una versión superior.',
-                      style: const TextStyle(
-                        color: _muted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                  const _InlineNotice(
+                    icon: Icons.system_update_outlined,
+                    text:
+                        'La actualización obligatoria de la app se controla desde Builds (versión publicada), no desde aquí.',
                   ),
-                  if (versions.isEmpty) ...[
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Todavía no hay builds Android listos registrados en el panel.',
-                      style: TextStyle(
-                        color: Color(0xFFB54708),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -9023,7 +8781,6 @@ class _AdminAdvancedSettingsPageState extends State<AdminAdvancedSettingsPage> {
       await _save(row, {
         'maintenance_mode': enabled,
         'maintenance_message': message.text.trim(),
-        'minimum_app_version': selectedVersion,
       });
     }
     message.dispose();
@@ -9104,11 +8861,10 @@ class _AdminAdvancedSettingsPageState extends State<AdminAdvancedSettingsPage> {
                   ),
                   _AdminModuleCard(
                     icon: Icons.health_and_safety_outlined,
-                    title: 'Seguridad del viaje',
-                    subtitle: 'SOS, compartir viaje, chat, llamadas y lugares guardados.',
+                    title: 'Compartir viaje',
+                    subtitle: 'Enlace para seguir el viaje en el mapa.',
                     accent: const Color(0xFF0E9384),
                     chips: [
-                      row['sos_enabled'] != false ? 'SOS activo' : 'SOS off',
                       row['share_trip_enabled'] != false ? 'Compartir activo' : 'Compartir off',
                     ],
                     onTap: () => _safety(row),
@@ -9127,15 +8883,12 @@ class _AdminAdvancedSettingsPageState extends State<AdminAdvancedSettingsPage> {
                   _AdminModuleCard(
                     icon: Icons.construction_rounded,
                     title: 'Mantenimiento',
-                    subtitle: 'Bloqueo temporal y versión mínima permitida.',
+                    subtitle: 'Bloqueo temporal con mensaje.',
                     accent: row['maintenance_mode'] == true
                         ? const Color(0xFFD92D20)
                         : const Color(0xFF667085),
                     chips: [
                       row['maintenance_mode'] == true ? 'Mantenimiento activo' : 'Operación normal',
-                      row['minimum_app_version']?.toString().isNotEmpty == true
-                          ? 'Min v' + row['minimum_app_version'].toString()
-                          : 'Sin versión mínima',
                     ],
                     onTap: () => _maintenance(row),
                   ),
