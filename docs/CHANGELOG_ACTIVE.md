@@ -1,3 +1,7 @@
+## 2026-12-21 · Barra de la app: orden de los botones por zona (rama claude/orden-barra-servicios)
+
+- Panel: en el editor de zona, «Barra de la app» ordena Viajes, Restaurante, Envíos y Supermercado (subir/bajar, estado, vista previa, «Guardar orden» y «Volver al orden normal») por zona y entorno. Usa las RPC `admin_zone_service_bar_order_v1` y `admin_set_zone_service_bar_order_v1`.
+
 ## 2026-12-20 · Delivery: banners, categorías y secciones por servicio (PR pendiente)
 
 - Panel: «Banners y categorías» tiene selector General | Restaurantes | Supermercado. Cada servicio edita sus propios banners (ahora con foto), secciones del inicio y «Categorías del servicio» (nombre, etiqueta, foto, orden, activa, disponible). El editor del comercio suma «Categorías del local» (chips de su servicio). Usa las RPC `_v2` y de categorías de servicio.
