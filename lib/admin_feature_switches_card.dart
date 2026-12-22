@@ -175,7 +175,7 @@ const _groups = <String, List<_Sw>>{
         'Nuevo inicio con barra de servicios',
         'El inicio del pasajero muestra abajo una barra flotante con Viajes, Restaurante, Envíos y Supermercado; cada uno abre su pantalla de siempre. Un servicio sin cobertura se ve tachado con «Muy pronto». Historial, Pagos y Perfil pasan al botón de cuenta arriba a la derecha. Apagado, el inicio se ve como antes. Producción apagado hasta probarlo en Prueba.'),
   ],
-  'Restaurantes': [
+  'Restaurantes y envíos': [
     _Sw(
         'marketplace_courier_live_map_enabled',
         'Restaurante',
@@ -186,6 +186,11 @@ const _groups = <String, List<_Sw>>{
         'Restaurante',
         'El local libera el pedido al retirar',
         'El repartidor no puede marcar el pedido como recogido hasta que el local lo libere. Si el local cobró (transferencia o Mercado Pago) elige «Ya le pagué el envío» o «El cliente paga en efectivo»; en efectivo, «Liberar pedido». Antes del retiro el local puede cambiar el pago entre transferencia y efectivo. Todo queda en el historial del pedido. Apagado, el retiro funciona como antes con «Ya le pagué». Producción apagado hasta probarlo en Prueba.'),
+    _Sw(
+        'service_arrival_radius_enabled',
+        'Repartidor',
+        'Recoger y entregar solo cerca (200 m)',
+        'En restaurante, supermercado y envíos, el repartidor debe estar a menos de 200 metros del local o remitente para marcar «Llegué» y recoger, y del cliente para entregar. Si está lejos, la app le dice a qué distancia está. Vale también para las apps ya instaladas. No afecta a los viajes de pasajeros. Apagado, puede hacerlo desde cualquier lugar.'),
   ],
   'Otros': [
     _Sw('driver_phone_test_enabled', 'Conductor', 'Probar mi teléfono',
