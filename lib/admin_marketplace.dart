@@ -107,6 +107,9 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   /// Servicio elegido en el selector de «Banners y categorías»: null = General.
   String? _service;
 
+  /// Locales de la zona, para elegir de quién es un anuncio.
+  List<Map<String, dynamic>> _bannerMerchants = const [];
+
   /// El selector solo existe en la pestaña de banners (sin comercios).
   bool get _hasServiceSelector => widget.showPromos && !widget.showMerchants;
 
@@ -214,6 +217,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         state['banners'] = banners;
       }
     } catch (_) {}
+    _bannerMerchants = _rows(state['merchants']);
     return state;
   }
 
@@ -1039,6 +1043,20 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         TextEditingController(text: row?['image_url']?.toString() ?? '');
     final bannerService =
         row == null ? _service : row['merchant_category_key']?.toString();
+    // Local del anuncio: solo los de este servicio en la zona elegida.
+    final service = bannerService ?? '';
+    final merchants = service.isEmpty
+        ? const <Map<String, dynamic>>[]
+        : _bannerMerchants
+            .where((m) => m['category_key']?.toString() == service)
+            .toList();
+    String? merchantId = row?['merchant_id']?.toString();
+    final merchantKnown = merchantId == null ||
+        merchants.any((m) => m['id']?.toString() == merchantId);
+    DateTime? startsAt =
+        DateTime.tryParse(row?['starts_at']?.toString() ?? '')?.toLocal();
+    DateTime? endsAt =
+        DateTime.tryParse(row?['ends_at']?.toString() ?? '')?.toLocal();
     bool active = row?['active'] != false;
     bool visible = _envFlag(row, 'visible');
 
@@ -1052,6 +1070,54 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
             child: SingleChildScrollView(
               child: Column(
                 children: [
+                  if (service.isNotEmpty) ...[
+                    DropdownButtonFormField<String?>(
+                      key: const ValueKey('banner-merchant'),
+                      initialValue: merchantId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Local del anuncio',
+                        helperText:
+                            'Al tocar el anuncio se abre este local. Sin foto propia se usa la del local.',
+                        helperMaxLines: 2,
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Ninguno (aviso de Express)'),
+                        ),
+                        if (!merchantKnown)
+                          DropdownMenuItem<String?>(
+                            value: merchantId,
+                            child: const Text('Local de otra zona'),
+                          ),
+                        for (final m in merchants)
+                          DropdownMenuItem<String?>(
+                            value: m['id']?.toString(),
+                            child: Text(
+                              m['name']?.toString() ?? 'Local',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) => setLocal(() => merchantId = value),
+                    ),
+                    const SizedBox(height: 10),
+                    _BannerDateRow(
+                      label: 'Desde',
+                      empty: 'Desde ahora',
+                      value: startsAt,
+                      onChanged: (value) => setLocal(() => startsAt = value),
+                    ),
+                    _BannerDateRow(
+                      label: 'Hasta',
+                      empty: 'Sin fecha final',
+                      value: endsAt,
+                      endOfDay: true,
+                      onChanged: (value) => setLocal(() => endsAt = value),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   TextField(
                     controller: title,
                     decoration: const InputDecoration(labelText: 'Título'),
@@ -1125,13 +1191,16 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
           return;
         }
         await supabase.rpc(
-          'admin_marketplace_upsert_banner_v2',
+          'admin_marketplace_upsert_banner_v3',
           params: {
             'p_merchant_category_key':
                 (bannerService == null || bannerService.isEmpty)
                     ? null
                     : bannerService,
             'p_image_url': image.text.trim(),
+            'p_merchant_id': merchantId,
+            'p_starts_at': startsAt?.toUtc().toIso8601String(),
+            'p_ends_at': endsAt?.toUtc().toIso8601String(),
             'p_id': row?['id'],
             'p_title': title.text.trim(),
             'p_subtitle': subtitle.text.trim(),
@@ -2001,6 +2070,60 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Fecha opcional del anuncio: tocar elige el día; la «x» la quita.
+class _BannerDateRow extends StatelessWidget {
+  final String label;
+  final String empty;
+  final DateTime? value;
+  final bool endOfDay;
+  final ValueChanged<DateTime?> onChanged;
+  const _BannerDateRow({
+    required this.label,
+    required this.empty,
+    required this.value,
+    required this.onChanged,
+    this.endOfDay = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final date = value;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.event_outlined),
+      title: Text(label),
+      subtitle: Text(
+        date == null
+            ? empty
+            : '${two(date.day)}/${two(date.month)}/${date.year}',
+      ),
+      trailing: date == null
+          ? null
+          : IconButton(
+              tooltip: 'Quitar fecha',
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () => onChanged(null),
+            ),
+      onTap: () async {
+        final now = DateTime.now();
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: date ?? now,
+          firstDate: DateTime(2025),
+          lastDate: DateTime(now.year + 3),
+        );
+        if (picked == null) return;
+        onChanged(
+          endOfDay
+              ? DateTime(picked.year, picked.month, picked.day, 23, 59, 59)
+              : picked,
+        );
+      },
     );
   }
 }
