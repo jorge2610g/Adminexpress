@@ -71,7 +71,7 @@ const _groups = <String, List<_Sw>>{
         'passenger_identity_verification_enabled',
         'Pasajero',
         'Pedir selfie al pedir viaje',
-        'En el primer viaje el pasajero se toma una selfie, sin carnet: se comprueba que es una persona real y queda como su foto de perfil. Después, una selfie al día que se compara con esa foto. También le permite cambiar su foto desde el Perfil. Si no coincide, no puede pedir hasta tomar otra. Nunca bloquea por una falla del servicio. Las apps que no se han actualizado siguen pidiendo el carnet. Apagado, no se pide nada.'),
+        'En el primer viaje el pasajero se toma una selfie, sin carnet: se comprueba que es una persona real y queda como su foto de perfil. Después, una selfie al día que se compara con esa foto. También le permite cambiar su foto desde el Perfil. Si no coincide, se toma otra; al tercer intento esa foto pasa a ser la de perfil y puede pedir su viaje. Nada queda pendiente de revisión. Nunca bloquea por una falla del servicio. Las apps que no se han actualizado siguen pidiendo el carnet. Apagado, no se pide nada.'),
   ],
   'Tarifas · lluvia': [
     _Sw(
