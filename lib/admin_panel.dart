@@ -3185,6 +3185,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                     _sectionMetric('Nuevos (30 días)', metric('new_30_days'), Icons.star_border_rounded),
                   ]),
                   const SizedBox(height: 12),
+                  AdminPassengerPhotoReviews(channel: _sectionChannel(5), readOnly: _readOnly),
                   if (noPushCount > 0)
                     Container(
                       width: double.infinity,
