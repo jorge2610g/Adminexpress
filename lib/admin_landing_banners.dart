@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'admin_free_trip_background.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
 
@@ -136,6 +137,18 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
     } finally {
       if (mounted) setState(() => savingAction = false);
     }
+  }
+
+  Future<void> _editFreeTripBackground() async {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AdminFreeTripBackgroundDialog(
+        channel: widget.channel,
+        zoneId: widget.zoneId,
+      ),
+    );
+    if (saved == true) _snack('Fondo guardado.');
   }
 
   void _showStatistics(Map<String, dynamic> row) {
@@ -810,6 +823,12 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
                       icon: const Icon(Icons.refresh_rounded),
                     ),
                   ],
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _editFreeTripBackground,
+                  icon: const Icon(Icons.card_giftcard_rounded),
+                  label: const Text('Fondo de «viaje gratis»'),
                 ),
                 const SizedBox(height: 18),
                 Card(
