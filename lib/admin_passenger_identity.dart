@@ -5,7 +5,8 @@ import 'core/supabase_client.dart';
 
 /// Documentos de identidad de un pasajero (carnet, selfie y foto comparada) para la ficha de Clientes.
 /// Solo lo ve la administración; el pasajero nunca ve sus datos. Nunca bloquea al pasajero: aquí solo se
-/// aprueba a mano o se le vuelve a pedir.
+/// aprueba a mano o se le vuelve a pedir. Desde el 2026-12-22 la app nueva pide solo una selfie (sin carnet), que
+/// queda como foto de perfil. Si el pasajero la cambia y no se parece a la anterior, se revisa aquí.
 Future<void> showAdminPassengerIdentity(
   BuildContext context, {
   required String userId,
@@ -88,7 +89,7 @@ class _AdminPassengerIdentityState extends State<AdminPassengerIdentity> {
       );
       final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
       final urls = <String, String>{};
-      for (final key in ['front_path', 'back_path', 'selfie_path', 'reference_path']) {
+      for (final key in ['front_path', 'back_path', 'selfie_path', 'reference_path', 'pending_photo_path']) {
         final path = data[key]?.toString();
         if (path == null || path.isEmpty) continue;
         try {
@@ -137,6 +138,27 @@ class _AdminPassengerIdentityState extends State<AdminPassengerIdentity> {
           // La aprobación ya quedó guardada; la foto de perfil se puede cargar después.
         }
       }
+      await _load();
+    } catch (error) {
+      if (mounted) setState(() => _error = friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Foto nueva del Perfil: aprobarla la pone como foto de perfil y como referencia.
+  Future<void> _reviewPhoto(bool approve) async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final res = await supabase.functions.invoke(
+        'passenger-photo-check',
+        body: {'action': 'review', 'user_id': widget.userId, 'approve': approve},
+      );
+      final data = res.data;
+      if (data is! Map || data['ok'] != true) throw StateError('No se pudo guardar');
       await _load();
     } catch (error) {
       if (mounted) setState(() => _error = friendlyError(error));
@@ -233,7 +255,7 @@ class _AdminPassengerIdentityState extends State<AdminPassengerIdentity> {
                 : !exists
                     ? Center(
                         child: Text(data?['enabled'] == true
-                            ? 'Este cliente todavía no subió su carnet.'
+                            ? 'Este cliente todavía no se tomó su foto.'
                             : 'Todavía no hay documentos. La verificación está apagada en el panel.'),
                       )
                     : SingleChildScrollView(
@@ -262,6 +284,48 @@ class _AdminPassengerIdentityState extends State<AdminPassengerIdentity> {
                                 Text('• ${passengerIdentityReasonLabel(reason)}',
                                     style: const TextStyle(color: Color(0xFFB54708))),
                             ],
+                            if (data?['pending_photo_path'] != null) ...[
+                              const SizedBox(height: 16),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFFBEB),
+                                  border: Border.all(color: const Color(0xFFFDE68A)),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Foto de perfil nueva por revisar',
+                                        style: TextStyle(fontWeight: FontWeight.w800)),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'Es una persona real, pero no se parece a su foto anterior. Compárala con la foto verificada.',
+                                      style: TextStyle(fontSize: 12, color: Color(0xFF667085)),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Wrap(spacing: 16, runSpacing: 12, children: [
+                                      _photo('Foto nueva', 'pending_photo_path'),
+                                      _photo('Foto verificada', 'reference_path'),
+                                    ]),
+                                    if (!widget.readOnly) ...[
+                                      const SizedBox(height: 12),
+                                      Wrap(spacing: 10, runSpacing: 8, children: [
+                                        FilledButton(
+                                          onPressed: _saving ? null : () => _reviewPhoto(true),
+                                          child: const Text('Aprobar foto nueva'),
+                                        ),
+                                        OutlinedButton(
+                                          onPressed: _saving ? null : () => _reviewPhoto(false),
+                                          child: const Text('Rechazar foto nueva'),
+                                        ),
+                                      ]),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 16),
                             Wrap(spacing: 16, runSpacing: 12, children: [
                               _photo('Carnet, frente', 'front_path'),
@@ -286,6 +350,90 @@ class _AdminPassengerIdentityState extends State<AdminPassengerIdentity> {
               ),
             ]),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Aviso en Clientes: fotos de perfil nuevas que no se parecen a la anterior. No ocupa espacio si no hay ninguna.
+class AdminPassengerPhotoReviews extends StatefulWidget {
+  const AdminPassengerPhotoReviews({super.key, required this.channel, this.readOnly = false, this.fetch});
+
+  final String channel;
+  final bool readOnly;
+
+  /// Solo para pruebas: reemplaza la consulta.
+  final Future<Object?> Function(String channel)? fetch;
+
+  @override
+  State<AdminPassengerPhotoReviews> createState() => _AdminPassengerPhotoReviewsState();
+}
+
+class _AdminPassengerPhotoReviewsState extends State<AdminPassengerPhotoReviews> {
+  List<Map<String, dynamic>> _rows = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(AdminPassengerPhotoReviews oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.channel != widget.channel) _load();
+  }
+
+  Future<void> _load() async {
+    final channel = widget.channel;
+    try {
+      final raw = await (widget.fetch?.call(channel) ??
+          supabase.rpc('admin_passenger_photo_pending_v1', params: {'p_channel': channel}));
+      if (!mounted || channel != widget.channel) return;
+      setState(() => _rows = [
+            for (final row in raw is List ? raw : const [])
+              if (row is Map) Map<String, dynamic>.from(row),
+          ]);
+    } catch (_) {
+      // Sin aviso: la ficha del cliente igual muestra la foto por revisar.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_rows.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Fotos de clientes por revisar: ${_rows.length}',
+              style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final row in _rows)
+              ActionChip(
+                avatar: const Icon(Icons.face_rounded, size: 18),
+                label: Text((row['name']?.toString().trim().isNotEmpty ?? false) ? row['name'].toString() : 'Cliente'),
+                onPressed: () async {
+                  await showAdminPassengerIdentity(
+                    context,
+                    userId: row['user_id'].toString(),
+                    name: row['name']?.toString() ?? 'Cliente',
+                    readOnly: widget.readOnly,
+                  );
+                  if (mounted) _load();
+                },
+              ),
+          ]),
         ],
       ),
     );
