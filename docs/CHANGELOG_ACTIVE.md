@@ -1,3 +1,7 @@
+## 2026-12-23 · Maqueta completa del panel (solo documentación)
+
+- `docs/maquetas/flujo-panel/`: 133 pantallas en computadora y teléfono, con lo que existe hoy y la propuesta «Pedidos y viajes» para manejar viajes, envíos, restaurante y súper en una sola lista. Sin cambios en el panel ni en el servidor.
+
 ## 2026-12-21 · Agente revisor renombrado a `explorador` (PR pendiente)
 
 - El agente `explore` (Haiku) pasa a llamarse `explorador` (`.claude/agents/explorador.md`) para no confundirse con el agente «Explore» que trae Claude Code. Sin cambios en el panel.
