@@ -200,3 +200,8 @@ String servicesCsv(List<ServiceRow> rows) {
   ];
   return '\uFEFF${lines.map((l) => l.map(cell).join(';')).join('\r\n')}';
 }
+
+/// Solo se pide el PIN cuando todavía sirve: antes de abordar, o hasta entregar el pedido.
+bool serviceMayHavePin(ServiceRow p) => p['kind'] == 'order'
+    ? const {'asig', 'curso'}.contains(p['state'])
+    : serviceIsRide(p) && p['state'] == 'asig';

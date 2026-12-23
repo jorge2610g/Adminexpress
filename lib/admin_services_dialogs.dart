@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
@@ -721,8 +722,10 @@ class ServiceDialog extends StatefulWidget {
 
 class _ServiceDialogState extends State<ServiceDialog> {
   Map<String, dynamic>? row;
+  Map<String, dynamic>? pin;
   Object? error;
   String? reviewError;
+  bool pinFailed = false;
   bool reviewing = false;
   Timer? timer;
 
@@ -745,9 +748,26 @@ class _ServiceDialogState extends State<ServiceDialog> {
     try {
       final value = await serviceDetailOf(widget.channel, widget.id);
       if (mounted) setState(() { row = value; error = null; });
+      await _loadPin(value);
     } catch (e) {
       if (mounted) setState(() => error = e);
     }
+  }
+
+  /// PIN del cliente, por si se queda sin internet. El servidor decide quién lo ve y hasta cuándo.
+  Future<void> _loadPin(ServiceRow p) async {
+    Map<String, dynamic>? value;
+    var failed = false;
+    if (serviceMayHavePin(p)) {
+      try {
+        final raw = await supabase.rpc('admin_service_pin_v1', params: {'p_channel': widget.channel, 'p_id': p['id']});
+        if (raw is Map) value = Map<String, dynamic>.from(raw);
+      } catch (_) {
+        value = pin;
+        failed = pin == null;
+      }
+    }
+    if (mounted) setState(() { pin = value; pinFailed = failed; });
   }
 
   Future<void> _run(String action) async {
@@ -861,6 +881,12 @@ class _ServiceDialogState extends State<ServiceDialog> {
             ]),
           ),
         const SizedBox(height: 12),
+        if (pin != null) ServicePinCard(row: p, pin: pin!),
+        if (pinFailed)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: SvNote('No se pudo cargar el PIN del cliente. Se vuelve a intentar solo.', svRed, Icons.error_outline_rounded),
+          ),
         LayoutBuilder(builder: (context, box) {
           final left = [
             if (const {'busca', 'asig', 'curso'}.contains(p['state'])) _ServiceMap(key: ValueKey('map-${p['id']}-${p['state']}'), row: p),
@@ -1072,6 +1098,50 @@ class _ServiceDialogState extends State<ServiceDialog> {
             ]),
           ),
       ]);
+}
+
+/// PIN que el cliente le dicta al conductor o repartidor.
+class ServicePinCard extends StatelessWidget {
+  final ServiceRow row;
+  final Map<String, dynamic> pin;
+  const ServicePinCard({super.key, required this.row, required this.pin});
+
+  @override
+  Widget build(BuildContext context) {
+    final code = svText(pin['code']), boarding = pin['kind'] == 'boarding';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+          color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFBFDBFE))),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(boarding ? 'PIN del pasajero' : 'PIN de entrega del cliente',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SelectableText(code, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 5, color: svInk)),
+            ),
+            const SizedBox(height: 4),
+            Text(
+                'Si el cliente no puede verlo, confirma que está con el ${serviceWho(row)} antes de dárselo.',
+                style: const TextStyle(fontSize: 12, color: svGray)),
+          ]),
+        ),
+        IconButton(
+          tooltip: 'Copiar PIN',
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.maybeOf(context);
+            await Clipboard.setData(ClipboardData(text: code));
+            messenger?.showSnackBar(const SnackBar(content: Text('PIN copiado.')));
+          },
+          icon: const Icon(Icons.copy_rounded, size: 20, color: svBlue),
+        ),
+      ]),
+    );
+  }
 }
 
 String serviceDetailOrigin(ServiceRow p) {
