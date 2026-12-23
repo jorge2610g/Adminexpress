@@ -10,6 +10,7 @@ import 'admin_sales_advisors.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'core/admin_responsive.dart';
 import 'package:image_picker/image_picker.dart';
 import 'partner_panel.dart';
 import 'core/admin_friendly_error.dart';
@@ -2937,6 +2938,7 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
                 spacing: 8,
                 children: [
                   OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
                     onPressed: () async {
                       await Navigator.push(
                         context,
@@ -2971,12 +2973,7 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
                     border: Border.all(color: const Color(0xFFE7ECF3)),
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Material(type: MaterialType.transparency, child: ListTile(
-                    dense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 5,
-                    ),
+                  child: Material(type: MaterialType.transparency, child: AdminRowWithActions(
                     leading: CircleAvatar(
                       radius: 18,
                       backgroundColor: const Color(0xFFEAF2FF),
@@ -2987,11 +2984,11 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
                         color: _blue,
                       ),
                     ),
-                    title: Text(
+                    body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(
                       row['name']?.toString() ?? 'Zona',
                       style: const TextStyle(fontWeight: FontWeight.w900),
                     ),
-                    subtitle: Text(
+                    Text(
                       (row['city'] ?? '—').toString() +
                           ' · ' +
                           (row['country'] ?? '—').toString() +
@@ -3003,11 +3000,9 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
                           (row['driver_registration_enabled'] == false
                               ? 'pausado'
                               : 'activado'),
-                    ),
-                    isThreeLine: true,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                      style: const TextStyle(fontSize: 12.5, color: _muted),
+                    )]),
+                    actions: [
                         _MiniStatus(
                           text: row['country_active'] == false
                               ? 'País OFF'
@@ -3047,7 +3042,6 @@ class _AdminZonesPageState extends State<AdminZonesPage> {
                           icon: const Icon(Icons.edit_outlined, size: 18),
                         ),
                       ],
-                    ),
                   )),
                 ),
               ),
@@ -3634,17 +3628,19 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
                     children: [
                       const Icon(Icons.location_on_outlined, color: _blue),
                       const SizedBox(width: 10),
-                      const Text(
-                        'Zona que estás editando',
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(width: 14),
+                      if (MediaQuery.sizeOf(context).width >= adminPhoneWidth) ...[
+                        const Text(
+                          'Zona que estás editando',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(width: 14),
+                      ],
                       Expanded(
                         child: AdminDropdownField<String>(
                           initialValue: selectedZoneId,
                           decoration: const InputDecoration(
                             isDense: true,
-                            labelText: 'Zona',
+                            labelText: 'Zona que estás editando',
                           ),
                           items: data.zones
                               .map(
@@ -5525,6 +5521,7 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
                       children: [
                         if (data.zone != null)
                           OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
                             onPressed: () => _showSpecialFares(
                               data.zone!,
                               data.services,
@@ -7008,7 +7005,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                 ),
               ),
               const SizedBox(height: 14),
-              Wrap(
+              AdminTileWrap(
                 spacing: 12,
                 runSpacing: 12,
                 children: [
@@ -7141,17 +7138,15 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                         color: _blue,
                       ),
                       title: Text(
-                        (row['currency'] ?? 'BOB').toString() +
-                            ' ' +
-                            (row['amount'] ?? 0).toString(),
+                        adminMoney(row['amount'] ?? 0, (row['currency'] ?? 'BOB').toString()),
                         style: const TextStyle(
                           fontWeight: FontWeight.w900,
                         ),
                       ),
                       subtitle: Text(
-                        (row['method'] ?? '—').toString() +
+                        friendlyPaymentMethod((row['method'] ?? '—').toString()) +
                             ' · ' +
-                            (row['status'] ?? '—').toString() +
+                            friendlyStatus((row['status'] ?? '—').toString()) +
                             ' · ' +
                             _formatDate(row['created_at']),
                       ),
@@ -7817,7 +7812,7 @@ class _AdminCommunicationsPageState
               tabs: [
                 Tab(
                   icon: Icon(Icons.notifications_active_outlined),
-                  text: 'Notificaciones push',
+                  text: 'Push',
                 ),
                 Tab(
                   icon: Icon(Icons.campaign_outlined),

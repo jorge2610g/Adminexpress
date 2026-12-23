@@ -12,7 +12,7 @@ void main() {
 
   test('la foto original se firma antes y no depende de la miniatura', () {
     final start = panel.indexOf('Future<_DriverMapPhotoUrls?> _signedDriverPhotoUrls');
-    final end = panel.indexOf('String _zoneCountryCode(', start);
+    final end = panel.indexOf('Future<List<Map<String, dynamic>>> _filterZones(', start);
     expect(start, greaterThan(0));
     expect(end, greaterThan(start));
     final body = panel.substring(start, end);

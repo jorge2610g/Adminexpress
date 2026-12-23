@@ -279,8 +279,8 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
           showSelectedIcon: false,
           segments: const [
             ButtonSegment(
-                value: 'services', label: Text('Solicitudes de servicio')),
-            ButtonSegment(value: 'pending', label: Text('Cambios de perfil')),
+                value: 'services', label: Text('Servicios')),
+            ButtonSegment(value: 'pending', label: Text('Perfil')),
             ButtonSegment(value: 'history', label: Text('Historial')),
           ],
           selected: {tab},

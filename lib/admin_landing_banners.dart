@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/admin_responsive.dart';
 
 import 'admin_free_trip_background.dart';
 import 'core/admin_friendly_error.dart';
@@ -793,7 +794,7 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                AdminBar(
                   children: [
                     const Expanded(
                       child: Column(

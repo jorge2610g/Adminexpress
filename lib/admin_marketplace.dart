@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'core/admin_responsive.dart';
 
 import 'core/admin_friendly_error.dart';
 
@@ -1649,6 +1650,15 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     );
   }
 
+  static String _categoryLabel(Object? key) => switch (key?.toString()) {
+        'restaurants' => 'Restaurante',
+        'markets' => 'Supermercado',
+        'pharmacies' || 'pharmacy' => 'Farmacia',
+        final other? => other.replaceAll('_', ' '),
+        null => '',
+      };
+
+  /// [trailing] va a la derecha; en el teléfono baja a su propia línea para no aplastar el texto.
   Widget _card({
     required String title,
     required String subtitle,
@@ -1664,7 +1674,9 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(15),
-          child: Row(
+          child: LayoutBuilder(builder: (context, box) {
+            final below = trailing != null && box.maxWidth < 520;
+            final row = Row(
             children: [
               Container(
                 width: 42,
@@ -1701,9 +1713,19 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                   ],
                 ),
               ),
-              if (trailing != null) trailing,
+              if (trailing != null && !below) trailing,
             ],
-          ),
+          );
+            if (!below) return row;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                row,
+                const SizedBox(height: 10),
+                Align(alignment: Alignment.centerRight, child: trailing),
+              ],
+            );
+          }),
         ),
       ),
     );
@@ -1739,7 +1761,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        AdminBar(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
@@ -1812,7 +1834,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
           return ListView(
             padding: const EdgeInsets.all(22),
             children: [
-              Row(
+              AdminBar(
                 children: [
                   Expanded(
                     child: Column(
@@ -1912,7 +1934,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                         .map(
                           (row) => _card(
                             title: row['name']?.toString() ?? 'Categoría',
-                            subtitle: row['category_key']?.toString() ?? '',
+                            subtitle: _categoryLabel(row['category_key']),
                             chips: [
                               _tag('Activa', row['active'] == true),
                               _tag('Disponible', _envFlag(row, 'visible')),
@@ -2000,7 +2022,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       .map(
                         (row) => _card(
                           title: row['name']?.toString() ?? 'Comercio',
-                          subtitle: (row['category_key'] ?? '').toString() +
+                          subtitle: _categoryLabel(row['category_key']) +
                               ' · ' +
                               (row['eta_min_minutes'] ?? 15).toString() +
                               '-' +

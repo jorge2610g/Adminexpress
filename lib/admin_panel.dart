@@ -29,7 +29,10 @@ import 'admin_trip_ranking_export.dart';
 import 'admin_runtime_scope.dart';
 import 'admin_control_sections.dart';
 import 'admin_comm_support_avisos.dart';
-import 'admin_dispatch_history.dart';
+import 'core/admin_responsive.dart';
+import 'admin_services_board.dart';
+import 'admin_services_dialogs.dart';
+import 'admin_services_model.dart';
 import 'admin_driver_levels.dart';
 import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
@@ -272,15 +275,10 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
   String? liveZoneId;
   String? selectedLiveTripId;
 
-  String tripPeriod = 'today';
   // Estado de los viajes en la lista y en la exportación: null = todos.
-  String? tripStatus;
   // Estado de conductores (por defecto, pendientes) y de usuarios (null = todos).
   String driverStatus = 'pending';
   String? userStatus;
-  DateTimeRange? tripCustomRange;
-  String deliveryPeriod = 'today';
-  DateTimeRange? deliveryCustomRange;
 
   String? usersZoneId;
   String? usersCity;
@@ -303,7 +301,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
   }
   static const Set<int> _environmentFilteredSections = <int>{
     0, 1, 2, 3, 4, 5, 6, 7, 9, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 29, 30,
-    31, 33, 34, 35, 36, 39, 40, 41,
+    31, 33, 34, 35, 36, 39, 40, 41, 43,
   };
 
   String _sectionChannel(int sectionIndex) {
@@ -392,6 +390,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     40: 'drivers',
     41: 'notifications',
     42: 'notifications',
+    43: 'trips',
   };
 
   bool _sectionAllowed(int index) {
@@ -420,6 +419,10 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     final module = _sectionModuleKeys[index];
     if (module == null) return false;
     final allowed = _allowedModules;
+    // «Pedidos y viajes» junta Viajes, Envíos, Pedidos y Despacho manual: basta con tener uno.
+    if (index == 43) {
+      return const ['*', 'trips', 'delivery', 'delivery_orders', 'manual_dispatch'].any(allowed.contains);
+    }
     return allowed.contains('*') || allowed.contains(module);
   }
 
@@ -450,6 +453,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       _liveFuture;
   // Refresco automático del mapa de operaciones (ver _autoRefreshLive).
   Timer? _liveTimer;
+  Timer? _servicesTimer;
   bool _liveRefreshInFlight = false;
 
   @override
@@ -462,12 +466,17 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       const Duration(seconds: 10),
       (_) => _autoRefreshLive(),
     );
+    _servicesTimer = Timer.periodic(
+      const Duration(seconds: 45),
+      (_) => _refreshAttention(),
+    );
   }
 
   @override
   void dispose() {
     adminPushTarget.removeListener(_openPushTarget);
     _liveTimer?.cancel();
+    _servicesTimer?.cancel();
     super.dispose();
   }
 
@@ -515,6 +524,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     ('Solicitudes de conductores', Icons.how_to_reg_rounded),
     ('Soporte', Icons.support_agent_rounded),
     ('Tutoriales', Icons.school_rounded),
+    ('Pedidos y viajes', Icons.receipt_long_rounded),
   ];
 
   Future<bool> _authorized() async {
@@ -566,6 +576,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       final available = _allowedSections.toList()..sort();
       if (available.isEmpty) return false;
       section = available.first;
+      if (const {2, 3, 13, 26}.contains(section)) section = 43;
     }
     adminPushTarget.removeListener(_openPushTarget);
     adminPushTarget.addListener(_openPushTarget);
@@ -587,6 +598,35 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     return _list(value);
   }
 
+  /// Número del menú en «Pedidos y viajes». La propia lista y el mapa ya lo mantienen al día.
+  Future<void> _refreshAttention() async {
+    if (!mounted || !_scopeReady || section == 43 || section == 1 || !_sectionAllowed(43) || !adminPageIsVisible()) return;
+    try {
+      await loadServices(_sectionChannel(43), adminZoneId!);
+    } catch (_) {}
+  }
+
+  /// Todos los servicios de hoy. Si fallan, el Dashboard y el mapa siguen funcionando sin ellos.
+  Future<({List<ServiceRow> rows, List<String> kinds})> _services(int from) async {
+    if (!_scopeReady || !_sectionAllowed(43)) return (rows: <ServiceRow>[], kinds: <String>[]);
+    try {
+      final loaded = await Future.wait<Object>([
+        loadServices(_sectionChannel(from), adminZoneId!),
+        loadZoneServices(_sectionChannel(from), adminZoneId!),
+      ]);
+      final rows = loaded[0] as List<ServiceRow>;
+      return (rows: rows, kinds: visibleKinds(loaded[1] as Set<String>, rows));
+    } catch (_) {
+      return (rows: <ServiceRow>[], kinds: <String>[]);
+    }
+  }
+
+  Future<Map<String, dynamic>> _dashboardWithServices() async {
+    final loaded = await Future.wait<Object>([_dashboardState(0), _services(0)]);
+    final services = loaded[1] as ({List<ServiceRow> rows, List<String> kinds});
+    return {...loaded[0] as Map<String, dynamic>, 'services': services.rows, 'service_kinds': services.kinds};
+  }
+
   Future<Map<String, dynamic>> _dashboardState(int sectionIndex) async {
     if (!_scopeReady) return <String, dynamic>{};
     final value = await supabase.rpc(
@@ -606,11 +646,66 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     if (!_scopeReady) {
       return (state: <String, dynamic>{}, zones: <Map<String, dynamic>>[]);
     }
-    final state = await _dashboardState(1);
+    final loaded = await Future.wait<Object>([_dashboardState(1), _services(1)]);
+    final state = loaded[0] as Map<String, dynamic>;
+    final services = loaded[1] as ({List<ServiceRow> rows, List<String> kinds});
+    state['services'] = await _servicesForMap(services.rows, state);
+    state['service_kinds'] = services.kinds;
     final zones = await _liveZonesCached();
     await _attachDriverMapPhotos(state);
     await _attachTripPassengerPhotos(state);
     return (state: state, zones: zones);
+  }
+
+  // Puntos de lo que todavía busca conductor: no cambian, así que se piden una sola vez.
+  final Map<String, Map<String, dynamic>> _searchPoints = {};
+
+  /// Servicios en curso con los nombres de campo que usa el mapa.
+  Future<List<Map<String, dynamic>>> _servicesForMap(
+    List<ServiceRow> rows,
+    Map<String, dynamic> state,
+  ) async {
+    final open = rows.where((p) => const {'busca', 'asig', 'curso'}.contains(p['state'])).toList();
+    final trips = {for (final t in _list(state['active_trips'])) '${t['id']}': t};
+    final deliveries = {
+      for (final d in _list(state['active_deliveries']))
+        '${d['id']}': {
+          ...d,
+          'destination_latitude': d['dropoff_latitude'],
+          'destination_longitude': d['dropoff_longitude'],
+        },
+    };
+    final result = <Map<String, dynamic>>[];
+    final missing = open.where((p) =>
+        !trips.containsKey('${p['trip_id']}') &&
+        !deliveries.containsKey('${p['delivery_id']}') &&
+        !_searchPoints.containsKey('${p['id']}')).take(20);
+    await Future.wait(missing.map((p) async {
+      try {
+        final detail = await serviceDetailOf(_sectionChannel(1), '${p['id']}');
+        final points = _map(detail['points']);
+        _searchPoints['${p['id']}'] = {
+          'pickup_latitude': points['pickup_lat'],
+          'pickup_longitude': points['pickup_lng'],
+          'destination_latitude': points['drop_lat'],
+          'destination_longitude': points['drop_lng'],
+        };
+      } catch (_) {}
+    }));
+    for (final p in open) {
+      final base = trips['${p['trip_id']}'] ?? deliveries['${p['delivery_id']}'] ?? _searchPoints['${p['id']}'] ?? const {};
+      result.add({
+        ...base,
+        ...p,
+        // El mapa enlaza por viaje: así siguen funcionando la foto, la ruta y el viaje en espera.
+        'live_id': '${p['trip_id'] ?? p['id']}',
+        'status': base['status'] ?? p['raw_status'],
+        'passenger_name': p['customer_name'],
+        'pickup_address': serviceFrom(p),
+        'destination_address': p['destination'],
+      });
+    }
+    return result;
   }
 
   // URLs firmadas de fotos de conductores, reutilizadas entre recargas para que el
@@ -777,15 +872,6 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     }
   }
 
-  String _zoneCountryCode(Map<String, dynamic> row) {
-    final direct = row['country_code']?.toString().trim().toUpperCase();
-    if (direct != null && direct.isNotEmpty) return direct;
-    final country = row['country']?.toString().trim().toLowerCase() ?? '';
-    if (country == 'chile') return 'CL';
-    if (country == 'bolivia') return 'BO';
-    return country.toUpperCase();
-  }
-
   Future<List<Map<String, dynamic>>> _driversPage(
     int offset,
     String search,
@@ -825,6 +911,15 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     return _list(value);
   }
 
+  /// Ciudad elegida, para el resumen de filtros del teléfono.
+  String? get _zoneLabel {
+    final assigned = (adminAccess['zone_name'] ?? '').toString().trim();
+    if (_zoneScoped && assigned.isNotEmpty) return assigned;
+    return _zoneNames[adminZoneId];
+  }
+
+  final Map<String?, String> _zoneNames = {};
+
   Future<List<Map<String, dynamic>>> _filterZones() async {
     final country = adminCountryCode;
     if (country == null || country.isEmpty) return const [];
@@ -833,45 +928,13 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       'admin_zone_list_for_country',
       params: {'p_country_code': country},
     );
-    return _list(value);
-  }
-
-  ({DateTime from, DateTime to}) _periodBounds(
-    String period,
-    DateTimeRange? custom,
-  ) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    switch (period) {
-      case 'week':
-        final from = today.subtract(Duration(days: today.weekday - 1));
-        return (from: from, to: from.add(const Duration(days: 7)));
-      case 'month':
-        final from = DateTime(now.year, now.month, 1);
-        final to = now.month == 12
-            ? DateTime(now.year + 1, 1, 1)
-            : DateTime(now.year, now.month + 1, 1);
-        return (from: from, to: to);
-      case 'custom':
-        final range = custom;
-        if (range != null) {
-          final from = DateTime(
-            range.start.year,
-            range.start.month,
-            range.start.day,
-          );
-          final endDay = DateTime(
-            range.end.year,
-            range.end.month,
-            range.end.day,
-          );
-          return (from: from, to: endDay.add(const Duration(days: 1)));
-        }
-        return (from: today, to: today.add(const Duration(days: 1)));
-      case 'today':
-      default:
-        return (from: today, to: today.add(const Duration(days: 1)));
+    final zones = _list(value);
+    final before = _zoneLabel;
+    for (final zone in zones) {
+      _zoneNames[zone['id']?.toString()] = (zone['name'] ?? '').toString();
     }
+    if (mounted && before != _zoneLabel) setState(() {});
+    return zones;
   }
 
   Future<List<Map<String, dynamic>>> _usersPage(
@@ -1059,131 +1122,6 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     }
   }
 
-  /// Descarga los viajes del periodo y la zona que se ven en pantalla. Pide
-  /// todas las páginas del servidor (500 por vez), no solo las 50 visibles.
-  Future<void> _exportTrips() async {
-    final messenger = ScaffoldMessenger.of(context);
-    if (!_scopeReady) return;
-    try {
-      final range = _periodBounds(tripPeriod, tripCustomRange);
-      const pageSize = 500;
-      const maxRows = 10000;
-      final rows = <Map<String, dynamic>>[];
-      for (var offset = 0; offset < maxRows; offset += pageSize) {
-        final value = await supabase.rpc(
-          'admin_trip_list_v4',
-          params: {
-            'p_channel': _sectionChannel(2),
-            'p_from': range.from.toUtc().toIso8601String(),
-            'p_to': range.to.toUtc().toIso8601String(),
-            'p_zone_id': adminZoneId,
-            'p_status': tripStatus,
-            'p_limit': pageSize,
-            'p_offset': offset,
-          },
-        );
-        final page = _list(value);
-        rows.addAll(page);
-        if (page.length < pageSize) break;
-      }
-      if (rows.isEmpty) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('No hay viajes en este periodo para exportar.'),
-          ),
-        );
-        return;
-      }
-      adminDownloadTextFile(
-        adminTripsFileName(period: tripPeriod, status: tripStatus, day: DateTime.now()),
-        adminTripsCsv(rows),
-      );
-      if (rows.length >= maxRows) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Se exportaron los primeros 10 000 viajes. Reduce el periodo para ver el resto.',
-            ),
-          ),
-        );
-      }
-    } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo generar el archivo. Intenta de nuevo.'),
-        ),
-      );
-    }
-  }
-
-  Future<List<Map<String, dynamic>>> _trips(int offset) async {
-    if (!_scopeReady) return const [];
-    final range = _periodBounds(tripPeriod, tripCustomRange);
-    final value = await supabase.rpc(
-      'admin_trip_list_v4',
-      params: {
-        'p_channel': _sectionChannel(2),
-        'p_from': range.from.toUtc().toIso8601String(),
-        'p_to': range.to.toUtc().toIso8601String(),
-        'p_zone_id': adminZoneId,
-        'p_status': tripStatus,
-        'p_limit': 50,
-        'p_offset': offset,
-      },
-    );
-    return _list(value);
-  }
-
-  Future<int> _tripsCount() async {
-    if (!_scopeReady) return 0;
-    final range = _periodBounds(tripPeriod, tripCustomRange);
-    final value = await supabase.rpc(
-      'admin_trip_count_v1',
-      params: {
-        'p_channel': _sectionChannel(2),
-        'p_from': range.from.toUtc().toIso8601String(),
-        'p_to': range.to.toUtc().toIso8601String(),
-        'p_zone_id': adminZoneId,
-        'p_status': tripStatus,
-      },
-    );
-    return (value as num?)?.toInt() ?? 0;
-  }
-
-  Future<List<Map<String, dynamic>>> _deliveries(int offset) async {
-    if (!_scopeReady) return const [];
-    final range = _periodBounds(deliveryPeriod, deliveryCustomRange);
-    final value = await supabase.rpc(
-      'admin_delivery_list_v4',
-      params: {
-        'p_channel': _sectionChannel(3),
-        'p_from': range.from.toUtc().toIso8601String(),
-        'p_to': range.to.toUtc().toIso8601String(),
-        'p_zone_id': adminZoneId,
-        'p_status': null,
-        'p_limit': 50,
-        'p_offset': offset,
-      },
-    );
-    return _list(value);
-  }
-
-  Future<int> _deliveriesCount() async {
-    if (!_scopeReady) return 0;
-    final range = _periodBounds(deliveryPeriod, deliveryCustomRange);
-    final value = await supabase.rpc(
-      'admin_delivery_count_v1',
-      params: {
-        'p_channel': _sectionChannel(3),
-        'p_from': range.from.toUtc().toIso8601String(),
-        'p_to': range.to.toUtc().toIso8601String(),
-        'p_zone_id': adminZoneId,
-        'p_status': null,
-      },
-    );
-    return (value as num?)?.toInt() ?? 0;
-  }
-
   /// Chips de estado de conductores. Por defecto se ven los pendientes.
   /// «Activos» son los aprobados en modo conductor.
   Widget _driverStatusFilter() {
@@ -1288,132 +1226,6 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
           selected: userStatus == 'push_disabled',
           showCheck: true,
           onSelected: (_) => select('push_disabled'),
-        ),
-      ],
-    );
-  }
-
-  /// Chips de estado de los viajes: Todos, Completados y Cancelados. Afectan a la
-  /// lista, a su conteo y a la exportación.
-  Widget _tripStatusFilter() {
-    void select(String? value) {
-      setState(() {
-        tripStatus = value;
-        revision++;
-      });
-    }
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        AdminPillChoice(
-          label: 'Todos',
-          selected: tripStatus == null,
-          showCheck: true,
-          onSelected: (_) => select(null),
-        ),
-        AdminPillChoice(
-          label: 'Completados',
-          selected: tripStatus == 'completed',
-          showCheck: true,
-          onSelected: (_) => select('completed'),
-        ),
-        AdminPillChoice(
-          label: 'Cancelados',
-          selected: tripStatus == 'cancelled',
-          showCheck: true,
-          onSelected: (_) => select('cancelled'),
-        ),
-      ],
-    );
-  }
-
-  Widget _periodFilter(String target) {
-    final isTrip = target == 'trip';
-    final period = isTrip ? tripPeriod : deliveryPeriod;
-    final custom = isTrip ? tripCustomRange : deliveryCustomRange;
-
-    Future<void> selectCustom() async {
-      final now = DateTime.now();
-      final picked = await showDateRangePicker(
-        context: context,
-        firstDate: DateTime(now.year - 3),
-        lastDate: DateTime(now.year + 1, 12, 31),
-        initialDateRange: custom ??
-            DateTimeRange(
-              start: DateTime(now.year, now.month, now.day),
-              end: DateTime(now.year, now.month, now.day),
-            ),
-      );
-      if (picked == null || !mounted) return;
-      setState(() {
-        if (isTrip) {
-          tripPeriod = 'custom';
-          tripCustomRange = picked;
-        } else {
-          deliveryPeriod = 'custom';
-          deliveryCustomRange = picked;
-        }
-        revision++;
-      });
-    }
-
-    void select(String value) {
-      setState(() {
-        if (isTrip) {
-          tripPeriod = value;
-        } else {
-          deliveryPeriod = value;
-        }
-        revision++;
-      });
-    }
-
-    final label = custom == null
-        ? 'Fecha'
-        : custom.start.day.toString() +
-            '/' +
-            custom.start.month.toString() +
-            '/' +
-            custom.start.year.toString() +
-            ' – ' +
-            custom.end.day.toString() +
-            '/' +
-            custom.end.month.toString() +
-            '/' +
-            custom.end.year.toString();
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        AdminPillChoice(
-          label: 'Hoy',
-          selected: period == 'today',
-          showCheck: true,
-          onSelected: (_) => select('today'),
-        ),
-        AdminPillChoice(
-          label: 'Semana',
-          selected: period == 'week',
-          showCheck: true,
-          onSelected: (_) => select('week'),
-        ),
-        AdminPillChoice(
-          label: 'Mes',
-          selected: period == 'month',
-          showCheck: true,
-          onSelected: (_) => select('month'),
-        ),
-        OutlinedButton.icon(
-          onPressed: selectCustom,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 32),
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-          ),
-          icon: const Icon(Icons.date_range_outlined, size: 16),
-          label: Text(label),
         ),
       ],
     );
@@ -1604,9 +1416,13 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         final countries =
             countrySnapshot.data ?? const <Map<String, dynamic>>[];
 
-        Widget zoneField = const SizedBox(
-          width: 220,
-          child: TextField(
+        // En el teléfono País y Zona van en una sola línea, del mismo ancho.
+        final screen = MediaQuery.sizeOf(context).width;
+        final compact = screen < 600;
+        final fieldWidth = (screen - 28 - 10) / 2;
+        Widget zoneField = SizedBox(
+          width: compact ? fieldWidth : 220,
+          child: const TextField(
             enabled: false,
             decoration: InputDecoration(
               isDense: true,
@@ -1622,7 +1438,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
             builder: (context, zoneSnapshot) {
               final zones = zoneSnapshot.data ?? const <Map<String, dynamic>>[];
               return SizedBox(
-                width: 220,
+                width: compact ? fieldWidth : 220,
                 child: AdminDropdownField<String?>(
                   value: adminZoneId,
                   isExpanded: true,
@@ -1660,7 +1476,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
 
         return Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(18, 9, 18, 9),
+          padding: EdgeInsets.fromLTRB(compact ? 14 : 18, 9, compact ? 14 : 18, 9),
           decoration: const BoxDecoration(
             color: Color(0xFFF8FAFC),
             border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
@@ -1670,7 +1486,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Row(
+              if (!compact) const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.public_rounded, size: 18, color: adminBlue),
@@ -1686,7 +1502,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                 ],
               ),
               SizedBox(
-                width: 190,
+                width: compact ? fieldWidth : 190,
                 child: DropdownButtonFormField<String?>(
                   value: adminCountryCode,
                   isExpanded: true,
@@ -1778,7 +1594,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     final channel = _sectionChannel(section);
     final summary = [
       if (hasEnvironment) (channel == 'preview' ? 'Prueba' : 'Producción'),
-      if (hasScope && (adminCountryCode ?? '').isNotEmpty) adminCountryCode!,
+      if (hasScope && (adminCountryCode ?? '').isNotEmpty) _zoneLabel ?? adminCountryCode!,
     ].join(' · ');
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Material(
@@ -1909,6 +1725,10 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         adminZoneId = target.zoneId;
         liveZoneId = target.zoneId;
       }
+      if (value == 43) {
+        _servicesTab = 'Por atender';
+        _servicesFocus = target.ref.isEmpty ? null : target.ref;
+      }
       if (target.kind == 'driver') driverStatus = 'pending';
       if (target.kind == 'document') driverStatus = 'approved';
       _walletsTab = switch (target.kind) {
@@ -1922,8 +1742,34 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     });
   }
 
+  /// «Nuevo viaje» lleva a lo que está buscando conductor, para asignarlo a mano.
+  void _newTrip() => _openServices(tab: 'Buscando');
+
+  String _servicesTab = 'Por atender';
+  String? _servicesFocus;
+
+  void _openServices({String tab = 'Por atender', String? id, int? from}) {
+    if (!_sectionAllowed(43)) return;
+    setState(() {
+      if (from != null) _sectionEnvironmentFilters[43] = _sectionChannel(from);
+      _servicesTab = tab;
+      _servicesFocus = id;
+      revision++;
+      section = 43;
+    });
+  }
+
+  Future<void> _openServiceCard(String id, int from) => showServiceDialog(
+        context,
+        channel: _sectionChannel(from),
+        id: id,
+        superAdmin: adminAccess['role'] == 'super_admin' && !_readOnly,
+        onChanged: _refresh,
+      );
+
   void _goTo(int value) {
     if (!_sectionAllowed(value)) return;
+    if (value == 43) return _openServices();
     setState(() {
       if (value == 1 && section != 1 && _scopeReady) {
         _liveFuture = _liveState();
@@ -2037,12 +1883,12 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                 backgroundColor: adminBg,
                 appBar: compact
                     ? AppBar(
-                        title: const _Brand(compact: true),
+                        title: Text(sections[section].$1, maxLines: 1, overflow: TextOverflow.ellipsis),
                         actions: [
                           if (!_readOnly && _sectionAllowed(13))
                             IconButton(
                               tooltip: 'Nuevo viaje',
-                              onPressed: () => _goTo(13),
+                              onPressed: _newTrip,
                               icon: const Icon(
                                 Icons.add_circle_outline_rounded,
                               ),
@@ -2104,7 +1950,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                             _TopBar(
                               title: sections[section].$1,
                               onRefresh: _refresh,
-                              onNewTrip: () => _goTo(13),
+                              onNewTrip: _newTrip,
                               onExit: widget.onExit,
                               showNewTrip: !_readOnly && _sectionAllowed(13),
                             ),
@@ -2162,10 +2008,6 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         return _dashboard();
       case 1:
         return _liveOperations();
-      case 2:
-        return _tripList();
-      case 3:
-        return _deliveryList();
       case 4:
         return _driverList();
       case 5:
@@ -2251,15 +2093,17 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
           productionAccess: allowProduction,
           zoneId: adminZoneId,
         );
-      case 13:
-        return AdminDispatchHub(
-          channel: _sectionChannel(13),
-          zoneId: adminZoneId,
-          manual: AdminDispatchPage(
-            channel: _sectionChannel(13),
-            countryCode: adminCountryCode,
-            zoneId: adminZoneId,
-          ),
+      case 2 || 3 || 13 || 26 || 43:
+        return AdminServicesBoard(
+          key: ValueKey('services-board-${_sectionChannel(43)}-$adminZoneId-$revision'),
+          channel: _sectionChannel(43),
+          zoneId: adminZoneId!,
+          superAdmin: adminAccess['role'] == 'super_admin' && !_readOnly,
+          readOnly: _readOnly,
+          showDispatch: _sectionAllowed(13),
+          initialTab: _servicesTab,
+          focusId: _servicesFocus,
+          onFocused: () => _servicesFocus = null,
         );
       case 14:
         return AdminEnvironmentAuditPage(
@@ -2387,11 +2231,11 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
               );
       case 23:
         return AdminDeliveryUnifiedPage(
+          onOpenServices: () => _openServices(tab: 'Todos', from: 23),
           channel: _sectionChannel(23),
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
           readOnly: _readOnly,
-          buildDirectDeliveries: _deliveryList,
         );
       case 24:
         return AdminMarketplacePhase2Page(
@@ -2410,13 +2254,6 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
             countryCode: adminCountryCode,
             zoneId: adminZoneId,
           ),
-        );
-      case 26:
-        return AdminMarketplacePhase2Page(
-          ordersOnly: true,
-          channel: _sectionChannel(26),
-          countryCode: adminCountryCode,
-          zoneId: adminZoneId,
         );
       case 27:
         return AdminManualIdentityPage(
@@ -2473,10 +2310,17 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     }
   }
 
+  String _liveKind = '';
+
+  bool _isToday(Object? raw) {
+    final at = serviceDate(raw), now = DateTime.now();
+    return at != null && at.year == now.year && at.month == now.month && at.day == now.day;
+  }
+
   Widget _dashboard() {
     return FutureBuilder<Map<String, dynamic>>(
       key: ValueKey('dashboard-' + revision.toString()),
-      future: _dashboardState(0),
+      future: _dashboardWithServices(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
@@ -2489,11 +2333,15 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         final state = snapshot.data ?? const <String, dynamic>{};
         final metrics = _map(state['metrics']);
         final activity = _list(state['activity']);
+        final services = _list(state['services']);
+        final kinds = (state['service_kinds'] as List?)?.cast<String>() ?? const <String>[];
+        final all = kinds.isNotEmpty;
+        final phone = MediaQuery.sizeOf(context).width < 700;
 
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 30),
+            padding: EdgeInsets.fromLTRB(phone ? 12 : 22, phone ? 12 : 20, phone ? 12 : 22, 30),
             children: [
               _Header(
                 title: 'Express Delivery',
@@ -2512,11 +2360,18 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                 ),
               ),
               const SizedBox(height: 16),
+              AdminServicesToday(
+                rows: services,
+                kinds: kinds,
+                attention: true,
+                onOpen: (id) => _openServiceCard(id, 0),
+                onAll: () => _openServices(from: 0),
+              ),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
                   // Cuatro indicadores en fila desde el ancho del diseño (≈984 px).
-                  final cardWidth = width < 480
+                  final cardWidth = width < 280
                       ? width
                       : width < 760
                           ? (width - 14) / 2
@@ -2528,21 +2383,25 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                       SizedBox(
                         width: cardWidth,
                         child: _Metric(
-                          'Viajes activos',
-                          metrics['active_trips'],
+                          all ? 'En curso' : 'Viajes activos',
+                          all
+                              ? services.where((p) => serviceInTab(p, 'En curso') || serviceInTab(p, 'Buscando')).length
+                              : metrics['active_trips'],
                           Icons.location_on_outlined,
                           tone: _MetricTone.green,
-                          footnote: 'En operación ahora',
+                          footnote: all ? 'Todos los servicios' : 'En operación ahora',
                         ),
                       ),
                       SizedBox(
                         width: cardWidth,
                         child: _Metric(
-                          'Viajes hoy',
-                          metrics['trips_today'],
+                          all ? 'Pedidos de hoy' : 'Viajes hoy',
+                          all
+                              ? services.where((p) => _isToday(p['created_at'])).length
+                              : metrics['trips_today'],
                           Icons.schedule_rounded,
                           tone: _MetricTone.blue,
-                          footnote: 'Solicitudes del día',
+                          footnote: all ? kinds.map((k) => serviceKinds[k]!.name).join(', ') : 'Solicitudes del día',
                         ),
                       ),
                       SizedBox(
@@ -2561,7 +2420,9 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                         width: cardWidth,
                         child: _Metric(
                           'Completados',
-                          metrics['completed_today'],
+                          all
+                              ? services.where((p) => p['state'] == 'fin').length
+                              : metrics['completed_today'],
                           Icons.task_alt_rounded,
                           tone: _MetricTone.purple,
                           footnote: 'Finalizados hoy',
@@ -2572,12 +2433,19 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                 },
               ),
               const SizedBox(height: 16),
+              AdminServicesToday(
+                rows: services,
+                kinds: kinds,
+                attention: false,
+                onOpen: (id) => _openServiceCard(id, 0),
+                onAll: () => _openServices(from: 0),
+              ),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final quick = _QuickActions(
                     onLive: () => _goTo(1),
                     onDrivers: () => _goTo(4),
-                    onDispatch: () => _goTo(13),
+                    onDispatch: _newTrip,
                   );
                   final system = _SystemStatus(metrics: metrics);
 
@@ -2655,12 +2523,16 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         final queuedTrips = _list(state['queued_trips']);
         final deliveries = _list(state['active_deliveries']);
         final emergencies = _list(state['emergencies']);
+        final kinds = (state['service_kinds'] as List?)?.cast<String>() ?? const <String>[];
+        final liveServices = _list(state['services'])
+            .where((p) => _liveKind.isEmpty || p['service'] == _liveKind)
+            .toList();
 
         Map<String, dynamic>? selectedTrip;
         if (selectedLiveTripId != null) {
-          for (final trip in trips) {
-            if ((trip['id'] ?? '').toString() == selectedLiveTripId) {
-              selectedTrip = trip;
+          for (final service in liveServices) {
+            if (service['live_id'] == selectedLiveTripId) {
+              selectedTrip = {...service, 'id': service['live_id']};
               break;
             }
           }
@@ -2680,36 +2552,29 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         }
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
+          padding: MediaQuery.sizeOf(context).width < 700
+              ? const EdgeInsets.fromLTRB(12, 10, 12, 12)
+              : const EdgeInsets.fromLTRB(22, 10, 22, 22),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _LiveZoneStrip(
-                zones: zones,
-                selectedZoneId: liveZoneId,
-                onSelected: (value) {
-                  setState(() {
-                    liveZoneId = value;
-                    adminZoneId = value;
-                    if (value != null) {
-                      final zone = zones.firstWhere(
-                        (row) => row['id']?.toString() == value,
-                      );
-                      adminCountryCode = _zoneCountryCode(zone);
-                      _panelCountryCode = adminCountryCode;
-                    }
+              if (kinds.length > 1)
+                serviceKindPills(
+                  kinds,
+                  _liveKind,
+                  (value) => setState(() {
+                    _liveKind = value;
                     selectedLiveTripId = null;
-                    revision++;
-                    _liveFuture = _liveState();
-                  });
-                },
-              ),
+                  }),
+                ),
               const SizedBox(height: 12),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final side = _LiveSidePanel(
                       trips: trips,
+                      services: liveServices,
+                      onOpen: _readOnly ? null : (id) => _openServiceCard(id, 1),
                       queuedTrips: queuedTrips,
                       drivers: drivers,
                       selectedTripId: selectedLiveTripId,
@@ -2733,6 +2598,8 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                       ),
                       drivers: drivers,
                       trips: trips,
+                      services: liveServices,
+                      onService: (id) => setState(() => selectedLiveTripId = id),
                       queuedTrips: queuedTrips,
                       deliveries: deliveries,
                       emergencies: emergencies,
@@ -2744,9 +2611,9 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                     if (constraints.maxWidth < 980) {
                       return ListView(
                         children: [
-                          SizedBox(height: 430, child: side),
+                          SizedBox(height: constraints.maxWidth < 700 ? 340 : 480, child: map),
                           const SizedBox(height: 12),
-                          SizedBox(height: 560, child: map),
+                          SizedBox(height: 470, child: side),
                         ],
                       );
                     }
@@ -2754,118 +2621,14 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SizedBox(width: 405, child: side),
-                        const SizedBox(width: 12),
                         Expanded(child: map),
+                        const SizedBox(width: 12),
+                        SizedBox(width: constraints.maxWidth < 1150 ? 340 : 405, child: side),
                       ],
                     );
                   },
                 ),
               ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _tripList() {
-    // Se piden 50 filas por vez al servidor, de la más reciente a la más antigua.
-    return Builder(
-      key: ValueKey('trips-' + revision.toString() + tripPeriod.toString() + tripCustomRange.toString() + (tripStatus ?? 'all')),
-      builder: (context) {
-
-        return _Records(
-          title: 'Viajes',
-          subtitle: 'Historial y operación de viajes Express.',
-          empty: 'Todavía no hay viajes.',
-          rows: const [],
-          pageLoader: (offset, _) => _trips(offset),
-          countLoader: (_) => _tripsCount(),
-          searchOnServer: false,
-          serverFilters: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _periodFilter('trip'),
-              const SizedBox(height: 8),
-              _tripStatusFilter(),
-            ],
-          ),
-          onExport: _exportTrips,
-          item: (row) => _OperationCard(
-            icon: Icons.local_taxi_rounded,
-            title: friendlyAddress(
-                  (row['pickup_address'] ?? 'Origen').toString(),
-                ) +
-                ' → ' +
-                friendlyAddress(
-                  (row['destination_address'] ?? 'Destino').toString(),
-                ),
-            subtitle: friendlyStatus((row['status'] ?? '—').toString()) +
-                ' · ' +
-                friendlyService((row['category'] ?? 'economy').toString()) +
-                ' · ' +
-                adminMoney(
-                  row['final_fare'],
-                  (row['currency'] ?? row['currency_code'])?.toString(),
-                ),
-            details: [
-              'Pasajero: ' + (row['passenger_name'] ?? '—').toString(),
-              'Conductor: ' + (row['driver_name'] ?? '—').toString(),
-              'Pago: ' +
-                  friendlyStatus((row['payment_status'] ?? '—').toString()),
-              'Creado: ' + _formatDate(row['created_at']),
-            ],
-            onTap: _readOnly
-                ? null
-                : () => showAdminTripDetail(
-                      context,
-                      row['id'].toString(),
-                      channel: _sectionChannel(2),
-                    ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _deliveryList() {
-    // Se piden 50 filas por vez al servidor, de la más reciente a la más antigua.
-    return Builder(
-      key: ValueKey('delivery-' + revision.toString() + deliveryPeriod.toString() + deliveryCustomRange.toString()),
-      builder: (context) {
-
-        return _Records(
-          title: 'Delivery',
-          subtitle: 'Pedidos y entregas de Express.',
-          empty: 'Todavía no hay delivery.',
-          rows: const [],
-          pageLoader: (offset, _) => _deliveries(offset),
-          countLoader: (_) => _deliveriesCount(),
-          searchOnServer: false,
-          serverFilters: _periodFilter('delivery'),
-          item: (row) => _OperationCard(
-            icon: Icons.local_shipping_rounded,
-            title: friendlyAddress(
-                  (row['pickup_address'] ?? 'Origen').toString(),
-                ) +
-                ' → ' +
-                friendlyAddress(
-                  (row['dropoff_address'] ?? 'Destino').toString(),
-                ),
-            subtitle: friendlyStatus((row['status'] ?? '—').toString()) +
-                ' · ' +
-                friendlyPackage((row['package_type'] ?? '').toString()) +
-                ' · ' +
-                adminMoney(
-                  row['proposed_fare'],
-                  (row['currency'] ?? row['currency_code'])?.toString(),
-                ),
-            details: [
-              'Cliente: ' + (row['customer_name'] ?? '—').toString(),
-              'Repartidor: ' + (row['courier_name'] ?? '—').toString(),
-              'Pago: ' + (row['payment_method'] ?? '—').toString(),
-              'Creado: ' + _formatDate(row['created_at']),
             ],
           ),
         );
@@ -4332,11 +4095,11 @@ class _Navigation extends StatelessWidget {
     final source = readOnly
         ? const <(String, List<int>)>[
             ('GENERAL', [0]),
-            ('OPERACIONES', [1, 2, 3, 26, 4, 5, 6]),
+            ('OPERACIONES', [1, 43, 4, 5, 6]),
           ]
         : const <(String, List<int>)>[
             ('GENERAL', [0]),
-            ('OPERACIONES', [1, 2, 39, 13, 4, 40, 5, 6]),
+            ('OPERACIONES', [1, 43, 39, 4, 40, 5, 6]),
             ('MÓDULOS', [23, 25, 29, 35, 36, 37]),
             ('FINANZAS', [9, 38, 8, 22, 33]),
             ('ANÁLISIS', [10, 14]),
@@ -4577,6 +4340,25 @@ class _NavEntry extends StatelessWidget {
                         fontWeight: FontWeight.w900,
                       ),
                     ),
+                  )
+                else if (index == 43)
+                  ValueListenableBuilder<int>(
+                    valueListenable: adminServicesAttention,
+                    builder: (_, count, __) => count == 0
+                        ? const SizedBox.shrink()
+                        : Container(
+                            constraints: const BoxConstraints(minWidth: 20),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: adminCyan,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '$count',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: adminNavy, fontSize: 10, fontWeight: FontWeight.w900),
+                            ),
+                          ),
                   )
                 else if (selected)
                   const Icon(
@@ -4824,7 +4606,7 @@ class _Header extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
+      child: AdminBar(
         children: [
           Container(
             width: 48,
@@ -5113,7 +4895,7 @@ class _QuickActions extends StatelessWidget {
       ),
       (
         'Despacho manual',
-        'Asigna un conductor directamente',
+        'Asigna conductor a lo que está buscando',
         Icons.alt_route_rounded,
         const Color(0xFFD8E5FF),
         const Color(0xFF246BFD),
@@ -5124,7 +4906,9 @@ class _QuickActions extends StatelessWidget {
     Widget actionCard(
       (String, String, IconData, Color, Color, VoidCallback) action,
     ) {
-      return InkWell(
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
         onTap: action.$6,
         borderRadius: BorderRadius.circular(13),
         child: Ink(
@@ -5182,6 +4966,7 @@ class _QuickActions extends StatelessWidget {
             ),
           ),
         ),
+        ),
       );
     }
 
@@ -5205,9 +4990,14 @@ class _QuickActions extends StatelessWidget {
                 return Column(
                   children: [
                     for (final action in actions) ...[
-                      SizedBox(
-                        width: double.infinity,
-                        child: actionCard(action),
+                      ListTile(
+                        onTap: action.$6,
+                        tileColor: action.$4.withValues(alpha: .45),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                        leading: Icon(action.$3, color: action.$5),
+                        title: Text(action.$1, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                        subtitle: Text(action.$2, style: const TextStyle(fontSize: 12)),
+                        trailing: Icon(Icons.chevron_right_rounded, color: action.$5),
                       ),
                       if (action != actions.last) const SizedBox(height: 10),
                     ],
@@ -5371,126 +5161,10 @@ class _Surface extends StatelessWidget {
   }
 }
 
-class _LiveZoneStrip extends StatelessWidget {
-  final List<Map<String, dynamic>> zones;
-  final String? selectedZoneId;
-  final ValueChanged<String?> onSelected;
-
-  const _LiveZoneStrip({
-    required this.zones,
-    required this.selectedZoneId,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = <Color>[
-      const Color(0xFF0B57D0),
-      const Color(0xFF12B76A),
-      const Color(0xFFF79009),
-      const Color(0xFF7A2CF3),
-      const Color(0xFF06AED4),
-      const Color(0xFFEF4444),
-    ];
-
-    Widget chip({
-      required String label,
-      required bool selected,
-      required VoidCallback onTap,
-      Color? dot,
-      IconData? icon,
-    }) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? adminBlue : const Color(0xFFF8FAFD),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? adminBlue : const Color(0xFFE4EAF2),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null)
-                Icon(
-                  icon,
-                  size: 15,
-                  color: selected ? Colors.white : adminMuted,
-                )
-              else if (dot != null)
-                Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-                ),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: TextStyle(
-                  color: selected ? Colors.white : adminDark,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    // Material (no Container) como fondo: las fichas usan Ink, que se pinta sobre el
-    // Material más cercano; con un Container blanco encima, el fondo de cada ficha
-    // quedaba tapado y solo se veían el texto y el punto.
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE4EAF2)),
-      ),
-      child: Container(
-        height: 68,
-        padding: const EdgeInsets.all(10),
-        child: Row(
-          children: [
-            chip(
-              label: 'Todas las zonas',
-              selected: selectedZoneId == null,
-              icon: Icons.grid_view_rounded,
-              onTap: () => onSelected(null),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: zones.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final zone = zones[index];
-                  final id = (zone['id'] ?? '').toString();
-                  final name =
-                      (zone['name'] ?? zone['city'] ?? '').toString().trim();
-                  return chip(
-                    label: name.isEmpty ? 'Zona ${index + 1}' : name,
-                    selected: id.isNotEmpty && id == selectedZoneId,
-                    dot: palette[index % palette.length],
-                    onTap: () => onSelected(id.isEmpty ? null : id),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _LiveSidePanel extends StatefulWidget {
   final List<Map<String, dynamic>> trips;
+  final List<Map<String, dynamic>> services;
+  final ValueChanged<String>? onOpen;
   final List<Map<String, dynamic>> queuedTrips;
   final List<Map<String, dynamic>> drivers;
   final String? selectedTripId;
@@ -5499,6 +5173,8 @@ class _LiveSidePanel extends StatefulWidget {
 
   const _LiveSidePanel({
     required this.trips,
+    required this.services,
+    this.onOpen,
     this.queuedTrips = const [],
     required this.drivers,
     required this.selectedTripId,
@@ -5534,8 +5210,8 @@ class _LiveSidePanelState extends State<_LiveSidePanel> {
               children: [
                 Expanded(
                   child: _LiveMetricCard(
-                    label: 'Viajes activos',
-                    value: widget.trips.length,
+                    label: 'En curso',
+                    value: widget.services.length,
                     icon: Icons.route_rounded,
                     soft: const Color(0xFFE5F8F1),
                     accent: const Color(0xFF12A66A),
@@ -5568,7 +5244,7 @@ class _LiveSidePanelState extends State<_LiveSidePanel> {
               children: [
                 Expanded(
                   child: _LiveTab(
-                    label: 'Viajes (' + widget.trips.length.toString() + ')',
+                    label: 'En curso (' + widget.services.length.toString() + ')',
                     selected: !showDrivers,
                     onTap: () {
                       if (showDrivers) setState(() => showDrivers = false);
@@ -5607,7 +5283,7 @@ class _LiveSidePanelState extends State<_LiveSidePanel> {
                   const SizedBox(width: 7),
                   const Expanded(
                     child: Text(
-                      'Vista enfocada en un solo viaje',
+                      'Vista enfocada en un solo servicio',
                       style: TextStyle(
                         color: adminBlue,
                         fontSize: 9,
@@ -5648,11 +5324,12 @@ class _LiveSidePanelState extends State<_LiveSidePanel> {
                               .toList(),
                         ),
                       Expanded(
-                        child: _LiveTripList(
+                        child: _LiveServiceList(
                           queuedTrips: widget.queuedTrips,
-                          trips: widget.trips,
+                          services: widget.services,
                           selectedTripId: widget.selectedTripId,
                           onSelected: widget.onTripSelected,
+                          onOpen: widget.onOpen,
                         ),
                       ),
                     ],
@@ -5780,205 +5457,72 @@ class _LiveTab extends StatelessWidget {
   }
 }
 
-class _LiveTripList extends StatelessWidget {
-  final List<Map<String, dynamic>> trips;
+class _LiveServiceList extends StatelessWidget {
+  final List<Map<String, dynamic>> services;
   final List<Map<String, dynamic>> queuedTrips;
   final String? selectedTripId;
   final ValueChanged<String?> onSelected;
+  final ValueChanged<String>? onOpen;
 
-  const _LiveTripList({
-    required this.trips,
+  const _LiveServiceList({
+    required this.services,
     this.queuedTrips = const [],
     required this.selectedTripId,
     required this.onSelected,
+    this.onOpen,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (trips.isEmpty) {
+    if (services.isEmpty) {
       return const Center(
         child: Text(
-          'No hay viajes activos.',
-          style: TextStyle(color: adminMuted, fontSize: 10),
+          'No hay servicios en curso.',
+          style: TextStyle(color: adminMuted, fontSize: 12.5),
         ),
       );
     }
-
     return ListView.separated(
-      padding: const EdgeInsets.all(12),
-      itemCount: trips.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 6),
+      padding: const EdgeInsets.all(10),
+      itemCount: services.length,
+      separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFEDF1F6)),
       itemBuilder: (context, index) {
-        final row = trips[index];
-        final id = (row['id'] ?? '').toString();
-        final selected = id.isNotEmpty && id == selectedTripId;
-        final shortId = id.length > 7 ? id.substring(0, 7).toUpperCase() : id;
-        final status = (row['status'] ?? 'activo').toString();
-        final channel =
-            (row['channel'] ?? 'production').toString().toLowerCase();
-        final isPreview = channel == 'preview';
-        final channelLabel = isPreview ? 'Prueba' : 'Producción';
-        final channelForeground =
-            isPreview ? const Color(0xFFB54708) : const Color(0xFF14804A);
-        final channelBackground =
-            isPreview ? const Color(0xFFFFF7E6) : const Color(0xFFE8F8EF);
-        final pickup = (row['pickup_address'] ?? 'Origen').toString();
-        final destination =
-            (row['destination_address'] ?? 'Destino').toString();
-        final waitingCount = queuedTrips
-            .where((q) => (q['current_trip_id'] ?? '').toString() == id)
-            .length;
-
+        final p = services[index];
+        final id = p['live_id'].toString();
+        final (label, color) = serviceState(p);
+        final waiting = queuedTrips.where((q) => (q['current_trip_id'] ?? '').toString() == id).length;
+        final driver = svText(p['driver_name']);
         return Material(
-          color: selected ? const Color(0xFFEFF6FF) : Colors.transparent,
+          color: id == selectedTripId ? const Color(0xFFEFF6FF) : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
-            onTap: id.isEmpty ? null : () => onSelected(id),
             borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: selected
-                      ? const Color(0xFF93C5FD)
-                      : const Color(0x00FFFFFF),
+            onTap: () => onSelected(id),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              child: Row(children: [
+                ServiceIcon(serviceKindOf(p)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Wrap(spacing: 6, runSpacing: 3, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      Text('#${p['ref']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                      SvChip(label, color),
+                      if (waiting > 0) const SvChip('1 en espera', svAmber),
+                    ]),
+                    const SizedBox(height: 3),
+                    Text('${serviceFrom(p)} → ${serviceTo(p)}', maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF334155))),
+                    Text(driver.isEmpty ? 'Sin ${serviceWho(p)}' : driver, style: const TextStyle(fontSize: 12, color: adminMuted)),
+                  ]),
                 ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 9,
-                    height: 9,
-                    margin: const EdgeInsets.only(top: 4),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? const Color(0xFF0B57D0)
-                          : const Color(0xFF246BFD),
-                      shape: BoxShape.circle,
-                    ),
+                if (onOpen != null)
+                  IconButton(
+                    tooltip: 'Abrir ficha',
+                    onPressed: () => onOpen!('${p['id']}'),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 19, color: adminBlue),
                   ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                shortId.isEmpty
-                                    ? 'Viaje activo'
-                                    : '#' + shortId,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w900,
-                                  color: selected ? adminBlue : adminDark,
-                                ),
-                              ),
-                            ),
-                            if (selected)
-                              const Padding(
-                                padding: EdgeInsets.only(right: 6),
-                                child: Icon(
-                                  Icons.visibility_rounded,
-                                  size: 15,
-                                  color: adminBlue,
-                                ),
-                              ),
-                            if (waitingCount > 0) ...[
-                              Container(
-                                key: const ValueKey('trip-has-queued-chip'),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFEF0C7),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  '+$waitingCount en espera',
-                                  style: const TextStyle(
-                                    color: Color(0xFFB54708),
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                            ],
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: channelBackground,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                channelLabel,
-                                style: TextStyle(
-                                  color: channelForeground,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE8F0FF),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                friendlyStatus(status),
-                                style: const TextStyle(
-                                  color: adminBlue,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          friendlyAddress(pickup) +
-                              '  →  ' +
-                              friendlyAddress(destination),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: adminMuted,
-                            fontSize: 8,
-                            height: 1.3,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          selected
-                              ? 'Seleccionado · el mapa muestra solo este viaje'
-                              : 'Toca para ver este recorrido en el mapa',
-                          style: TextStyle(
-                            color:
-                                selected ? adminBlue : const Color(0xFF98A2B3),
-                            fontSize: 8,
-                            fontWeight:
-                                selected ? FontWeight.w800 : FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              ]),
             ),
           ),
         );
@@ -6070,6 +5614,8 @@ class _LiveDriverList extends StatelessWidget {
 class _OperationsMap extends StatefulWidget {
   final List<Map<String, dynamic>> drivers;
   final List<Map<String, dynamic>> trips;
+  final List<Map<String, dynamic>> services;
+  final ValueChanged<String>? onService;
   final List<Map<String, dynamic>> queuedTrips;
   final List<Map<String, dynamic>> deliveries;
   final List<Map<String, dynamic>> emergencies;
@@ -6081,6 +5627,8 @@ class _OperationsMap extends StatefulWidget {
     super.key,
     required this.drivers,
     required this.trips,
+    this.services = const [],
+    this.onService,
     this.queuedTrips = const [],
     required this.deliveries,
     required this.emergencies,
@@ -6484,34 +6032,23 @@ class _OperationsMapState extends State<_OperationsMap> {
         cameraPoints.add(point);
       }
 
-      for (final row in widget.trips) {
+      // Cada servicio se ve en su punto de retiro con el icono y el color de su tipo; al tocarlo se enfoca.
+      for (final row in widget.services) {
         final point = _point(row, 'pickup_latitude', 'pickup_longitude');
         if (point == null) continue;
+        final kind = serviceKindOf(row);
+        final photo = row['passenger_photo_url']?.toString().trim() ?? '';
         markers.add(
           _entityMarker(
             point: point,
-            tooltip: 'Recoger a ' +
-                (row['passenger_name'] ?? 'pasajero').toString() +
-                ' · ' +
-                (row['pickup_address'] ?? 'Origen').toString(),
-            child: _PassengerPhotoDot(
-              photoUrl: row['passenger_photo_url']?.toString(),
-            ),
-          ),
-        );
-      }
-
-      for (final row in widget.deliveries) {
-        final point = _point(row, 'pickup_latitude', 'pickup_longitude');
-        if (point == null) continue;
-        markers.add(
-          _entityMarker(
-            point: point,
-            tooltip:
-                'Delivery · ' + (row['pickup_address'] ?? 'Origen').toString(),
-            child: const _MapDot(
-              icon: Icons.local_shipping_rounded,
-              color: adminDark,
+            width: 40,
+            height: 40,
+            tooltip: '${kind.name} #${row['ref']} · ${serviceFrom(row)}',
+            child: GestureDetector(
+              onTap: () => widget.onService?.call(row['live_id'].toString()),
+              child: serviceIsRide(row) && photo.isNotEmpty
+                  ? _PassengerPhotoDot(photoUrl: photo)
+                  : _MapDot(icon: kind.icon, color: kind.color),
             ),
           ),
         );
@@ -7897,7 +7434,7 @@ class _RecordsState extends State<_Records> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Fila 1: periodo, búsqueda y Exportar al extremo derecho, como en el diseño.
-              Row(
+              AdminBar(
                 children: [
                   Expanded(
                     child: Wrap(
@@ -7907,7 +7444,7 @@ class _RecordsState extends State<_Records> {
                       children: [
                         if (widget.serverFilters != null) widget.serverFilters!,
                         SizedBox(
-                          width: 240,
+                          width: MediaQuery.sizeOf(context).width < 600 ? double.infinity : 240,
                           height: 40,
                           child: TextField(
                             controller: search,
@@ -8069,109 +7606,6 @@ class _RecordsState extends State<_Records> {
           ),
         ],
       ],
-      ),
-    );
-  }
-}
-
-class _OperationCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final List<String> details;
-  final VoidCallback? onTap;
-
-  const _OperationCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.details,
-    this.onTap,
-  });
-
-  // «Pasajero: María» se muestra como etiqueta «Pasajero» y valor «María».
-  static String _labelOf(String detail) {
-    final cut = detail.indexOf(': ');
-    return cut < 0 ? '' : detail.substring(0, cut);
-  }
-
-  static String _valueOf(String detail) {
-    final cut = detail.indexOf(': ');
-    return cut < 0 ? detail : detail.substring(cut + 2);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final heading = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: adminUiInk,
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: adminUiMuted,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-    final cells = Wrap(
-      spacing: 22,
-      runSpacing: 8,
-      alignment: WrapAlignment.end,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final detail in details)
-          AdminDetailCell(label: _labelOf(detail), value: _valueOf(detail)),
-      ],
-    );
-    final row = Row(
-      children: [
-        AdminIconTile(icon: icon),
-        const SizedBox(width: 12),
-        Expanded(flex: 5, child: heading),
-        const SizedBox(width: 16),
-        Expanded(
-          flex: 5,
-          child: Align(alignment: Alignment.centerRight, child: cells),
-        ),
-        if (onTap != null) ...[
-          const SizedBox(width: 12),
-          const Tooltip(
-            message: 'Ver detalle completo',
-            child: AdminIconTile(icon: Icons.open_in_new_rounded, size: 34),
-          ),
-        ],
-      ],
-    );
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: adminUiLine),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          child: row,
-        ),
       ),
     );
   }

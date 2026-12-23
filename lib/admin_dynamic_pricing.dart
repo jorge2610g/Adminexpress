@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/admin_responsive.dart';
 
 import 'core/supabase_client.dart';
 
@@ -320,7 +321,7 @@ class _AdminDynamicPricingPageState extends State<AdminDynamicPricingPage> {
           return ListView(
             padding: const EdgeInsets.all(22),
             children: [
-              Row(
+              AdminBar(
                 children: [
                   Expanded(
                     child: Column(

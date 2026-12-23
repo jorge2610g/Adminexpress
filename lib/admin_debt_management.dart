@@ -537,6 +537,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
                     ],
                   ),
                 ),
+                const SizedBox(width: 10),
                 Text(
                   _money(debt['amount'], debt['currency_code']?.toString()),
                   style: const TextStyle(

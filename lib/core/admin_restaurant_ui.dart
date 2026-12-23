@@ -296,9 +296,13 @@ class RestKpi extends StatelessWidget {
                   style: const TextStyle(color: RestUi.muted, fontSize: 12.5))),
         ]),
         const SizedBox(height: 6),
-        Text(value,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: RestUi.ink)),
+        ),
         if (caption != null)
           Text(caption!, style: const TextStyle(color: RestUi.muted, fontSize: 12)),
       ]),

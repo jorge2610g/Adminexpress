@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/admin_responsive.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 
@@ -133,7 +134,7 @@ class _AdminEnvironmentAuditPageState extends State<AdminEnvironmentAuditPage> {
           return ListView(
             padding: const EdgeInsets.all(22),
             children: [
-              Row(children: [
+              AdminBar(children: [
                 const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

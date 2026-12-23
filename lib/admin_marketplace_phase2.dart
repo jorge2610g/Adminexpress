@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'core/admin_responsive.dart';
 import 'package:flutter/services.dart';
 
 import 'core/admin_friendly_error.dart';
+import 'core/admin_friendly_labels.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
@@ -16,9 +18,12 @@ class AdminMarketplacePhase2Page extends StatefulWidget {
   final String channel;
   final String? countryCode;
   final String? zoneId;
+  /// Abre las cuentas de un pedido al entrar (desde su ficha en «Pedidos y viajes»).
+  final String? openOrderId;
 
   const AdminMarketplacePhase2Page({
     super.key,
+    this.openOrderId,
     this.ordersOnly = false,
     this.channel = 'preview',
     this.countryCode,
@@ -59,6 +64,10 @@ class _AdminMarketplacePhase2PageState
   void initState() {
     super.initState();
     future = _load();
+    final order = widget.openOrderId;
+    if (order != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openOrder({'id': order}));
+    }
   }
 
   @override
@@ -1269,9 +1278,10 @@ class _AdminMarketplacePhase2PageState
                             alignment: Alignment.centerLeft,
                             child: Text(
                               'Liquidación: ' +
-                                  (financials['settlement_status']
-                                          ?.toString() ??
-                                      'pending'),
+                                  friendlyStatus(
+                                      financials['settlement_status']
+                                              ?.toString() ??
+                                          'pending'),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w900,
                               ),
@@ -1730,7 +1740,7 @@ class _AdminMarketplacePhase2PageState
     return ListView(
       padding: const EdgeInsets.all(22),
       children: [
-        Row(
+        AdminBar(
           children: [
             Expanded(
               child: Column(
@@ -1788,9 +1798,9 @@ class _AdminMarketplacePhase2PageState
                 subtitle: Text(
                   (row['zone_key']?.toString() ?? '') +
                       ' · ' +
-                      (row['status']?.toString() ?? '') +
+                      friendlyStatus(row['status']?.toString() ?? '') +
                       ' · ' +
-                      (row['payment_status']?.toString() ?? ''),
+                      friendlyStatus(row['payment_status']?.toString() ?? ''),
                 ),
                 trailing: Text(
                   _money(
@@ -1814,6 +1824,9 @@ class _AdminMarketplacePhase2PageState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bg,
+      appBar: widget.openOrderId == null
+          ? null
+          : AppBar(title: const Text('Comisiones y liquidación')),
       body: FutureBuilder<Map<String, dynamic>>(
         future: future,
         builder: (context, snapshot) {
@@ -1852,7 +1865,7 @@ class _AdminMarketplacePhase2PageState
           return ListView(
             padding: const EdgeInsets.all(22),
             children: [
-              Row(
+              AdminBar(
                 children: [
                   const Expanded(
                     child: Column(
@@ -1954,7 +1967,7 @@ class _AdminMarketplacePhase2PageState
                             ),
                             SizedBox(height: 3),
                             Text(
-                              'Los pedidos ahora tienen acceso propio debajo de Delivery en el menú lateral.',
+                              'Todos los pedidos están en «Pedidos y viajes», en el menú lateral.',
                               style: TextStyle(color: _muted, fontSize: 12),
                             ),
                           ],

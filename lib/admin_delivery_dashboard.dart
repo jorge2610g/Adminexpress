@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'core/admin_money.dart';
+import 'core/admin_responsive.dart';
 
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
@@ -17,6 +19,7 @@ class AdminDeliveryDashboard extends StatefulWidget {
   final String? zoneId;
 
   /// Para saltar al detalle (Pedidos, Envíos directos, Liquidaciones).
+  /// -1 abre «Pedidos y viajes»; los demás son pestañas de esta misma sección.
   final void Function(int tab)? onOpenTab;
 
   @override
@@ -79,16 +82,12 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
       : <Map<String, dynamic>>[];
   double _n(Object? v) => double.tryParse(v?.toString() ?? '') ?? 0;
 
-  String _money(Object? v, String currency) {
-    final n = _n(v);
-    final text = n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toStringAsFixed(2);
-    return currency == 'BOB' ? 'Bs $text' : '$currency $text';
-  }
+  String _money(Object? v, String currency) => adminMoney(_n(v), currency);
 
   Widget _kpi(String label, String value, {IconData? icon, Color color = _blue}) =>
       Container(
         width: 190,
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: Colors.white,
           border: Border.all(color: _line),
@@ -97,9 +96,9 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
         child: Row(children: [
           if (icon != null)
             Container(
-              width: 38,
-              height: 38,
-              margin: const EdgeInsets.only(right: 10),
+              width: 34,
+              height: 34,
+              margin: const EdgeInsets.only(right: 9),
               decoration: BoxDecoration(
                   color: color.withValues(alpha: .1),
                   borderRadius: BorderRadius.circular(10)),
@@ -107,11 +106,17 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
             ),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(value,
-                  style: const TextStyle(
-                      fontSize: 19, fontWeight: FontWeight.w800, color: _ink)),
+              // Un importe largo se achica; nunca se parte en dos líneas.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(value,
+                    maxLines: 1,
+                    style: const TextStyle(
+                        fontSize: 19, fontWeight: FontWeight.w800, color: _ink)),
+              ),
               Text(label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, color: _muted)),
             ]),
@@ -241,7 +246,7 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
           _panel(
             'Pedidos de restaurantes',
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Wrap(spacing: 10, runSpacing: 10, children: [
+              AdminTileWrap(spacing: 10, runSpacing: 10, children: [
                 _kpi('Pedidos', '${o['total'] ?? 0}', icon: Icons.receipt_long_outlined),
                 _kpi('Entregados', '${o['delivered'] ?? 0}',
                     icon: Icons.check_circle_outline, color: const Color(0xFF15803D)),
@@ -281,12 +286,12 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
               ], color: const Color(0xFF15803D)),
             ]),
             action: 'Ver pedidos',
-            tab: 5,
+            tab: -1,
           ),
           _panel(
             'Envíos',
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Wrap(spacing: 10, runSpacing: 10, children: [
+              AdminTileWrap(spacing: 10, runSpacing: 10, children: [
                 _kpi('Solicitudes de envío', '${s['total'] ?? 0}',
                     icon: Icons.inventory_2_outlined),
                 _kpi('Con repartidor', '${s['with_driver'] ?? 0}',
@@ -314,7 +319,7 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
           ),
           _panel(
             'Envíos directos',
-            Wrap(spacing: 10, runSpacing: 10, children: [
+            AdminTileWrap(spacing: 10, runSpacing: 10, children: [
               _kpi('Total', '${direct['total'] ?? 0}', icon: Icons.local_shipping_outlined),
               _kpi('Entregados', '${direct['delivered'] ?? 0}',
                   icon: Icons.check_circle_outline, color: const Color(0xFF15803D)),
@@ -325,7 +330,7 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
                   color: const Color(0xFFB7791F)),
             ]),
             action: 'Ver envíos directos',
-            tab: 6,
+            tab: -1,
           ),
           _panel(
             'Liquidaciones de restaurantes',
@@ -340,7 +345,7 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
                           icon: Icons.account_balance_wallet_outlined),
                   ]),
             action: 'Ver liquidaciones',
-            tab: 7,
+            tab: 5,
           ),
         ]);
       },

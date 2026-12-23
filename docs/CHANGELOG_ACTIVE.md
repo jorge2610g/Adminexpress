@@ -1,3 +1,12 @@
+## 2026-12-23 · «Pedidos y viajes» y panel ajustado al teléfono (#365)
+
+- Menú nuevo «Pedidos y viajes»: viajes, envíos, restaurantes y súper en una sola lista, como la propuesta de la maqueta. Reemplaza «Viajes» y «Despacho manual», y los pedidos y envíos que estaban en «Restaurantes y Delivery».
+- Ficha igual para los cuatro servicios: mapa, personas con llamada, WhatsApp y chat, productos, pago e historial. Asignar, reasignar (también tras el retiro, con advertencia), liberar sin cancelar, cancelar con motivo y reembolsar. Solo el administrador principal reembolsa.
+- Dashboard con «Necesitan atención» y «Hoy por servicio»; el mapa en vivo muestra y filtra los cuatro servicios. Un servicio apagado no se nombra, pero sus pedidos abiertos siguen visibles.
+- Liquidaciones por país: en Chile, la cuenta de Express donde transfieren los locales; en Bolivia, el pago al QR de cada local, con la comisión del efectivo descontada y corte los lunes.
+- Las 32 secciones revisadas a 360 px: los botones bajan bajo el título, las cifras van de dos en dos, los importes ya no se cortan y no quedan textos en inglés.
+- Iconos nuevos de la app. Servidor en Expressdelivery: migraciones `20261225150000` a `20261225154000` y función `admin-order-refund`. Versión 1.1.1 (49).
+
 ## 2026-12-23 · App Android del panel con avisos al teléfono (#364)
 
 - Proyecto Android `com.expressdelivery.admin` («Express Admin») con el mismo panel de la web.

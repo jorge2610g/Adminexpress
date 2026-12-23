@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/admin_responsive.dart';
 
 import 'core/supabase_client.dart';
 
@@ -452,7 +453,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
           return ListView(
             padding: const EdgeInsets.all(22),
             children: [
-              Row(
+              AdminBar(
                 children: [
                   const Expanded(
                     child: Column(
@@ -564,7 +565,32 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: const Color(0xFFE2E8F0)),
                     ),
-                    child: Row(
+                    child: LayoutBuilder(builder: (context, box) {
+                      final bars = Column(
+                            children: [
+                              _metric(
+                                'Reputación',
+                                _num(metrics['rating']),
+                              ),
+                              const SizedBox(height: 8),
+                              _metric(
+                                'Reseñas',
+                                _num(metrics['reviews']),
+                              ),
+                              const SizedBox(height: 8),
+                              _metric(
+                                'Experiencia',
+                                _num(metrics['experience']),
+                              ),
+                              const SizedBox(height: 8),
+                              _metric(
+                                'Frecuencia',
+                                _num(metrics['frequency']),
+                              ),
+                            ],
+                          );
+                      final phone = box.maxWidth < 520;
+                      final info = Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         CircleAvatar(
@@ -615,35 +641,16 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          flex: 3,
-                          child: Column(
-                            children: [
-                              _metric(
-                                'Reputación',
-                                _num(metrics['rating']),
-                              ),
-                              const SizedBox(height: 8),
-                              _metric(
-                                'Reseñas',
-                                _num(metrics['reviews']),
-                              ),
-                              const SizedBox(height: 8),
-                              _metric(
-                                'Experiencia',
-                                _num(metrics['experience']),
-                              ),
-                              const SizedBox(height: 8),
-                              _metric(
-                                'Frecuencia',
-                                _num(metrics['frequency']),
-                              ),
-                            ],
-                          ),
-                        ),
+                        if (!phone) ...[
+                          const SizedBox(width: 16),
+                          Expanded(flex: 3, child: bars),
+                        ],
                       ],
-                    ),
+                    );
+                      return phone
+                          ? Column(children: [info, const SizedBox(height: 14), bars])
+                          : info;
+                    }),
                   );
                 }),
             ],

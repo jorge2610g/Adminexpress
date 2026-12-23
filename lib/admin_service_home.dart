@@ -105,7 +105,7 @@ class ServiceScopeSelector extends StatelessWidget {
       showSelectedIcon: false,
       segments: [
         for (final s in kServiceScopes)
-          ButtonSegment<String?>(value: s.$1, label: Text(s.$2)),
+          ButtonSegment<String?>(value: s.$1, label: FittedBox(fit: BoxFit.scaleDown, child: Text(s.$2, maxLines: 1))),
       ],
       selected: {value},
       onSelectionChanged: (s) => onChanged(s.first),
