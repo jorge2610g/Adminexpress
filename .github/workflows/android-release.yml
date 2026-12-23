@@ -95,7 +95,20 @@ jobs:
             jarsigner -verify "$FINAL" | grep -q 'jar verified'
           fi
           sha256sum "$FINAL"
-          [ "$ACCION" = apk ] || exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: express-admin-${{ steps.pedido.outputs.accion }}
+          path: salida/
+          retention-days: 14
+          if-no-files-found: error
+      # Va después de guardar el archivo: si la publicación falla, el APK no se pierde.
+      - name: Publicar la actualización en la app
+        if: steps.pedido.outputs.accion == 'apk'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^version: //p' pubspec.yaml)"
+          FINAL="salida/Express-Admin-$VERSION.apk"
           # La app instalada lo ofrece sola: primero se sube el APK y después se anuncia.
           pedir() {
             local t
@@ -113,9 +126,3 @@ jobs:
           SUBIDA="$(jq -er .url "$RUNNER_TEMP/subida.json")"; echo "::add-mask::$SUBIDA"
           curl -fsS -X PUT "$SUBIDA" -H 'Content-Type: application/vnd.android.package-archive' --data-binary @"$FINAL" -o /dev/null
           pedir "$(jq -c '. + {action: "publish"}' <<<"$DATOS")"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: express-admin-${{ steps.pedido.outputs.accion }}
-          path: salida/
-          retention-days: 14
-          if-no-files-found: error
