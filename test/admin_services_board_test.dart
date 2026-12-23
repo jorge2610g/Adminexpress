@@ -1,4 +1,5 @@
 import 'package:adminexpress/admin_services_board.dart';
+import 'package:adminexpress/admin_services_dialogs.dart';
 import 'package:adminexpress/admin_services_model.dart';
 import 'package:adminexpress/core/admin_responsive.dart';
 import 'package:flutter/material.dart';
@@ -90,4 +91,25 @@ void main() {
     expect(top(2), greaterThan(top(0)));
     expect(tester.getTopRight(find.byKey(const ValueKey(1))).dx, lessThanOrEqualTo(360));
   });
+
+  test('el PIN se pide solo mientras sirve', () {
+    expect(serviceMayHavePin(order(state: 'asig')), isTrue);
+    expect(serviceMayHavePin(order(state: 'curso')), isTrue);
+    for (final state in ['nuevo', 'prep', 'busca', 'fin', 'canc']) {
+      expect(serviceMayHavePin(order(state: state)), isFalse, reason: state);
+    }
+    Map<String, dynamic> ride(String service, String state) => {...order(state: state), 'kind': 'ride', 'service': service};
+    expect(serviceMayHavePin(ride('viaje', 'asig')), isTrue);
+    expect(serviceMayHavePin(ride('viaje', 'curso')), isFalse);
+    expect(serviceMayHavePin(ride('envio', 'asig')), isFalse);
+  });
+
+  for (final width in [300.0, 440.0]) {
+    testWidgets('la tarjeta del PIN cabe en ${width.toInt()} px', (tester) async {
+      await pump(tester, width, ServicePinCard(row: order(state: 'curso'), pin: const {'kind': 'delivery', 'code': '048213'}));
+      expect(find.text('048213'), findsOneWidget);
+      expect(find.text('PIN de entrega del cliente'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

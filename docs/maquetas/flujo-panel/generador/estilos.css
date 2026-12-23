@@ -118,3 +118,4 @@ button.oc:hover,button.li:hover{background:#f8fbff}
 .vivo{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;height:560px}.tel .vivo{grid-template-columns:minmax(0,1fr);height:auto}.vivo .mapa{height:100%}.tel .vivo .mapa{height:340px}.vivo .pn{background:#fff;border:1px solid #e4eaf2;border-radius:14px;display:flex;flex-direction:column;overflow:hidden}.vivo .pn .ls{overflow:auto;flex:1;padding:10px 12px}
 .tel .pasos div:not(.a){font-size:0}.tel .pasos .a{white-space:nowrap}
 .sal.app{display:none}.m[data-v="t"] .sal.app{display:flex}
+.nota-pin{display:flex;align-items:center;gap:8px;padding:12px;margin-bottom:12px;border-radius:14px;background:#eff6ff;border:1px solid #bfdbfe;font-size:13.5px}.nota-pin .pin{display:block;font-size:28px;font-weight:900;letter-spacing:5px;margin:4px 0}.nota-pin .s{font-size:12px}

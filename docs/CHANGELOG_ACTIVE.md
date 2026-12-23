@@ -1,3 +1,9 @@
+## 2026-12-23 · PIN del cliente en la ficha (#369)
+
+- La ficha de «Pedidos y viajes» muestra el PIN del pasajero (hasta que empieza el viaje) y el PIN de entrega de Restaurante y Súper (con repartidor asignado, hasta entregar), con botón para copiar. Sirve si el cliente se queda sin internet: si aún no tenía código, se crea y su app muestra el mismo.
+- Lo ve quien ya puede iniciar o completar sin PIN: administrador principal y operadores con ese permiso. Los envíos no usan PIN.
+- Servidor en Expressdelivery: migración `20261225161000`.
+
 ## 2026-12-23 · La app del panel avisa y se actualiza sola (#368)
 
 - Express Admin busca versiones nuevas al abrir, al volver y cada media hora. Si hay una, avisa «Actualización disponible», la descarga con su avance y abre el instalador de Android. También hay un botón «Buscar actualización» en el menú. Solo en la app Android; la web se actualiza sola.
