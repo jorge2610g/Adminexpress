@@ -28,6 +28,8 @@
 
 ## REGLA ABSOLUTA DEL PROPIETARIO (2026-10-12): UNA WEB + UNA APP
 
+> **App del panel (2026-12-23, pedida por el propietario):** `com.expressdelivery.admin` («Express Admin») es la app Android de este mismo panel, con el mismo código que la web, para recibir avisos en el teléfono. No es una segunda app de usuarios ni un entorno aparte. Igual que las demás, solo se genera cuando el propietario escribe «genera APK», y nunca se publica en Google Play sin su orden.
+
 - **Una sola web administrativa:** https://admin.expressviajes.online/ (repositorio Adminexpress). No crear Admin Preview, sitio espejo, Vercel Preview, GitHub Pages externo ni una segunda URL para pruebas.
 - **Una sola aplicación Android oficial:** Expressdelivery, package `com.express.usuario1`. No crear, compilar, desplegar ni actualizar un APK con package `com.express.usuario.preview` o `com.express.usuario.qa`.
 - **Prueba y Producción son contextos internos de datos, NO aplicaciones ni despliegues independientes.** La cuenta autenticada determina el contexto en Supabase; nunca por URL, selector manual ni una APK diferente.

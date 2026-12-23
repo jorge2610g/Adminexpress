@@ -15,8 +15,11 @@ class AdminWalletsPage extends StatefulWidget {
     required this.zoneId,
     required this.zoneName,
     this.canEdit = true,
+    this.initialTab = 0,
   });
 
+  /// 0 Billeteras, 1 Retiros, 2 Recargas.
+  final int initialTab;
   final String zoneId;
   final String zoneName;
   final bool canEdit;
@@ -27,7 +30,8 @@ class AdminWalletsPage extends StatefulWidget {
 
 class _AdminWalletsPageState extends State<AdminWalletsPage>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+  late final TabController _tabs = 
+      TabController(length: 3, vsync: this, initialIndex: widget.initialTab);
   final searchController = TextEditingController();
   Map<String, dynamic> overview = {};
   List<Map<String, dynamic>> wallets = [];
