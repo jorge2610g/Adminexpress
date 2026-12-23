@@ -33,6 +33,7 @@ import 'core/admin_responsive.dart';
 import 'admin_services_board.dart';
 import 'admin_services_dialogs.dart';
 import 'admin_services_model.dart';
+import 'admin_app_update.dart';
 import 'admin_driver_levels.dart';
 import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
@@ -1954,6 +1955,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                               onExit: widget.onExit,
                               showNewTrip: !_readOnly && _sectionAllowed(13),
                             ),
+                          const AdminUpdateBanner(),
                           if (compact)
                             _compactFilters()
                           else ...[
@@ -4222,6 +4224,7 @@ class _Navigation extends StatelessWidget {
               ),
             ),
             const Divider(height: 1, color: Color(0xFF1E2B41)),
+            const AdminUpdateMenuTile(),
             Padding(
               padding: const EdgeInsets.all(8),
               child: ListTile(

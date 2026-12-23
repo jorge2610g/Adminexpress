@@ -40,6 +40,8 @@ Hasta la 1.1.0 (pantallas A a J), viajes, despacho manual, pedidos de restaurant
 La propuesta P está construida: lista, ficha, acciones, Dashboard, mapa en vivo y menú.
 Servidor en Expressdelivery: migraciones `20261225150000` a `20261225154000` y función `admin-order-refund`. Cada acción tiene su permiso, motivo e historial, y respeta zona y Prueba/Producción.
 
+P20 es la actualización dentro de la app Android (1.1.2): ventana, franja sobre el panel y «Buscar actualización» en el menú del teléfono.
+
 ### Reglas decididas por el propietario (P15)
 
 1. Se puede reasignar después del retiro, con advertencia.
