@@ -4,15 +4,19 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'core/open_window.dart';
 import 'core/supabase_client.dart';
+import 'restaurant_panel_screen_app.dart'
+    if (dart.library.js_interop) 'restaurant_panel_screen_web.dart';
 
 const _restaurantPortalUrl = 'https://expressviajes.online/restaurantes/';
 
 /// «Ir al panel del restaurante»: abre el portal real de restaurantes con un acceso
 /// temporal (30 minutos) como la cuenta dueña. Desde ahí se editan productos, horarios,
 /// perfil y todo lo demás, igual que lo ve el restaurante. Cada acceso queda registrado.
+/// En la app del teléfono se abre en una pantalla propia, sin salir al navegador.
 Future<void> goToRestaurantPanel(
     BuildContext context, Map<String, dynamic> merchant) async {
   final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context, rootNavigator: true);
   // Se abre ya, durante el clic, para que el navegador no bloquee la ventana.
   final window = openBlankWindow();
   try {
@@ -30,6 +34,16 @@ Future<void> goToRestaurantPanel(
     }
     final url = Uri.parse(_restaurantPortalUrl)
         .replace(queryParameters: {'admin_access': token}).toString();
+    if (restaurantPanelInsideApp) {
+      await navigator.push(MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => restaurantPanelScreen(
+          url: url,
+          name: merchant['name']?.toString() ?? 'Restaurante',
+        ),
+      ));
+      return;
+    }
     if (!navigateWindow(window, url)) {
       await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
     }

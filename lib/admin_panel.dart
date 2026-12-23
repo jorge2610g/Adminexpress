@@ -9,6 +9,7 @@ import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
+import 'admin_push_target.dart';
 import 'core/admin_page_visibility.dart';
 import 'core/admin_ui.dart';
 
@@ -288,6 +289,8 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
   String? adminCountryCode;
   String? adminZoneId;
   Map<String, dynamic> adminAccess = const {};
+  // Pestaña de Billeteras que pide un aviso del teléfono: 1 retiros, 2 recargas.
+  int _walletsTab = 0;
 
   bool get _readOnly => adminAccess['read_only'] == true;
 
@@ -463,6 +466,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
 
   @override
   void dispose() {
+    adminPushTarget.removeListener(_openPushTarget);
     _liveTimer?.cancel();
     super.dispose();
   }
@@ -563,6 +567,9 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       if (available.isEmpty) return false;
       section = available.first;
     }
+    adminPushTarget.removeListener(_openPushTarget);
+    adminPushTarget.addListener(_openPushTarget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPushTarget());
     return true;
   }
 
@@ -1884,12 +1891,44 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     );
   }
 
+  /// Abre lo que avisó el teléfono, con su entorno, país y zona.
+  void _openPushTarget() {
+    final target = adminPushTarget.value;
+    if (target == null || !mounted) return;
+    final value = target.sections.where(_sectionAllowed).firstOrNull;
+    adminPushTarget.value = null;
+    if (value == null) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      if (_availableEnvironmentFilters.contains(target.channel)) {
+        _sectionEnvironmentFilters[value] = target.channel;
+      }
+      if (!_zoneScoped && target.country != null && target.zoneId != null) {
+        adminCountryCode = target.country;
+        _panelCountryCode = target.country;
+        adminZoneId = target.zoneId;
+        liveZoneId = target.zoneId;
+      }
+      if (target.kind == 'driver') driverStatus = 'pending';
+      if (target.kind == 'document') driverStatus = 'approved';
+      _walletsTab = switch (target.kind) {
+        'withdrawal' => 1,
+        'topup' => 2,
+        _ => 0,
+      };
+      selectedLiveTripId = null;
+      revision++;
+      section = value;
+    });
+  }
+
   void _goTo(int value) {
     if (!_sectionAllowed(value)) return;
     setState(() {
       if (value == 1 && section != 1 && _scopeReady) {
         _liveFuture = _liveState();
       }
+      _walletsTab = 0;
       section = value;
     });
   }
@@ -2326,6 +2365,8 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         );
       case 38:
         return AdminWalletsPage(
+          key: ValueKey('wallets-$_walletsTab${_walletsTab == 0 ? '' : '-$revision'}'),
+          initialTab: _walletsTab,
           zoneId: adminZoneId ?? '',
           zoneName:
               (adminAccess['zone_name'] ?? 'Zona seleccionada').toString(),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/admin_friendly_error.dart';
 
 import 'core/supabase_client.dart';
 import 'core/admin_dropdown_field.dart';
@@ -78,7 +79,7 @@ class _AdminFareRoundingEditorState extends State<AdminFareRoundingEditor> {
         setState(() {
           _loading = false;
           _loadFailed = true;
-          _error = 'No se pudo cargar la configuración: $e';
+          _error = 'No se pudo cargar la configuración: ${friendlyError(e)}';
         });
       }
     }
@@ -102,7 +103,7 @@ class _AdminFareRoundingEditorState extends State<AdminFareRoundingEditor> {
       ));
       await _load();
     } catch (e) {
-      if (mounted) setState(() => _error = 'No se pudo guardar: $e');
+      if (mounted) setState(() => _error = 'No se pudo guardar: ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

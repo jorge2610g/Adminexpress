@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/admin_friendly_error.dart';
 
 import 'core/supabase_client.dart';
 
@@ -88,7 +89,7 @@ class _AdminZoneCancellationFeesEditorState
         setState(() {
           _loading = false;
           _loadFailed = true;
-          _error = 'No se pudo cargar la configuración: $error';
+          _error = 'No se pudo cargar la configuración: ${friendlyError(error)}';
         });
       }
     }
@@ -150,7 +151,7 @@ class _AdminZoneCancellationFeesEditorState
         ),
       );
     } catch (error) {
-      if (mounted) setState(() => _error = 'No se pudo guardar: $error');
+      if (mounted) setState(() => _error = 'No se pudo guardar: ${friendlyError(error)}');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

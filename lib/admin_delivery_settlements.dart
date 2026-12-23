@@ -1,169 +1,540 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import 'core/admin_friendly_error.dart';
+import 'core/admin_money.dart';
+import 'core/admin_restaurant_ui.dart';
 import 'core/supabase_client.dart';
 
+/// Liquidaciones con los locales: lo que cada uno debe a Express (corte semanal) y lo que
+/// Express cobró por QR y debe entregarle.
 class AdminDeliverySettlementsPage extends StatefulWidget {
- const AdminDeliverySettlementsPage({super.key,required this.channel,
-  required this.zoneId});
- final String channel; final String? zoneId;
- @override State<AdminDeliverySettlementsPage> createState()=>
-   _AdminDeliverySettlementsPageState();
+  const AdminDeliverySettlementsPage({
+    super.key,
+    required this.channel,
+    required this.zoneId,
+    this.loader,
+  });
+
+  final String channel;
+  final String? zoneId;
+
+  /// Solo para pruebas: datos sin servidor.
+  final Future<Map<String, dynamic>> Function()? loader;
+
+  @override
+  State<AdminDeliverySettlementsPage> createState() =>
+      _AdminDeliverySettlementsPageState();
 }
+
+/// «14 dic» a partir de una fecha ISO.
+String settlementDate(Object? value) {
+  final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+  if (date == null) return '—';
+  const months = [
+    'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+    'jul', 'ago', 'sep', 'oct', 'nov', 'dic', //
+  ];
+  return '${date.day} ${months[date.month - 1]}';
+}
+
+num settlementSum(Iterable<Map<String, dynamic>> rows, [String key = 'amount']) =>
+    rows.fold<num>(
+        0, (sum, row) => sum + (num.tryParse('${row[key] ?? 0}') ?? 0));
+
 class _AdminDeliverySettlementsPageState
     extends State<AdminDeliverySettlementsPage> {
- late Future<List<Map<String,dynamic>>> future;
- bool busy=false;
- @override void initState(){super.initState();_reload();}
- @override void didUpdateWidget(covariant AdminDeliverySettlementsPage old){
-   super.didUpdateWidget(old);
-   if(old.zoneId!=widget.zoneId||old.channel!=widget.channel)_reload();
- }
- void _reload(){
-   future=() async {
-     if(widget.zoneId==null)return <Map<String,dynamic>>[];
-     final raw=await supabase.rpc('admin_marketplace_weekly_cuts',params:{
-       'p_zone_id':widget.zoneId,'p_channel':widget.channel,
-     });
-     return raw is List?raw.whereType<Map>()
-       .map((e)=>Map<String,dynamic>.from(e)).toList():<Map<String,dynamic>>[];
-   }();
- }
- String _money(Object? n,String code){
-   final d=n is num?n.toDouble():double.tryParse(n.toString())??0;
-   final display=code=='CLP'?d.round().toString().replaceAllMapped(
-     RegExp(r'\B(?=(\d{3})+(?!\d))'),(_)=>'.'):d.toStringAsFixed(2);
-   return (code=='CLP'?'CLP ':code=='BOB'?'Bs ':'$code ')+display;
- }
- String _status(String raw)=>switch(raw){
-  'paid'=>'Pagado','under_review'=>'En revisión',
-  'rejected'=>'Rechazado',_=>'Pendiente'
- };
- Future<void> _review(Map<String,dynamic> row,bool approve) async {
-   if(busy)return;
-   final yes=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
-     title:Text(approve?'Confirmar dinero recibido':'Rechazar aviso'),
-     content:Text(approve?'¿Verificaste en la cuenta de Express que se recibió '
-       'el pago de ${_money(row['amount'],row['currency_code'].toString())} '
-       'del restaurante ${row['merchant_name']}? '
-       'Esto cerrará el saldo semanal y quedará auditado.':
-       'El restaurante podrá corregir y volver a informar el pago.'),
-     actions:[
-       TextButton(onPressed:()=>Navigator.pop(context,false),
-         child:const Text('Cancelar')),
-       FilledButton(onPressed:()=>Navigator.pop(context,true),
-         child:Text(approve?'Aprobar pago':'Rechazar aviso')),
-     ],
-   ));
-   if(yes!=true||!mounted)return;
-   setState(()=>busy=true);
-   try{
-     await supabase.rpc('admin_marketplace_review_weekly_cut',params:{
-       'p_cut_id':row['id'],'p_approve':approve,
-     });
-     if(mounted){
-       setState(_reload);
-       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-         content:Text('Liquidación actualizada y registrada.')));
-     }
-   }catch(e){
-     if(mounted)ScaffoldMessenger.of(context).showSnackBar(
-       SnackBar(content:Text('No se pudo revisar la liquidación: $e')));
-   }finally{if(mounted)setState(()=>busy=false);}
- }
- Widget _receipt(String path)=>FutureBuilder<String>(
-   future:supabase.storage.from('marketplace-weekly-receipts')
-     .createSignedUrl(path,600),
-   builder:(context,snapshot){
-     if(snapshot.connectionState!=ConnectionState.done)
-       return const LinearProgressIndicator();
-     if(!snapshot.hasData)return const Text('Comprobante no disponible');
-     return ConstrainedBox(constraints:const BoxConstraints(
-       maxWidth:300,maxHeight:260),
-       child:Image.network(snapshot.data!,fit:BoxFit.contain,
-         errorBuilder:(_,__,___)=>const Text('No se pudo abrir la imagen.')));
-   });
- @override Widget build(BuildContext context){
-   if(widget.zoneId==null)return const Center(
-     child:Text('Selecciona ciudad y zona para ver liquidaciones.'));
-   return FutureBuilder<List<Map<String,dynamic>>>(
-     future:future,builder:(context,snapshot){
-       if(snapshot.connectionState!=ConnectionState.done)
-         return const Center(child:CircularProgressIndicator());
-       if(snapshot.hasError)return Center(child:Column(
-         mainAxisSize:MainAxisSize.min,children:[
-         Text('No se pudieron cargar los cortes. Intenta de nuevo.'),
-         FilledButton(onPressed:()=>setState(_reload),
-           child:const Text('Reintentar'))]));
-       final cuts=snapshot.data??<Map<String,dynamic>>[];
-       final pending=cuts.where((r)=>r['status']!='paid').toList();
-       return ListView(padding:const EdgeInsets.all(20),children:[
-         Row(children:[
-           const Icon(Icons.receipt_long_rounded,
-             color:Color(0xFF2563EB),size:32),
-           const SizedBox(width:12),
-           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,
-             children:[
-             Text('Liquidaciones de restaurantes',
-               style:Theme.of(context).textTheme.headlineSmall),
-             Text('Cortes semanales · ${widget.channel == 'preview' ? 'Prueba' : 'Producción'} · '
-               'desglose privado de Express'),
-           ])),
-           IconButton(onPressed:()=>setState(_reload),
-             icon:const Icon(Icons.refresh)),
-         ]),
-         const SizedBox(height:13),
-         Card(child:Padding(padding:const EdgeInsets.all(15),
-           child:Row(children:[
-             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,
-               children:[
-               Text('Cortes por cobrar',
-                 style:Theme.of(context).textTheme.titleMedium),
-               Text('${pending.length} cortes pendientes o en revisión'),
-             ])),
-             const Icon(Icons.account_balance_wallet_outlined,size:32),
-           ]))),
-         const SizedBox(height:10),
-         if(cuts.isEmpty)const Card(child:Padding(
-           padding:EdgeInsets.all(24),child:Text(
-             'No hay cortes cerrados. Se generan el lunes al finalizar la semana '
-             'con entregas en que el restaurante recibió el dinero.'))),
-         for(final r in cuts)Card(child:Padding(
-           padding:const EdgeInsets.all(16),
-           child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-             Row(children:[
-               Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,
-                 children:[
-                 Text(r['merchant_name']?.toString()??'Restaurante',
-                   style:Theme.of(context).textTheme.titleMedium),
-                 Text('${r['week_start']} al ${r['week_end']}'),
-               ])),
-               Chip(label:Text(_status(r['status']?.toString()??''))),
-             ]),
-             const SizedBox(height:8),
-             Text('Total Servicio Express: ${_money(r['amount'],r['currency_code'].toString())}',
-               style:const TextStyle(fontWeight:FontWeight.w800)),
-             const SizedBox(height:6),
-             Text('Cargo de servicio: ${_money(r['service_fee'],r['currency_code'].toString())}'),
-             Text('Diferencia de envío (privada): ${_money(r['delivery_spread'],r['currency_code'].toString())}'),
-             const Divider(),
-             if((r['reference']?.toString()??'').isNotEmpty)
-               Text('Referencia informada: ${r['reference']}'),
-             if((r['receipt_path']?.toString()??'').isNotEmpty)...[
-               const SizedBox(height:8),
-               _receipt(r['receipt_path'].toString()),
-             ],
-             if(r['status']=='under_review')...[
-               const SizedBox(height:8),
-               Wrap(spacing:9,children:[
-                 OutlinedButton.icon(onPressed:busy?null:()=>_review(r,false),
-                   icon:const Icon(Icons.close),
-                   label:const Text('Rechazar aviso')),
-                 FilledButton.icon(onPressed:busy?null:()=>_review(r,true),
-                   icon:const Icon(Icons.check),
-                   label:const Text('Confirmar recibido')),
-               ]),
-             ],
-           ]))),
-       ]);
-     });
- }
+  late Future<Map<String, dynamic>> _future;
+  final _receipts = <String, Future<String>>{};
+  String _filter = 'open';
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminDeliverySettlementsPage old) {
+    super.didUpdateWidget(old);
+    if (old.zoneId != widget.zoneId || old.channel != widget.channel) _reload();
+  }
+
+  void _reload() => _future = (widget.loader ?? _load)();
+
+  Future<Map<String, dynamic>> _load() async {
+    if (widget.zoneId == null) return <String, dynamic>{};
+    final params = {'p_zone_id': widget.zoneId, 'p_channel': widget.channel};
+    try {
+      final raw = await supabase.rpc('admin_marketplace_settlements_v1',
+          params: params);
+      return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+    } on PostgrestException catch (e) {
+      // Servidor sin la función nueva: se muestran los cortes, como antes.
+      if (e.code != 'PGRST202') rethrow;
+      final raw =
+          await supabase.rpc('admin_marketplace_weekly_cuts', params: params);
+      final cuts = _rows(raw);
+      for (final cut in cuts) {
+        final end = DateTime.tryParse('${cut['week_end']}');
+        // Aquí la semana termina en el lunes siguiente: se muestra el domingo.
+        if (end != null) {
+          cut['week_end'] = DateTime(end.year, end.month, end.day - 1)
+              .toIso8601String();
+        }
+      }
+      return {'cuts': cuts};
+    }
+  }
+
+  static List<Map<String, dynamic>> _rows(Object? value) => value is List
+      ? [for (final r in value.whereType<Map>()) Map<String, dynamic>.from(r)]
+      : <Map<String, dynamic>>[];
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<bool> _confirm(String title, String body, String action) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancelar')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(action)),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> _review(Map<String, dynamic> cut, bool approve) async {
+    if (_busy) return;
+    final amount = adminMoney(cut['amount'], cut['currency_code']?.toString());
+    final yes = await _confirm(
+      approve ? 'Confirmar dinero recibido' : 'Rechazar aviso',
+      approve
+          ? '¿Verificaste en la cuenta de Express que llegó el pago de $amount de '
+              '${cut['merchant_name']}? Se cierra el saldo de esa semana y queda registrado.'
+          : '${cut['merchant_name']} podrá corregir y volver a informar el pago.',
+      approve ? 'Sí, lo recibí' : 'Rechazar',
+    );
+    if (!yes || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await supabase.rpc('admin_marketplace_review_weekly_cut',
+          params: {'p_cut_id': cut['id'], 'p_approve': approve});
+      _snack(approve ? 'Pago confirmado.' : 'Aviso rechazado.');
+      if (mounted) setState(_reload);
+    } catch (e) {
+      _snack(friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _paidToMerchant(
+      Map<String, dynamic> row, Map<String, dynamic> order, String currency) async {
+    if (_busy) return;
+    final yes = await _confirm(
+      '¿Ya le pagaste al local?',
+      'Se marcará como entregado ${adminMoney(order['due'], currency)} a '
+          '${row['merchant_name']} por el pedido #${_code(order['id'])}. '
+          'El local lo verá en el pedido.',
+      'Sí, ya le pagué',
+    );
+    if (!yes || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await supabase.rpc('marketplace_settle_balance', params: {
+        'p_order_id': order['id'],
+        'p_balance_key': 'express_owes_merchant',
+        'p_note': 'Liquidación confirmada: Express → comercio.',
+      });
+      _snack('Pago al local registrado.');
+      if (mounted) setState(_reload);
+    } catch (e) {
+      _snack(friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static String _code(Object? id) {
+    final text = '${id ?? ''}';
+    return (text.length > 6 ? text.substring(0, 6) : text).toUpperCase();
+  }
+
+  static String _payment(Object? method) => switch ('$method') {
+        'cash' => 'Efectivo',
+        'transfer' => 'Transferencia',
+        'deposit' => 'Depósito',
+        'mercado_pago' => 'Mercado Pago',
+        'global_qr' => 'QR de Express',
+        'wallet' => 'Billetera',
+        _ => '',
+      };
+
+  Widget _receipt(String path) => FutureBuilder<String>(
+        future: _receipts[path] ??= supabase.storage
+            .from('marketplace-weekly-receipts')
+            .createSignedUrl(path, 600),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const LinearProgressIndicator();
+          }
+          if (!snapshot.hasData) return const Text('Comprobante no disponible.');
+          return InkWell(
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (context) => Dialog(
+                child: Stack(children: [
+                  InteractiveViewer(child: Image.network(snapshot.data!)),
+                  Positioned(
+                    right: 4,
+                    top: 4,
+                    child: IconButton.filled(
+                        tooltip: 'Cerrar',
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close)),
+                  ),
+                ]),
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(snapshot.data!,
+                  height: 160,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) =>
+                      const Text('No se pudo abrir la imagen.')),
+            ),
+          );
+        },
+      );
+
+  Widget _line(String label, String value, {bool strong = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+              child: Text(label,
+                  style: const TextStyle(color: RestUi.muted, fontSize: 13))),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(value,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    fontSize: 13,
+                    color: RestUi.ink,
+                    fontWeight: strong ? FontWeight.w800 : FontWeight.w600)),
+          ),
+        ]),
+      );
+
+  Widget _orders(List<Map<String, dynamic>> orders, String currency,
+      {Widget Function(Map<String, dynamic> order)? action}) {
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: EdgeInsets.zero,
+        title: Text(orders.length == 1 ? '1 pedido' : '${orders.length} pedidos',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        children: [
+          for (final order in orders)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(children: [
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('#${_code(order['id'])} · ${settlementDate(order['at'])}',
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w700)),
+                        Text(
+                            [
+                              'Total ${adminMoney(order['total'], currency)}',
+                              _payment(order['payment_method']),
+                            ].where((e) => e.isNotEmpty).join(' · '),
+                            style: const TextStyle(
+                                fontSize: 12, color: RestUi.muted)),
+                      ]),
+                ),
+                const SizedBox(width: 8),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(adminMoney(order['due'], currency),
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w800)),
+                  if (action != null) action(order),
+                ]),
+              ]),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cutCard(Map<String, dynamic> cut, bool canReview) {
+    final currency = cut['currency_code']?.toString() ?? '';
+    final status = cut['status']?.toString() ?? 'pending';
+    final (label, tone) = switch (status) {
+      'paid' => ('Pagado', RestChipTone.green),
+      'under_review' => ('Por revisar', RestChipTone.amber),
+      'rejected' => ('Aviso rechazado', RestChipTone.red),
+      _ => ('Esperando pago', RestChipTone.slate),
+    };
+    final reference = cut['reference']?.toString() ?? '';
+    final receipt = cut['receipt_path']?.toString() ?? '';
+    final orders = _rows(cut['orders']);
+    num value(String key) => num.tryParse('${cut[key] ?? 0}') ?? 0;
+    return RestCard(
+      title: cut['merchant_name']?.toString() ?? 'Local',
+      icon: Icons.storefront_outlined,
+      subtitle: 'Semana del ${settlementDate(cut['week_start'])} al '
+          '${settlementDate(cut['week_end'])}',
+      trailing: RestChip(label, tone: tone),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(adminMoney(cut['amount'], currency),
+            style: const TextStyle(
+                fontSize: 22, fontWeight: FontWeight.w800, color: RestUi.ink)),
+        const SizedBox(height: 6),
+        if (value('commission') != 0)
+          _line('Comisión de Express', adminMoney(cut['commission'], currency)),
+        if (value('service_fee') != 0)
+          _line('Cargo de servicio', adminMoney(cut['service_fee'], currency)),
+        if (value('delivery_spread') != 0)
+          _line('Diferencia del envío',
+              adminMoney(cut['delivery_spread'], currency)),
+        if (reference.isNotEmpty) ...[
+          const Divider(height: 20),
+          _line(
+              'Informado el ${settlementDate(cut['reported_at'])}'
+              '${_payment(cut['payment_method']).isEmpty ? '' : ' · ${_payment(cut['payment_method'])}'}',
+              reference,
+              strong: true),
+        ],
+        if (status == 'paid')
+          _line('Confirmado', settlementDate(cut['reviewed_at'])),
+        if (receipt.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _receipt(receipt),
+        ],
+        if (orders.isNotEmpty) _orders(orders, currency),
+        if (status == 'under_review') ...[
+          const SizedBox(height: 10),
+          if (canReview)
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton.icon(
+                  onPressed: _busy ? null : () => _review(cut, true),
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: const Text('Confirmar recibido')),
+              OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _review(cut, false),
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  label: const Text('Rechazar aviso')),
+            ])
+          else
+            const Text('Lo confirma el administrador principal.',
+                style: TextStyle(fontSize: 12, color: RestUi.muted)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _payableCard(Map<String, dynamic> row, String currency) {
+    final banks = _rows(row['bank_accounts']);
+    return RestCard(
+      title: row['merchant_name']?.toString() ?? 'Local',
+      icon: Icons.storefront_outlined,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(adminMoney(row['amount'], currency),
+            style: const TextStyle(
+                fontSize: 22, fontWeight: FontWeight.w800, color: RestUi.ink)),
+        const SizedBox(height: 6),
+        if (banks.isEmpty)
+          const Text('El local no cargó una cuenta bancaria en su panel.',
+              style: TextStyle(fontSize: 12.5, color: RestUi.muted)),
+        for (final bank in banks)
+          Row(children: [
+            Expanded(
+              child: Text(
+                [
+                  bank['bank_name'], bank['account_type'],
+                  bank['account_number'], bank['holder_name'],
+                  bank['holder_tax_id'], //
+                ]
+                    .map((e) => e?.toString().trim() ?? '')
+                    .where((e) => e.isNotEmpty)
+                    .join(' · '),
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Copiar número de cuenta',
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              onPressed: () {
+                Clipboard.setData(
+                    ClipboardData(text: '${bank['account_number'] ?? ''}'));
+                _snack('Número de cuenta copiado.');
+              },
+            ),
+          ]),
+        _orders(_rows(row['orders']), currency,
+            action: (order) => TextButton(
+                onPressed:
+                    _busy ? null : () => _paidToMerchant(row, order, currency),
+                child: const Text('Ya le pagué'))),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.zoneId == null) {
+      return const Center(
+          child: Text('Selecciona ciudad y zona para ver liquidaciones.'));
+    }
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(friendlyError(snapshot.error), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(
+                  onPressed: () => setState(_reload),
+                  child: const Text('Reintentar')),
+            ]),
+          );
+        }
+        final data = snapshot.data ?? const <String, dynamic>{};
+        final cuts = _rows(data['cuts']);
+        final week = _rows(data['open_week']);
+        final payable = _rows(data['payable']);
+        final canReview = data['can_review'] != false;
+        final currency = data['currency']?.toString() ??
+            (cuts.isEmpty ? '' : cuts.first['currency_code']?.toString() ?? '');
+        final review = cuts.where((c) => c['status'] == 'under_review').toList();
+        final open = cuts.where((c) => c['status'] != 'paid').toList();
+        final paid = cuts.where((c) => c['status'] == 'paid').toList();
+        final shown = switch (_filter) {
+          'review' => review,
+          'paid' => paid,
+          _ => open,
+        };
+        final filters = [
+          ('open', 'Por cobrar', open.length),
+          ('review', 'Por revisar', review.length),
+          ('paid', 'Pagados', paid.length),
+          if (data.containsKey('payable'))
+            ('payable', 'Por pagar al local', payable.length),
+          if (data.containsKey('open_week'))
+            ('week', 'Semana en curso', week.length),
+        ];
+        const empty = {
+          'open': 'Ningún local debe un corte cerrado. Los cortes se crean solos '
+              'cada lunes con las entregas de la semana anterior.',
+          'review': 'No hay pagos informados por revisar.',
+          'paid': 'Todavía no hay cortes pagados.',
+          'payable': 'Express no debe dinero a ningún local.',
+          'week': 'Esta semana todavía no hay entregas por liquidar.',
+        };
+        final isEmpty = switch (_filter) {
+          'payable' => payable.isEmpty,
+          'week' => week.isEmpty,
+          _ => shown.isEmpty,
+        };
+        return ListView(padding: const EdgeInsets.all(16), children: [
+          Row(children: [
+            const Expanded(
+              child: Text('Liquidaciones',
+                  style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: RestUi.ink)),
+            ),
+            IconButton(
+                tooltip: 'Actualizar',
+                onPressed: () => setState(_reload),
+                icon: const Icon(Icons.refresh_rounded)),
+          ]),
+          const SizedBox(height: 8),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: RestKpi(
+                  label: 'Te deben',
+                  value: adminMoney(settlementSum(open), currency),
+                  caption: review.isEmpty
+                      ? 'Cortes cerrados'
+                      : '${review.length} por revisar'),
+            ),
+            if (data.containsKey('payable')) ...[
+              const SizedBox(width: 12),
+              Expanded(
+                child: RestKpi(
+                    label: 'Debes a locales',
+                    value: adminMoney(settlementSum(payable), currency),
+                    caption: 'Cobros por QR'),
+              ),
+            ],
+          ]),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final (key, label, count) in filters)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(count == 0 ? label : '$label ($count)'),
+                    selected: _filter == key,
+                    onSelected: (_) => setState(() => _filter = key),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          if (isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 12),
+              child: Text(empty[_filter]!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: RestUi.muted, height: 1.4)),
+            )
+          else if (_filter == 'payable')
+            for (final row in payable) _payableCard(row, currency)
+          else if (_filter == 'week')
+            RestCard(
+              title: 'Se cierra el lunes',
+              icon: Icons.schedule_rounded,
+              child: Column(children: [
+                for (final row in week)
+                  _line(
+                      '${row['merchant_name']} · '
+                      '${row['orders'] == 1 ? '1 pedido' : '${row['orders']} pedidos'}',
+                      adminMoney(row['amount'], currency),
+                      strong: true),
+              ]),
+            )
+          else
+            for (final cut in shown) _cutCard(cut, canReview),
+        ]);
+      },
+    );
+  }
 }

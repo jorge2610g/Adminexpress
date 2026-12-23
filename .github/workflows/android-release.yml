@@ -1,0 +1,102 @@
+name: Express Admin - firma y versión final
+
+# Se lanza al cambiar .github/release-request.json en main.
+# accion «certificado»: crea la firma si no existe y entrega solo su certificado público.
+# accion «apk»: compila la app final firmada para instalarla a mano.
+# accion «aab»: compila el paquete firmado para Google Play (no lo sube).
+on:
+  push:
+    branches: [main]
+    paths: ['.github/release-request.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: express-admin-release
+  cancel-in-progress: false
+
+env:
+  WORKER_URL: https://zgpijrznvaskgcmauwxx.supabase.co/functions/v1/admin-build-worker
+
+jobs:
+  firma:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Qué se pidió
+        id: pedido
+        run: echo "accion=$(jq -er '.accion | select(. == "certificado" or . == "apk" or . == "aab")' .github/release-request.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        if: steps.pedido.outputs.accion != 'certificado'
+        with:
+          channel: stable
+          flutter-version: '3.47.5'
+          cache: true
+      - name: Revisar la app
+        if: steps.pedido.outputs.accion != 'certificado'
+        run: |
+          flutter pub get
+          flutter test --no-pub test/admin_push_test.dart test/restaurant_panel_links_test.dart test/admin_settlements_page_test.dart
+          bash tool/firebase_config.sh
+      - name: Preparar la firma
+        shell: bash
+        env:
+          ACCION: ${{ steps.pedido.outputs.accion }}
+        run: |
+          set -euo pipefail
+          umask 077
+          OIDC="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=supabase-admin-build-worker" | jq -r .value)"
+          echo "::add-mask::$OIDC"
+          curl -fsS -X POST "$WORKER_URL" -H "Authorization: Bearer $OIDC" \
+            -H 'Content-Type: application/json' --data '{"action":"signing"}' -o "$RUNNER_TEMP/firma.json"
+          campo() { jq -er ".$1" "$RUNNER_TEMP/firma.json"; }
+          export PASS="$(campo store_password)"; echo "::add-mask::$PASS"
+          URL="$(campo url)"; echo "::add-mask::$URL"
+          ALIAS="$(campo alias)"; MODE="$(campo mode)"
+          LLAVE="$RUNNER_TEMP/subida.jks"
+          if [ "$MODE" = existing ]; then
+            curl -fsSL "$URL" -o "$LLAVE"
+          else
+            keytool -genkeypair -keystore "$LLAVE" -storetype PKCS12 -storepass:env PASS -keypass:env PASS \
+              -alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 10950 -dname 'CN=Express Admin,O=Express'
+            curl -fsS -X PUT "$URL" -H 'Content-Type: application/octet-stream' --data-binary @"$LLAVE" -o /dev/null
+          fi
+          keytool -exportcert -rfc -keystore "$LLAVE" -storepass:env PASS -alias "$ALIAS" -file upload_certificate.pem
+          echo "Firma: $MODE"
+          keytool -printcert -file upload_certificate.pem | grep -E 'SHA1:|SHA256:|Owner'
+          rm -f "$RUNNER_TEMP/firma.json"
+          trap 'rm -f "$LLAVE"' EXIT
+          mkdir -p salida
+          cp upload_certificate.pem salida/
+          [ "$ACCION" = certificado ] && exit 0
+          export ADMIN_KEYSTORE="$LLAVE" ADMIN_KEYSTORE_PASS="$PASS" ADMIN_KEY_ALIAS="$ALIAS"
+          VERSION="$(sed -n 's/^version: //p' pubspec.yaml)"
+          if [ "$ACCION" = apk ]; then
+            flutter build apk --release --no-pub --target-platform android-arm,android-arm64
+            FINAL="salida/Express-Admin-$VERSION.apk"
+            cp build/app/outputs/flutter-apk/app-release.apk "$FINAL"
+            "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$FINAL" | tee "$RUNNER_TEMP/firmado.txt"
+            ESPERADO="$(keytool -printcert -file upload_certificate.pem | sed -n 's/.*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')"
+            grep -q "$ESPERADO" "$RUNNER_TEMP/firmado.txt"
+          else
+            flutter build appbundle --release --no-pub
+            FINAL="salida/Express-Admin-$VERSION.aab"
+            cp build/app/outputs/bundle/release/app-release.aab "$FINAL"
+            jarsigner -verify "$FINAL" | grep -q 'jar verified'
+          fi
+          sha256sum "$FINAL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: express-admin-${{ steps.pedido.outputs.accion }}
+          path: salida/
+          retention-days: 14
+          if-no-files-found: error

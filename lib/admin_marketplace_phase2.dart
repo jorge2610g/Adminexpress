@@ -133,6 +133,40 @@ class _AdminMarketplacePhase2PageState
         .toList();
   }
 
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Acepta «1,5» y «1.5». Devuelve null si no es un número.
+  double? _typed(TextEditingController c) =>
+      double.tryParse(c.text.trim().replaceAll(',', '.'));
+
+  /// Antes un número mal escrito se guardaba como 0: ahora se avisa y no se guarda nada.
+  bool _validNumbers(Map<String, TextEditingController> fields) {
+    for (final entry in fields.entries) {
+      final value = _typed(entry.value);
+      if (value == null || value < 0) {
+        _snack('Revisa «${entry.key}»: escribe un número. No se guardó nada.');
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// Guarda y avisa el resultado; un rechazo del servidor nunca queda en silencio.
+  Future<bool> _save(String rpc, Map<String, dynamic> params,
+      {String? done}) async {
+    try {
+      await supabase.rpc(rpc, params: params);
+      if (done != null) _snack(done);
+      return true;
+    } catch (e) {
+      _snack(friendlyError(e));
+      return false;
+    }
+  }
+
   double _number(Object? value) {
     if (value is num) return value.toDouble();
     return double.tryParse(value?.toString() ?? '') ?? 0;
@@ -160,9 +194,6 @@ class _AdminMarketplacePhase2PageState
     );
     final customerMin = TextEditingController(
       text: row['customer_min_fee']?.toString() ?? '0',
-    );
-    final driverBase = TextEditingController(
-      text: row['driver_base_payout']?.toString() ?? '0',
     );
     final driverKm = TextEditingController(
       text: row['driver_per_km']?.toString() ?? '0',
@@ -293,19 +324,8 @@ class _AdminMarketplacePhase2PageState
                     ],
                   ),
                   const SizedBox(height: 8),
-                  const SizedBox(height: 8),
                   Row(
                     children: [
-                      Expanded(
-                        child: TextField(
-                          controller: driverBase,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Base repartidor',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
                       Expanded(
                         child: TextField(
                           controller: driverKm,
@@ -418,23 +438,36 @@ class _AdminMarketplacePhase2PageState
       ),
     );
 
-    if (save == true) {
-      await supabase.rpc(
+    if (save == true &&
+        _validNumbers({
+          'Base cliente': customerBase,
+          'Por km cliente': customerKm,
+          'Mínimo cliente': customerMin,
+          'Recogida': pickupFee,
+          'Entrega': dropoffFee,
+          'Servicio Express cliente': serviceFee,
+          'Por km repartidor': driverKm,
+          'Mínimo repartidor': driverMin,
+          'Recargo al cliente': priorityFee,
+          'Bono al repartidor': priorityBonus,
+        })) {
+      final saved = await _save(
         'admin_marketplace_update_zone_phase2',
-        params: {
+        {
           'p_zone_id': row['zone_id'],
           ..._envParams(row, 'enabled', available),
-          'p_customer_base_fee': double.tryParse(customerBase.text.trim()) ?? 0,
-          'p_customer_per_km': double.tryParse(customerKm.text.trim()) ?? 0,
-          'p_customer_min_fee': double.tryParse(customerMin.text.trim()) ?? 0,
-          'p_driver_base_payout': double.tryParse(driverBase.text.trim()) ?? 0,
-          'p_driver_per_km': double.tryParse(driverKm.text.trim()) ?? 0,
-          'p_driver_min_payout': double.tryParse(driverMin.text.trim()) ?? 0,
+          'p_customer_base_fee': _typed(customerBase) ?? 0,
+          'p_customer_per_km': _typed(customerKm) ?? 0,
+          'p_customer_min_fee': _typed(customerMin) ?? 0,
+          // Es la misma cifra que «Recogida»: la app usa una sola.
+          'p_driver_base_payout': _typed(pickupFee) ?? 0,
+          'p_driver_per_km': _typed(driverKm) ?? 0,
+          'p_driver_min_payout': _typed(driverMin) ?? 0,
           'p_priority_enabled': priority,
           'p_priority_customer_fee':
-              double.tryParse(priorityFee.text.trim()) ?? 0,
+              _typed(priorityFee) ?? 0,
           'p_priority_driver_bonus':
-              double.tryParse(priorityBonus.text.trim()) ?? 0,
+              _typed(priorityBonus) ?? 0,
           'p_tips_enabled': tips,
           'p_cash_enabled': cash,
           'p_transfer_enabled': transfer,
@@ -442,24 +475,21 @@ class _AdminMarketplacePhase2PageState
           'p_plus_enabled': plus,
         },
       );
-      try {
-        await supabase.rpc(
+      // Solo si lo anterior se guardó: así no quedan tarifas a medias.
+      if (saved) {
+        await _save(
           'admin_marketplace_delivery_rate_components',
-          params: {
+          {
             'p_zone_id': row['zone_id'],
-            'p_pickup': double.tryParse(pickupFee.text.trim()) ?? 0,
-            'p_km': double.tryParse(driverKm.text.trim()) ?? 0,
-            'p_dropoff': double.tryParse(dropoffFee.text.trim()) ?? 0,
-            'p_service_fee': double.tryParse(serviceFee.text.trim()) ?? 0,
+            'p_pickup': _typed(pickupFee) ?? 0,
+            'p_km': _typed(driverKm) ?? 0,
+            'p_dropoff': _typed(dropoffFee) ?? 0,
+            'p_service_fee': _typed(serviceFee) ?? 0,
           },
+          done: 'Tarifas guardadas.',
         );
-      } catch (e) {
-        if (mounted)
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Tarifas adicionales no guardadas: $e')),
-          );
       }
-      if (mounted) _refresh();
+      if (saved && mounted) _refresh();
     }
 
     pickupFee.dispose();
@@ -468,7 +498,6 @@ class _AdminMarketplacePhase2PageState
     customerBase.dispose();
     customerKm.dispose();
     customerMin.dispose();
-    driverBase.dispose();
     driverKm.dispose();
     driverMin.dispose();
     priorityFee.dispose();
@@ -573,8 +602,13 @@ class _AdminMarketplacePhase2PageState
       ),
     );
 
-    if (save == true) {
-      final monthlyPrice = double.tryParse(price.text.trim()) ?? 0;
+    if (save == true &&
+        _validNumbers({
+          'Precio mensual': price,
+          'Descuento general %': discount,
+          'Envíos prioritarios incluidos / mes': priority,
+        })) {
+      final monthlyPrice = _typed(price) ?? 0;
       if (active && monthlyPrice <= 0) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -593,9 +627,9 @@ class _AdminMarketplacePhase2PageState
         return;
       }
 
-      await supabase.rpc(
+      final saved = await _save(
         'admin_marketplace_upsert_plus_plan',
-        params: {
+        {
           'p_id': row['id'],
           'p_zone_id': row['zone_id'],
           'p_name': name.text.trim(),
@@ -606,11 +640,12 @@ class _AdminMarketplacePhase2PageState
           'p_included_priority_deliveries':
               int.tryParse(priority.text.trim()) ?? 0,
           'p_default_discount_percent':
-              double.tryParse(discount.text.trim()) ?? 0,
+              _typed(discount) ?? 0,
           'p_description': description.text.trim(),
         },
+        done: 'Plan guardado.',
       );
-      if (mounted) _refresh();
+      if (saved && mounted) _refresh();
     }
 
     name.dispose();
@@ -697,19 +732,20 @@ class _AdminMarketplacePhase2PageState
       ),
     );
 
-    if (save == true) {
-      await supabase.rpc(
+    if (save == true && _validNumbers({'Descuento exclusivo %': discount})) {
+      final saved = await _save(
         'admin_marketplace_set_plus_merchant_benefit',
-        params: {
+        {
           'p_merchant_id': merchant['id'],
           'p_enabled': enabled,
-          'p_discount_percent': double.tryParse(discount.text.trim()) ?? 0,
+          'p_discount_percent': _typed(discount) ?? 0,
           'p_free_delivery': freeDelivery,
           'p_exclusive_promo': exclusive,
           'p_funded_by': fundedBy,
         },
+        done: 'Beneficio guardado.',
       );
-      if (mounted) _refresh();
+      if (saved && mounted) _refresh();
     }
 
     discount.dispose();
@@ -806,17 +842,18 @@ class _AdminMarketplacePhase2PageState
     );
 
     if (save == true) {
-      await supabase.rpc(
+      final saved = await _save(
         'admin_marketplace_update_merchant_logistics',
-        params: {
+        {
           'p_merchant_id': merchant['id'],
           'p_address': address.text.trim(),
-          'p_latitude': double.tryParse(latitude.text.trim()),
-          'p_longitude': double.tryParse(longitude.text.trim()),
+          'p_latitude': _typed(latitude),
+          'p_longitude': _typed(longitude),
           'p_transfer_instructions': transfer.text.trim(),
         },
+        done: 'Datos del local guardados.',
       );
-      if (mounted) _refresh();
+      if (saved && mounted) _refresh();
     }
 
     address.dispose();
@@ -849,28 +886,32 @@ class _AdminMarketplacePhase2PageState
           Future<void> assign() async {
             final value = email.text.trim();
             if (value.isEmpty) return;
-            await supabase.rpc(
+            final saved = await _save(
               'admin_marketplace_assign_merchant_user',
-              params: {
+              {
                 'p_merchant_id': merchant['id'],
                 'p_email': value,
                 'p_role': 'manager',
               },
+              done: 'Acceso actualizado.',
             );
+            if (!saved) return;
             email.clear();
             users = await loadUsers();
             setLocal(() {});
           }
 
           Future<void> toggle(Map<String, dynamic> row, bool active) async {
-            await supabase.rpc(
+            final saved = await _save(
               'admin_marketplace_set_merchant_user_active',
-              params: {
+              {
                 'p_merchant_id': merchant['id'],
                 'p_user_id': row['user_id'],
                 'p_active': active,
               },
+              done: 'Acceso actualizado.',
             );
+            if (!saved) return;
             users = await loadUsers();
             setLocal(() {});
           }
@@ -1061,10 +1102,16 @@ class _AdminMarketplacePhase2PageState
   }
 
   Future<void> _openOrder(Map<String, dynamic> order) async {
-    var detail = await supabase.rpc(
-      'marketplace_order_detail',
-      params: {'p_order_id': order['id']},
-    );
+    Object? detail;
+    try {
+      detail = await supabase.rpc(
+        'marketplace_order_detail',
+        params: {'p_order_id': order['id']},
+      );
+    } catch (e) {
+      _snack(friendlyError(e));
+      return;
+    }
 
     if (!mounted) return;
 
@@ -1072,8 +1119,9 @@ class _AdminMarketplacePhase2PageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) {
-          final map = detail is Map
-              ? Map<String, dynamic>.from(detail)
+          final value = detail;
+          final map = value is Map
+              ? Map<String, dynamic>.from(value)
               : <String, dynamic>{};
           final orderRow = map['order'] is Map
               ? Map<String, dynamic>.from(map['order'] as Map)
@@ -1086,10 +1134,20 @@ class _AdminMarketplacePhase2PageState
           final canReview = orderRow['payment_method'] == 'transfer' &&
               orderRow['payment_status'] == 'under_review';
 
+          Future<void> run(String rpc, Map<String, dynamic> params) async {
+            try {
+              detail = await supabase.rpc(rpc, params: params);
+              if (context.mounted) setLocal(() {});
+              if (mounted) _refresh();
+            } catch (e) {
+              _snack(friendlyError(e));
+            }
+          }
+
           Future<void> review(bool approve) async {
-            detail = await supabase.rpc(
+            await run(
               'marketplace_review_transfer',
-              params: {
+              {
                 'p_order_id': orderRow['id'],
                 'p_approve': approve,
                 'p_note': approve
@@ -1097,43 +1155,35 @@ class _AdminMarketplacePhase2PageState
                     : 'Comprobante rechazado. Envía uno nuevo.',
               },
             );
-            setLocal(() {});
-            _refresh();
           }
 
           Future<void> setOrderStatus(String status) async {
-            detail = await supabase.rpc(
+            await run(
               'marketplace_order_set_status',
-              params: {'p_order_id': orderRow['id'], 'p_status': status},
+              {'p_order_id': orderRow['id'], 'p_status': status},
             );
-            setLocal(() {});
-            _refresh();
           }
 
           Future<void> markDriverPaid() async {
-            detail = await supabase.rpc(
+            await run(
               'marketplace_mark_driver_paid',
-              params: {
+              {
                 'p_order_id': orderRow['id'],
                 'p_note':
                     'Comercio confirmó que entregó la tarifa y propina al repartidor.',
               },
             );
-            setLocal(() {});
-            _refresh();
           }
 
           Future<void> settle(String balanceKey, String label) async {
-            detail = await supabase.rpc(
+            await run(
               'marketplace_settle_balance',
-              params: {
+              {
                 'p_order_id': orderRow['id'],
                 'p_balance_key': balanceKey,
                 'p_note': 'Liquidación confirmada: ' + label + '.',
               },
             );
-            setLocal(() {});
-            _refresh();
           }
 
           return AlertDialog(

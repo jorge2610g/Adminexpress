@@ -7,3 +7,9 @@ build/
 .idea/
 .vscode/
 .DS_Store
+/android/build/
+/android/.gradle/
+/android/local.properties
+**/GeneratedPluginRegistrant.java
+# Lo escribe tool/firebase_config.sh al compilar.
+/android/app/src/main/res/values/firebase.xml

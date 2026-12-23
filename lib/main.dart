@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'core/admin_friendly_error.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'admin_panel.dart';
+import 'admin_push.dart';
 import 'core/supabase_client.dart';
 import 'partner_panel.dart';
 
@@ -42,6 +44,13 @@ class AdminExpressApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFF7F9FC),
         fontFamily: 'Plus Jakarta Sans',
       ),
+      // En el teléfono, el panel no queda debajo de la barra de estado ni de los botones.
+      builder: kIsWeb
+          ? null
+          : (context, child) => ColoredBox(
+                color: Colors.white,
+                child: SafeArea(child: child!),
+              ),
       home: startupError == null
           ? const _AdminAuthGate()
           : _StartupError(error: startupError!),
@@ -75,6 +84,7 @@ class _AdminAuthGateState extends State<_AdminAuthGate> {
               ) ==
               true;
       if (allowed) {
+        unawaited(adminPushStart());
         return (access: _ExpressPanelAccess.admin, channel: channel);
       }
     }
@@ -101,6 +111,7 @@ class _AdminAuthGateState extends State<_AdminAuthGate> {
   }
 
   Future<void> _logout() async {
+    await adminPushStop();
     await supabase.auth.signOut(scope: SignOutScope.local);
     if (mounted) setState(() => revision++);
   }

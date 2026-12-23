@@ -1,3 +1,15 @@
+## 2026-12-23 · App Android del panel con avisos al teléfono (#364)
+
+- Proyecto Android `com.expressdelivery.admin` («Express Admin») con el mismo panel de la web.
+- Avisos con la app cerrada: SOS (suena hasta abrirlo), soporte, recargas y retiros, conductor nuevo, cambio de foto/nombre/teléfono, documento por revisar, pedido o envío sin repartidor, local que no responde y repartidor o conductor que suelta un servicio, con su motivo. Al tocarlos se abre su sección con su entorno, país y zona.
+- Cada cuenta recibe solo lo de sus entornos y, el operador, solo lo de su zona y sus permisos. Al cerrar sesión deja de recibirlos.
+- Servidor en Expressdelivery: migración `20261225100000_avisos_app_admin.sql` y función `merchant-push`.
+- «Ir al panel del restaurante» se abre dentro de la app, a pantalla completa, con todos los ajustes del portal; WhatsApp, llamadas y otros enlaces salen a su app. En la web sigue abriéndose en otra pestaña.
+- Liquidaciones rediseñadas: lo que te deben, lo que Express debe a cada local por cobros con QR (con su cuenta bancaria), semana en curso, filtros, pedidos de cada corte y comprobante ampliable.
+- Tarifas: en Pruebas se guardaba una copia que la app nunca leía; ahora se ven las tarifas reales y se cambian en Producción. Tarifas de Delivery: aceptan «1,5», un número mal escrito ya no se guarda como 0 y se quita «Base repartidor», repetido de «Recogida».
+- Banner de un local desde su ficha: sale solo en su ciudad y abre su menú. Todo rechazo del servidor se avisa con palabras claras.
+- Firma propia de la app (`android-release.yml`, función `admin-build-worker`). Versión 1.1.0 (48). El APK solo se genera por orden del propietario.
+
 ## 2026-12-23 · Maqueta completa del panel (solo documentación)
 
 - `docs/maquetas/flujo-panel/`: 133 pantallas en computadora y teléfono, con lo que existe hoy y la propuesta «Pedidos y viajes» para manejar viajes, envíos, restaurante y súper en una sola lista. Sin cambios en el panel ni en el servidor.

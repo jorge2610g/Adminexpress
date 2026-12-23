@@ -329,7 +329,7 @@ class _UnifiedMerchantDialogState extends State<_UnifiedMerchantDialog> {
       if (mounted) setState(_reload);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se guardó el destacado: $e')));
+        SnackBar(content: Text(friendlyError(e))));
     } finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -353,7 +353,7 @@ class _UnifiedMerchantDialogState extends State<_UnifiedMerchantDialog> {
       if (mounted) setState(_reload);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se guardó el producto: $e')));
+        SnackBar(content: Text(friendlyError(e))));
     } finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -366,8 +366,7 @@ class _UnifiedMerchantDialogState extends State<_UnifiedMerchantDialog> {
     final result = await showDialog<bool>(context: context, builder: (c) =>
       AlertDialog(title: const Text('Banner promocional'), content: Column(
         mainAxisSize: MainAxisSize.min, children: [
-          const Text('Este banner es informativo. La app actual no admite '
-            'todavía abrir directamente el restaurante al tocarlo.'),
+          const Text('Sale en la ciudad del local y al tocarlo abre su menú.'),
           TextField(controller: title, decoration:
             const InputDecoration(labelText: 'Título del banner')),
           TextField(controller: subtitle, decoration:
@@ -384,7 +383,8 @@ class _UnifiedMerchantDialogState extends State<_UnifiedMerchantDialog> {
     if (result != true || name.isEmpty || !mounted) return;
     setState(() => busy = true);
     try {
-      await supabase.rpc('admin_marketplace_upsert_banner', params: {
+      // Con el local: el anuncio sale solo en su ciudad y al tocarlo abre su menú.
+      await supabase.rpc('admin_marketplace_upsert_banner_v3', params: {
         'p_id': null,
         'p_title': name, 'p_subtitle': description,
         'p_cta_label': row['name']?.toString() ?? '',
@@ -393,13 +393,16 @@ class _UnifiedMerchantDialogState extends State<_UnifiedMerchantDialog> {
         'p_preview_visible': widget.channel == 'preview',
         'p_production_visible': widget.channel != 'preview',
         'p_sort_order': 100,
+        'p_merchant_category_key': row['category_key'],
+        'p_image_url': row['cover_image_url'] ?? row['image_url'] ?? '',
+        'p_merchant_id': row['id'],
       });
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Banner guardado. Revisa la sección '
           'Banners y categorías para editarlo.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se creó el banner: $e')));
+        SnackBar(content: Text(friendlyError(e))));
     } finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -545,7 +548,7 @@ class MerchantQuickView extends StatelessWidget {
                     Text('Banner del local',
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                     SizedBox(height: 2),
-                    Text('Crea un banner informativo para Delivery.',
+                    Text('Crea un banner que abre su menú.',
                       style: TextStyle(color: RestUi.muted, fontSize: 12)),
                   ])),
                 TextButton(
