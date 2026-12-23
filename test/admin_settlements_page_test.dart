@@ -55,6 +55,15 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('CLP 9.500'), findsOneWidget);
+    expect(find.text('Los locales todavía no saben a dónde transferir.'), findsOneWidget);
+    await tester.tap(find.text('Agregar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Número de cuenta'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Confirmar recibido'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     expect(find.text('Semana del 14 dic al 20 dic'), findsWidgets);
     expect(find.text('Confirmar recibido'), findsOneWidget);
     await tester.tap(find.text('Confirmar recibido'));
@@ -63,6 +72,8 @@ void main() {
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
 
+    await tester.drag(find.byType(ListView), const Offset(0, 2000));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Por pagar al local (1)'));
     await tester.tap(find.text('Por pagar al local (1)'));
     await tester.pumpAndSettle();
@@ -77,10 +88,51 @@ void main() {
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
 
+    await tester.drag(find.byType(ListView), const Offset(0, 2000));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Semana en curso (1)'));
     await tester.tap(find.text('Semana en curso (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Sushi · 1 pedido'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('en Bolivia se le paga al QR del local con comprobante',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AdminDeliverySettlementsPage(
+          channel: 'production',
+          zoneId: 'z',
+          loader: () async => {
+            'mode': 'express_pays', 'currency': 'BOB', 'can_pay': true, 'qr': {},
+            'open': [
+              {'merchant_name': 'Antojos', 'collected': 40, 'commission': 5, 'carried_in': 0, 'amount': 35, 'orders': 2}
+            ],
+            'payouts': [
+              {
+                'id': 'p', 'merchant_id': 'm', 'merchant_name': 'Antojos',
+                'week_start': '2026-12-14', 'week_end': '2026-12-20',
+                'collected': 90, 'commission': 20, 'carried_in': -15,
+                'amount': 55, 'status': 'pending', 'orders': [{'id': 'a'}],
+              },
+            ],
+          },
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Cuenta para recibir pagos'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Pagar al QR del local'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Pagar al QR del local'));
+    await tester.pumpAndSettle();
+    final pay = tester.widget<FilledButton>(find.ancestor(
+        of: find.text('Marcar como pagado'), matching: find.byType(FilledButton)));
+    expect(pay.onPressed, isNull);
     expect(tester.takeException(), isNull);
   });
 }

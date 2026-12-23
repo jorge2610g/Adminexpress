@@ -21,7 +21,7 @@ class AdminDeliveryUnifiedPage extends StatefulWidget {
   final String? countryCode;
   final String? zoneId;
   final bool readOnly;
-  final Widget Function()? buildDirectDeliveries;
+  final VoidCallback? onOpenServices;
 
   const AdminDeliveryUnifiedPage({
     super.key,
@@ -29,7 +29,7 @@ class AdminDeliveryUnifiedPage extends StatefulWidget {
     this.countryCode,
     this.zoneId,
     this.readOnly = false,
-    this.buildDirectDeliveries,
+    this.onOpenServices,
   });
 
   @override
@@ -105,8 +105,6 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
       ('Supermercado', Icons.shopping_cart_outlined),
       ('Banners y categorías', Icons.campaign),
       ('Tarifas y Plus', Icons.local_shipping),
-      ('Pedidos', Icons.receipt_long),
-      ('Envíos directos', Icons.inventory_2),
       ('Liquidaciones', Icons.account_balance_wallet),
     ];
     Widget page = switch (selectedTab) {
@@ -114,7 +112,9 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
         key: ValueKey('summary-${widget.channel}-${widget.zoneId}'),
         channel: widget.channel,
         zoneId: widget.zoneId,
-        onOpenTab: (tab) => setState(() => selectedTab = tab),
+        onOpenTab: (tab) => tab < 0
+            ? widget.onOpenServices?.call()
+            : setState(() => selectedTab = tab),
       ),
       1 => AdminMarketplacePage(
         key: ValueKey('restaurants-${widget.channel}-${widget.zoneId}'),
@@ -152,14 +152,7 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
         channel: widget.channel, zoneId: widget.zoneId,
         countryCode: widget.countryCode,
       ),
-      5 => AdminMarketplacePhase2Page(
-        key: ValueKey('orders-${widget.channel}-${widget.zoneId}'),
-        ordersOnly: true, channel: widget.channel,
-        zoneId: widget.zoneId, countryCode: widget.countryCode,
-      ),
-      6 => widget.buildDirectDeliveries?.call() ??
-          const Center(child: Text('Envíos no disponibles para esta cuenta.')),
-      7 => AdminDeliverySettlementsPage(
+      5 => AdminDeliverySettlementsPage(
         key: ValueKey('settlements-${widget.channel}-${widget.zoneId}'),
         channel: widget.channel, zoneId: widget.zoneId,
       ),
@@ -221,9 +214,9 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             LayoutBuilder(builder: (context, box) {
-              // Las 7 secciones caben en una sola fila en pantallas anchas.
-              final cols = box.maxWidth >= 1120 ? 7
-                  : box.maxWidth >= 600 ? 4 : 2;
+              // Las 6 secciones caben en una sola fila en pantallas anchas.
+              final cols = box.maxWidth >= 960 ? 6
+                  : box.maxWidth >= 600 ? 3 : 2;
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),

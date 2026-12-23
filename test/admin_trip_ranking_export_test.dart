@@ -121,18 +121,6 @@ void main() {
         'viajes-cancelados-mes-2026-11-16.csv');
   });
 
-  test('la lista de viajes exporta todas las páginas del servidor', () {
-    final source = File('lib/admin_panel.dart').readAsStringSync();
-    expect(source, contains('onExport: _exportTrips,'));
-    expect(source, contains('const pageSize = 500;'));
-    // Lista, conteo y exportación usan el mismo estado seleccionado.
-    expect(source, contains("'p_status': tripStatus,"));
-    expect(source, contains('Widget _tripStatusFilter()'));
-    expect(source, contains("label: 'Completados'"));
-    expect(source, contains("label: 'Cancelados'"));
-    expect(source, contains("'admin_trip_list_v4'"));
-  });
-
   group('exportación completa de conductores y usuarios', () {
     final driver = <String, dynamic>{
       'user_id': '8e6c652c-3fb3-4a24-9809-a2cc500bbe5a',

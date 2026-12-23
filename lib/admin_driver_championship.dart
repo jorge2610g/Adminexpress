@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/admin_responsive.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/supabase_client.dart';
@@ -610,7 +611,7 @@ class _AdminDriverChampionshipPageState
           ]));
         final records=snapshot.data??<Map<String,dynamic>>[];
         return ListView(padding:const EdgeInsets.all(22),children:[
-          Row(children:[
+          AdminBar(children:[
             const Icon(Icons.emoji_events_outlined,color:Color(0xFF2563EB),size:30),
             const SizedBox(width:12),
             const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -631,17 +632,21 @@ class _AdminDriverChampionshipPageState
               const SizedBox(height:10),
               if(records.isEmpty)const Text('Todavía no se ha creado un campeonato.'),
               for(final row in records)
-                ListTile(
+                AdminRowWithActions(
                   leading:const Icon(Icons.emoji_events_outlined),
-                  title:Text(row['title']?.toString()??''),
-                  subtitle:Text(
-                    _serviceName(row['service_key']?.toString()??'*')+
-                    ' · '+_championshipStateOf(row)+
-                    ' · metas '+(row['goal_first']??50).toString()+'/'+
-                    (row['goal_second']??30).toString()+'/'+
-                    (row['goal_third']??10).toString()+' viajes'),
                   selected:_rankId==row['id']?.toString(),
-                  trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+                  body:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Text(row['title']?.toString()??'',
+                      style:const TextStyle(fontWeight:FontWeight.w700)),
+                    Text(
+                      _serviceName(row['service_key']?.toString()??'*')+
+                      ' · '+_championshipStateOf(row)+
+                      ' · metas '+(row['goal_first']??50).toString()+'/'+
+                      (row['goal_second']??30).toString()+'/'+
+                      (row['goal_third']??10).toString()+' viajes',
+                      style:const TextStyle(fontSize:12.5,color:Color(0xFF667085))),
+                  ]),
+                  actions:[
                     TextButton.icon(
                       onPressed:()=>_showEditor(nextFrom:row),
                       icon:const Icon(Icons.event_repeat_outlined,size:18),
@@ -655,7 +660,7 @@ class _AdminDriverChampionshipPageState
                       IconButton(tooltip:'Editar',
                         icon:const Icon(Icons.edit_outlined),
                         onPressed:()=>_showEditor(item:row)),
-                  ]),
+                  ],
                   onTap:()=>setState((){
                     _rankId=row['id']?.toString();_rankService='*';_loadRanking();
                   }),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'core/admin_responsive.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
 
@@ -1472,7 +1473,7 @@ class _AdminDriverSubscriptionsPageState
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Row(
+                child: AdminBar(
                   children: [
                     const Icon(
                       Icons.warning_amber_rounded,
@@ -1580,7 +1581,7 @@ class _AdminDriverSubscriptionsPageState
             for (final driver in visibleDrivers)
               _driverCard(driver),
           const SizedBox(height: 24),
-          Row(
+          AdminBar(
             children: [
               const Expanded(
                 child: Text(

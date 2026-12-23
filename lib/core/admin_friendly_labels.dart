@@ -52,6 +52,20 @@ const Map<String, String> _statusLabels = {
   'confirmed': 'Confirmado',
   'dismissed': 'Descartado',
   'closed': 'Cerrado',
+  // Pedidos de Restaurante y Súper.
+  'searching_driver': 'Buscando repartidor',
+  'driver_assigned': 'Repartidor asignado',
+  'awaiting_merchant': 'Espera al local',
+  'awaiting_payment': 'Esperando pago',
+  'awaiting_transfer': 'Esperando transferencia',
+  'payment_review': 'Comprobante en revisión',
+  'qr_pending': 'Esperando pago QR',
+  'preparing': 'En preparación',
+  'picked_up': 'Retirado',
+  'delivering': 'En camino al cliente',
+  'in_transit': 'En camino al cliente',
+  'settled': 'Liquidado',
+  'disabled': 'Sin pago en línea',
 };
 
 String friendlyStatus(String raw) =>
@@ -189,6 +203,9 @@ const Map<String, String> _paymentMethodLabels = {
   'qr': 'QR',
   'transfer': 'Transferencia',
   'bank_transfer': 'Transferencia bancaria',
+  'mercado_pago': 'Mercado Pago',
+  'global_qr': 'QR',
+  'express_wallet': 'Billetera Express',
 };
 
 /// Método de pago en español; una clave desconocida se devuelve tal cual.

@@ -15,10 +15,9 @@ void main() {
     expect(read('change')!.sections.first, 40);
     expect(read('driver')!.sections, [4]);
     expect(read('document')!.sections, [4]);
-    for (final kind in ['courier', 'merchant', 'dropped']) {
-      expect(read(kind)!.sections, [23, 3], reason: 'el operador no tiene la 23');
+    for (final kind in ['courier', 'merchant', 'dropped', 'refund', 'trip_dropped']) {
+      expect(read(kind)!.sections, [43], reason: 'todos abren su ficha en «Pedidos y viajes»');
     }
-    expect(read('trip_dropped')!.sections, [2]);
     expect(read('sos')!.zoneId, 'z');
     expect(read('sos')!.country, 'CL');
   });

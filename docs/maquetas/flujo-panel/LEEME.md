@@ -26,27 +26,26 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 
 ## La propuesta: un solo lugar para los cuatro servicios
 
-Hoy viajes, despacho manual, pedidos de restaurante y envíos directos están en cuatro lugares, y los envíos no se pueden abrir.
+Hasta la 1.1.0 (pantallas A a J), viajes, despacho manual, pedidos de restaurante y envíos directos estaban en cuatro lugares, y los envíos no se podían abrir.
 «Pedidos y viajes» los junta en una lista; las mismas acciones para todos:
 
 - **Asignar a mano**, **Reasignar**, **Liberar** (vuelve a buscar sin cancelar) y **Cancelar** con motivo.
 - Al cancelar algo ya pagado pregunta si se reembolsa. «Sin reembolso» deja «Reembolsar ahora» para después. En efectivo no pregunta.
 - «Por atender» junta lo que necesita a una persona: sin repartidor, local que no responde, comprobante, reembolso con problema.
-- P14 enseña, acción por acción, qué existe ya y qué hay que construir.
+- P14 enseña, acción por acción, qué se puede hacer en cada servicio.
 - Un servicio apagado no se nombra, pero **sus pedidos abiertos deben seguir visibles hasta terminar**: al montarlo, no filtrarlos solo por servicio activo.
 
-### Lo que falta en el servidor
+### Ya está en el panel (1.1.1)
 
-Hoy existen `admin_trip_action_v1` (solo viajes), `admin_assign_delivery` (asignar) y `marketplace_order_set_status`.
-No hay función para reasignar, liberar, cancelar o avanzar un envío o el repartidor de un pedido, ni la ficha de un envío, ni el reembolso.
-Todo va en migraciones nuevas, con permiso propio, motivo, historial y aislamiento por zona y por Prueba/Producción.
+La propuesta P está construida: lista, ficha, acciones, Dashboard, mapa en vivo y menú.
+Servidor en Expressdelivery: migraciones `20261225150000` a `20261225154000` y función `admin-order-refund`. Cada acción tiene su permiso, motivo e historial, y respeta zona y Prueba/Producción.
 
-### Decisiones pendientes del propietario (P15)
+### Reglas decididas por el propietario (P15)
 
-1. ¿Se puede reasignar después del retiro?
-2. Si se cancela en efectivo y el repartidor ya pagó al local, ¿quién le devuelve el dinero?
-3. ¿El operador de zona puede reembolsar o solo el administrador?
-4. ¿Liberar mantiene el mismo viaje, sin decirle al pasajero que se canceló?
+1. Se puede reasignar después del retiro, con advertencia.
+2. Si se cancela en efectivo y el repartidor ya pagó al local, el local siempre le devuelve el dinero.
+3. Solo el administrador principal reembolsa; si cancela un operador, el reembolso queda pendiente.
+4. Liberar mantiene el mismo viaje; no se le dice al pasajero que se canceló.
 
 ## Cambiar la maqueta
 

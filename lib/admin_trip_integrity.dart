@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'core/admin_money.dart';
+import 'core/admin_responsive.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -285,24 +287,26 @@ class _AdminTripIntegrityPageState extends State<AdminTripIntegrityPage> {
 
   Widget _sectionPicker() => Padding(
         padding: const EdgeInsets.only(top: 14, bottom: 12),
-        child: SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(
-                value: 'trips',
-                icon: Icon(Icons.policy_outlined),
-                label: Text('Viajes sospechosos')),
-            ButtonSegment(
-                value: 'notifications',
-                icon: Icon(Icons.notifications_active_outlined),
-                label: Text('Notificaciones')),
-            ButtonSegment(
-                value: 'umbrella',
-                icon: Icon(Icons.beach_access_outlined),
-                label: Text('Sombrillas (Moto Plus)')),
-          ],
-          selected: {_section},
-          onSelectionChanged: (selection) =>
-              setState(() => _section = selection.first),
+        // Pastillas que se deslizan: en el teléfono los tres nombres no caben en una fila partida.
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final (key, icon, label) in const [
+              ('trips', Icons.policy_outlined, 'Viajes sospechosos'),
+              ('notifications', Icons.notifications_active_outlined, 'Notificaciones'),
+              ('umbrella', Icons.beach_access_outlined, 'Sombrillas (Moto Plus)'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  showCheckmark: false,
+                  avatar: Icon(icon, size: 17),
+                  label: Text(label),
+                  selected: _section == key,
+                  onSelected: (_) => setState(() => _section = key),
+                ),
+              ),
+          ]),
         ),
       );
 
@@ -362,7 +366,7 @@ class _AdminTripIntegrityPageState extends State<AdminTripIntegrityPage> {
               else if (snapshot.hasError)
                 Text('No se pudieron cargar las notificaciones: ${friendlyError(snapshot.error)}')
               else ...[
-                Wrap(spacing: 10, runSpacing: 8, children: [
+                AdminTileWrap(spacing: 10, runSpacing: 8, children: [
                   _notificationMetric('Conductores avisados', '$notifiedDrivers',
                       Icons.person_outline_rounded),
                   _notificationMetric('Alertas registradas', '${allRows.length}',
@@ -485,13 +489,8 @@ class _AdminTripIntegrityPageState extends State<AdminTripIntegrityPage> {
     return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
   }
 
-  static String _money(Object? amount, Object? currency) {
-    final n = amount is num ? amount : num.tryParse(amount?.toString() ?? '');
-    if (n == null) return '—';
-    final c = (currency?.toString() ?? '').toUpperCase();
-    final text = n == n.roundToDouble() ? n.toInt().toString() : n.toStringAsFixed(2);
-    return (c == 'CLP' ? '\$ ' : c == 'BOB' ? 'Bs ' : '') + text;
-  }
+  static String _money(Object? amount, Object? currency) =>
+      adminMoney(amount, currency?.toString());
 
   Future<void> _driverAction(Map<String, dynamic> d, String action) async {
     final controller = TextEditingController();
@@ -921,10 +920,22 @@ class _AdminTripIntegrityPageState extends State<AdminTripIntegrityPage> {
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final r in reasons)
-              Chip(
-                avatar: const Icon(Icons.warning_amber_rounded, size: 16),
-                label: Text(_reasonLabel(r), style: const TextStyle(fontSize: 12)),
-                visualDensity: VisualDensity.compact,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  border: Border.all(color: const Color(0xFFD5DEEA)),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text.rich(TextSpan(children: [
+                  const WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: EdgeInsets.only(right: 6),
+                      child: Icon(Icons.warning_amber_rounded, size: 16),
+                    ),
+                  ),
+                  TextSpan(text: _reasonLabel(r)),
+                ]), style: const TextStyle(fontSize: 12)),
               ),
           ]),
           const SizedBox(height: 6),

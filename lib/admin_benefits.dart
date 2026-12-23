@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/admin_responsive.dart';
 
 import 'admin_gift_coupons.dart';
 import 'benefit_period_dates.dart';
@@ -1755,7 +1756,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         ],
       _ => <(String, String, IconData)>[],
     };
-    return Wrap(
+    return AdminTileWrap(
       spacing: 12,
       runSpacing: 12,
       children: items.map((item) => SizedBox(

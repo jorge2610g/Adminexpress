@@ -38,13 +38,13 @@ void main() {
     expect(AdminDispatchRpc.outcomeLabel('acepto'), 'Aceptó');
   });
 
-  test('las RPC existen en la migración y la sección está en Despacho manual', () {
+  test('las RPC existen en la migración y las listas están en Pedidos y viajes', () {
     final sql = File('supabase/migrations/20261125150000_dispatch_unserved_registry.sql').readAsStringSync();
     for (final n in [AdminDispatchRpc.unserved, AdminDispatchRpc.drivers, AdminDispatchRpc.stats]) {
       expect(sql, contains('function public.$n('));
     }
     final summarySql = File('supabase/migrations/20261125160000_dispatch_summary.sql').readAsStringSync();
     expect(summarySql, contains('function public.${AdminDispatchRpc.summary}('));
-    expect(File('lib/admin_panel.dart').readAsStringSync(), contains('AdminDispatchHub('));
+    expect(File('lib/admin_services_board.dart').readAsStringSync(), contains('AdminDispatchView('));
   });
 }

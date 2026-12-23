@@ -139,10 +139,10 @@ class _AdminEnvironmentReportsPageState
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final cardWidth = width < 650
+        final cardWidth = width < 280
             ? width
             : width < 1000
-                ? (width - 12) / 2
+                ? ((width - 12) / 2).floorToDouble()
                 : (width - 36) / 4;
         return Wrap(
           spacing: 12,
@@ -152,26 +152,34 @@ class _AdminEnvironmentReportsPageState
             child: Card(
               color: Colors.white,
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
                     CircleAvatar(
+                      radius: width < 650 ? 16 : 20,
                       backgroundColor: const Color(0xFFEAF2FF),
-                      child: Icon(item.$3, color: _blue),
+                      child: Icon(item.$3, color: _blue, size: width < 650 ? 18 : 24),
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: width < 650 ? 8 : 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          // Cifras y palabras largas se achican; nunca se parten.
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
                               item.$1 == 'Cobrado'
                                   ? _formatAmount(item.$2)
                                   : (item.$2 ?? 0).toString(),
                               style: const TextStyle(
                                 color: _ink, fontSize: 20,
                                 fontWeight: FontWeight.w900)),
-                          Text(item.$1, style: const TextStyle(color: _muted)),
+                          ),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(item.$1, style: const TextStyle(color: _muted)),
+                          ),
                         ],
                       ),
                     ),

@@ -258,14 +258,13 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
               Text(tutorialZonesLabel(zoneIds, _zones), style: const TextStyle(fontSize: 12)),
               Text('${t['views'] ?? 0} lo abrieron · ${t['completed'] ?? 0} lo vieron completo',
                   style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                if (t['required'] == true) const Chip(label: Text('Obligatorio')),
+                Chip(label: Text(published ? 'Publicado' : 'Oculto')),
+              ]),
             ]),
           ),
-          if (t['required'] == true)
-            const Padding(
-              padding: EdgeInsets.only(right: 6),
-              child: Chip(label: Text('Obligatorio')),
-            ),
-          Chip(label: Text(published ? 'Publicado' : 'Oculto')),
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'edit') _edit(t);

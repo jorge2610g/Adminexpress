@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'core/admin_money.dart';
+import 'core/admin_responsive.dart';
 
-import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/supabase_client.dart';
@@ -95,50 +96,25 @@ String _km(Object? v) {
   return n < 1 ? '${(n * 1000).round()} m' : '${n.toStringAsFixed(1)} km';
 }
 
-/// Pestañas del despacho: el despacho manual de siempre y los dos registros nuevos.
-class AdminDispatchHub extends StatelessWidget {
+/// Resumen, No concretadas y Por conductor, dentro de «Pedidos y viajes».
+class AdminDispatchView extends StatelessWidget {
   final String channel;
   final String? zoneId;
-  final Widget manual;
+  final String view;
 
-  const AdminDispatchHub({
+  const AdminDispatchView({
     super.key,
     required this.channel,
     required this.zoneId,
-    required this.manual,
+    required this.view,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 4,
-      child: Column(
-        children: [
-          const Material(
-            color: Colors.white,
-            child: TabBar(
-              tabs: [
-                Tab(text: 'Despacho manual'),
-                Tab(text: 'Resumen'),
-                Tab(text: 'No concretadas'),
-                Tab(text: 'Por conductor'),
-              ],
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                manual,
-                _SummaryTab(channel: channel, zoneId: zoneId),
-                _UnservedTab(channel: channel, zoneId: zoneId),
-                _DriversTab(channel: channel, zoneId: zoneId),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => switch (view) {
+        'Resumen' => _SummaryTab(channel: channel, zoneId: zoneId),
+        'No concretadas' => _UnservedTab(channel: channel, zoneId: zoneId),
+        _ => _DriversTab(channel: channel, zoneId: zoneId),
+      };
 }
 
 class _PeriodBar extends StatelessWidget {
@@ -241,7 +217,7 @@ class _SummaryTabState extends State<_SummaryTab> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(spacing: 10, runSpacing: 10, children: [
+                AdminTileWrap(spacing: 10, runSpacing: 10, children: [
                   _Kpi('Solicitudes', '$requests', _blue),
                   _Kpi(
                       'Concretadas',
@@ -550,16 +526,22 @@ class _UnservedCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [
-                Text(_fmt(row['created_at']),
-                    style: const TextStyle(fontWeight: FontWeight.w900)),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(_fmt(row['created_at']),
+                          style: const TextStyle(fontWeight: FontWeight.w900)),
+                      _Pill(friendlyService(row['category']?.toString() ?? ''), _blue),
+                      _Pill(friendlyStatus(row['status']?.toString() ?? ''), _muted),
+                    ],
+                  ),
+                ),
                 const SizedBox(width: 8),
-                _Pill(
-                    friendlyService(row['category']?.toString() ?? ''), _blue),
-                const SizedBox(width: 6),
-                _Pill(friendlyStatus(row['status']?.toString() ?? ''), _muted),
-                const Spacer(),
-                Text('${row['currency'] ?? ''} ${fare ?? '—'}',
+                Text(adminMoney(fare, row['currency']?.toString()),
                     style: const TextStyle(fontWeight: FontWeight.w800)),
               ]),
               const SizedBox(height: 6),

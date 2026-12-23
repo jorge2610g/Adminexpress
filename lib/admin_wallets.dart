@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'core/admin_responsive.dart';
 
 import 'admin_csv_download.dart';
 import 'admin_wallets_helpers.dart';
@@ -360,7 +361,7 @@ class _AdminWalletsPageState extends State<AdminWalletsPage>
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Wrap(
+      child: AdminTileWrap(
         spacing: 12,
         runSpacing: 12,
         children: [
@@ -398,6 +399,8 @@ class _AdminWalletsPageState extends State<AdminWalletsPage>
   }
 
   Widget _walletsTab() {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final half = (MediaQuery.sizeOf(context).width - 44) / 2;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -407,7 +410,7 @@ class _AdminWalletsPageState extends State<AdminWalletsPage>
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             SizedBox(
-              width: 170,
+              width: phone ? half : 170,
               child: DropdownButtonFormField<String>(
                 initialValue: role,
                 decoration: const InputDecoration(
@@ -425,7 +428,7 @@ class _AdminWalletsPageState extends State<AdminWalletsPage>
               ),
             ),
             SizedBox(
-              width: 190,
+              width: phone ? half : 190,
               child: DropdownButtonFormField<String>(
                 initialValue: balanceFilter,
                 decoration: const InputDecoration(
@@ -444,7 +447,7 @@ class _AdminWalletsPageState extends State<AdminWalletsPage>
               ),
             ),
             SizedBox(
-              width: 280,
+              width: phone ? double.infinity : 280,
               child: TextField(
                 controller: searchController,
                 decoration: const InputDecoration(

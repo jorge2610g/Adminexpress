@@ -18,7 +18,7 @@ void main() {
         .map((match) => match.group(1)!)
         .toList();
 
-    expect(labels, hasLength(43));
+    expect(labels, hasLength(44));
     expect(labels[24], 'Delivery Fase 2 / Express Plus');
     expect(labels[35], 'Beneficios Express');
     expect(labels[36], 'Banners publicitarios');
@@ -28,6 +28,10 @@ void main() {
     expect(labels[40], 'Solicitudes de conductores');
     expect(labels[41], 'Soporte');
     expect(labels[42], 'Tutoriales');
+    expect(labels[43], 'Pedidos y viajes');
+    // Junta Viajes, Envíos, Pedidos y Despacho manual: esas entradas ya no están en el menú.
+    expect(panel, contains("('OPERACIONES', [1, 43, 39, 4, 40, 5, 6]),"));
+    expect(panel, contains("('OPERACIONES', [1, 43, 4, 5, 6]),"));
     expect(panel, contains("39: 'trips'"));
     expect(panel, contains("35: 'benefits'"));
     expect(panel, contains("if (index == 35 && adminAccess['role'] == 'super_admin')"));

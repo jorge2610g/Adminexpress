@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import 'admin_express_payouts.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/admin_restaurant_ui.dart';
@@ -67,6 +68,21 @@ class _AdminDeliverySettlementsPageState
   Future<Map<String, dynamic>> _load() async {
     if (widget.zoneId == null) return <String, dynamic>{};
     final params = {'p_zone_id': widget.zoneId, 'p_channel': widget.channel};
+    // En Bolivia es Express quien le paga al local.
+    final payouts =
+        await supabase.rpc('admin_express_payouts_v1', params: params);
+    if (payouts is Map && payouts['mode'] == 'express_pays') {
+      return Map<String, dynamic>.from(payouts);
+    }
+    final data = await _loadCuts(params);
+    final account =
+        await supabase.rpc('admin_settlement_account_get_v1', params: params);
+    data['account'] =
+        account is Map ? Map<String, dynamic>.from(account) : null;
+    return data;
+  }
+
+  Future<Map<String, dynamic>> _loadCuts(Map<String, dynamic> params) async {
     try {
       final raw = await supabase.rpc('admin_marketplace_settlements_v1',
           params: params);
@@ -115,6 +131,136 @@ class _AdminDeliverySettlementsPageState
         ),
       ) ==
       true;
+
+  /// La cuenta que ven los locales en su «Balance» para pagar el corte.
+  Future<void> _editAccount(Map<String, dynamic>? current) async {
+    final fields = {
+      for (final key in const [
+        'bank_name', 'account_type', 'account_number', //
+        'holder_name', 'holder_tax_id', 'email',
+      ])
+        key: TextEditingController(text: current?[key]?.toString() ?? ''),
+    };
+    const labels = {
+      'bank_name': 'Banco',
+      'account_type': 'Tipo de cuenta',
+      'account_number': 'Número de cuenta',
+      'holder_name': 'Titular',
+      'holder_tax_id': 'RUT / CI / NIT (opcional)',
+      'email': 'Correo para avisos (opcional)',
+    };
+    var saving = false;
+    String? error;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Cuenta para recibir pagos'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                        widget.channel == 'preview'
+                            ? 'La ven los locales de Pruebas de esta ciudad.'
+                            : 'La ven todos los locales de esta ciudad al pagar su corte.',
+                        style: const TextStyle(
+                            fontSize: 13, color: RestUi.muted)),
+                    for (final entry in fields.entries)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: TextField(
+                          controller: entry.value,
+                          enabled: !saving,
+                          keyboardType: entry.key == 'email'
+                              ? TextInputType.emailAddress
+                              : TextInputType.text,
+                          decoration:
+                              InputDecoration(labelText: labels[entry.key]),
+                        ),
+                      ),
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(error!,
+                            style: const TextStyle(color: Color(0xFFB91C1C))),
+                      ),
+                  ]),
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed:
+                    saving ? null : () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancelar')),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      setLocal(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        await supabase
+                            .rpc('admin_settlement_account_set_v1', params: {
+                          'p_zone_id': widget.zoneId,
+                          'p_channel': widget.channel,
+                          for (final entry in fields.entries)
+                            'p_${entry.key}': entry.value.text.trim(),
+                        });
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext, true);
+                        }
+                      } catch (e) {
+                        if (dialogContext.mounted) {
+                          setLocal(() {
+                            saving = false;
+                            error = friendlyError(e);
+                          });
+                        }
+                      }
+                    },
+              child: Text(saving ? 'Guardando…' : 'Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == true && mounted) {
+      _snack('Cuenta guardada. Los locales ya la ven.');
+      setState(_reload);
+    }
+  }
+
+  Widget _accountCard(Map<String, dynamic>? account, bool canEdit) => RestCard(
+        title: 'Cuenta para recibir pagos',
+        icon: Icons.account_balance_outlined,
+        subtitle: account == null
+            ? 'Los locales todavía no saben a dónde transferir.'
+            : null,
+        margin: const EdgeInsets.only(bottom: 12),
+        trailing: canEdit
+            ? TextButton(
+                onPressed: () => _editAccount(account),
+                child: Text(account == null ? 'Agregar' : 'Editar'))
+            : null,
+        child: account == null
+            ? const SizedBox.shrink()
+            : Text(
+                [
+                  account['bank_name'], account['account_type'],
+                  account['account_number'], account['holder_name'],
+                  account['holder_tax_id'], account['email'], //
+                ]
+                    .map((e) => e?.toString().trim() ?? '')
+                    .where((e) => e.isNotEmpty)
+                    .join(' · '),
+                style: const TextStyle(fontSize: 13.5, height: 1.4)),
+      );
 
   Future<void> _review(Map<String, dynamic> cut, bool approve) async {
     if (_busy) return;
@@ -423,6 +569,13 @@ class _AdminDeliverySettlementsPageState
           );
         }
         final data = snapshot.data ?? const <String, dynamic>{};
+        if (data['mode'] == 'express_pays') {
+          return AdminExpressPayouts(
+              data: data,
+              onReload: () {
+                if (mounted) setState(_reload);
+              });
+        }
         final cuts = _rows(data['cuts']);
         final week = _rows(data['open_week']);
         final payable = _rows(data['payable']);
@@ -494,6 +647,11 @@ class _AdminDeliverySettlementsPageState
             ],
           ]),
           const SizedBox(height: 12),
+          _accountCard(
+              data['account'] is Map
+                  ? Map<String, dynamic>.from(data['account'] as Map)
+                  : null,
+              canReview),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [

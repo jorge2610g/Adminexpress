@@ -78,7 +78,7 @@ class AdminDriverPriorityHub extends StatelessWidget {
             color: Colors.white,
             child: TabBar(
               tabs: [
-                Tab(text: 'Prioridad de solicitudes'),
+                Tab(text: 'Prioridad'),
                 Tab(text: 'Niveles'),
               ],
             ),
