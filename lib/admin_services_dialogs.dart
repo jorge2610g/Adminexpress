@@ -761,10 +761,10 @@ class _ServiceDialogState extends State<ServiceDialog> {
   Future<void> _review(bool approve) async {
     setState(() { reviewing = true; reviewError = null; });
     try {
-      await supabase.rpc('marketplace_review_transfer', params: {
+      await supabase.rpc('admin_order_receipt_v1', params: {
+        'p_channel': widget.channel,
         'p_order_id': row!['id'],
         'p_approve': approve,
-        'p_note': approve ? 'Transferencia aprobada por el comercio/administración.' : 'Comprobante rechazado. Envía uno nuevo.',
       });
       widget.onChanged?.call();
       await _load();
