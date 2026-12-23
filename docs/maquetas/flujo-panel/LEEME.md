@@ -42,6 +42,8 @@ Servidor en Expressdelivery: migraciones `20261225150000` a `20261225154000` y f
 
 P20 es la actualización dentro de la app Android (1.1.2): ventana, franja sobre el panel y «Buscar actualización» en el menú del teléfono.
 
+P21 es la zona predeterminada: en los filtros, «Fijar …» deja la zona con la que abre el panel. Se guarda en la cuenta y vale en la web y en el teléfono. El operador de una sola zona no la ve.
+
 ### Reglas decididas por el propietario (P15)
 
 1. Se puede reasignar después del retiro, con advertencia.

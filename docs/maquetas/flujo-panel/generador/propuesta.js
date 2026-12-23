@@ -87,3 +87,4 @@ P('P19','Permisos del operador','Operadores',()=>pag(ph('Permisos del operador',
 // Solo en la app Android: la web se actualiza sola.
 DS('actualiza','Actualización disponible',()=>`<p style="text-align:center"><b>Express Admin 1.2.0 · 22 MB</b></p><p>Mejoras en Pedidos y viajes.</p><p class="sub">Se descarga aquí mismo. Si Android lo pide, permite instalar apps desde Express Admin y toca «Instalar».</p>`,['t||Más tarde|cl','f||Actualizar|cl'],{w:420});
 P('P20','App: actualización disponible','Pedidos y viajes',null,{base:'P1',dg:'actualiza'});
+P('P21','Zona predeterminada','Dashboard',null,{base:'P18',pre:()=>{S.fil=true;S.v={zf:S.zona||ZONA}}});
