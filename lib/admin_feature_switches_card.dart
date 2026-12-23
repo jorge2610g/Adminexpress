@@ -184,8 +184,8 @@ const _groups = <String, List<_Sw>>{
     _Sw(
         'marketplace_pickup_release_enabled',
         'Restaurante',
-        'El local libera el pedido al retirar',
-        'El repartidor no puede marcar el pedido como recogido hasta que el local lo libere. Si el local cobró (transferencia o Mercado Pago) elige «Ya le pagué el envío» o «El cliente paga en efectivo»; en efectivo, «Liberar pedido». Antes del retiro el local puede cambiar el pago entre transferencia y efectivo. Todo queda en el historial del pedido. Apagado, el retiro funciona como antes con «Ya le pagué». Producción apagado hasta probarlo en Prueba.'),
+        'El local puede cambiar el pago',
+        'Antes del retiro, el local puede pasar un pedido de transferencia a efectivo o al revés. Queda en el historial del pedido. Ya no bloquea el retiro: al retirar, el repartidor confirma en su app si le pagó al local o si el local le pagó. Apagado, el pago del pedido no se cambia.'),
     _Sw(
         'service_arrival_radius_enabled',
         'Repartidor',

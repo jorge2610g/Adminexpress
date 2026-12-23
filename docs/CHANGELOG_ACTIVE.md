@@ -2,6 +2,10 @@
 
 - El agente `explore` (Haiku) pasa a llamarse `explorador` (`.claude/agents/explorador.md`) para no confundirse con el agente «Explore» que trae Claude Code. Sin cambios en el panel.
 
+## 2026-12-23 · Texto del interruptor «El local puede cambiar el pago»
+
+- Panel: `marketplace_pickup_release_enabled` ya no bloquea el retiro (Expressdelivery #1149); cambia su nombre y explicación. Mismo interruptor y mismos valores.
+
 ## 2026-12-22 · Interruptor «Recoger y entregar solo cerca (200 m)»
 
 - Panel: interruptor por alcance nuevo en Control de funciones, `service_arrival_radius_enabled` (grupo Restaurantes y envíos). Ya existe en el backend de Expressdelivery (migración `20261223140000`), apagado en todas partes.
