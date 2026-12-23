@@ -1,3 +1,7 @@
+## 2026-12-23 · Comprobantes de Pruebas desde la ficha (#367)
+
+- El administrador principal ve, aprueba y rechaza los comprobantes de transferencia desde la ficha del pedido también en Pruebas. Servidor: `admin_order_receipt_v1`, migración `20261225155000` de Expressdelivery.
+
 ## 2026-12-23 · Versión correcta en la pantalla de entrada (#366)
 
 - La entrada del panel decía «v1.0.1 · build 2»; ahora dice la versión real y una prueba impide que se vuelva a quedar atrás.
