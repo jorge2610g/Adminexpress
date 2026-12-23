@@ -2,7 +2,8 @@ name: Express Admin - firma y versión final
 
 # Se lanza al cambiar .github/release-request.json en main.
 # accion «certificado»: crea la firma si no existe y entrega solo su certificado público.
-# accion «apk»: compila la app final firmada para instalarla a mano.
+# accion «apk»: compila la app final firmada y la publica como actualización dentro de la propia app
+#   («novedades» es el texto que ve el operador). También queda como archivo del flujo.
 # accion «aab»: compila el paquete firmado para Google Play (no lo sube).
 on:
   push:
@@ -45,7 +46,7 @@ jobs:
         if: steps.pedido.outputs.accion != 'certificado'
         run: |
           flutter pub get
-          flutter test --no-pub test/admin_push_test.dart test/restaurant_panel_links_test.dart test/admin_settlements_page_test.dart
+          flutter test --no-pub test/admin_push_test.dart test/restaurant_panel_links_test.dart test/admin_settlements_page_test.dart test/admin_app_update_test.dart test/admin_version_label_test.dart
           bash tool/firebase_config.sh
       - name: Preparar la firma
         shell: bash
@@ -94,6 +95,24 @@ jobs:
             jarsigner -verify "$FINAL" | grep -q 'jar verified'
           fi
           sha256sum "$FINAL"
+          [ "$ACCION" = apk ] || exit 0
+          # La app instalada lo ofrece sola: primero se sube el APK y después se anuncia.
+          pedir() {
+            local t
+            t="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=supabase-admin-build-worker" | jq -r .value)"
+            echo "::add-mask::$t" >&2
+            curl -fsS -X POST "$WORKER_URL" -H "Authorization: Bearer $t" -H 'Content-Type: application/json' --data "$1"
+          }
+          DATOS="$(jq -c --arg version "${VERSION%%+*}" --argjson build "${VERSION##*+}" \
+            --arg sha "$(sha256sum "$FINAL" | cut -d' ' -f1)" --argjson bytes "$(stat -c %s "$FINAL")" \
+            '{version: $version, build: $build, sha256: $sha, size_bytes: $bytes, notes: (.novedades // "")}' .github/release-request.json)"
+          pedir "$(jq -c '. + {action: "upload"}' <<<"$DATOS")" > "$RUNNER_TEMP/subida.json"
+          if [ "$(jq -r .published "$RUNNER_TEMP/subida.json")" = true ]; then
+            echo "::error::El build ${VERSION##*+} ya está publicado: sube el número en pubspec.yaml"; exit 1
+          fi
+          SUBIDA="$(jq -er .url "$RUNNER_TEMP/subida.json")"; echo "::add-mask::$SUBIDA"
+          curl -fsS -X PUT "$SUBIDA" -H 'Content-Type: application/vnd.android.package-archive' --data-binary @"$FINAL" -o /dev/null
+          pedir "$(jq -c '. + {action: "publish"}' <<<"$DATOS")"
       - uses: actions/upload-artifact@v4
         with:
           name: express-admin-${{ steps.pedido.outputs.accion }}

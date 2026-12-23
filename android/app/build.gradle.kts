@@ -39,6 +39,10 @@ android {
             keyPassword = System.getenv("ADMIN_KEYSTORE_PASS")
         }
     }
+    // Comprime las librerías dentro del APK: la descarga pesa menos de la mitad.
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("subida")
@@ -58,4 +62,5 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    implementation("androidx.core:core:1.13.1")
 }

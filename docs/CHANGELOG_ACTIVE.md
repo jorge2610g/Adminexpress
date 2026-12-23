@@ -1,3 +1,10 @@
+## 2026-12-23 · La app del panel avisa y se actualiza sola (#368)
+
+- Express Admin busca versiones nuevas al abrir, al volver y cada media hora. Si hay una, avisa «Actualización disponible», la descarga con su avance y abre el instalador de Android. También hay un botón «Buscar actualización» en el menú. Solo en la app Android; la web se actualiza sola.
+- Cada APK que compila `android-release.yml` se guarda en un archivo privado y se anuncia a todos los que entran al panel, con el texto de `novedades`. La app comprueba la huella del archivo y Android, la firma.
+- El APK pesa menos: las librerías van comprimidas.
+- Servidor en Expressdelivery: migración `20261225160000` y función `admin-build-worker`. Versión 1.1.2 (50).
+
 ## 2026-12-23 · Comprobantes de Pruebas desde la ficha (#367)
 
 - El administrador principal ve, aprueba y rechaza los comprobantes de transferencia desde la ficha del pedido también en Pruebas. Servidor: `admin_order_receipt_v1`, migración `20261225155000` de Expressdelivery.
