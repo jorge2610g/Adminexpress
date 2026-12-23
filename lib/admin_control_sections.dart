@@ -4671,8 +4671,10 @@ class AdminFaresPage extends StatefulWidget {
 class _AdminFaresPageState extends State<AdminFaresPage> {
   int revision = 0;
 
-  AdminEnvironmentStore get _environment =>
-      AdminEnvironmentStore(widget.channel);
+  /// La app cobra una sola tarifa por zona y servicio, para todas las cuentas. En Pruebas
+  /// se muestran esas mismas tarifas sin poder cambiarlas: antes se guardaba una copia que
+  /// la app nunca leía.
+  bool get _readOnly => AdminEnvironmentStore(widget.channel).isPreview;
   String? selectedZoneId;
 
   Future<({
@@ -4698,39 +4700,25 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
     final List<Map<String, dynamic>> fares;
     final List<Map<String, dynamic>> zones;
     final List<Map<String, dynamic>> services;
-    if (_environment.isPreview) {
-      fares = (await _environment.previewList('fare_rules'))
-          .where(
-            (row) =>
-                row['zone_id']?.toString() == selectedScopeZoneId ||
-                row['zone_id'] == null,
-          )
-          .toList();
-      zones = (await _environment.previewList('service_zones'))
-          .where((row) => row['id']?.toString() == selectedScopeZoneId)
-          .toList();
-      services = await _environment.previewList('service_catalog');
-    } else {
-      final values = await Future.wait([
-        supabase.rpc('admin_fare_list'),
-        supabase.rpc(
-          'admin_zone_list_for_country',
-          params: {'p_country_code': countryCode},
-        ),
-        supabase.rpc('admin_service_list'),
-      ]);
-      fares = _list(values[0])
-          .where(
-            (row) =>
-                row['zone_id']?.toString() == selectedScopeZoneId ||
-                row['zone_id'] == null,
-          )
-          .toList();
-      zones = _list(values[1])
-          .where((row) => row['id']?.toString() == selectedScopeZoneId)
-          .toList();
-      services = _list(values[2]);
-    }
+    final values = await Future.wait([
+      supabase.rpc('admin_fare_list'),
+      supabase.rpc(
+        'admin_zone_list_for_country',
+        params: {'p_country_code': countryCode},
+      ),
+      supabase.rpc('admin_service_list'),
+    ]);
+    fares = _list(values[0])
+        .where(
+          (row) =>
+              row['zone_id']?.toString() == selectedScopeZoneId ||
+              row['zone_id'] == null,
+        )
+        .toList();
+    zones = _list(values[1])
+        .where((row) => row['id']?.toString() == selectedScopeZoneId)
+        .toList();
+    services = _list(values[2]);
 
     if (zones.isEmpty) {
       return (
@@ -4971,48 +4959,23 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
       }
     } else if (save == true) {
       try {
-        if (_environment.isPreview) {
-          final key = row == null
-              ? _environment.createRecordKey('fare')
-              : AdminEnvironmentStore.recordKey(row);
-          await _environment.previewUpsert(
-            'fare_rules',
-            key,
-            <String, dynamic>{
-              ...?row,
-              'id': row?['id'] ?? key,
-              'scope_type': scope,
-              'service_key': scope == 'global' ? null : service,
-              'zone_id': scope == 'zone_service' ? zoneId : null,
-              'base_fare': _num(base.text) ?? 0,
-              'per_km': _num(km.text) ?? 0,
-              'per_minute': _num(minute.text) ?? 0,
-              'minimum_fare': _num(minimum.text) ?? 0,
-              'surge_multiplier': _num(surge.text) ?? 1,
-              'commission_percent': _num(commission.text) ?? 0,
-              'active': active,
-              'price_mode': fareMode,
-            },
-          );
-        } else {
-          await supabase.rpc(
-            'admin_upsert_fare_rule',
-            params: {
-              'p_id': row?['id'],
-              'p_scope_type': scope,
-              'p_service_key': scope == 'global' ? null : service,
-              'p_zone_id': scope == 'zone_service' ? zoneId : null,
-              'p_base_fare': _num(base.text) ?? 0,
-              'p_per_km': _num(km.text) ?? 0,
-              'p_per_minute': _num(minute.text) ?? 0,
-              'p_minimum_fare': _num(minimum.text) ?? 0,
-              'p_surge_multiplier': _num(surge.text) ?? 1,
-              'p_commission_percent': _num(commission.text) ?? 0,
-              'p_active': active,
-              'p_price_mode': fareMode,
-            },
-          );
-        }
+        await supabase.rpc(
+          'admin_upsert_fare_rule',
+          params: {
+            'p_id': row?['id'],
+            'p_scope_type': scope,
+            'p_service_key': scope == 'global' ? null : service,
+            'p_zone_id': scope == 'zone_service' ? zoneId : null,
+            'p_base_fare': _num(base.text) ?? 0,
+            'p_per_km': _num(km.text) ?? 0,
+            'p_per_minute': _num(minute.text) ?? 0,
+            'p_minimum_fare': _num(minimum.text) ?? 0,
+            'p_surge_multiplier': _num(surge.text) ?? 1,
+            'p_commission_percent': _num(commission.text) ?? 0,
+            'p_active': active,
+            'p_price_mode': fareMode,
+          },
+        );
         if (mounted) {
           setState(() => revision++);
           ScaffoldMessenger.of(context).showSnackBar(
@@ -5319,46 +5282,22 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
     var saved = false;
     if (save == true) {
       try {
-        if (_environment.isPreview) {
-          final key = row == null
-              ? _environment.createRecordKey('special-fare')
-              : AdminEnvironmentStore.recordKey(row);
-          await _environment.previewUpsert(
-            'special_fare_zones',
-            key,
-            <String, dynamic>{
-              ...?row,
-              'id': row?['id'] ?? key,
-              'zone_id': zone['id'],
-              'name': name.text.trim(),
-              'zone_type': type,
-              'service_key': service,
-              'price_mode': priceMode,
-              'polygon': _specialJsonPoints(points),
-              'fixed_fare': _num(fare.text),
-              'per_km': perKm.text.trim().isEmpty ? null : _num(perKm.text),
-              'priority': int.tryParse(priority.text.trim()) ?? 100,
-              'active': active,
-            },
-          );
-        } else {
-          await supabase.rpc(
-            'admin_upsert_special_fare_zone',
-            params: {
-              'p_id': row?['id'],
-              'p_zone_id': zone['id'],
-              'p_name': name.text.trim(),
-              'p_zone_type': type,
-              'p_service_key': service,
-              'p_price_mode': priceMode,
-              'p_polygon': _specialJsonPoints(points),
-              'p_fixed_fare': _num(fare.text),
-              'p_per_km': perKm.text.trim().isEmpty ? null : _num(perKm.text),
-              'p_priority': int.tryParse(priority.text.trim()) ?? 100,
-              'p_active': active,
-            },
-          );
-        }
+        await supabase.rpc(
+          'admin_upsert_special_fare_zone',
+          params: {
+            'p_id': row?['id'],
+            'p_zone_id': zone['id'],
+            'p_name': name.text.trim(),
+            'p_zone_type': type,
+            'p_service_key': service,
+            'p_price_mode': priceMode,
+            'p_polygon': _specialJsonPoints(points),
+            'p_fixed_fare': _num(fare.text),
+            'p_per_km': perKm.text.trim().isEmpty ? null : _num(perKm.text),
+            'p_priority': int.tryParse(priority.text.trim()) ?? 100,
+            'p_active': active,
+          },
+        );
         saved = true;
       } catch (e) {
         if (mounted) _snack(context, e);
@@ -5391,7 +5330,7 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
                       (zone['name'] ?? 'Zona').toString(),
                 ),
               ),
-              FilledButton.icon(
+              if (!_readOnly) FilledButton.icon(
                 onPressed: () async {
                   final saved = await _editSpecialFare(zone, services);
                   if (saved) setLocal(() => localRevision++);
@@ -5407,15 +5346,6 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
             child: FutureBuilder<List<Map<String, dynamic>>>(
               key: ValueKey(localRevision),
               future: () async {
-                if (_environment.isPreview) {
-                  return (await _environment.previewList('special_fare_zones'))
-                      .where(
-                        (row) =>
-                            row['zone_id']?.toString() ==
-                            zone['id']?.toString(),
-                      )
-                      .toList();
-                }
                 final value = await supabase.rpc(
                   'admin_special_fare_list',
                   params: {'p_zone_id': zone['id']},
@@ -5509,7 +5439,7 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
                                   : 'Inactiva',
                               positive: row['active'] == true,
                             ),
-                            IconButton(
+                            if (!_readOnly) IconButton(
                               tooltip: 'Editar',
                               onPressed: () async {
                                 final saved = await _editSpecialFare(
@@ -5589,8 +5519,9 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
                   'Las reglas de la zona tienen prioridad sobre las reglas globales y de servicio.',
               action: data.zones.isEmpty
                   ? null
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
+                  : Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
                         if (data.zone != null)
                           OutlinedButton.icon(
@@ -5601,8 +5532,7 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
                             icon: const Icon(Icons.place_outlined),
                             label: const Text('Aeropuerto / Terminal'),
                           ),
-                        const SizedBox(width: 8),
-                        FilledButton.icon(
+                        if (!_readOnly) FilledButton.icon(
                           onPressed: () =>
                               _edit(data.zones, data.services, null, data.fares),
                           icon: const Icon(Icons.add_rounded),
@@ -5611,6 +5541,23 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
                       ],
                     ),
             ),
+            if (_readOnly) ...[
+              Container(
+                key: const ValueKey('fares-preview-notice'),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7E6),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Las cuentas de Pruebas cobran las mismas tarifas que Producción. '
+                  'Aquí las ves tal como las usa la app; para cambiarlas elige '
+                  'Producción arriba, en «Mostrar datos».',
+                  style: TextStyle(fontSize: 13, height: 1.4),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             if (data.zone != null) ...[
               AdminFareRoundingEditor(
                 key: ValueKey('fare-rounding-${data.zone!['currency_code']}-${widget.channel}'),
@@ -5638,14 +5585,14 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
               ),
               const SizedBox(height: 14),
             ],
-            if (data.zone != null)
+            if (data.zone != null && !_readOnly)
               AdminDistanceFaresEditor(
                 key: ValueKey('distance-steps-${data.zone!['id']}-${widget.channel}'),
                 channel: widget.channel,
                 zone: data.zone!,
                 services: data.services,
               ),
-            if (data.zone != null)
+            if (data.zone != null && !_readOnly)
               AdminTimeFaresEditor(
                 key: ValueKey('time-fares-${data.zone!['id']}-${widget.channel}'),
                 channel: widget.channel,
@@ -5700,7 +5647,7 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
             const SizedBox(height: 14),
             // Botón siempre visible junto a la lista (el del encabezado queda
             // fuera de vista en pantallas anchas o con zoom).
-            Align(
+            if (!_readOnly) Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.icon(
                 key: const ValueKey('fare-new-inline'),
@@ -5750,7 +5697,8 @@ class _AdminFaresPageState extends State<AdminFaresPage> {
                           (row['commission_percent'] ?? 0).toString() +
                           '%',
                     ),
-                    trailing: IconButton(
+                    trailing: _readOnly ? null : IconButton(
+                      tooltip: 'Editar',
                       onPressed: () =>
                           _edit(data.zones, data.services, row, data.fares),
                       icon: const Icon(Icons.edit_outlined),

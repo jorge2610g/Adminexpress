@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/admin_friendly_error.dart';
 
 import 'core/supabase_client.dart';
 import 'core/admin_dropdown_field.dart';
@@ -117,7 +118,7 @@ class _AdminDriverQuickOffersEditorState
       if (mounted && revision == _loadRevision) {
         setState(() {
           _loading = false;
-          _error = 'No se pudieron cargar los aumentos: $e';
+          _error = 'No se pudieron cargar los aumentos: ${friendlyError(e)}';
         });
       }
     }
@@ -159,7 +160,7 @@ class _AdminDriverQuickOffersEditorState
       await _load();
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'No se pudieron guardar los aumentos: $e');
+        setState(() => _error = 'No se pudieron guardar los aumentos: ${friendlyError(e)}');
       }
     } finally {
       if (mounted) setState(() => _saving = false);

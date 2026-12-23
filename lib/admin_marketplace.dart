@@ -781,7 +781,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   void _snack(Object message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message.toString())));
+        .showSnackBar(SnackBar(content: Text(
+            message is String ? message : friendlyError(message))));
   }
 
   bool get _isPreviewChannel => widget.channel == 'preview';
