@@ -1,3 +1,7 @@
+## 2026-12-23 · Versión correcta en la pantalla de entrada (#366)
+
+- La entrada del panel decía «v1.0.1 · build 2»; ahora dice la versión real y una prueba impide que se vuelva a quedar atrás.
+
 ## 2026-12-23 · «Pedidos y viajes» y panel ajustado al teléfono (#365)
 
 - Menú nuevo «Pedidos y viajes»: viajes, envíos, restaurantes y súper en una sola lista, como la propuesta de la maqueta. Reemplaza «Viajes» y «Despacho manual», y los pedidos y envíos que estaban en «Restaurantes y Delivery».
