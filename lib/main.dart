@@ -96,10 +96,20 @@ class _AdminAuthGateState extends State<_AdminAuthGate> {
     return (access: _ExpressPanelAccess.denied, channel: null);
   }
 
+  bool _opened = false;
+
   @override
   void initState() {
     super.initState();
-    subscription = supabase.auth.onAuthStateChange.listen((_) {
+    subscription = supabase.auth.onAuthStateChange.listen((change) {
+      // Renovar la sesión o guardar una preferencia no reinicia un panel ya abierto:
+      // se perdía la sección y la zona que se estaban viendo.
+      if (_opened &&
+          (change.event == AuthChangeEvent.tokenRefreshed ||
+              change.event == AuthChangeEvent.userUpdated)) {
+        return;
+      }
+      _opened = false;
       if (mounted) setState(() => revision++);
     });
   }
@@ -150,6 +160,7 @@ class _AdminAuthGateState extends State<_AdminAuthGate> {
         final resolved = snapshot.data ??
             (access: _ExpressPanelAccess.denied, channel: null);
 
+        _opened = resolved.access != _ExpressPanelAccess.denied;
         switch (resolved.access) {
           case _ExpressPanelAccess.admin:
             return ExpressAdminPanel(

@@ -34,6 +34,7 @@ import 'admin_services_board.dart';
 import 'admin_services_dialogs.dart';
 import 'admin_services_model.dart';
 import 'admin_app_update.dart';
+import 'admin_default_zone.dart';
 import 'admin_driver_levels.dart';
 import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
@@ -528,7 +529,54 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     ('Pedidos y viajes', Icons.receipt_long_rounded),
   ];
 
+  AdminDefaultZone? _defaultZone;
+  bool _savingDefaultZone = false;
+
+  /// Abre en la zona fijada, si sigue activa y esta cuenta puede verla.
+  Future<void> _applyDefaultZone(AdminDefaultZone? saved) async {
+    _defaultZone = saved;
+    if (saved == null || adminZoneId != null) return;
+    try {
+      final zones = _list(await supabase.rpc(
+        'admin_zone_list_for_country',
+        params: {'p_country_code': saved.country},
+      ));
+      final zone = zones.where((row) => row['id']?.toString() == saved.zoneId).firstOrNull;
+      if (zone == null) {
+        _defaultZone = null;
+        return;
+      }
+      _zoneNames[saved.zoneId] = (zone['name'] ?? '').toString();
+      adminCountryCode = saved.country;
+      _panelCountryCode = saved.country;
+      adminZoneId = saved.zoneId;
+      liveZoneId = saved.zoneId;
+    } catch (_) {
+      // Sin respuesta: el panel abre como siempre, para elegir la zona a mano.
+    }
+  }
+
+  Future<void> _saveDefaultZone(AdminDefaultZone? value) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = _zoneNames[value?.zoneId] ?? 'esta zona';
+    setState(() => _savingDefaultZone = true);
+    try {
+      await AdminDefaultZone.save(value);
+      _defaultZone = value;
+      messenger.showSnackBar(SnackBar(
+        content: Text(value == null
+            ? 'Quitaste la zona predeterminada.'
+            : 'Listo: el panel abrirá siempre en $name.'),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    } finally {
+      if (mounted) setState(() => _savingDefaultZone = false);
+    }
+  }
+
   Future<bool> _authorized() async {
+    final savedZone = AdminDefaultZone.load();
     final value = await supabase.rpc('admin_access_context');
     if (value is! Map) return false;
     final access = Map<String, dynamic>.from(value);
@@ -571,6 +619,8 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       _panelCountryCode = adminCountryCode;
       adminZoneId = assignedZone;
       liveZoneId = adminZoneId;
+    } else {
+      await _applyDefaultZone(await savedZone);
     }
     // Un operador con solo Usuarios no debe aterrizar en Dashboard sin permiso.
     if (!_sectionAllowed(section)) {
@@ -1546,6 +1596,21 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                     color: adminMuted,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
+                  ),
+                )
+              else
+                SizedBox(
+                  width: compact ? screen - 28 : 420,
+                  child: DefaultZoneBar(
+                    zoneName: _zoneLabel ?? 'esta zona',
+                    defaultName: _defaultZone == null
+                        ? null
+                        : _zoneNames[_defaultZone!.zoneId] ?? 'otra zona',
+                    isDefault: _defaultZone?.zoneId == adminZoneId,
+                    busy: _savingDefaultZone,
+                    onSet: () => _saveDefaultZone(
+                        AdminDefaultZone(adminCountryCode!, adminZoneId!)),
+                    onClear: () => _saveDefaultZone(null),
                   ),
                 ),
             ],

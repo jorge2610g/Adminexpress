@@ -1,3 +1,9 @@
+## 2026-12-23 · Zona predeterminada del panel (#370)
+
+- Debajo de País y Zona hay un botón «Fijar …»: el panel abre siempre en esa zona. Se guarda en la cuenta, así vale en la web y en la app Android; se puede cambiar o quitar cuando se quiera. El servidor sigue decidiendo qué zonas puede ver cada cuenta.
+- Al renovarse la sesión (cada hora, más o menos) el panel ya no se reinicia ni olvida la sección y la zona abiertas.
+- Android: espera el próximo APK del panel.
+
 ## 2026-12-23 · PIN del cliente en la ficha (#369)
 
 - La ficha de «Pedidos y viajes» muestra el PIN del pasajero (hasta que empieza el viaje) y el PIN de entrega de Restaurante y Súper (con repartidor asignado, hasta entregar), con botón para copiar. Sirve si el cliente se queda sin internet: si aún no tenía código, se crea y su app muestra el mismo.
