@@ -4,28 +4,26 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('el servicio por zona elige entre ofertas, precio fijo o ambos', () {
-    final src = File('lib/admin_control_sections.dart').readAsStringSync();
-    expect(src, contains("row?['price_mode'] ?? 'offer'"));
+    final src = File('lib/admin_pricing_service_dialog.dart').readAsStringSync();
+    expect(src, contains('priceMode(initial)'));
     expect(src, contains('admin_set_zone_service_price_mode_env_v1'));
-    expect(src, contains('Ambos · el pasajero elige'));
-    expect(src, contains('uno por'));
+    for (final option in ["('both', 'Ambos')", "('offer', 'Solo ofertas')", "('fixed', 'Solo precio fijo')"]) {
+      expect(src, contains(option));
+    }
     // El modo se muestra y se guarda en ambos entornos, con el canal elegido.
-    expect(src, isNot(contains('!_environment.isPreview &&')));
+    expect(src, contains("'p_channel': widget.channel"));
     // El interruptor viejo "Permitir precio fijo" ya no se muestra.
-    expect(src, isNot(contains("title: const Text('Permitir precio fijo')")));
+    expect(src, isNot(contains('Permitir precio fijo')));
   });
 
   test('las tarifas se crean por separado para ofertas y precio fijo', () {
-    final src = File('lib/admin_control_sections.dart').readAsStringSync();
+    expect(File('lib/admin_pricing_service_dialog.dart').readAsStringSync(), contains("'p_price_mode': b.mode"));
+    final src = File('lib/admin_pricing_fare_dialog.dart').readAsStringSync();
     expect(src, contains("'p_price_mode': fareMode"));
     expect(src, contains('Esta tarifa es para'));
   });
-  tarifasBotonVisible();
-}
 
-void tarifasBotonVisible() {
-  test('Tarifas tiene un botón Nueva tarifa junto a la lista', () {
-    final src = File('lib/admin_control_sections.dart').readAsStringSync();
-    expect(src, contains("ValueKey('fare-new-inline')"));
+  test('las tarifas de respaldo tienen su botón Nueva tarifa', () {
+    expect(File('lib/admin_pricing_fare_dialog.dart').readAsStringSync(), contains("ValueKey('fare-new-inline')"));
   });
 }

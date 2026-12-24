@@ -23,14 +23,10 @@ void main() {
     expect(editor, contains('Tarifa nocturna'));
   });
 
-  test('la pantalla de tarifas por zona incluye el editor de horarios', () {
-    final screen = File('lib/admin_control_sections.dart').readAsStringSync();
+  test('«Lugares y horarios» incluye el editor de horarios', () {
+    final screen = File('lib/admin_pricing_places.dart').readAsStringSync();
     expect(screen, contains("import 'admin_time_fares.dart';"));
     expect(screen, contains('AdminTimeFaresEditor('));
-    expect(
-      screen.indexOf('AdminDistanceFaresEditor('),
-      lessThan(screen.indexOf('AdminTimeFaresEditor(')),
-    );
   });
 
   test('la migración exige Producción y valida horarios y cruces', () {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'admin_module_ui.dart';
 import 'core/admin_friendly_error.dart';
 
 import 'core/supabase_client.dart';
@@ -180,25 +181,16 @@ class _AdminDriverQuickOffersEditorState
   @override
   Widget build(BuildContext context) {
     final zoneName = widget.zone['name']?.toString() ?? 'Ciudad';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return AdminCard(
+      title: 'Botones para ofertar más',
+      children: [
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
-              children: [
-                Icon(Icons.local_offer_outlined, color: Color(0xFF2563EB)),
-                SizedBox(width: 10),
-                Expanded(child: Text('Aumentos rápidos del conductor',
-                  style: TextStyle(fontWeight: FontWeight.w900,fontSize: 15))),
-              ],
-            ),
             const SizedBox(height: 7),
             Text(
-              'Ciudad: $zoneName · Entorno: ${widget.channel == 'preview' ? 'Prueba' : 'Producción'}. '
-              'Elige una configuración para todos los servicios o selecciona '
-              'uno en particular. El servicio específico tiene prioridad.',
+              'Lo que el conductor suma de un toque en $zoneName. '
+              'El servicio específico tiene prioridad.',
               style: const TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 14),
@@ -264,7 +256,7 @@ class _AdminDriverQuickOffersEditorState
             ],
           ],
         ),
-      ),
+      ],
     );
   }
 }
