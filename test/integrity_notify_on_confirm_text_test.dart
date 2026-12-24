@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final src = File('lib/admin_trip_integrity.dart').readAsStringSync();
+  final src = File('lib/admin_alerts_integrity.dart').readAsStringSync();
 
   test('confirmar explica que recién ahora se notifica al conductor', () {
     expect(src, contains('Recién ahora se le envía al conductor el aviso o la sanción'));
