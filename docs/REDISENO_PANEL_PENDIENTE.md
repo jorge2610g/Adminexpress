@@ -63,13 +63,18 @@ Con las partes 3 y 4 publicadas: subir versión y build a la vez en `pubspec.yam
 
 Este permiso es solo para Express Admin. El APK de Express (pasajeros y conductores) necesita que el propietario escriba «genera APK».
 
-## Diferencias de la parte 2 con la maqueta
+## Decisiones de la parte 2 (la maqueta ya las muestra)
 
 - **Suspender o rechazar a un conductor** pide confirmar, pero no un motivo: `admin_set_driver_approval_v2` no lo recibe.
-- **«Local nuevo»** no está en Solicitudes: se quitó el registro de comercios.
+- **«Local nuevo»** no está en Solicitudes: se quitó el registro de comercios; se crean en el panel.
 - **Documentos con dudas** solo aparecen al mirar el entorno de la propia cuenta; el servidor no deja ver los del otro.
 - **Respondidas** no incluye las altas de conductores: están en Conductores, en Activos o Rechazados.
 - **Dinero** solo lo ve el super administrador; lo decide el servidor.
+- **Documentos de la ficha** conserva el visor de siempre (cada foto, vista previa y datos leídos); la maqueta lo dibuja simplificado.
+
+## Maqueta
+
+Al cerrar cada parte: editar `docs/maquetas/flujo-panel/generador/`, correr `python3 -I armar.py`, rehacer las `capturas/` que cambien, pasar lo hecho a «Ya está en el panel» en R34 y actualizar el mismo artefacto (enlace en `Expressdelivery/docs/maquetas/LEEME.md`; no crear otro). Si la sesión no puede escribir en ese artefacto, avisar al propietario: el archivo del repositorio es el que manda.
 
 ## Cómo comprobar
 

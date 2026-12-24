@@ -7,7 +7,7 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 
 - Las pantallas con etiqueta **«Como está hoy»** (grupos A a J) copian los textos, botones y ventanas del código actual de `lib/`.
 - Los grupos **P y Q** («Propuesta») se diseñaron aquí primero; **ya están en el panel**.
-- El grupo **R** («Propuesta») es el rediseño completo del panel. **Aprobado por el propietario** (2026-12-24); se pasa al panel por partes, ver `docs/CHANGELOG_ACTIVE.md`.
+- El grupo **R** («Propuesta») es el rediseño completo del panel. **Aprobado por el propietario** (2026-12-24); se pasa al panel por partes. **Ya están R1 a R10**; lo que falta y cómo seguir está en `docs/REDISENO_PANEL_PENDIENTE.md`.
 - «Servicios activos en la zona» quita de la propuesta los servicios apagados. «Listas: Vacías» enseña los textos sin datos.
 - El botón del administrador permite ver el panel como administrador, operador de zona o aliado.
 
@@ -15,8 +15,8 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 
 | Grupo | Contenido | Código (`lib/`) |
 |---|---|---|
-| R | Rediseño: el panel completo | — (pendiente de aprobar) |
-| P | Propuesta «Pedidos y viajes» | — |
+| R | Rediseño: el panel completo | R1 a R4: `admin_shell.dart`, `admin_home.dart`. R5 a R10: `admin_drivers_board.dart`, `admin_people_board.dart`, `admin_detail_dialogs.dart`, `admin_driver_requests.dart`. El resto, por hacer |
+| P | «Pedidos y viajes», actualización de la app y zona predeterminada | `admin_services_*.dart` |
 | Q | Configuración ordenada: cada ajuste en su módulo | `admin_config_pages.dart`, `admin_rules.dart`, `admin_panel.dart` |
 | A, B | Entrada, Dashboard y Operaciones | `main.dart` y archivos `admin_*` de viajes, conductores, clientes y seguridad |
 | C | Restaurantes y Delivery | `admin_marketplace*.dart`, `admin_delivery_*.dart` |
@@ -27,14 +27,16 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 | I | Cuentas de prueba y Prueba de carga | sus archivos `admin_*` |
 | J | Express Aliados | `partner_panel.dart` |
 
-## Rediseño completo (R): pendiente de aprobar
+## Rediseño completo (R): aprobado, en marcha
 
 - El menú baja de 33 entradas a 18. R33 dice dónde quedó cada pantalla de antes.
 - Todos los módulos usan el estilo de «Pedidos y viajes»: buscar, pestañas con número, filas y una ficha por persona, local o servicio.
 - La ciudad y Producción/Prueba se eligen arriba, en un solo botón. En el teléfono hay barra inferior.
 - R5 a R8 Conductores («¿Puede recibir pedidos?» dice qué le falta), R9 y R10 Solicitudes, R11 y R12 Clientes, R18 a R20 Servicios y precios.
 - R28 y R29: permisos por módulo (Nada, Ver, Todo) y lo que ve un operador.
-- **R34 separa lo que ya existe de lo que necesita servidor nuevo.** Leerla antes de programar.
+- **R34 dice qué ya está en el panel, qué falta y qué necesita servidor nuevo.** Leerla antes de programar.
+- R5 a R10 ya son iguales a lo publicado: suspender o rechazar a un conductor confirma sin motivo, no hay «Local nuevo» (los comercios se crean en el panel) y las altas respondidas quedan en Conductores.
+- La pestaña Documentos de la ficha (R7) es una simplificación: el panel conserva su visor de hoy, con cada foto, vista previa y datos leídos.
 
 ## La propuesta: un solo lugar para los cuatro servicios
 
