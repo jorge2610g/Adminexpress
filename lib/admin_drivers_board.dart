@@ -32,14 +32,18 @@ const _issueNames = <String, String>{
   'sin_documentos': 'Sin documentos',
   'documento_rechazado': 'Documento rechazado',
   'por_revisar': 'Listo para revisar',
+  'foto_pedida': 'Falta que mande una foto',
 };
 
 String driverIssueName(String key) => _issueNames[key] ?? key;
-Color driverIssueColor(String key) => key == 'por_revisar' ? svBlue : key == 'sancion' || key == 'cuenta' ? svRed : svAmber;
+Color driverIssueColor(String key) => key == 'por_revisar' ? svBlue : key == 'sancion' || key == 'cuenta' || key == 'foto_pedida' ? svRed : svAmber;
 List<String> driverIssues(Map row) => [for (final i in (row['issues'] as List? ?? const [])) '$i'];
 
 /// Lo que está haciendo ahora; si no está conectado, el estado de su cuenta.
+/// Con una foto pedida no está «Libre»: no puede recibir solicitudes.
 (String, Color) driverNow(Map row) => switch (row['now_state']) {
+      'libre' || '' || null when driverIssues(row).contains('foto_pedida') && row['approval_status'] == 'approved' =>
+        (driverIssueName('foto_pedida'), svRed),
       'libre' => ('Libre', svGreen),
       'viaje' => ('En viaje', svBlue),
       'envio' => ('En envío', svPurple),
