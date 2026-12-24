@@ -58,8 +58,23 @@ Set<String> _permissionsOf(Map<String, dynamic> row, List<OperatorPermission> ca
         ? (row['allowed_permissions'] as List).map((e) => e.toString()).toSet()
         : operatorViewPermissionsFor(_modulesOf(row), catalog);
 
+typedef OperatorRpc = Future<dynamic> Function(String name, Map<String, dynamic> params);
+
+/// Crea la cuenta nueva en el servidor y devuelve su respuesta.
+typedef OperatorCreate = Future<dynamic> Function(Map<String, dynamic> body);
+
+Future<dynamic> _serverRpc(String name, Map<String, dynamic> params) =>
+    params.isEmpty ? supabase.rpc(name) : supabase.rpc(name, params: params);
+
+Future<dynamic> _serverCreate(Map<String, dynamic> body) async =>
+    (await supabase.functions.invoke('admin-create-operator', body: body)).data;
+
 class AdminOperatorsPage extends StatefulWidget {
-  const AdminOperatorsPage({super.key});
+  const AdminOperatorsPage({super.key, this.rpc, this.create});
+
+  /// Solo las pruebas los cambian.
+  final OperatorRpc? rpc;
+  final OperatorCreate? create;
 
   @override
   State<AdminOperatorsPage> createState() => _AdminOperatorsPageState();
@@ -72,6 +87,8 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
   bool noticeOk = false;
   List<Map<String, dynamic>> accesses = const [];
   List<OperatorPermission> catalog = const [];
+
+  OperatorRpc get rpc => widget.rpc ?? _serverRpc;
 
   @override
   void initState() {
@@ -92,7 +109,7 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
   Future<void> _loadAll() async {
     setState(() => loading = true);
     try {
-      final value = await supabase.rpc('admin_permission_catalog_v1');
+      final value = await rpc('admin_permission_catalog_v1', const {});
       if (!mounted) return;
       setState(() => catalog = parseOperatorPermissionCatalog(value));
     } catch (e) {
@@ -100,7 +117,7 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
       _say(_friendly(e));
     }
     try {
-      final access = await supabase.rpc('admin_panel_access_list');
+      final access = await rpc('admin_panel_access_list', const {});
       if (!mounted) return;
       setState(() => accesses = _rows(access));
     } catch (e) {
@@ -116,9 +133,9 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
         noticeOk = ok;
       });
 
-  Future<void> _setAccess(String userId, String zone, bool active, List<String> modules) => supabase.rpc(
+  Future<void> _setAccess(String userId, String zone, bool active, List<String> modules) => rpc(
         'admin_set_panel_access_v2',
-        params: {
+        {
           'p_user_id': userId,
           'p_access_role': 'operator',
           'p_zone_id': zone,
@@ -128,10 +145,44 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
         },
       );
 
-  Future<void> _setPermissions(String userId, Set<String> permissions) => supabase.rpc(
-        'admin_set_operator_permissions_v1',
-        params: {'p_user_id': userId, 'p_permissions': permissions.toList()},
-      );
+  /// Devuelve los módulos con los que quedó (el servidor los calcula de los permisos).
+  Future<List<String>> _setPermissions(Map<String, dynamic> row, Set<String> permissions) async {
+    final value = await rpc('admin_set_operator_permissions_v1',
+        {'p_user_id': row['user_id'].toString(), 'p_permissions': permissions.toList()});
+    return value is Map && value['modules'] is List ? _modulesOf({'allowed_modules': value['modules']}) : _modulesOf(row);
+  }
+
+  // Al apagar se guarda primero el acceso; al encender, primero los permisos:
+  // así nadie entra con permisos viejos.
+  Future<void> _save(Map<String, dynamic> row, OperatorEditResult result) async {
+    final userId = row['user_id'].toString(), zone = (row['zone_id'] ?? '').toString();
+    final permissions = result.permissions;
+    var saved = '';
+    setState(() => busy = true);
+    try {
+      var modules = _modulesOf(row);
+      if (!result.active) {
+        await _setAccess(userId, zone, false, modules);
+        saved = 'El acceso quedó apagado, pero los permisos no se guardaron.';
+        if (permissions != null) await _setPermissions(row, permissions);
+      } else {
+        if (permissions != null) {
+          modules = await _setPermissions(row, permissions);
+          saved = row['active'] == true
+              ? 'Los permisos se guardaron, pero no se pudo confirmar el acceso.'
+              : 'Los permisos se guardaron, pero el acceso sigue apagado.';
+        }
+        await _setAccess(userId, zone, true, modules);
+      }
+      if (!mounted) return;
+      _say(result.active ? 'Permisos guardados. Los ve al instante.' : 'Acceso desactivado.', ok: true);
+    } catch (e) {
+      if (!mounted) return;
+      _say('${saved.isEmpty ? 'No se guardó nada.' : saved} ${_friendly(e)}');
+    }
+    setState(() => busy = false);
+    await _loadAll();
+  }
 
   // «Permisos»: si puede entrar y qué puede hacer. La ciudad no cambia desde aquí.
   Future<void> _openEditor(Map<String, dynamic> row) async {
@@ -154,27 +205,20 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
           danger: true);
       if (!ok || !mounted) return;
     }
-    setState(() => busy = true);
-    try {
-      final userId = row['user_id'].toString();
-      await _setAccess(userId, (row['zone_id'] ?? '').toString(), result.active, _modulesOf(row));
-      if (result.permissions != null) await _setPermissions(userId, result.permissions!);
-      if (!mounted) return;
-      _say(result.active ? 'Permisos guardados. Los ve al instante.' : 'Acceso desactivado.', ok: true);
-    } catch (e) {
-      if (!mounted) return;
-      _say(_friendly(e));
-    }
-    setState(() => busy = false);
-    await _loadAll();
+    await _save(row, result);
   }
 
   Future<void> _addPerson() async {
-    final userId = await showDialog<String>(context: context, builder: (_) => _AddPersonDialog(accesses: accesses));
-    if (userId == null || !mounted) return;
+    final added = await showDialog<(String, String?)>(
+        context: context,
+        builder: (_) => _AddPersonDialog(accesses: accesses, rpc: rpc, create: widget.create ?? _serverCreate));
+    if (added == null || !mounted) return;
+    final (userId, warning) = added;
     setState(() => notice = null);
     await _loadAll();
     if (!mounted) return;
+    // Con un aviso no se abre nada encima: primero tiene que leerse.
+    if (warning != null) return _say(warning);
     final row = accesses.where((r) => r['user_id']?.toString() == userId && r['access_role'] == 'operator');
     if (row.isNotEmpty) await _openEditor(row.first);
   }
@@ -248,9 +292,11 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
 /// «Agregar persona»: una cuenta que ya existe en la ciudad, o una nueva.
 /// Devuelve el id de quien quedó como operador.
 class _AddPersonDialog extends StatefulWidget {
-  const _AddPersonDialog({required this.accesses});
+  const _AddPersonDialog({required this.accesses, required this.rpc, required this.create});
 
   final List<Map<String, dynamic>> accesses;
+  final OperatorRpc rpc;
+  final OperatorCreate create;
 
   @override
   State<_AddPersonDialog> createState() => _AddPersonDialogState();
@@ -296,9 +342,9 @@ class _AddPersonDialogState extends State<_AddPersonDialog> {
   Future<void> _loadZones() async {
     try {
       final all = <Map<String, dynamic>>[];
-      for (final country in _rows(await supabase.rpc('admin_country_list_scoped'))) {
+      for (final country in _rows(await widget.rpc('admin_country_list_scoped', const {}))) {
         final code = (country['country_code'] ?? '').toString().trim().toUpperCase();
-        all.addAll(_rows(await supabase.rpc('admin_zone_list_for_country', params: {'p_country_code': code})));
+        all.addAll(_rows(await widget.rpc('admin_zone_list_for_country', {'p_country_code': code})));
       }
       if (mounted) setState(() => zones = all);
     } catch (e) {
@@ -308,19 +354,20 @@ class _AddPersonDialogState extends State<_AddPersonDialog> {
 
   /// Busca usuarios dentro de la ciudad elegida: el operador solo puede regir esa zona.
   Future<void> _search(String query) async {
-    final text = query.trim();
+    final text = query.trim(), zone = zoneId;
     if (zoneId == null || text.length < 3) {
       setState(() => results = const []);
       return;
     }
     try {
-      final value = await supabase.rpc(
+      final value = await widget.rpc(
         'admin_user_list_v4',
-        params: {'p_channel': 'production', 'p_zone_id': zoneId, 'p_search': text, 'p_limit': 25, 'p_offset': 0},
+        {'p_channel': 'production', 'p_zone_id': zone, 'p_search': text, 'p_limit': 25, 'p_offset': 0},
       );
-      if (mounted && search.text.trim() == text) setState(() => results = _rows(value));
+      // Si mientras tanto cambió la ciudad o la búsqueda, ya no sirve.
+      if (mounted && zone == zoneId && search.text.trim() == text) setState(() => results = _rows(value));
     } catch (e) {
-      _fail(friendlyError(e));
+      if (zone == zoneId) _fail(friendlyError(e));
     }
   }
 
@@ -346,7 +393,7 @@ class _AddPersonDialogState extends State<_AddPersonDialog> {
     });
     try {
       // Si ya era operador, cambia de ciudad y conserva sus permisos.
-      await supabase.rpc('admin_set_panel_access_v2', params: {
+      await widget.rpc('admin_set_panel_access_v2', {
         'p_user_id': userId,
         'p_access_role': 'operator',
         'p_zone_id': zone,
@@ -355,9 +402,9 @@ class _AddPersonDialogState extends State<_AddPersonDialog> {
         'p_allowed_modules': current.isEmpty ? const <String>[] : _modulesOf(current.first),
       });
       if (current.isEmpty) {
-        await supabase.rpc('admin_set_operator_permissions_v1', params: {'p_user_id': userId, 'p_permissions': const <String>[]});
+        await widget.rpc('admin_set_operator_permissions_v1', {'p_user_id': userId, 'p_permissions': const <String>[]});
       }
-      if (mounted) Navigator.pop(context, userId);
+      if (mounted) Navigator.pop<(String, String?)>(context, (userId, null));
     } catch (e) {
       _fail(friendlyError(e));
     }
@@ -375,28 +422,25 @@ class _AddPersonDialogState extends State<_AddPersonDialog> {
       error = null;
     });
     try {
-      final response = await supabase.functions.invoke(
-        'admin-create-operator',
-        body: {
-          'email': mail,
-          'password': password.text,
-          'full_name': name.text.trim(),
-          'zone_id': zone,
-          'allowed_modules': const <String>[],
-        },
-      );
-      final data = response.data;
+      final data = await widget.create({
+        'email': mail,
+        'password': password.text,
+        'full_name': name.text.trim(),
+        'zone_id': zone,
+        'allowed_modules': const <String>[],
+      });
       if (data is! Map || data['ok'] != true) {
         return _fail(data is Map && data['error'] != null ? data['error'].toString() : 'No se pudo crear la persona.');
       }
       final userId = data['user_id'].toString();
       // Entra sin nada marcado; los permisos se eligen a continuación.
+      String? warning;
       try {
-        await supabase.rpc('admin_set_operator_permissions_v1', params: {'p_user_id': userId, 'p_permissions': const <String>[]});
+        await widget.rpc('admin_set_operator_permissions_v1', {'p_user_id': userId, 'p_permissions': const <String>[]});
       } catch (_) {
-        // La cuenta ya quedó creada: se sigue a sus permisos, donde se ve y se corrige.
+        warning = 'La cuenta se creó, pero quedó pudiendo ver Clientes. Ábrela y guarda sus permisos.';
       }
-      if (mounted) Navigator.pop(context, userId);
+      if (mounted) Navigator.pop<(String, String?)>(context, (userId, warning));
     } catch (e) {
       _fail(_friendlyCreate(e));
     }
@@ -591,7 +635,7 @@ class _OperatorEditDialogState extends State<OperatorEditDialog> {
                   TextButton(onPressed: () => _all(rows, OperatorLevel.all), child: const Text('Todo')),
                   TextButton(onPressed: () => _all(rows, OperatorLevel.none), child: const Text('Nada')),
                 ]),
-                for (final (i, row) in rows.indexed)
+                for (final (i, row) in rows.indexed) ...[
                   OperatorRowTile(
                     key: ValueKey('operator-tile-${row.id}'),
                     row: row,
@@ -600,6 +644,13 @@ class _OperatorEditDialogState extends State<OperatorEditDialog> {
                     onChanged: (value) => setState(() => permissions = value),
                     last: i == rows.length - 1,
                   ),
+                  if (row.id == 'drivers' && operatorLevel(permissions, row) == OperatorLevel.none)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(47, 4, 0, 6),
+                      child: Text('Sin Conductores también se quitan En vivo y Alertas y SOS.',
+                          style: TextStyle(fontSize: 12, color: svAmber)),
+                    ),
+                ],
                 const SvNote(
                     'Lo que ves aquí funciona de verdad. Restaurantes, Promociones, Servicios, Ciudades y Reportes todavía son solo tuyos, por eso no aparecen.',
                     svBlue, Icons.verified_user_outlined),

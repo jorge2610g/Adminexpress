@@ -288,7 +288,7 @@ class _OperatorRowTileState extends State<OperatorRowTile> {
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 value: widget.selected.contains(p.key),
-                title: Text(p.label),
+                title: Text(p.key == 'dashboard.view' ? 'Ver Inicio' : p.label),
                 subtitle: p.sensitive ? const Text('Dato sensible', style: TextStyle(fontSize: 11, color: svAmber)) : null,
                 onChanged: (v) => widget.onChanged(operatorPermissionsToggled(widget.selected, p.key, v == true)),
               ),

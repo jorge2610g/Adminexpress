@@ -80,10 +80,13 @@ class AdminCustomersBoard extends StatelessWidget {
     this.loader,
   });
 
-  Future<Map<String, dynamic>> _load(String search, String tab, int limit, int offset) async =>
-      Map<String, dynamic>.from(await supabase.rpc('admin_customers_board_v1', params: {
-        'p_channel': channel, 'p_zone_id': zoneId, 'p_search': search.isEmpty ? null : search, 'p_tab': tab, 'p_limit': limit, 'p_offset': offset,
-      }) as Map);
+  Future<Map<String, dynamic>> _load(String search, String tab, int limit, int offset) async {
+    // Sin ciudad no se pide nada.
+    if (zoneId.isEmpty) return const {'rows': [], 'counts': {}};
+    return Map<String, dynamic>.from(await supabase.rpc('admin_customers_board_v1', params: {
+      'p_channel': channel, 'p_zone_id': zoneId, 'p_search': search.isEmpty ? null : search, 'p_tab': tab, 'p_limit': limit, 'p_offset': offset,
+    }) as Map);
+  }
 
   static String _name(Map r) => svText(r['full_name']).isNotEmpty
       ? svText(r['full_name'])

@@ -2363,7 +2363,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         ),
       );
 
-  Widget _userList() => AdminCustomersBoard(
+  Widget _userList() => !_scopeReady ? _ScopeSelectionRequired(onPick: _openScope) : AdminCustomersBoard(
         key: ValueKey('customers-${_sectionChannel(5)}-$adminZoneId'),
         channel: _sectionChannel(5),
         zoneId: adminZoneId ?? '',
@@ -2371,7 +2371,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         revision: revision,
         showMoney: _centralAdmin,
         onOpen: _readOnly ? null : _openCustomerRecord,
-        onStatus: _readOnly ? null : _accountStatus,
+        onStatus: _can('users.suspend') ? _accountStatus : null,
         onExport: _exportUsers,
         onSettings: _centralAdmin ? _openCustomerSettings : null,
         onCreate: _superAdminEdits ? _createAppUser : null,

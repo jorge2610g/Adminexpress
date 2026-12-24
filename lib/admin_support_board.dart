@@ -104,16 +104,18 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
   }
 
   Future<void> _load() async {
-    final zone = widget.zoneId, asked = status;
+    final zone = widget.zoneId, channel = widget.channel, asked = status;
+    // Una respuesta de otra ciudad, entorno o pestaña se descarta.
+    bool stale() => !mounted || zone != widget.zoneId || channel != widget.channel || asked != status;
     if (zone == null || zone.isEmpty) return;
     try {
       final value = _map(await rpc(AdminCommRpc.tickets, {'p_channel': widget.channel, 'p_zone_id': zone, 'p_status': asked}));
-      if (!mounted || asked != status) return;
+      if (stale()) return;
       setState(() { data = value; error = null; });
       final t = current;
       if (t != null) await _open(t, reload: true);
     } catch (e) {
-      if (mounted) setState(() => error = e);
+      if (!stale()) setState(() => error = e);
     }
   }
 
@@ -126,18 +128,21 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
       return;
     }
     chatFor = id;
+    final zone = widget.zoneId, channel = widget.channel;
+    bool stale() => !mounted || chatFor != id || zone != widget.zoneId || channel != widget.channel;
     if (personFor != user) _loadPerson(user, t['role'] == 'driver');
     try {
       final value = _map(await rpc(AdminCommRpc.ticketMessages, {'p_channel': widget.channel, 'p_ticket_id': id}));
-      if (mounted && chatFor == id) setState(() { chat = value; chatError = null; });
+      if (!stale()) setState(() { chat = value; chatError = null; });
     } catch (e) {
-      if (mounted && chatFor == id) setState(() => chatError = e);
+      if (!stale()) setState(() => chatError = e);
     }
   }
 
   Future<void> _loadPerson(String user, bool driver) async {
     personFor = user;
     person = null;
+    final zone = widget.zoneId, channel = widget.channel;
     Future<Map<String, dynamic>> read(String name, Map<String, dynamic> params) async {
       try {
         return _map(await rpc(name, params));
@@ -152,7 +157,7 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
             'summary': await read('admin_customer_summary_v1', {'p_user_id': user, 'p_channel': widget.channel}),
             'detail': await read('admin_user_detail_v2', {'p_user_id': user, 'p_channel': widget.channel}),
           };
-    if (mounted && personFor == user) setState(() => person = found);
+    if (mounted && personFor == user && zone == widget.zoneId && channel == widget.channel) setState(() => person = found);
   }
 
   void _select(Map<String, dynamic>? t) {
@@ -271,6 +276,18 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
         ]),
       ),
       if (error != null) SvNote(friendlyError(error), svRed, Icons.cloud_off_rounded),
+      if (error != null && data == null)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: OutlinedButton.icon(
+            onPressed: () {
+              setState(() => error = null);
+              _load();
+            },
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Reintentar'),
+          ),
+        ),
       if (data == null && error == null)
         const PeopleSkeleton()
       else if (list.isEmpty && error == null)

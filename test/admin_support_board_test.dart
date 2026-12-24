@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:adminexpress/admin_support_board.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,5 +68,39 @@ void main() {
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
     expect(find.text('Abiertas'), findsOneWidget);
+  });
+
+  testWidgets('otra ciudad no recibe la respuesta anterior; un fallo deja reintentar', (tester) async {
+    final slow = Completer<dynamic>();
+    var fail = true;
+    Widget board(String zone) => MaterialApp(
+          home: Scaffold(
+            body: AdminSupportBoard(
+              channel: 'preview',
+              zoneId: zone,
+              canWrite: false,
+              rpc: (name, params) {
+                if (params['p_zone_id'] == 'a') return slow.future;
+                if (fail) return Future.error(Exception('sin conexión'));
+                return Future.value({'open_count': 0, 'closed_count': 0, 'tickets': []});
+              },
+            ),
+          ),
+        );
+    await tester.pumpWidget(board('a'));
+    await tester.pumpWidget(board('b'));
+    await tester.pumpAndSettle();
+    slow.complete({
+      'tickets': [
+        {'ticket_id': 'x', 'user_id': 'u', 'full_name': 'De otra ciudad', 'role': 'passenger', 'status': 'open'},
+      ],
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('De otra ciudad'), findsNothing);
+    fail = false;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('No hay conversaciones abiertas.'), findsOneWidget);
+    expect(find.text('Reintentar'), findsNothing);
   });
 }

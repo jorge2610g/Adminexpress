@@ -59,6 +59,7 @@ void main() {
     expect(operatorSetLevel({}, _catalog, home, OperatorLevel.view),
         {'dashboard.view', 'live_operations.view', 'drivers.view'});
   });
+  permisosEtapa2();
 }
 
 void permisosEtapa2() {

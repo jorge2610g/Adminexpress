@@ -151,6 +151,7 @@ Future<bool> showAdminUserEditor(
   required String channel,
   bool central = true,
   bool Function(String permission)? can,
+  Future<dynamic> Function(String name, Map<String, dynamic> params)? rpc,
 }) async {
   return await showDialog<bool>(
         context: context,
@@ -160,6 +161,7 @@ Future<bool> showAdminUserEditor(
           channel: channel,
           central: central,
           can: can ?? (_) => true,
+          rpc: rpc,
         ),
       ) ??
       false;
@@ -2738,11 +2740,13 @@ class _UserEditorDialog extends StatefulWidget {
   /// Administrador central: escribe por Soporte y ajusta el saldo.
   final bool central;
   final bool Function(String permission) can;
+  final Future<dynamic> Function(String name, Map<String, dynamic> params)? rpc;
   const _UserEditorDialog({
     required this.userId,
     required this.channel,
     required this.central,
     required this.can,
+    this.rpc,
   });
 
   @override
@@ -2780,35 +2784,46 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
     super.dispose();
   }
 
+  Future<dynamic> _rpc(String name, Map<String, dynamic> params) =>
+      widget.rpc?.call(name, params) ?? supabase.rpc(name, params: params);
+
   Future<void> _load() async {
+    // Al releer (cambio de estado, saldo o pedido) no se pisa lo escrito sin guardar.
+    final first = detail.isEmpty;
     try {
-      final detailValue = await supabase.rpc(
+      final detailValue = await _rpc(
         'admin_user_detail_v2',
-        params: {
+        {
           'p_user_id': widget.userId,
           'p_channel': widget.channel,
         },
       );
-      final loadedZones = await _zones(widget.channel);
+      final loadedZones = widget.rpc == null
+          ? await _zones(widget.channel)
+          : _maps(await _rpc('admin_zone_list_scoped', const {}));
       Map<String, dynamic> loadedSummary = summary;
       try {
-        loadedSummary = _map(await supabase.rpc('admin_customer_summary_v1',
-            params: {'p_user_id': widget.userId, 'p_channel': widget.channel}));
+        loadedSummary = _map(await _rpc('admin_customer_summary_v1',
+            {'p_user_id': widget.userId, 'p_channel': widget.channel}));
       } catch (_) {}
       final loaded = _map(detailValue);
       final user = _map(loaded['user']);
-      fullName.text = _text(user['full_name'], '');
-      phone.text = _text(user['phone'], '');
+      if (first) {
+        fullName.text = _text(user['full_name'], '');
+        phone.text = _text(user['phone'], '');
+      }
 
       if (!mounted) return;
       setState(() {
         detail = loaded;
         summary = loadedSummary;
         zones = loadedZones;
-        activeMode = _text(user['active_mode'], 'passenger');
         accountStatus = _text(user['account_status'], 'active');
-        zoneId = user['last_zone_id']?.toString() ??
-            _map(loaded['zone'])['id']?.toString();
+        if (first) {
+          activeMode = _text(user['active_mode'], 'passenger');
+          zoneId = user['last_zone_id']?.toString() ??
+              _map(loaded['zone'])['id']?.toString();
+        }
         loading = false;
       });
     } catch (e) {
@@ -2827,9 +2842,9 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
       error = null;
     });
     try {
-      await supabase.rpc(
+      await _rpc(
         'admin_update_user_profile_v2',
-        params: {
+        {
           'p_user_id': widget.userId,
           'p_full_name': fullName.text.trim(),
           'p_phone': phone.text.trim(),
@@ -2854,8 +2869,8 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
     if (saving) return;
     setState(() { saving = true; error = null; });
     try {
-      await supabase.rpc('admin_set_account_status_v2',
-          params: {'p_user_id': widget.userId, 'p_status': status, 'p_channel': widget.channel});
+      await _rpc('admin_set_account_status_v2',
+          {'p_user_id': widget.userId, 'p_status': status, 'p_channel': widget.channel});
       changed = true;
       await _load();
     } catch (e) {
@@ -2906,7 +2921,7 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
           ),
       ]),
       const SizedBox(height: 6),
-      Wrap(spacing: 8, runSpacing: 8, children: [
+      if (widget.can('users.suspend')) Wrap(spacing: 8, runSpacing: 8, children: [
         if (accountStatus != 'active') act('Activar cuenta', Icons.check_rounded, 'active', main: true),
         if (accountStatus == 'active') act('Suspender', Icons.schedule_rounded, 'suspended'),
         if (accountStatus != 'blocked') act('Bloquear', Icons.block_rounded, 'blocked', danger: true),
@@ -3065,7 +3080,7 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
           onPressed: saving ? null : () => Navigator.pop(context, changed),
           child: const Text('Cerrar'),
         ),
-        if (_tab == 'Datos')
+        if (_tab == 'Datos' && widget.can('users.edit'))
           FilledButton.icon(
             onPressed: loading || saving ? null : _save,
             icon: const Icon(Icons.save_rounded, size: 17),
