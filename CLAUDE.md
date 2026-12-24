@@ -83,6 +83,10 @@ En resumen: una sola implementación compartida, más una rama temporal `preview
 - No publicar Producción o Google Play sin autorización explícita del propietario y validaciones verdes.
 - Mantener trazabilidad con ramas/commits/migraciones y actualizar documentación cuando cambie una regla operativa.
 
+## Maquetas: la guía del panel (propietario, 2026-12-24)
+
+Todo cambio de pantalla o de flujo del panel se hace a la vez en la maqueta (`docs/maquetas/flujo-panel/` y su artefacto https://claude.ai/artifact/XrTeaaN21vdmWVZLYQYVcg) y en el código. Las otras tres maquetas y el orden de trabajo están en `Expressdelivery/docs/maquetas/LEEME.md`.
+
 ## Flujo de agentes (2026-12-12)
 
 Opus piensa y coordina; `programador` (Sonnet 5.6, `.claude/agents/programador.md`) escribe el código; `explorador` (Haiku, `.claude/agents/explorador.md`) lee el código antes de cambiar y revisa el diff después. El coordinador abre el PR, espera CI y publica según las reglas de arriba.
