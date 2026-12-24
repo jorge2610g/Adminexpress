@@ -428,7 +428,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     if (index == 12 && !allowProduction) return false;
     if (index == 32 && adminAccess['role'] != 'super_admin') return false;
     // «Quién hizo qué» abarca todas las ciudades: solo el administrador central.
-    if (index == 14 && !_centralAdmin) return false;
+    if (index == 14 && adminAccess['role'] != 'super_admin') return false;
     // El panel Delivery unificado requiere funciones centrales. Para operadores
     // se autoriza solo el listado de entregas (sección 3), restringido por zona.
     if (index == 23 && adminAccess['role'] == 'operator') return false;
