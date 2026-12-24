@@ -31,3 +31,9 @@ return{...prev(o),
  admin_passenger_identity_get_v1:()=>({exists:true,status:'manual_review',read_full_name:'Elena Fuentes',similarity:.91,last_selfie_on:d(1),reasons:['face_mismatch']}),
  admin_passenger_verification_settings_get:()=>({profile_photo_required:true,identity_document_required:false,face_selfie_required:false}),
  admin_feature_switch_scopes_v1:()=>({rules:[],zones:[{id:iq,name:'Iquique',country_code:'CL'}],log:[]})};};}
+
+// Soporte.
+{const prev=exports.base;exports.base=o=>{const{h}=o;const t=(i,n,role,msg,ago,u,user)=>({ticket_id:'t'+i,user_id:user,full_name:n,phone:'+56 9 5550 020'+i,role,status:'open',opened_at:h(ago+1),last_message:msg,last_message_at:h(ago),unread_count:u});
+return{...prev(o),
+ admin_support_tickets_v1:b=>({open_count:3,closed_count:14,tickets:b.p_status==='closed'?[]:[t(1,'Camila Vera','passenger','¿Dónde va mi pedido?',.2,2,'k1'),t(2,'Julio Araya','driver','No me llega el aviso',.7,0,'d1'),t(3,'Valeria Pinto','passenger','Cancelaron y no me devolvieron',.5,1,'k10')]}),
+ admin_support_ticket_messages_v1:()=>({ticket:{},messages:[{sender_role:'user',body:'¿Dónde va mi pedido?',created_at:h(.2)},{sender_role:'admin',body:'Lo estamos revisando.',created_at:h(.1)}]})};};}

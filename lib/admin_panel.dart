@@ -45,6 +45,7 @@ import 'admin_driver_levels.dart';
 import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
 import 'admin_customers_board.dart';
+import 'admin_support_board.dart';
 import 'admin_drivers_board.dart';
 import 'admin_landing_banners.dart';
 import 'admin_debt_management.dart';
@@ -1792,9 +1793,15 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           )),
         ]);
       case 41:
-        return AdminSupportTicketsTab(
+        return AdminSupportBoard(
           channel: _sectionChannel(41),
           zoneId: adminZoneId,
+          canWrite: _can('notifications.support'),
+          canSeeTrips: _can('trips.view'),
+          superAdmin: _centralAdmin,
+          onOpenPerson: _readOnly
+              ? null
+              : (id, driver) => driver ? _openDriverRecord(id, 41) : _openCustomerRecord(id, 41),
         );
       case 16:
         return AdminServicesPage(
@@ -2370,9 +2377,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         onCreate: _superAdminEdits ? _createAppUser : null,
       );
 
-  Future<void> _openCustomerRecord(String id) async {
+  Future<void> _openCustomerRecord(String id, [int from = 5]) async {
     final changed = await showAdminUserEditor(context, id,
-        channel: _sectionChannel(5), central: _centralAdmin, can: _can);
+        channel: _sectionChannel(from), central: _centralAdmin, can: _can);
     if (changed && mounted) _refresh();
   }
 
