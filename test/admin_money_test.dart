@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:adminexpress/admin_money_approvals.dart';
 import 'package:adminexpress/admin_money_balances.dart';
 import 'package:adminexpress/admin_money_movements.dart';
+import 'package:adminexpress/admin_person_money.dart' show MoneyKeys;
+import 'package:adminexpress/core/admin_money.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,7 +42,7 @@ class _Rpc {
   }
 }
 
-Future<void> _show(WidgetTester tester, Widget child) async {
+Future<void> _show(WidgetTester tester, Widget child, {bool settle = true}) async {
   tester.view.physicalSize = const Size(1200, 1000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -46,12 +50,12 @@ Future<void> _show(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(MaterialApp(
       builder: (context, app) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(0.8)), child: app!),
       home: Scaffold(body: child)));
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 void main() {
   Future<MoneyApprovals> approvals(_Rpc rpc) async {
-    final data = MoneyApprovals(zoneId: 'z', channel: 'production', cutsChannel: 'production', rpc: rpc.call);
+    final data = MoneyApprovals(zoneId: 'z', channel: 'production', cutsChannel: 'production', withTopups: true, rpc: rpc.call);
     await data.load();
     return data;
   }
@@ -92,7 +96,7 @@ void main() {
 
   testWidgets('saldos: pestañas con su cuenta y menú de la persona', (tester) async {
     final rpc = _Rpc();
-    await _show(tester, MoneyBalancesTab(zoneId: 'z', zoneName: 'Iquique', canEdit: true, rpc: rpc.call, onOpenPerson: (_, __) async {}));
+    await _show(tester, MoneyBalancesTab(zoneId: 'z', zoneName: 'Iquique', canAdjust: true, canSettle: true, rpc: rpc.call, onOpenPerson: (_, __) async {}));
     expect(find.text('Pedro Soto'), findsOneWidget);
     for (final (_, label) in moneyBalanceTabs) {
       expect(find.text(label), findsWidgets);
@@ -112,6 +116,7 @@ void main() {
         zoneId: 'z',
         channel: 'production',
         cutsChannel: 'production',
+        withTopups: true,
         rpc: (name, params) async {
           if (fail && name == 'admin_wallet_withdrawals_v1') throw Exception('sin red');
           return rpc.call(name, params);
@@ -125,6 +130,79 @@ void main() {
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
     expect(data.complete, isTrue);
+  });
+
+  test('montos escritos: CLP sin decimales, BOB con decimales y miles', () {
+    expect(parseAdminMoney('15.000', 'CLP'), 15000);
+    expect(parseAdminMoney('15000', 'CLP'), 15000);
+    expect(parseAdminMoney('1.250.000', 'CLP'), 1250000);
+    for (final bad in ['15,5', '1.5', '15,000', '', '-3', 'abc', '1.00.000']) {
+      expect(parseAdminMoney(bad, 'CLP'), isNull, reason: bad);
+    }
+    expect(parseAdminMoney('15,50', 'BOB'), 15.5);
+    expect(parseAdminMoney('15.50', 'BOB'), 15.5);
+    expect(parseAdminMoney('1.500', 'BOB'), 1500);
+    expect(parseAdminMoney('1.500,50', 'BOB'), 1500.5);
+    expect(parseAdminMoney('1,500.50', 'BOB'), 1500.5);
+    expect(parseAdminMoney('0,5', 'BOB'), 0.5);
+    for (final bad in ['1.500.50', '15,5000', '1,50,0']) {
+      expect(parseAdminMoney(bad, 'BOB'), isNull, reason: bad);
+    }
+  });
+
+  test('la clave se conserva al reintentar lo mismo y cambia si cambia algo', () {
+    final first = MoneyKeys.of('adjust:z:u', 'credit|10|x');
+    expect(MoneyKeys.of('adjust:z:u', 'credit|10|x'), first);
+    expect(MoneyKeys.of('adjust:z:u', 'credit|11|x'), isNot(first));
+    MoneyKeys.done('adjust:z:u');
+  });
+
+  testWidgets('sin ser super administrador no se piden ni muestran recargas', (tester) async {
+    final rpc = _Rpc();
+    final data = MoneyApprovals(zoneId: 'z', channel: 'production', cutsChannel: 'production', rpc: rpc.call);
+    await data.load();
+    await _show(tester, MoneyApprovalsTab(data: data, canEdit: true, canWithdraw: true));
+    expect(rpc.calls.containsKey('admin_topup_requests'), isFalse);
+    expect(find.text('Recarga · Ana Rojas'), findsNothing);
+    await tester.tap(find.text('Ya lo pagué'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Neto a pagar: CLP 15.000'), findsOneWidget);
+  });
+
+  testWidgets('sin permisos, Saldos no ofrece ajustar ni liquidar', (tester) async {
+    await _show(tester, MoneyBalancesTab(zoneId: 'z', zoneName: 'Iquique', rpc: _Rpc().call));
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Ver billetera'), findsOneWidget);
+    expect(find.text('Ajustar saldo'), findsNothing);
+    expect(find.text('Dar deuda por pagada'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('una respuesta atrasada de Saldos no pisa la que se ve', (tester) async {
+    final late = Completer<void>();
+    var debtCalls = 0;
+    Future<dynamic> rpc(String name, Map<String, dynamic> params) async {
+      if (name == 'admin_wallets_list_v1') {
+        return {'rows': [{'user_id': 'u1', 'name': 'Ana', 'balance': 100}], 'total': 1, 'currency_code': 'CLP'};
+      }
+      if (name == 'admin_finance_debts_v1' && ++debtCalls == 1) {
+        await late.future;
+        return {'debts': [{'user_id': 'u1'}]};
+      }
+      return <String, dynamic>{};
+    }
+
+    await _show(tester, MoneyBalancesTab(zoneId: 'z', zoneName: 'Iquique', canSettle: true, rpc: rpc), settle: false);
+    await tester.pump();
+    await tester.tap(find.textContaining('Conductores').first);
+    await tester.pumpAndSettle();
+    late.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Dar deuda por pagada'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 
   test('el CSV de movimientos neutraliza fórmulas y separa la moneda', () {

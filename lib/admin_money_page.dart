@@ -24,6 +24,10 @@ class AdminMoneyPage extends StatefulWidget {
     this.subscriptions = true,
     this.canEdit = true,
     this.canWithdraw = false,
+    this.canAdjust = false,
+    this.canSettle = false,
+    this.canDebtLimits = false,
+    this.movements = true,
     this.allowPreview = true,
     this.walletRules = const [],
     this.initialTab = 'aprobar',
@@ -47,6 +51,12 @@ class AdminMoneyPage extends StatefulWidget {
 
   /// Pagar o rechazar retiros.
   final bool canWithdraw;
+
+  /// payments.adjust_wallet, payments.settle_debt y payments.debt_limits.
+  final bool canAdjust, canSettle, canDebtLimits;
+
+  /// Sección 9.
+  final bool movements;
   final bool allowPreview;
 
   /// Interruptores de la billetera, por ciudad y entorno.
@@ -66,6 +76,7 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
   MoneyApprovals? approvals;
 
   bool get _operator => widget.role == 'operator';
+  bool get _superAdmin => widget.role == 'super_admin';
 
   @override
   void initState() {
@@ -75,7 +86,8 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
         zoneId: widget.zoneId,
         channel: widget.channel,
         cutsChannel: widget.cutsChannel,
-        withCuts: widget.role == 'super_admin',
+        withCuts: _superAdmin,
+        withTopups: _superAdmin,
         rpc: widget.rpc,
       )..load();
     }
@@ -95,6 +107,8 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
                 (_) => MoneyApprovalsTab(data: approvals!, canEdit: widget.canEdit, canWithdraw: widget.canWithdraw),
                 count: approvals!.complete ? approvals!.count : null),
           ),
+        ],
+        if (widget.movements)
           (
             'mov',
             AdminModuleTab('Movimientos', Icons.receipt_long_outlined, (_) => MoneyMovementsTab(
@@ -107,18 +121,19 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
                   rpc: widget.rpc,
                 )),
           ),
+        if (widget.payments)
           (
             'saldos',
             AdminModuleTab('Saldos', Icons.account_balance_wallet_outlined, (_) => MoneyBalancesTab(
                   zoneId: widget.zoneId,
                   zoneName: widget.zoneName,
-                  canEdit: widget.canEdit,
+                  canAdjust: widget.canAdjust,
+                  canSettle: widget.canSettle,
                   onOpenPerson: widget.onOpenPerson,
                   onChanged: widget.onChanged,
                   rpc: widget.rpc,
                 )),
           ),
-        ],
         if (widget.subscriptions)
           (
             'sus',
@@ -143,8 +158,10 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
                   countryCode: widget.countryCode,
                   zoneName: widget.zoneName,
                   canEdit: widget.canEdit,
+                  canDebtLimits: widget.canDebtLimits,
+                  canWithdrawalRules: _superAdmin && widget.canEdit,
                   central: !_operator,
-                  canEditRules: widget.role == 'super_admin' && widget.canEdit,
+                  canEditRules: _superAdmin && widget.canEdit,
                   allowPreview: widget.allowPreview,
                   walletRules: widget.walletRules,
                   rpc: widget.rpc,

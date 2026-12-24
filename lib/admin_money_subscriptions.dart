@@ -7,6 +7,7 @@ import 'admin_people_board.dart';
 import 'admin_person_money.dart';
 import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
+import 'core/admin_money.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'admin_control_sections.dart';
@@ -381,7 +382,7 @@ class _AdminDriverSubscriptionsPageState
     }
 
     final parsedAmount =
-        double.tryParse(amount.text.trim().replaceAll(',', '.'));
+        parseAdminMoney(amount.text, settings['currency_code']?.toString())?.toDouble();
     final parsedDays = int.tryParse(days.text.trim());
     final benefitList = benefits.text
         .split('\n')
@@ -554,6 +555,7 @@ class _AdminDriverSubscriptionsPageState
     }
 
     setState(() => savingSettings = true);
+    final saved = <String>[];
     try {
       if (partner == null) {
         await supabase.rpc(
@@ -564,6 +566,7 @@ class _AdminDriverSubscriptionsPageState
             'p_enforce_access': enforce,
           },
         );
+        saved.add('mostrar y exigir planes');
         if (isBolivia) {
           await supabase.rpc(
             'admin_set_driver_subscription_provider_settings',
@@ -572,6 +575,7 @@ class _AdminDriverSubscriptionsPageState
               'p_qr_validity': qrValidity,
             },
           );
+          saved.add('QR Bolivia');
         }
         _snack('Configuración de la zona guardada.');
       } else {
@@ -588,13 +592,19 @@ class _AdminDriverSubscriptionsPageState
       if (partner == null && trial != null && trial != trialSaved) await _saveTrialDays();
       await _load();
     } catch (e) {
-      _snack('No se pudo guardar: ' + friendlyError(e));
+      // Se vuelve a leer lo que hay en el servidor y se dice qué quedó.
+      await _load();
+      if (mounted) setState(() => settingsRevision++);
+      _snack(saved.isEmpty
+          ? 'No se pudo guardar: ${friendlyError(e)}'
+          : 'Se guardó solo una parte: ${saved.join(' y ')}. El resto no: ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => savingSettings = false);
     }
   }
 
   String trialSaved = '0';
+  int settingsRevision = 0;
 
   Future<void> _saveTrialDays() async {
     final zoneKey = selectedZoneKey;
@@ -614,7 +624,8 @@ class _AdminDriverSubscriptionsPageState
           ? 'Regalo de bienvenida desactivado.'
           : 'Los conductores nuevos recibirán $days días gratis al ser aprobados.');
     } catch (e) {
-      _snack('No se pudo guardar: ' + friendlyError(e));
+      await _load();
+      _snack('Lo demás quedó guardado, pero los días gratis no: ${friendlyError(e)}');
     }
   }
 
@@ -766,6 +777,7 @@ class _AdminDriverSubscriptionsPageState
             ]),
           ),
         _SettingsCard(
+          key: ValueKey('settings-$selectedGroup-$settingsRevision'),
           enabled: settings['enabled'] == true,
           enforce: settings['enforce_access'] == true,
           providerEnabled: settings['provider_enabled'] == true,
@@ -840,6 +852,7 @@ class _SettingsCard extends StatefulWidget {
   }) onSave;
 
   const _SettingsCard({
+    super.key,
     required this.enabled,
     required this.enforce,
     required this.providerEnabled,

@@ -184,7 +184,7 @@ return{...prev(o),
  admin_zone_subscription_settings:()=>({currency_code:'CLP',zone_name:'Iquique',provider_enabled:false}),
  admin_driver_trial_days_get_v1:()=>7,
  admin_driver_welcome_gifts_v1:()=>[{driver_id:'d3',gift_days:7}],
- admin_driver_subscriptions_channel_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',email:'ejemplo1@correo.com',plan_id:'s2',plan_name:'Plan Semanal',subscription_status:'active',remaining_seconds:259200,expires_at:new Date(Date.now()+3*864e5).toISOString()},{driver_id:'d2',full_name:'Marta Rojas',email:'ejemplo2@correo.com'},{driver_id:'d3',full_name:'Pedro Soto',email:'ejemplo3@correo.com',subscription_status:'active',remaining_seconds:518400,plan_id:'s1',expires_at:new Date(Date.now()+6*864e5).toISOString()}],
+ admin_driver_subscriptions_channel_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',email:'ejemplo1@correo.com',plan_id:'s2',plan_name:'Plan Semanal',subscription_status:'active',remaining_seconds:259200,expires_at:new Date(Date.now()+3*864e5).toISOString()},{driver_id:'d2',name:'Marta Rojas',email:'ejemplo2@correo.com'},{driver_id:'d3',full_name:'Pedro Soto',email:'ejemplo3@correo.com',subscription_status:'active',remaining_seconds:518400,plan_id:'s1',expires_at:new Date(Date.now()+6*864e5).toISOString()}],
 };};}
 // Promociones
 {const prev=exports.base;exports.base=o=>{const{h}=o;const f=n=>new Date(Date.now()+n*864e5).toISOString();
@@ -194,11 +194,18 @@ return{...prev(o),
  admin_benefit_program_list:b=>byType[b.p_type]||[],
  admin_landing_banners_list_v2:()=>[{id:'b1',title:'Pizzería Demo 2x1',subtitle:'Solo los jueves',active:true,impressions:1200,clicks:48,ctr:4,placements:['home_landing']}],
  admin_driver_championship_list:()=>[{id:'k1',title:'Campeonato de diciembre',state:'active',service_key:'*',goal_first:50,goal_second:30,goal_third:10,starts_at:f(-20),ends_at:f(11)}],
- admin_driver_championship_ranking:()=>({rows:[]}),
- admin_driver_levels_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',level:'elite',metrics:{trips:42,rating:4.9,response_rate:78,cancel_rate:3,notified:50}},{driver_id:'d2',full_name:'Marta Rojas',level:'pro',metrics:{trips:20,rating:4.7,response_rate:64,cancel_rate:6,notified:30}}],
- admin_driver_level_settings_get_v1:()=>({window_days:30}),
+ admin_driver_championship_ranking:()=>({rows:[{position:1,driver_id:'d1',name:'Julio Araya',rides:41},{position:2,driver_id:'d2',name:'Marta Rojas',rides:33},{position:3,driver_id:'d3',name:'Iván Lagos',rides:20}]}),
+ admin_gift_coupons_list_v1:()=>[{code:'EXP-DEMO-0001',campaign:'Navidad',discount_type:'percent',value:20,status:'used'},{code:'EXP-DEMO-0002',campaign:'Navidad',discount_type:'percent',value:20,status:'available'}],
+ admin_driver_levels_v1:()=>[{driver_id:'d1',name:'Julio Araya',level:'elite',metrics:{trips:42,rating:4.9,response_rate:78,cancel_rate:3,notified:50}},{driver_id:'d2',name:'Marta Rojas',level:'pro',metrics:{trips:20,rating:4.7,response_rate:64,cancel_rate:6,notified:30}}],
+ admin_driver_level_settings_get_v1:()=>({window_days:30,pro_min_trips:40,elite_min_trips:120,pro_min_rating:4.5,elite_min_rating:4.8,pro_min_response:50,elite_min_response:70,pro_max_cancel:10,elite_max_cancel:5,dispatch_tolerance_km:0.5,dispatch_priority_enabled:true,passenger_badge_enabled:false}),
 };};}
 // Asesores de ventas
 {const prev=exports.base;exports.base=o=>({...prev(o),
  admin_sales_overview:()=>({advisors:[{id:'a1',name:'Laura Demo',code:'LAURA-7K3',active:true,has_account:true,today:2,attributed:31,registered:24,to_pay:9,paid:20}],evidence_pending:[{evidence_id:'e1',first_name:'Rubén',role:'driver',advisor:'Laura Demo',storage_path:'x'}],flagged:[{attribution_id:'f1',first_name:'Ana',advisor:'Laura Demo',reason:'Teléfono repetido'}],payouts_to_pay:[{payout_id:'p1',advisor:'Laura Demo',amount:2,role:'driver'}],by_day:[{day:'2026-12-23',advisor:'Laura Demo',attributed:3,registered:2}]}),
 });}
+// Dinero como operador de ciudad
+{const prev=exports.base;exports.base=o=>{const{h,tr}=o;const p=prev(o);return{...p,
+ admin_zone_list_scoped:b=>[...p.admin_zone_list_scoped(b),{id:tr,name:'Trinidad',city:'Trinidad',country:'Bolivia',country_code:'BO',zone_key:'trinidad',currency_code:'BOB'}],
+ admin_operator_payment_overview:()=>({paid_count:2,pending_count:1,paid_by_currency:{BOB:45.5},recent:[{id:'p1',amount:25,currency:'BOB',status:'paid',method:'cash',created_at:h(2),trip_id:'t1'},{id:'p2',amount:20.5,currency:'BOB',status:'paid',method:'veripagos_qr',created_at:h(4),delivery_id:'e1'},{id:'p3',amount:12,currency:'BOB',status:'pending',method:'cash',created_at:h(6),trip_id:'t2'}]}),
+ admin_operator_subscription_overview:()=>({currency_code:'BOB',plans:[{id:'s1',code:'semana',name:'Plan Semanal',amount:30,days:7,active:true}],payments:[{amount:30,currency_code:'BOB',status:'paid',created_at:h(20)}]}),
+};};}

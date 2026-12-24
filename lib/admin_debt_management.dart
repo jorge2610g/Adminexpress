@@ -1,9 +1,9 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import 'admin_module_ui.dart';
 import 'admin_money_common.dart';
+import 'admin_person_money.dart' show MoneyKeys, confirmAdjustment;
+import 'core/admin_money.dart';
 
 /// Deudas y ajustes de la zona. Lecturas y escrituras se autorizan en RPC.
 class AdminDebtManagementPage extends StatefulWidget {
@@ -12,14 +12,16 @@ class AdminDebtManagementPage extends StatefulWidget {
     required this.zoneId,
     required this.zoneName,
     this.initialSearch = '',
-    this.canEdit = true,
+    this.canAdjust = true,
+    this.canSettle = true,
     this.rpc,
   });
 
   final String zoneId;
   final String zoneName;
   final String initialSearch;
-  final bool canEdit;
+  final bool canAdjust;
+  final bool canSettle;
   final MoneyRpc? rpc;
 
   @override
@@ -39,7 +41,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
   List<Map<String, dynamic>> adjustments = [];
   List<Map<String, dynamic>> targets = [];
   final Set<String> busyIds = {};
-  final Map<String, String> pendingOperationKeys = {};
+  int asked = 0;
   final Map<String, String> pendingSettlementReasons = {};
   final Map<String, Map<String, dynamic>> pendingAdjustments = {};
 
@@ -69,6 +71,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
       : <Map<String, dynamic>>[];
 
   Future<void> _load() async {
+    final mine = ++asked;
     if (widget.zoneId.isEmpty) {
       setState(() {
         loading = false;
@@ -109,7 +112,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
       final adjustmentData = adjustmentResult is Map
           ? Map<String, dynamic>.from(adjustmentResult)
           : <String, dynamic>{};
-      if (!mounted) return;
+      if (!mounted || mine != asked) return;
       setState(() {
         currency = (data['currency_code'] ?? '').toString();
         debts = [..._rows(data['debts']), ..._rows(adjustmentData['debts'])];
@@ -118,7 +121,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
         loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || mine != asked) return;
       setState(() {
         error = _friendlyError(e);
         loading = false;
@@ -127,15 +130,6 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
   }
 
   String _friendlyError(Object error) => _debtError(error);
-
-  String _idempotencyKey() {
-    final random = Random.secure();
-    String part(int length) => List.generate(
-      length,
-      (_) => random.nextInt(16).toRadixString(16),
-    ).join();
-    return '${part(8)}-${part(4)}-4${part(3)}-${(8 + random.nextInt(4)).toRadixString(16)}${part(3)}-${part(12)}';
-  }
 
   String _money(dynamic amount, [String? code]) {
     final number = amount is num ? amount : num.tryParse('$amount') ?? 0;
@@ -212,6 +206,12 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
     );
     if (reason == null || !mounted) return;
     pendingSettlementReasons[id] = reason;
+    final owed = adminMoney(debt['amount'], debt['currency_code']?.toString() ?? currency);
+    final sure = await adminConfirm(context,
+        title: 'Confirmar liquidación',
+        text: 'Vas a RESTAR $owed de lo que debe ${debt['full_name'] ?? 'este usuario'}: la deuda queda pagada.',
+        action: 'Liquidar');
+    if (!sure || !mounted) return;
     setState(() => busyIds.add(id));
     try {
       await rpc(
@@ -222,17 +222,14 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
           'p_zone_id': widget.zoneId,
           'p_debt_id': id,
           'p_reason': reason,
-          'p_idempotency_key': pendingOperationKeys.putIfAbsent(
-            id,
-            _idempotencyKey,
-          ),
+          'p_idempotency_key': MoneyKeys.of('settle:$id', reason),
         },
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Deuda liquidada y acción registrada.')),
       );
-      pendingOperationKeys.remove(id);
+      MoneyKeys.done('settle:$id');
       pendingSettlementReasons.remove(id);
       await _load();
     } catch (e) {
@@ -310,15 +307,13 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
                           'Importe (${target['currency_code'] ?? currency})',
                     ),
                     validator: (value) {
-                      final amount = num.tryParse(
-                        (value ?? '').trim().replaceAll(',', '.'),
-                      );
-                      if (amount == null || amount <= 0) {
-                        return 'Ingresa un importe mayor que cero';
+                      final code = '${target['currency_code'] ?? currency}';
+                      final amount = parseAdminMoney(value ?? '', code);
+                      if (amount == null) {
+                        return code == 'CLP' ? 'Escribe pesos sin decimales, por ejemplo 15.000' : 'Ingresa un importe mayor que cero';
                       }
-                      if ((target['currency_code'] ?? currency) == 'CLP' &&
-                          amount != amount.truncateToDouble()) {
-                        return 'CLP no admite decimales';
+                      if (amount <= 0) {
+                        return 'Ingresa un importe mayor que cero';
                       }
                       if (amount > 10000000) {
                         return 'El importe supera el máximo permitido';
@@ -366,7 +361,8 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
       reasonController.dispose();
       return;
     }
-    final amount = num.parse(amountController.text.trim().replaceAll(',', '.'));
+    final code = '${target['currency_code'] ?? currency}';
+    final amount = parseAdminMoney(amountController.text, code)!;
     final reason = reasonController.text.trim();
     pendingAdjustments[userId] = {
       'direction': direction,
@@ -375,6 +371,9 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
     };
     amountController.dispose();
     reasonController.dispose();
+    final sure = await confirmAdjustment(context,
+        name: '${target['full_name'] ?? 'este usuario'}', direction: direction, amount: amount, currency: code);
+    if (!sure || !mounted) return;
     setState(() => busyIds.add(userId));
     try {
       final result = await rpc(
@@ -385,10 +384,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
           'p_direction': direction,
           'p_amount': amount,
           'p_reason': reason,
-          'p_idempotency_key': pendingOperationKeys.putIfAbsent(
-            userId,
-            _idempotencyKey,
-          ),
+          'p_idempotency_key': MoneyKeys.of('adjust:${widget.zoneId}:$userId', '$direction|$amount|$reason'),
         },
       );
       final response = result is Map ? Map<String, dynamic>.from(result) : {};
@@ -399,7 +395,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
           : 'Ajuste aplicado. Saldo nuevo: ${_money(balanceAfter)}.';
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(balanceMessage)));
-      pendingOperationKeys.remove(userId);
+      MoneyKeys.done('adjust:${widget.zoneId}:$userId');
       pendingAdjustments.remove(userId);
       await _load();
     } catch (e) {
@@ -477,7 +473,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
               Text(
                 'Liquidada por ${debt['resolved_by_name']} · ${_date(debt['resolved_at'])}',
               ),
-            if (isOpen && widget.canEdit) ...[
+            if (isOpen && widget.canSettle) ...[
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerRight,
@@ -519,7 +515,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
           '${target['role'] == 'driver' ? 'Conductor' : 'Pasajero'} · ${(target['email'] ?? 'Sin correo').toString()} · ${(target['phone'] ?? 'Sin teléfono').toString()}\nSaldo: ${_money(target['balance'], target['currency_code']?.toString())}',
         ),
         isThreeLine: true,
-        trailing: !widget.canEdit
+        trailing: !widget.canAdjust
             ? null
             : FilledButton.tonal(
                 onPressed: busyIds.contains(id) ? null : () => _adjust(target),
@@ -813,12 +809,8 @@ class _AdminDebtLimitsCardState extends State<AdminDebtLimitsCard> {
 
   Future<void> _saveDebtLimits() async {
     if (savingDebtLimits || loading || error != null) return;
-    final passenger = double.tryParse(
-      passengerDebtLimitController.text.trim().replaceAll(',', '.'),
-    );
-    final driver = double.tryParse(
-      driverDebtLimitController.text.trim().replaceAll(',', '.'),
-    );
+    final passenger = parseAdminMoney(passengerDebtLimitController.text, currency)?.toDouble();
+    final driver = parseAdminMoney(driverDebtLimitController.text, currency)?.toDouble();
     if (passenger == null ||
         driver == null ||
         !passenger.isFinite ||

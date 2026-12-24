@@ -11,7 +11,7 @@ import 'core/admin_friendly_error.dart';
 // Todas: cupones, premios, retos, banners y campeonatos de la ciudad en una lista.
 
 class Promo {
-  /// coupon, activation, loyalty, referral, referral_commission, driver_challenge, banner o championship.
+  /// coupon, gift, activation, loyalty, referral, referral_commission, driver_challenge, banner o championship.
   final String type, id, name, detail, usage, state;
   final bool drivers;
   const Promo(this.type, this.id, this.name, {this.detail = '', this.usage = '', this.state = 'active', this.drivers = false});
@@ -20,6 +20,7 @@ class Promo {
 
   String get label => const {
         'coupon': 'Cupón',
+        'gift': 'Cupón de regalo',
         'activation': 'Automática',
         'loyalty': 'Fidelidad',
         'referral': 'Referidos',
@@ -49,6 +50,30 @@ Promo promoFromProgram(String type, Map<String, dynamic> row) {
   );
 }
 
+/// Una fila por campaña de cupones de regalo, con lo que dice cada código.
+List<Promo> promosFromGifts(List<Map<String, dynamic>> codes) {
+  final byCampaign = <String, List<Map<String, dynamic>>>{};
+  for (final c in codes) {
+    byCampaign.putIfAbsent('${c['campaign'] ?? 'Cupones de regalo'}', () => []).add(c);
+  }
+  return [
+    for (final MapEntry(key: name, value: rows) in byCampaign.entries)
+      () {
+        final value = num.tryParse('${rows.first['value'] ?? ''}');
+        final amount = value == null
+            ? ''
+            : rows.first['discount_type'] == 'percent'
+                ? '${value % 1 == 0 ? value.toInt() : value} % · '
+                : '${value % 1 == 0 ? value.toInt() : value} de descuento · ';
+        final used = rows.where((r) => r['status'] == 'used').length;
+        return Promo('gift', name, name,
+            detail: '$amount${rows.length} códigos para repartir',
+            usage: '$used de ${rows.length} usados',
+            state: rows.any((r) => const {'available', 'claimed', 'reserved'}.contains(r['status'])) ? 'active' : 'closed');
+      }(),
+  ];
+}
+
 class AdminPromosList extends StatefulWidget {
   const AdminPromosList({
     super.key,
@@ -60,6 +85,7 @@ class AdminPromosList extends StatefulWidget {
     this.programs = true,
     this.banners = true,
     this.championship = true,
+    this.gifts = false,
     this.canEditPrograms = true,
     this.canEditBanners = true,
     MoneyRpc? rpc,
@@ -70,6 +96,9 @@ class AdminPromosList extends StatefulWidget {
 
   /// Qué fuentes puede ver la cuenta.
   final bool programs, banners, championship;
+
+  /// Los cupones de regalo solo los lee el super administrador.
+  final bool gifts;
   final bool canEditPrograms, canEditBanners;
   final Future<void> Function(Promo promo, PromoAction action) onAction;
   final MoneyRpc rpc;
@@ -109,6 +138,9 @@ class _AdminPromosListState extends State<AdminPromosList> {
                     {'p_zone_id': widget.zoneId, 'p_channel': widget.programsChannel, 'p_type': type})))
                   promoFromProgram(type, r),
               ]),
+      if (widget.programs && widget.gifts)
+        read('Cupones de regalo', () async => promosFromGifts(moneyRows(await widget.rpc('admin_gift_coupons_list_v1',
+            {'p_zone_id': widget.zoneId, 'p_channel': widget.programsChannel, 'p_campaign': null, 'p_limit': 500})))),
       if (widget.championship)
         read('Campeonato', () async => [
               for (final r in moneyRows(await widget.rpc(
@@ -143,10 +175,23 @@ class _AdminPromosListState extends State<AdminPromosList> {
   Widget _row(Promo p) {
     final edit = _canEdit(p);
     final championship = p.type == 'championship';
+    if (p.type == 'gift') {
+      return AdminRow(
+        icon: Icons.card_giftcard_outlined,
+        title: p.name,
+        badge: SvChip(p.label, p.running ? svBlue : svGray),
+        subtitle: '${p.detail} · ${p.usage}',
+        onTap: () => _act(p, PromoAction.open),
+        actions: [PeopleAction(Icons.history_rounded, 'Ver códigos y quién los usó', () => _act(p, PromoAction.open))],
+      );
+    }
     return AdminRow(
       icon: switch (p.type) {
         'banner' => Icons.view_carousel_outlined,
         'championship' => Icons.emoji_events_outlined,
+        'coupon' => Icons.local_offer_outlined,
+        'loyalty' => Icons.loyalty_outlined,
+        'activation' => Icons.auto_awesome_rounded,
         'driver_challenge' => Icons.flag_outlined,
         'referral' || 'referral_commission' => Icons.group_add_outlined,
         _ => Icons.card_giftcard_rounded,
@@ -168,6 +213,8 @@ class _AdminPromosListState extends State<AdminPromosList> {
           p.running
               ? PeopleAction(Icons.pause_circle_outline, 'Apagar', () => _act(p, PromoAction.turnOff))
               : PeopleAction(Icons.replay_rounded, 'Repetir', () => _act(p, PromoAction.turnOn)),
+        if (p.type == 'banner' && edit)
+          PeopleAction(Icons.delete_outline, 'Eliminar', () => _act(p, PromoAction.delete)),
       ],
     );
   }

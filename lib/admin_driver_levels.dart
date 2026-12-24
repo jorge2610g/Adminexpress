@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart';
+import 'admin_money_common.dart' show MoneyRpc, moneyError, moneyRpc;
+import 'admin_services_dialogs.dart' show SvChip;
 import 'core/admin_friendly_error.dart';
-import 'core/supabase_client.dart';
 
 /// Niveles de conductor (fase 1): Inicio, Pro y Élite, con los últimos 30 días. Solo informa:
 /// no cambia quién recibe las solicitudes ni mueve dinero.
 const Color _blue = Color(0xFF2563EB);
 const Color _muted = Color(0xFF64748B);
 const Color _line = Color(0xFFE7ECF3);
-const Color _green = Color(0xFF15803D);
 const Color _amber = Color(0xFFB45309);
 const Color _violet = Color(0xFF7C3AED);
 
@@ -66,7 +67,10 @@ class AdminDriverLevelsPage extends StatefulWidget {
     required this.zoneId,
     required this.canEditSettings,
     this.onOpenPriority,
+    this.rpc,
   });
+
+  final MoneyRpc? rpc;
 
   @override
   State<AdminDriverLevelsPage> createState() => _AdminDriverLevelsPageState();
@@ -77,6 +81,7 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
   bool saving = false;
   final controllers = <String, TextEditingController>{};
   Map<String, dynamic>? loadedSettings;
+  late Future<List<Map<String, dynamic>>> future = _load();
   bool dispatchPriority = true;
   bool passengerBadge = false;
 
@@ -112,8 +117,9 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
   Future<List<Map<String, dynamic>>> _load() async {
     final zone = widget.zoneId;
     if (zone == null || zone.isEmpty) return const [];
+    final rpc = widget.rpc ?? moneyRpc;
     if (widget.canEditSettings) {
-      final s = await supabase.rpc(AdminDriverLevelsRpc.settingsGet);
+      final s = await rpc(AdminDriverLevelsRpc.settingsGet, {});
       if (s is Map) {
         loadedSettings = Map<String, dynamic>.from(s);
         dispatchPriority =
@@ -125,15 +131,22 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
         }
       }
     }
-    final value = await supabase.rpc(
-      AdminDriverLevelsRpc.list,
-      params: {'p_channel': widget.channel, 'p_zone_id': zone},
-    );
+    final value = await rpc(AdminDriverLevelsRpc.list, {'p_channel': widget.channel, 'p_zone_id': zone});
     return _rows(value);
   }
 
-  Future<void> _save() async {
-    if (saving) return;
+  void _reload() => setState(() {
+        future = _load();
+      });
+
+  @override
+  void didUpdateWidget(covariant AdminDriverLevelsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.zoneId != widget.zoneId || oldWidget.channel != widget.channel) _reload();
+  }
+
+  Future<bool> _save() async {
+    if (saving) return false;
     final payload = <String, dynamic>{};
     for (final f in fields) {
       final text = controllers[f.$1]?.text.trim() ?? '';
@@ -141,217 +154,238 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
       final n = num.tryParse(text.replaceAll(',', '.'));
       if (n == null) {
         _toast('«${f.$2}» no es un número válido.');
-        return;
+        return false;
       }
       payload[f.$1] = n;
     }
     payload['dispatch_priority_enabled'] = dispatchPriority;
     payload['passenger_badge_enabled'] = passengerBadge;
-    setState(() => saving = true);
+    saving = true;
     try {
-      await supabase
-          .rpc(AdminDriverLevelsRpc.settingsUpdate, params: {'p': payload});
-      if (!mounted) return;
-      setState(() => revision++);
-      _toast('Umbrales guardados.');
+      await (widget.rpc ?? moneyRpc)(AdminDriverLevelsRpc.settingsUpdate, {'p': payload});
+      if (!mounted) return true;
+      _reload();
+      _toast('Niveles guardados.');
+      return true;
     } catch (e) {
       _toast(e);
+      return false;
     } finally {
-      if (mounted) setState(() => saving = false);
+      saving = false;
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(22),
-      children: [
-        if (widget.onOpenPriority != null)
-          Align(
-            alignment: Alignment.centerRight,
-            child: OutlinedButton.icon(
-              onPressed: widget.onOpenPriority,
-              icon: const Icon(Icons.low_priority_rounded, size: 18),
-              label: const Text('Prioridad por reputación'),
+  Future<void> _showRules() async {
+    // Se abre con lo guardado: lo escrito y cancelado no queda.
+    for (final f in fields) {
+      (controllers[f.$1] ??= TextEditingController()).text = loadedSettings?[f.$1]?.toString() ?? '';
+    }
+    dispatchPriority = loadedSettings?['dispatch_priority_enabled'] != false;
+    passengerBadge = loadedSettings?['passenger_badge_enabled'] == true;
+    var busy = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Reglas de los niveles'),
+          content: SizedBox(
+            width: 600,
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                const Text(
+                  'Inicio, Pro y Élite según los últimos 30 días: viajes, calificación, respuesta a solicitudes y cancelaciones. '
+                  'El nivel decide quién recibe primero el aviso de precio fijo (entre los conductores casi igual de cerca) '
+                  'y cómo se ordena su lista de solicitudes. No da premios en dinero.',
+                  style: TextStyle(color: _muted, fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                _levelTable(),
+                const SizedBox(height: 12),
+                Wrap(spacing: 12, runSpacing: 10, children: [
+                  for (final f in fields)
+                    SizedBox(
+                      width: 270,
+                      child: TextField(
+                        controller: controllers[f.$1],
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        onChanged: (_) => setLocal(() {}),
+                        decoration: InputDecoration(labelText: f.$2),
+                      ),
+                    ),
+                ]),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: dispatchPriority,
+                  onChanged: (v) => setLocal(() => dispatchPriority = v),
+                  title: const Text('Dar prioridad por nivel'),
+                  subtitle: const Text(
+                    'Élite y Pro reciben primero el aviso de precio fijo si están a menos de la franja de cercanía '
+                    'del conductor más cercano. Apagado: solo cuenta la distancia.',
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: passengerBadge,
+                  onChanged: (v) => setLocal(() => passengerBadge = v),
+                  title: const Text('El pasajero ve el nivel'),
+                  subtitle: const Text(
+                    'El pasajero ve «Pro» o «Élite» junto a la calificación de su conductor. Apagado: no se muestra.',
+                  ),
+                ),
+              ]),
             ),
           ),
-        const Text(
-          'Inicio, Pro y Élite según los últimos 30 días: viajes, calificación, respuesta a solicitudes y cancelaciones. '
-          'El nivel decide quién recibe primero el aviso de precio fijo (entre los conductores casi igual de cerca) '
-          'y cómo se ordena su lista de solicitudes. No da premios en dinero.',
-          style: TextStyle(color: _muted, fontSize: 12),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+            FilledButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setLocal(() => busy = true);
+                      final ok = await _save();
+                      if (!dialogContext.mounted) return;
+                      if (ok) {
+                        Navigator.pop(dialogContext);
+                      } else {
+                        setLocal(() => busy = false);
+                      }
+                    },
+              child: const Text('Guardar'),
+            ),
+          ],
         ),
-        const SizedBox(height: 14),
-        FutureBuilder<List<Map<String, dynamic>>>(
-          key: ValueKey('levels-$revision'),
-          future: _load(),
-          builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting &&
-                !snap.hasData) {
-              return const LinearProgressIndicator();
-            }
-            if (snap.hasError) {
-              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(friendlyError(snap.error)),
-                TextButton(onPressed: () => setState(() => revision++), child: const Text('Reintentar')),
-              ]);
-            }
-            final drivers = snap.data ?? const <Map<String, dynamic>>[];
-            int count(String level) =>
-                drivers.where((d) => d['level'] == level).length;
-            final active = drivers
-                .where((d) =>
-                    ((d['metrics'] as Map?)?['trips'] as num? ?? 0) > 0 ||
-                    ((d['metrics'] as Map?)?['notified'] as num? ?? 0) > 0)
-                .toList();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(spacing: 10, runSpacing: 10, children: [
-                  _Count('Élite', count('elite'), _violet),
-                  _Count('Pro', count('pro'), _blue),
-                  _Count('Inicio', count('inicio'), _muted),
-                  _Count('Conductores aprobados', drivers.length, _green),
-                ]),
-                if (widget.canEditSettings && loadedSettings != null) ...[
-                  const SizedBox(height: 16),
-                  _SettingsCard(
-                    controllers: controllers,
-                    saving: saving,
-                    onSave: _save,
-                    dispatchPriority: dispatchPriority,
-                    onDispatchPriority: (v) =>
-                        setState(() => dispatchPriority = v),
-                    passengerBadge: passengerBadge,
-                    onPassengerBadge: (v) =>
-                        setState(() => passengerBadge = v),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                const Text('Conductores',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 8),
-                if (active.isEmpty)
-                  const Text('Sin actividad en el periodo.',
-                      style: TextStyle(color: _muted))
-                else
-                  for (final d in active) _DriverLevelCard(driver: d),
-              ],
-            );
-          },
-        ),
-      ],
+      ),
     );
   }
-}
 
-class _Count extends StatelessWidget {
-  final String label;
-  final int value;
-  final Color color;
-  const _Count(this.label, this.value, this.color);
+  String _value(String key) => controllers[key]?.text ?? '—';
+
+  Widget _levelTable() => Table(
+        columnWidths: const {0: FlexColumnWidth(2)},
+        children: [
+          for (final (label, pro, elite, unit) in [
+            ('', 'Pro', 'Élite', ''),
+            ('Viajes en ${_value('window_days')} días', 'pro_min_trips', 'elite_min_trips', ''),
+            ('Nota mínima', 'pro_min_rating', 'elite_min_rating', ''),
+            ('Responde al menos', 'pro_min_response', 'elite_min_response', ' %'),
+            ('Cancela como máximo', 'pro_max_cancel', 'elite_max_cancel', ' %'),
+          ])
+            TableRow(children: [
+              for (final (i, text) in [label, label.isEmpty ? pro : '${_value(pro)}$unit', label.isEmpty ? elite : '${_value(elite)}$unit'].indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(text, style: TextStyle(fontWeight: label.isEmpty || i > 0 ? FontWeight.w800 : FontWeight.w400)),
+                ),
+            ]),
+        ],
+      );
+
+  /// «40 viajes · nota 4,5 · responde 50 %», solo con lo que dice la configuración.
+  String? _rule(String level) {
+    final s = loadedSettings;
+    if (s == null) return null;
+    String n(Object? v) => '$v'.replaceAll('.', ',');
+    final parts = [
+      if (s['${level}_min_trips'] != null) '${n(s['${level}_min_trips'])} viajes',
+      if (s['${level}_min_rating'] != null) 'nota ${n(s['${level}_min_rating'])}',
+      if (s['${level}_min_response'] != null) 'responde ${n(s['${level}_min_response'])} %',
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: 150,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: _line),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('$value',
-              style: TextStyle(
-                  fontSize: 24, fontWeight: FontWeight.w900, color: color)),
-          Text(label, style: const TextStyle(color: _muted, fontSize: 11)),
-        ]),
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+        future: future,
+        builder: (context, snap) {
+          final waiting = snap.connectionState == ConnectionState.waiting && !snap.hasData;
+          final drivers = snap.data ?? const <Map<String, dynamic>>[];
+          int count(String level) => drivers.where((d) => d['level'] == level).length;
+          final active = drivers
+              .where((d) =>
+                  ((d['metrics'] as Map?)?['trips'] as num? ?? 0) > 0 ||
+                  ((d['metrics'] as Map?)?['notified'] as num? ?? 0) > 0)
+              .toList();
+          return AdminModulePage(children: [
+            if (snap.hasError)
+              moneyError(friendlyError(snap.error), _reload)
+            else if (waiting)
+              const LinearProgressIndicator()
+            else ...[
+              AdminCard(
+                title: 'Niveles de conductor',
+                subtitle: 'Quién recibe primero los pedidos de precio fijo.',
+                trailing: widget.canEditSettings && loadedSettings != null
+                    ? OutlinedButton.icon(
+                        onPressed: _showRules,
+                        icon: const Icon(Icons.tune_rounded, size: 18),
+                        label: const Text('Cambiar reglas'),
+                      )
+                    : null,
+                children: [
+                  LayoutBuilder(builder: (_, box) {
+                    final width = box.maxWidth < 620 ? box.maxWidth : (box.maxWidth - 20) / 3;
+                    return Wrap(spacing: 10, runSpacing: 10, children: [
+                      _LevelBox('Élite', _rule('elite'), count('elite'), _violet, width),
+                      _LevelBox('Pro', _rule('pro'), count('pro'), _blue, width),
+                      _LevelBox('Inicio', 'Todos los demás', count('inicio'), _muted, width),
+                    ]);
+                  }),
+                  const SizedBox(height: 10),
+                  Text('${drivers.length} conductores aprobados', style: const TextStyle(color: _muted, fontSize: 12)),
+                  if (widget.onOpenPriority != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: widget.onOpenPriority,
+                        icon: const Icon(Icons.low_priority_rounded, size: 18),
+                        label: const Text('Prioridad por reputación'),
+                      ),
+                    ),
+                ],
+              ),
+              AdminCard(children: [
+                if (active.isEmpty)
+                  const Text('Sin actividad en el periodo.', style: TextStyle(color: _muted))
+                else
+                  for (final (i, d) in active.indexed) _DriverLevelCard(position: i + 1, driver: d, last: i == active.length - 1),
+              ]),
+            ],
+          ]);
+        },
       );
 }
 
-class _SettingsCard extends StatelessWidget {
-  final Map<String, TextEditingController> controllers;
-  final bool saving;
-  final VoidCallback onSave;
-  final bool dispatchPriority;
-  final ValueChanged<bool> onDispatchPriority;
-  final bool passengerBadge;
-  final ValueChanged<bool> onPassengerBadge;
-  const _SettingsCard({
-    required this.controllers,
-    required this.saving,
-    required this.onSave,
-    required this.dispatchPriority,
-    required this.onDispatchPriority,
-    required this.passengerBadge,
-    required this.onPassengerBadge,
-  });
+class _LevelBox extends StatelessWidget {
+  final String label;
+  final String? rule;
+  final int count;
+  final Color color;
+  final double width;
+  const _LevelBox(this.label, this.rule, this.count, this.color, this.width);
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: _line),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Umbrales', style: TextStyle(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              for (final f in _AdminDriverLevelsPageState.fields)
-                SizedBox(
-                  width: 210,
-                  child: TextField(
-                    controller: controllers[f.$1],
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: f.$2),
-                  ),
-                ),
-            ],
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: dispatchPriority,
-            onChanged: onDispatchPriority,
-            title: const Text('Dar prioridad por nivel'),
-            subtitle: const Text(
-              'Élite y Pro reciben primero el aviso de precio fijo si están a menos de la franja de cercanía '
-              'del conductor más cercano. Apagado: solo cuenta la distancia.',
-            ),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: passengerBadge,
-            onChanged: onPassengerBadge,
-            title: const Text('Mostrar insignia al pasajero'),
-            subtitle: const Text(
-              'El pasajero ve «Pro» o «Élite» junto a la calificación de su conductor. Apagado: no se muestra.',
-            ),
-          ),
-          const SizedBox(height: 6),
-          FilledButton.icon(
-            onPressed: saving ? null : onSave,
-            icon: const Icon(Icons.save_outlined),
-            label: const Text('Guardar umbrales'),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+        width: width,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: color, width: 4))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
+            if (rule != null) Text(rule!, style: const TextStyle(color: _muted, fontSize: 12)),
+            const SizedBox(height: 6),
+            Text('$count', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+      );
 }
 
 class _DriverLevelCard extends StatelessWidget {
+  final int position;
+  final bool last;
   final Map<String, dynamic> driver;
-  const _DriverLevelCard({required this.driver});
+  const _DriverLevelCard({required this.position, required this.driver, this.last = false});
 
   @override
   Widget build(BuildContext context) {
@@ -362,50 +396,29 @@ class _DriverLevelCard extends StatelessWidget {
     final missing = AdminDriverLevelsRpc.missing(driver);
     final color = AdminDriverLevelsRpc.color(level);
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: _line),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Expanded(
-              child: Text(driver['name']?.toString() ?? 'Conductor',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 15)),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(AdminDriverLevelsRpc.label(level),
-                  style: TextStyle(
-                      color: color, fontWeight: FontWeight.w800, fontSize: 12)),
-            ),
-          ]),
-          const SizedBox(height: 6),
-          Text(
-            '${m['trips'] ?? 0} viajes · calificación ${m['rating'] ?? '—'} (${m['rating_count'] ?? 0}) · '
-            'respuesta ${m['response_rate'] == null ? '—' : '${m['response_rate']} %'} de ${m['notified'] ?? 0} avisos · '
-            'cancelaciones ${m['cancel_rate'] ?? 0} % · sospechosos abiertos ${m['integrity_flags'] ?? 0}',
-            style: const TextStyle(fontSize: 12, color: _muted),
-          ),
-          if (missing.isNotEmpty) ...[
-            const SizedBox(height: 6),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: _line))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 26, child: Text('$position', style: const TextStyle(fontWeight: FontWeight.w900))),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(driver['name']?.toString() ?? 'Conductor', style: const TextStyle(fontWeight: FontWeight.w800)),
             Text(
-              'Para ${AdminDriverLevelsRpc.label(driver['next_level']?.toString())} le falta: ${missing.join(' · ')}',
-              style: const TextStyle(
-                  fontSize: 12, color: _amber, fontWeight: FontWeight.w600),
+              '${m['trips'] ?? 0} viajes · ★ ${m['rating'] ?? '—'} (${m['rating_count'] ?? 0}) · '
+              'responde ${m['response_rate'] == null ? '—' : '${m['response_rate']} %'} de ${m['notified'] ?? 0} avisos · '
+              'cancela ${m['cancel_rate'] ?? 0} % · sospechosos abiertos ${m['integrity_flags'] ?? 0}',
+              style: const TextStyle(fontSize: 12, color: _muted),
             ),
-          ],
-        ],
-      ),
+            if (missing.isNotEmpty)
+              Text(
+                'Para ${AdminDriverLevelsRpc.label(driver['next_level']?.toString())} le falta: ${missing.join(' · ')}',
+                style: const TextStyle(fontSize: 12, color: _amber, fontWeight: FontWeight.w600),
+              ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        SvChip(AdminDriverLevelsRpc.label(level), color),
+      ]),
     );
   }
 }

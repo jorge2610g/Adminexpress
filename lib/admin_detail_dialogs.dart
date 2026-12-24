@@ -1957,7 +1957,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (movements.isEmpty) const Text('Sin movimientos.', style: TextStyle(fontSize: 12.5, color: _detailMuted)),
           for (final m in movements) PersonMovementTile(m, adminMoney(m['amount'], code)),
-          if (widget.canChangeEmail && _zoneRow['id'] != null)
+          if (widget.canChangeEmail && widget.can('payments.adjust_wallet') && _zoneRow['id'] != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Align(
@@ -3015,7 +3015,7 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
           for (final m in movements) PersonMovementTile(m, adminMoney(m['amount'], _currency)),
         ]),
       ),
-      if (widget.central && zone != null)
+      if (widget.central && widget.can('payments.adjust_wallet') && zone != null)
         Align(
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(

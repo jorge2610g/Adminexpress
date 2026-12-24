@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/admin_friendly_error.dart';
+import 'core/admin_money.dart';
 import 'core/supabase_client.dart';
 
 /// Texto del método de cobro que eligió el conductor.
@@ -104,15 +105,20 @@ class _AdminWithdrawalSettingsCardState
     }
   }
 
-  double? _d(TextEditingController c) =>
-      double.tryParse(c.text.trim().replaceAll(',', '.'));
+  double? _money(TextEditingController c) => parseAdminMoney(c.text, _currency)?.toDouble();
 
   int? _i(TextEditingController c) => int.tryParse(c.text.trim());
 
   Future<void> _save() async {
-    final min = _d(_min);
+    final min = _money(_min);
     if (min == null || min <= 0) {
       _toast('Escribe un monto mínimo mayor que cero.');
+      return;
+    }
+    final percent = double.tryParse(_fee.text.trim().replaceAll(',', '.'));
+    final fee = _feeType == 'percent' ? percent : _money(_fee);
+    if ((_max.text.trim().isNotEmpty && _money(_max) == null) || (_fee.text.trim().isNotEmpty && fee == null)) {
+      _toast('Revisa el monto máximo y la comisión.');
       return;
     }
     setState(() => _saving = true);
@@ -120,13 +126,13 @@ class _AdminWithdrawalSettingsCardState
       await supabase.rpc('admin_set_wallet_withdrawal_settings_v1', params: {
         'p_zone_id': widget.zoneId,
         'p_min_amount': min,
-        'p_max_amount': _max.text.trim().isEmpty ? null : _d(_max),
+        'p_max_amount': _max.text.trim().isEmpty ? null : _money(_max),
         'p_max_per_day': _day.text.trim().isEmpty ? null : _i(_day),
         'p_max_per_week': _week.text.trim().isEmpty ? null : _i(_week),
         'p_max_per_month': _month.text.trim().isEmpty ? null : _i(_month),
         'p_fee_enabled': _feeEnabled,
         'p_fee_type': _feeType,
-        'p_fee_value': _d(_fee) ?? 0,
+        'p_fee_value': fee ?? 0,
       });
       _toast('Reglas de retiro guardadas.');
       await _load();
