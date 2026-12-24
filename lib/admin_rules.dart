@@ -318,6 +318,7 @@ class AdminRulesPage extends StatefulWidget {
     this.groups = const [],
     this.before,
     this.after,
+    this.lead = const [],
     this.pickEnvironment = false,
     this.allowPreview = true,
     this.controller,
@@ -338,6 +339,9 @@ class AdminRulesPage extends StatefulWidget {
   final List<AdminRuleGroup> groups;
   final AdminRuleExtras? before;
   final AdminRuleExtras? after;
+
+  /// Contenido de la pantalla que va antes de sus reglas.
+  final List<Widget> lead;
 
   /// Para módulos sin filtro Producción/Prueba arriba.
   final bool pickEnvironment;
@@ -455,7 +459,8 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
         builder: (context, _) {
           final all = widget.zoneId == null && environment != 'preview';
           final children = <Widget>[
-              if (!widget.embedded) Padding(
+              ...widget.lead,
+              if (!widget.embedded && widget.title.isNotEmpty) Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: adminUiInk)),

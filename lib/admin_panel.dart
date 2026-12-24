@@ -31,6 +31,7 @@ import 'admin_alerts_integrity.dart';
 import 'admin_alerts_module.dart';
 import 'admin_pricing_page.dart';
 import 'admin_comm_support_avisos.dart';
+import 'admin_notices_page.dart';
 import 'core/admin_responsive.dart';
 import 'admin_services_board.dart';
 import 'admin_rules.dart';
@@ -69,8 +70,8 @@ import 'admin_driver_priority.dart';
 import 'admin_driver_championship.dart';
 import 'admin_benefits.dart';
 import 'admin_detail_dialogs.dart';
-import 'admin_environment_reports.dart';
-import 'admin_environment_audit.dart';
+import 'admin_reports_audit.dart';
+import 'admin_reports_page.dart';
 import 'admin_manual_identity.dart';
 
 const Color adminBlue = Color(0xFF2563EB);
@@ -335,7 +336,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     return raw is List && raw.map((e) => e.toString()).contains(permission);
   }
   static const Set<int> _environmentFilteredSections = <int>{
-    0, 1, 2, 3, 4, 5, 6, 7, 9, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 29, 30,
+    0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 29, 30,
     31, 33, 34, 35, 36, 39, 40, 41, 43, 44,
   };
 
@@ -431,6 +432,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     // Builds (Android) solo se usa en Producción; en Prueba no aparece en el menú.
     if (index == 12 && !allowProduction) return false;
     if (index == 32 && adminAccess['role'] != 'super_admin') return false;
+    // «Quién hizo qué» abarca todas las ciudades: solo el administrador central.
+    if (index == 14 && !_centralAdmin) return false;
     // El panel Delivery unificado requiere funciones centrales. Para operadores
     // se autoriza solo el listado de entregas (sección 3), restringido por zona.
     if (index == 23 && adminAccess['role'] == 'operator') return false;
@@ -1190,7 +1193,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   }
 
   Widget _scopePill() {
-    final global = !_requiresZoneScope(section);
+    // Reportes muestra la ciudad elegida; sin ella, todas.
+    final global = !_requiresZoneScope(section) && !(section == 10 && _scopeReady);
     final shared = !_environmentFilteredSections.contains(section);
     // Billeteras y deudas muestran siempre el entorno de la cuenta con la que se entró.
     final account = section == 38 || section == 33;
@@ -1367,6 +1371,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
   /// «Nuevo viaje» lleva a lo que está buscando conductor, para asignarlo a mano.
   void _newTrip() => _openServices(tab: 'Buscando');
+
+  /// Lo que se vuelve a enviar, ya escrito en «Enviar».
+  AdminNoticeDraft? _noticeDraft;
 
   String _servicesTab = 'Por atender';
   String? _servicesFocus;
@@ -1606,7 +1613,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
   // Pantallas que ya traen sus reglas en pestañas.
   static const _alertSections = {6, 39};
-  static const _withRules = {4, 20, 35, 38, 40, 42, 45};
+  static const _withRules = {4, 15, 35, 38, 40};
 
   /// Todas las pestañas del módulo en una sola fila: sus pantallas y las reglas de cada una.
   Widget _module(int value) {
@@ -1724,9 +1731,13 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           zoneId: adminZoneId,
         );
       case 10:
-        return AdminEnvironmentReportsPage(
-          includePreview: allowPreview,
-          includeProduction: allowProduction,
+        return AdminReportsPage(
+          key: ValueKey('reports-$revision-${_sectionChannel(10)}-$adminZoneId'),
+          channel: _sectionChannel(10),
+          zoneId: adminZoneId,
+          cities: _scopeCities,
+          detail: _centralAdmin,
+          onCancelled: _sectionAllowed(43) ? () => _openServices(tab: 'Cancelados') : null,
         );
       case 11:
         return AdminConfigurationPage(canEdit: !_readOnly, showLog: _centralAdmin);
@@ -1734,6 +1745,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         return AdminSingleAppReleasePage(
           productionAccess: allowProduction,
           zoneId: adminZoneId,
+          canEdit: !_readOnly,
         );
       case 2 || 3 || 13 || 26 || 43:
         return AdminServicesBoard(
@@ -1748,33 +1760,38 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           onFocused: () => _servicesFocus = null,
         );
       case 14:
-        return AdminEnvironmentAuditPage(
+        return AdminAuditTrailPage(
+          key: ValueKey('audit-$revision'),
           includePreview: allowPreview,
           includeProduction: allowProduction,
         );
       case 15:
-        return AdminCommunicationsPage(
+        return adminNoticeTabs(
           channel: _sectionChannel(15),
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
           operatorOnly: adminAccess['role'] == 'operator',
+          canSchedule: _can('notifications.send'),
+          canWrite: !_readOnly,
+          draft: _noticeDraft,
+          onResend: (draft) => setState(() {
+            _noticeDraft = draft;
+            _moduleTabs[15] = 0;
+          }),
+          selected: _moduleTabs[15] ?? 0,
+          onSelected: (tab) => setState(() => _moduleTabs[15] = tab),
         );
       case 42:
-        return _moduleWithRules(42, 'Tutoriales', Icons.school_rounded, () {
-          return const AdminDriverTutorialsPage();
-        }, [
-          AdminModuleTab('Videos obligatorios', Icons.tune_rounded, (_) => AdminRulesPage(
-            icon: Icons.tune_rounded,
-            title: 'Videos obligatorios',
-            subtitle: 'Cuáles son obligatorios se marca en cada video.',
-            channel: 'production', zoneId: null, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            groups: const [
-              AdminRuleGroup('Conductores nuevos', [
-                'driver_tutorials_required_enabled',
-              ]),
-            ],
-          )),
-        ]);
+        // Los videos y, debajo, si los conductores nuevos están obligados a verlos.
+        return AdminRulesPage(
+          title: '',
+          subtitle: '',
+          lead: const [AdminDriverTutorialsPage()],
+          channel: 'production', zoneId: null, canEdit: _superAdminEdits, allowPreview: allowPreview,
+          groups: const [
+            AdminRuleGroup('Conductores nuevos', ['driver_tutorials_required_enabled']),
+          ],
+        );
       case 41:
         return AdminSupportBoard(
           channel: _sectionChannel(41),
@@ -1837,33 +1854,30 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       case 45:
         return AdminLinksPage(
           canEdit: adminAccess['role'] == 'super_admin' && !_readOnly,
-          selected: _moduleTabs[45] ?? 0,
-          onSelected: (tab) => setState(() => _moduleTabs[45] = tab),
-        ).build(context);
+        );
       case 20:
-        return _moduleWithRules(20, 'Cuentas', Icons.science_rounded, () {
-          return const AdminAuditSandboxPage();
-        }, [
-          AdminModuleTab('Herramientas', Icons.construction_rounded, (_) => AdminRulesPage(
-            icon: Icons.construction_rounded,
-            title: 'Herramientas de prueba',
-            subtitle: 'Solo para probar. No deciden nada en los viajes reales.',
-            channel: 'preview', zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            after: (_, __, ___) => const [AdminFacePilotResultsCard(), AdminDocumentReadSection()],
-            groups: const [
-              AdminRuleGroup('Simulaciones', [
-                'rain_simulation_iquique_enabled',
-                'simulated_drivers_move_enabled',
-                'driver_vector_map_test_enabled',
-              ]),
-              AdminRuleGroup('Medir la verificación facial', [
-                'luxand_face_pilot_enabled',
-              ]),
-            ],
-          )),
-        ]);
+        return AdminRulesPage(
+          title: '',
+          subtitle: '',
+          channel: 'preview',
+          zoneId: adminZoneId,
+          canEdit: _superAdminEdits,
+          allowPreview: allowPreview,
+          lead: [AdminAuditSandboxPage(canEdit: !_readOnly)],
+          after: (_, __, ___) => const [AdminFacePilotResultsCard(), AdminDocumentReadSection()],
+          groups: const [
+            AdminRuleGroup('Simulaciones', [
+              'rain_simulation_iquique_enabled',
+              'simulated_drivers_move_enabled',
+              'driver_vector_map_test_enabled',
+            ], subtitle: 'Solo para probar. No deciden nada en los viajes reales.'),
+            AdminRuleGroup('Medir la verificación facial', [
+              'luxand_face_pilot_enabled',
+            ]),
+          ],
+        );
       case 21:
-        return AdminLoadLabPage(channel: _sectionChannel(21));
+        return AdminLoadLabPage(channel: _sectionChannel(21), canEdit: !_readOnly);
       case 22:
         if (adminAccess['role'] == 'operator') {
           return AdminOperatorSubscriptionsPage(

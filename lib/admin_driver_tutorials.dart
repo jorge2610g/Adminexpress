@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'admin_module_ui.dart';
+import 'admin_people_board.dart' show PeopleAction;
 import 'core/admin_friendly_error.dart';
+import 'core/admin_ui.dart';
 import 'core/supabase_client.dart';
 
 const Map<String, String> tutorialCategoryLabels = <String, String>{
@@ -194,91 +197,50 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null) {
-      return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_error!),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: _load, child: const Text('Reintentar')),
-        ]),
-      );
-    }
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Row(children: [
-          const Expanded(
-            child: Text('Tutoriales para conductores',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          ),
-          FilledButton.icon(
-            key: const ValueKey('tutorial-new'),
-            onPressed: () => _edit(),
-            icon: const Icon(Icons.upload_rounded),
-            label: const Text('Subir video'),
-          ),
-        ]),
-        const SizedBox(height: 6),
-        const Text(
-          'Cada conductor ve los videos de su zona en la app (menú y botón «Tutoriales»). '
-          'Solo el administrador principal puede subirlos.',
+  Widget build(BuildContext context) => AdminCard(
+        title: 'Videos para conductores',
+        subtitle: 'Cada conductor ve los de su zona en la app.',
+        trailing: OutlinedButton.icon(
+          key: const ValueKey('tutorial-new'),
+          onPressed: _loading || _error != null ? null : () => _edit(),
+          icon: const Icon(Icons.upload_rounded, size: 18),
+          label: const Text('Subir video'),
         ),
-        const SizedBox(height: 12),
-        if (_tutorials.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('Todavía no hay tutoriales. Sube el primero.')),
-          ),
-        for (final t in _tutorials) _row(t),
-      ],
-    );
-  }
+        children: [
+          if (_loading)
+            const LinearProgressIndicator()
+          else if (_error != null) ...[
+            Text(_error!),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: _load, child: const Text('Reintentar')),
+          ] else if (_tutorials.isEmpty)
+            const Text('Todavía no hay videos.')
+          else
+            for (final (i, t) in _tutorials.indexed) _row(t, i == _tutorials.length - 1),
+        ],
+      );
 
-  Widget _row(Map<String, dynamic> t) {
+  Widget _row(Map<String, dynamic> t, bool last) {
     final published = t['published'] == true;
     final zoneIds = (t['zone_ids'] as List? ?? const []).map((e) => '$e').toList();
     final dur = formatTutorialSeconds((t['duration_seconds'] as num?)?.toInt());
-    return Card(
+    return AdminRow(
       key: ValueKey('tutorial-row-${t['id']}'),
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${t['title']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text(
-                '${tutorialCategoryLabels['${t['category']}'] ?? 'General'}'
-                '${dur.isEmpty ? '' : ' · $dur'} · orden ${t['sort_order']}',
-                style: const TextStyle(fontSize: 12),
-              ),
-              Text(tutorialZonesLabel(zoneIds, _zones), style: const TextStyle(fontSize: 12)),
-              Text('${t['views'] ?? 0} lo abrieron · ${t['completed'] ?? 0} lo vieron completo',
-                  style: const TextStyle(fontSize: 12)),
-              const SizedBox(height: 6),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                if (t['required'] == true) const Chip(label: Text('Obligatorio')),
-                Chip(label: Text(published ? 'Publicado' : 'Oculto')),
-              ]),
-            ]),
-          ),
-          PopupMenuButton<String>(
-            onSelected: (v) {
-              if (v == 'edit') _edit(t);
-              if (v == 'toggle') _togglePublished(t);
-              if (v == 'delete') _delete(t);
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'edit', child: Text('Editar')),
-              PopupMenuItem(value: 'toggle', child: Text(published ? 'Ocultar' : 'Publicar')),
-              const PopupMenuItem(value: 'delete', child: Text('Borrar')),
-            ],
-          ),
-        ]),
-      ),
+      icon: Icons.play_circle_outline_rounded,
+      title: '${t['title']}',
+      subtitle: '${dur.isEmpty ? '' : '$dur · '}${t['completed'] ?? 0} de ${t['views'] ?? 0} lo vieron completo\n'
+          '${tutorialCategoryLabels['${t['category']}'] ?? 'General'} · ${tutorialZonesLabel(zoneIds, _zones)} · orden ${t['sort_order']}',
+      last: last,
+      chips: [
+        if (t['required'] == true) const AdminStatusPill(label: 'Obligatorio', color: Color(0xFFB54708)),
+        if (!published) const AdminStatusPill(label: 'Oculto', color: Color(0xFF64748B)),
+      ],
+      actions: [
+        PeopleAction(Icons.edit_outlined, 'Editar', () => _edit(t)),
+        PeopleAction(published ? Icons.visibility_off_outlined : Icons.visibility_outlined, published ? 'Ocultar' : 'Publicar',
+            () => _togglePublished(t)),
+        PeopleAction(Icons.delete_outline_rounded, 'Borrar', () => _delete(t), danger: true),
+      ],
     );
   }
 }

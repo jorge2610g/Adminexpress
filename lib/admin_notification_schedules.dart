@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
@@ -10,7 +11,6 @@ import 'core/supabase_client.dart';
 /// programación; pg_cron despacha el aviso a la hora indicada con la misma
 /// audiencia que el envío manual (admin_send_announcement_v4).
 const Color _blue = Color(0xFF2563EB);
-const Color _dark = Color(0xFF0F172A);
 const Color _muted = Color(0xFF64748B);
 
 /// Nombres y parámetros de las RPC. La prueba de contrato los compara con la
@@ -235,8 +235,11 @@ class AdminNotificationSchedulesSection extends StatefulWidget {
     required this.countryCode,
     required this.partners,
     required this.operatorOnly,
+    this.canEdit = false,
   });
 
+  /// Programar, pausar y borrar piden el permiso de enviar avisos.
+  final bool canEdit;
   final String channel;
   final String? zoneId;
   final String? zoneName;
@@ -376,19 +379,16 @@ class _AdminNotificationSchedulesSectionState
       _snack('Selecciona país y zona antes de programar avisos.');
       return;
     }
-    final saved = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _ScheduleEditorDialog(
-        channel: widget.channel,
-        zoneId: zoneId,
-        zoneName: widget.zoneName,
-        countryCode: widget.countryCode,
-        partners: widget.operatorOnly ? const [] : _zonePartners,
-        initial: row,
-      ),
+    final saved = await showNoticeScheduleDialog(
+      context,
+      channel: widget.channel,
+      zoneId: zoneId,
+      zoneName: widget.zoneName,
+      countryCode: widget.countryCode,
+      partners: widget.operatorOnly ? const [] : _zonePartners,
+      initial: row,
     );
-    if (saved == true && mounted) {
+    if (saved && mounted) {
       _snack(row == null ? 'Programación creada.' : 'Programación guardada.');
       _refresh();
     }
@@ -396,200 +396,116 @@ class _AdminNotificationSchedulesSectionState
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE7ECF3)),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Programados',
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w900,
-                      color: _dark,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Se envían solos a la hora indicada (hora local de la zona).',
-                    style: TextStyle(color: _muted, fontSize: 11),
-                  ),
-                ],
-              ),
-              FilledButton.icon(
-                onPressed: () => _edit(),
-                icon: const Icon(Icons.add_alarm_rounded),
-                label: const Text('Nueva programación'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          FutureBuilder<List<Map<String, dynamic>>>(
-            future: future,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting &&
-                  !snapshot.hasData) {
-                return const LinearProgressIndicator();
-              }
-              if (snapshot.hasError) {
-                return Text(
+    return AdminCard(
+      title: 'Se envían solos',
+      subtitle: 'A la hora indicada, hora local de la zona.',
+      trailing: widget.canEdit
+          ? OutlinedButton.icon(
+              onPressed: () => _edit(),
+              icon: const Icon(Icons.add_alarm_rounded, size: 18),
+              label: const Text('Agregar'),
+            )
+          : null,
+      children: [
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+              return const LinearProgressIndicator();
+            }
+            if (snapshot.hasError) {
+              return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text(
                   'No se pudieron cargar las programaciones: ${friendlyError(snapshot.error)}',
                   style: const TextStyle(color: Color(0xFFB42318), fontSize: 12),
-                );
-              }
-              final rows = snapshot.data ?? const <Map<String, dynamic>>[];
-              if (rows.isEmpty) {
-                return const Text(
-                  'Todavía no hay avisos programados. Usa «Nueva programación» para crear, por ejemplo, el aviso del almuerzo.',
-                  style: TextStyle(color: _muted, fontSize: 12),
-                );
-              }
-              return Column(
-                children: [for (final row in rows) _scheduleCard(row)],
-              );
-            },
-          ),
-        ],
-      ),
+                ),
+                TextButton(onPressed: _refresh, child: const Text('Reintentar')),
+              ]);
+            }
+            final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+            if (rows.isEmpty) {
+              return const Text('No hay avisos programados.', style: TextStyle(color: _muted, fontSize: 12));
+            }
+            return Column(children: [for (final (i, row) in rows.indexed) _scheduleRow(row, i == rows.length - 1)]);
+          },
+        ),
+      ],
     );
   }
 
-  Widget _scheduleCard(Map<String, dynamic> row) {
+  Widget _scheduleRow(Map<String, dynamic> row, bool last) {
     final id = row['id']?.toString() ?? '';
     final active = row['active'] == true;
     final label = row['label']?.toString() ?? '';
-    final runs = _rows(row['recent_runs']);
+    final title = row['title']?.toString() ?? 'Aviso';
     final target = [
       scheduleAudienceLabel(row['audience']),
       if ((row['zone_name'] ?? '').toString().isNotEmpty) row['zone_name'],
       if ((row['partner_name'] ?? '').toString().isNotEmpty) row['partner_name'],
     ].join(' · ');
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: active ? Colors.white : const Color(0xFFF8FAFC),
-        border: Border.all(color: const Color(0xFFE7ECF3)),
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (label.isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEAF2FF),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              label,
-                              style: const TextStyle(
-                                color: _blue,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        Text(
-                          row['title']?.toString() ?? 'Aviso',
-                          style: const TextStyle(fontWeight: FontWeight.w900),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      '${describeScheduleWhen(row)} · $target',
-                      style: const TextStyle(color: _muted, fontSize: 11),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      active
-                          ? 'Próximo envío: ${formatScheduleLocal(row['next_run_local'])} (${row['timezone'] ?? ''})'
-                          : 'Pausada · sin próximo envío',
-                      style: TextStyle(
-                        color: active ? const Color(0xFF027A48) : _muted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: active,
-                onChanged: busy.contains(id) ? null : (value) => _toggle(row, value),
-              ),
-              IconButton(
-                tooltip: 'Editar',
-                onPressed: busy.contains(id) ? null : () => _edit(row),
-                icon: const Icon(Icons.edit_outlined),
-              ),
-              IconButton(
-                tooltip: 'Eliminar',
-                onPressed: busy.contains(id) ? null : () => _delete(row),
-                icon: const Icon(Icons.delete_outline_rounded),
-              ),
-            ],
-          ),
-          if (runs.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            const Text(
-              'Últimas ejecuciones',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+    final lines = [
+      if (label.isNotEmpty) title,
+      '$target · ${describeScheduleWhen(row)}',
+      active
+          ? 'Próximo envío: ${formatScheduleLocal(row['next_run_local'])} (${row['timezone'] ?? ''})'
+          : 'Pausada · sin próximo envío',
+      for (final run in _rows(row['recent_runs']))
+        '${formatScheduleLocal(run['scheduled_local'])} · '
+            '${scheduleRunStatusLabel(run['status'])}'
+            '${run['status'] == 'sent' ? ' · ${run['recipients'] ?? 0} destinatarios (${run['push_enabled'] ?? 0} con push)' : ''}'
+            '${run['status'] == 'error' && (run['error'] ?? '').toString().isNotEmpty ? ' · ${run['error']}' : ''}',
+    ];
+    return AdminRow(
+      icon: Icons.schedule_rounded,
+      color: active ? _blue : _muted,
+      title: label.isNotEmpty ? label : title,
+      subtitle: lines.join('\n'),
+      last: last,
+      buttons: [
+        if (widget.canEdit)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Switch(value: active, onChanged: busy.contains(id) ? null : (value) => _toggle(row, value)),
+            IconButton(
+              tooltip: 'Editar',
+              onPressed: busy.contains(id) ? null : () => _edit(row),
+              icon: const Icon(Icons.edit_outlined),
             ),
-            const SizedBox(height: 4),
-            for (final run in runs)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(
-                  '${formatScheduleLocal(run['scheduled_local'])} · '
-                  '${scheduleRunStatusLabel(run['status'])}'
-                  '${run['status'] == 'sent' ? ' · ${run['recipients'] ?? 0} destinatarios (${run['push_enabled'] ?? 0} con push)' : ''}'
-                  '${run['status'] == 'error' && (run['error'] ?? '').toString().isNotEmpty ? ' · ${run['error']}' : ''}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: run['status'] == 'error'
-                        ? const Color(0xFFB42318)
-                        : _muted,
-                  ),
-                ),
-              ),
-          ],
-        ],
-      ),
+            IconButton(
+              tooltip: 'Eliminar',
+              onPressed: busy.contains(id) ? null : () => _delete(row),
+              icon: const Icon(Icons.delete_outline_rounded),
+            ),
+          ]),
+      ],
     );
   }
 }
+
+/// Crear o editar un aviso programado. [prefill] trae lo ya escrito en «Enviar».
+Future<bool> showNoticeScheduleDialog(
+  BuildContext context, {
+  required String channel,
+  required String zoneId,
+  required String? zoneName,
+  required String? countryCode,
+  required List<Map<String, dynamic>> partners,
+  Map<String, dynamic>? initial,
+  Map<String, dynamic>? prefill,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _ScheduleEditorDialog(
+        channel: channel,
+        zoneId: zoneId,
+        zoneName: zoneName,
+        countryCode: countryCode,
+        partners: partners,
+        initial: initial,
+        prefill: prefill,
+      ),
+    ) ==
+    true;
 
 class _ScheduleEditorDialog extends StatefulWidget {
   const _ScheduleEditorDialog({
@@ -599,8 +515,10 @@ class _ScheduleEditorDialog extends StatefulWidget {
     required this.countryCode,
     required this.partners,
     required this.initial,
+    this.prefill,
   });
 
+  final Map<String, dynamic>? prefill;
   final String channel;
   final String zoneId;
   final String? zoneName;
@@ -644,11 +562,12 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
   void initState() {
     super.initState();
     final row = widget.initial;
+    final text = row ?? widget.prefill;
     label = TextEditingController(text: row?['label']?.toString() ?? '');
-    title = TextEditingController(text: row?['title']?.toString() ?? '');
-    body = TextEditingController(text: row?['body']?.toString() ?? '');
-    audience = row?['audience']?.toString() ?? 'passengers';
-    partnerId = row?['partner_id']?.toString();
+    title = TextEditingController(text: text?['title']?.toString() ?? '');
+    body = TextEditingController(text: text?['body']?.toString() ?? '');
+    audience = text?['audience']?.toString() ?? 'passengers';
+    partnerId = text?['partner_id']?.toString();
     if (partnerId != null &&
         !widget.partners.any((p) => p['id']?.toString() == partnerId)) {
       partnerId = null;

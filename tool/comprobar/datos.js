@@ -122,3 +122,40 @@ return{...prev(o),
  admin_panel_access_list:()=>[A('o1','Operador Demo','operator',true,tr,['dashboard.view','live_operations.view','drivers.view','trips.view','trips.cancel','users.view','notifications.view','notifications.send','notifications.support']),A('o2','Operadora Demo','operator',false,iq,['users.view']),A('s1','Administrador Demo','super_admin',true,iq,[])],
  admin_country_list_scoped:()=>[{country_code:'CL',country:'Chile'}],
  admin_user_list_v4:()=>[{user_id:'k1',full_name:'Camila Vera',email:'ejemplo1@correo.com',account_status:'active'}]};};}
+
+// Reportes: cifras inventadas.
+{const antes=exports.base;exports.base=x=>({...antes(x),
+ admin_report_summary_v2:()=>({trips_total:640,trips_completed:520,trips_cancelled:96,delivery_total:191,delivery_completed:160,delivery_cancelled:22,paid_volume:0,new_users:104,emergencies:2}),
+ admin_report_detail_v1:b=>{const tr=b.p_zone_id===x.tr,dias=Math.round((new Date(b.p_to)-new Date(b.p_from))/864e5),n=[58,63,81,94,72,61,87];
+  return{currency:tr?'BOB':'CLP',total:516,completed:420,cancelled:78,amount:tr?18420.5:1284000,new_customers:87,
+   by_day:Array.from({length:dias},(_,i)=>({day:new Date(+new Date(b.p_from)+i*864e5).toISOString().slice(0,10),total:n[i%7],completed:n[i%7]-9})),
+   by_service:(tr?['viaje','envio']:['viaje','envio','rest','super']).map((s,i)=>({service:s,total:[325,96,64,31][i],completed:[260,80,55,25][i]})),
+   why:[{reason:'sin_conductor',total:31},{reason:'cliente',total:22},{reason:'conductor',total:9},{reason:'local',total:6}]}},
+ admin_audit_list_v2:b=>b.p_channel==='preview'?[{id:9,admin_user_id:'a1',admin_name:'Administrador Demo',action:'set_driver_approval',entity_type:'driver_profile',created_at:x.h(30),details:{}}]:[
+  {id:1,admin_user_id:'a1',admin_name:'Administrador Demo',action:'set_driver_approval',entity_type:'driver_profile',created_at:x.h(1),details:{}},
+  {id:2,admin_user_id:'op1',admin_name:'Operador Demo',action:'driver_profile_change_reject',entity_type:'driver_profile',created_at:x.h(3),details:{}},
+  {id:3,admin_user_id:null,admin_name:null,action:'set_driver_approval',entity_type:'driver_profile',created_at:x.h(26),details:{source:'auto_approval'}}],
+ admin_panel_access_list:()=>[{user_id:'op1',access_role:'operator'},{user_id:'a1',access_role:'super_admin'}]});}
+
+// Avisos y tutoriales: datos inventados.
+{const antes=exports.base;exports.base=x=>({...antes(x),
+ admin_partner_list:()=>[{id:'p1',zone_id:x.iq,name:'Sindicato Demo',organization_type:'sindicato'}],
+ admin_push_audience_estimate_v2:b=>b.p_audience==='passengers'?{recipients:1198,push_enabled:986,native_enabled:900,web_enabled:86}:{recipients:78,push_enabled:71,native_enabled:66,web_enabled:5},
+ admin_announcement_list_v1:()=>[{id:'a1',category:'evento',title:'Fiesta de aniversario',body:'Te invitamos este sábado.',audience:'drivers',zone_name:'Iquique',status:'published',state:'visible',with_push:true,push_campaign_id:'c1',read_count:40,audience_size:78,created_at:x.h(30),expires_at:null}],
+ admin_notification_campaign_list_scoped:()=>[{id:'c1',title:'Fiesta de aniversario',recipients_targeted:78,push_enabled_recipients:71,provider_accepted_users:69,opened_users:31,read_users:40,created_at:x.h(30)},{id:'c2',title:'Alta demanda en el centro',audience:'drivers',zone_name:'Iquique',recipients_targeted:78,push_enabled_recipients:71,provider_accepted_users:69,opened_users:31,read_users:0,created_at:x.h(50)}],
+ admin_notification_schedule_list_v1:()=>[{id:'s1',label:'Almuerzo',title:'¿Ya almorzaste?',body:'Pide ahora',audience:'passengers',kind:'daily',time_of_day:'12:30',next_run_local:'2026-12-25 12:30',timezone:'America/Santiago',active:true,recent_runs:[]}],
+ admin_live_meeting_get_v1:()=>({active:false}),
+ admin_driver_tutorials_v1:()=>({zones:[{id:x.iq,name:'Iquique'}],tutorials:[{id:'t1',title:'Cómo recibir tu primer viaje',duration_seconds:160,views:41,completed:33,category:'primeros_pasos',sort_order:0,published:true,required:true,zone_ids:[]}]}),
+ app_social_links_public_v1:()=>[],admin_app_social_links_list_v1:()=>[]});}
+
+// App y pruebas: datos inventados.
+{const antes=exports.base;exports.base=x=>({...antes(x),
+ admin_feature_switch_scopes_v1:()=>({zones:[{id:x.iq,name:'Iquique'}],rows:[],log:[]}),
+ admin_single_app_release_status:()=>({production_store_build:208,next_google_play_build:209,candidate:null,play_sync:{build_number:208,version_name:'1.6.19',available_to_all:true,observed_at:x.h(2)},production_verified_build_job_id:'b1'}),
+ admin_build_list:()=>[{id:'b1',platform:'android',status:'ready',signing_mode:'production',artifact_type:'single-app-candidate-apk+aab',version_name:'1.6.19',build_number:208,aab_url:'https://ejemplo.com/a.aab'}],
+ latest_app_release:()=>({version_name:'1.6.19',build_number:208}),
+ admin_android_update_distributions:()=>[{build_job_id:'b1',channel:'production',is_current:true,is_critical:true}],
+ admin_audit_sandbox_state:()=>({groups:[{id:'g1',name:'Prueba Iquique',active:true,members:[{user_id:'u1',role:'passenger',full_name:'Pasajero Demo',email:'pasajero@ejemplo.com',enabled:true},{user_id:'u2',role:'driver',full_name:'Conductor Demo',email:'conductor@ejemplo.com',enabled:true}]}],candidates:[]}),
+ admin_audit_load_snapshot_v2:()=>({run:{id:'r1',status:'active',city:'Iquique',center_latitude:-20.2307,center_longitude:-70.1357,metrics:{seed_duration_ms:412}},drivers:[{latitude:-20.231,longitude:-70.136}],requests:[{pickup_latitude:-20.229,pickup_longitude:-70.134}]}),
+ admin_dynamic_pricing_qa_state:()=>({cities:[]})});}
+{const antes=exports.base;exports.base=x=>({...antes(x),admin_settings_get:()=>({maintenance_mode:false,maintenance_message:'Estamos actualizando Express. Vuelve en unos minutos.'})});}
