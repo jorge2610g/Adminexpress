@@ -1,3 +1,7 @@
+## 2026-12-24 · Maqueta al día con Conductores y Solicitudes (#384)
+
+- R5 a R10 iguales a lo publicado y R34 con lo hecho, lo que falta y lo que necesita servidor. Capturas del grupo R rehechas. Solo documentación.
+
 ## 2026-12-24 · Rediseño del panel, parte 2: Conductores y Solicitudes (#383)
 
 - Conductores (`lib/admin_drivers_board.dart`): lista con buscador, pestañas con cantidad y qué hace cada uno ahora, servicios, nota, plan, saldo y si algo le impide recibir pedidos. Los operadores no ven dinero.
