@@ -108,7 +108,10 @@ void main() {
       ));
       expect(find.text('6 cosas esperan por ti'), findsOneWidget);
       expect(find.text('99+'), findsOneWidget);
-      expect(find.text('x'), findsNothing);
+      // La que está en cero también se ve, después de las que esperan respuesta.
+      expect(find.text('x'), findsOneWidget);
+      final last = tester.getTopLeft(find.text('Solicitudes').first), first = tester.getTopLeft(find.text('Emergencias'));
+      expect(last.dy > first.dy || last.dx > first.dx, isTrue);
       for (final t in ['Trinidad', 'Emergencias', 'Pedidos', 'Más']) {
         await tester.tap(find.text(t).last);
       }
@@ -117,4 +120,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('las tarjetas en cero se ven, abren su módulo y no inventan ceros', (tester) async {
+    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final taps = <String>[];
+    Future<void> show(int? money) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: AdminHomePage(
+              tasks: [
+                AdminHomeTask('Solicitudes', 'x', 0, Icons.person, Colors.blue, () => taps.add('sol')),
+                AdminHomeTask('Dinero por aprobar', 'y', money, Icons.wallet, Colors.green, () => taps.add('din')),
+              ],
+              rows: const [],
+              kinds: const ['viaje'],
+              metrics: const {},
+              onRefresh: () async {},
+            ),
+          ),
+        ));
+    await show(0);
+    expect(find.text('Todo en orden'), findsOneWidget);
+    await tester.tap(find.text('Solicitudes'));
+    await tester.tap(find.text('Dinero por aprobar'));
+    expect(taps, ['sol', 'din']);
+    await show(null);
+    expect(find.text('—'), findsOneWidget);
+    expect(find.text('Todo en orden'), findsNothing);
+    await show(2);
+    expect(find.text('2 cosas esperan por ti'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Dinero por aprobar')).dy, lessThan(tester.getTopLeft(find.text('Solicitudes')).dy));
+  });
 }

@@ -1,3 +1,8 @@
+## 2026-12-24 · Inicio: las tarjetas siempre a la vista (#388)
+
+- Los seis accesos del Inicio se ven siempre (cada persona, los de sus permisos): primero los que tienen algo pendiente; los que están en cero, en gris. Pedido del propietario. La maqueta cambia igual.
+- «Dinero por aprobar» ya suma los cortes de locales por revisar. Si un número no se pudo leer sale «—», no un cero.
+
 ## 2026-12-24 · El panel, igual a su maqueta (#386)
 
 - Los 18 módulos, sus pestañas, fichas y ventanas, en computadora y teléfono, siguen la maqueta: colores, letra, tarjetas, tablas, interruptores, botones y textos. No cambian llamadas al servidor, permisos ni dinero.

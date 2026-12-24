@@ -13,7 +13,8 @@ import 'core/admin_zone_clock.dart';
 class AdminHomeTask {
   final String title;
   final String help;
-  final int count;
+  /// Nulo mientras no se sabe: se muestra «—», nunca un cero falso.
+  final int? count;
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
@@ -65,8 +66,10 @@ class AdminHomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = zoneNow();
-    final pending = tasks.where((t) => t.count > 0).toList();
-    final total = pending.fold(0, (sum, t) => sum + t.count);
+    // Siempre se ven todas: primero las que esperan respuesta, después las que están en cero.
+    final cards = [...tasks.where((t) => (t.count ?? 0) > 0), ...tasks.where((t) => (t.count ?? 0) == 0)];
+    final total = tasks.fold(0, (sum, t) => sum + (t.count ?? 0));
+    final known = tasks.every((t) => t.count != null);
     final phone = MediaQuery.sizeOf(context).width < 700;
     final pad = phone ? 12.0 : 22.0;
     return RefreshIndicator(
@@ -76,42 +79,28 @@ class AdminHomePage extends StatelessWidget {
             style: TextStyle(fontSize: phone ? 19 : 23, fontWeight: FontWeight.w800, letterSpacing: -.3, color: adminUiInk)),
         Text(
             total == 0
-                ? 'Todo en orden'
+                ? (known ? 'Todo en orden' : 'Sin avisos por ahora')
                 : total == 1
                     ? '1 cosa espera por ti'
                     : '$total cosas esperan por ti',
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
         const SizedBox(height: 14),
-        if (pending.isEmpty)
-          _card(phone, const [
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 18),
-              child: Column(children: [
-                Icon(Icons.task_alt_rounded, size: 38, color: svGreen),
-                SizedBox(height: 8),
-                Text('No hay nada pendiente.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: adminUiMuted)),
-              ]),
-            ),
-          ])
-        else
-          LayoutBuilder(builder: (context, box) {
-            final columns = box.maxWidth < 620 ? 1 : box.maxWidth < 900 ? 2 : 3;
-            final gap = phone ? 9.0 : 12.0;
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (var i = 0; i < pending.length; i += columns) ...[
-                if (i > 0) SizedBox(height: gap),
-                // Las tarjetas de una misma fila miden lo mismo.
-                IntrinsicHeight(
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: gap, children: [
-                    for (var j = i; j < i + columns; j++)
-                      Expanded(child: j < pending.length ? _task(pending[j]) : const SizedBox.shrink()),
-                  ]),
-                ),
-              ],
-            ]);
-          }),
+        LayoutBuilder(builder: (context, box) {
+          final columns = box.maxWidth < 620 ? 1 : box.maxWidth < 900 ? 2 : 3;
+          final gap = phone ? 9.0 : 12.0;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < cards.length; i += columns) ...[
+              if (i > 0) SizedBox(height: gap),
+              // Las tarjetas de una misma fila miden lo mismo.
+              IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: gap, children: [
+                  for (var j = i; j < i + columns; j++)
+                    Expanded(child: j < cards.length ? _task(cards[j]) : const SizedBox.shrink()),
+                ]),
+              ),
+            ],
+          ]);
+        }),
         const SizedBox(height: 14),
         LayoutBuilder(builder: (context, box) {
           final wide = box.maxWidth >= 860;
@@ -139,7 +128,10 @@ class AdminHomePage extends StatelessWidget {
 
   static const _title = TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: adminUiInk);
 
-  Widget _task(AdminHomeTask t) => Material(
+  /// En cero queda en gris y sigue abriendo su módulo.
+  Widget _task(AdminHomeTask t) {
+    final color = (t.count ?? 0) > 0 ? t.color : const Color(0xFF64748B);
+    return Material(
         color: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: const BorderSide(color: adminUiLine)),
         child: InkWell(
@@ -153,9 +145,9 @@ class AdminHomePage extends StatelessWidget {
                 height: 42,
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: t.color.withValues(alpha: .13), borderRadius: BorderRadius.circular(12)),
-                child: Text(t.count > 999 ? '999+' : '${t.count}',
-                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: t.color)),
+                decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(12)),
+                child: Text(t.count == null ? '—' : t.count! > 999 ? '999+' : '${t.count}',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: color)),
               ),
               const SizedBox(width: 13),
               Expanded(
@@ -165,11 +157,12 @@ class AdminHomePage extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: 13),
-              Icon(t.icon, color: t.color, size: 22),
+              Icon(t.icon, color: color, size: 22),
             ]),
           ),
         ),
       );
+  }
 
   Widget _live(bool phone, bool wide) {
     final open = rows.where((p) => serviceInTab(p, 'En curso') || serviceInTab(p, 'Buscando')).toList();
