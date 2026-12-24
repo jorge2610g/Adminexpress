@@ -1106,7 +1106,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                   ),
                 if (_availableEnvironmentFilters.length > 1) ...[
                   const SizedBox(height: 18),
-                  const Text('Datos', style: head),
+                  const Text('Mostrar datos:', style: head),
                   _sectionEnvironmentFilter(change),
                 ],
           ]),
