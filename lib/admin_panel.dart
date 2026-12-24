@@ -506,12 +506,14 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     _pendingAt = DateTime.now();
     final next = <int, int>{};
     // Si uno falla se conserva su último número: el menú nunca detiene el panel.
-    Future<void> count(int section, Future<int> Function() read) async {
+    Future<void> count(int section, Future<int?> Function() read) async {
       if (!_sectionAllowed(section)) return;
       try {
-        next[section] = await read();
+        final n = await read();
+        if (n != null) next[section] = n;
       } catch (_) {
-        next[section] = adminPending.value[section] ?? 0;
+        final last = adminPending.value[section];
+        if (last != null) next[section] = last;
       }
     }
 
@@ -540,11 +542,15 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       }),
       count(38, () async {
         // La billetera solo mira el entorno de esta cuenta.
-        if (channel != adminChannel) return 0;
+        if (channel != adminChannel) return null;
         final data = _map(await supabase.rpc('admin_wallets_overview_v1', params: {'p_zone_id': zone}));
         int of(String key) => (_map(data[key])['count'] as num?)?.toInt() ?? 0;
-        // Las recargas solo las aprueba el super administrador.
-        return of('pending_withdrawals') + (adminAccess['role'] == 'super_admin' ? of('pending_topups') : 0);
+        // Las recargas y los cortes de locales solo los aprueba el super administrador.
+        if (adminAccess['role'] != 'super_admin') return of('pending_withdrawals');
+        final cuts = _map(await supabase.rpc('admin_marketplace_settlements_v1',
+            params: {'p_zone_id': zone, 'p_channel': _sectionChannel(31)}));
+        return of('pending_withdrawals') + of('pending_topups') +
+            _list(cuts['cuts']).where((c) => c['status'] == 'under_review').length;
       }),
     ]);
     if (mounted && key == _scopeKey) adminPending.value = next;
@@ -1911,7 +1917,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         final free = _list(state['drivers'])
             .where((d) => d['online_status'] == 'online' && !busy.contains('${d['user_id'] ?? d['id']}'))
             .length;
-        void open(int section, int count, List<AdminHomeTask> to, String title, String help, IconData icon, Color color) {
+        void open(int section, int? count, List<AdminHomeTask> to, String title, String help, IconData icon, Color color) {
           if (_sectionAllowed(section)) to.add(AdminHomeTask(title, help, count, icon, color, () => _goTo(section)));
         }
 
@@ -1922,10 +1928,10 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
             open(6, _list(state['emergencies']).length, tasks, 'Emergencias', 'Atender ahora', Icons.sos_rounded, svRed);
             open(43, rows.where((p) => serviceInTab(p, 'Por atender')).length, tasks, 'Pedidos con problema',
                 'Sin repartidor, sin respuesta o sin reembolso', Icons.receipt_long_rounded, const Color(0xFFC2410C));
-            open(40, pending[40] ?? 0, tasks, 'Solicitudes', 'Conductores nuevos, fotos y documentos', Icons.how_to_reg_rounded, adminBlue);
-            open(39, pending[39] ?? 0, tasks, 'Viajes sospechosos', 'Por revisar', Icons.policy_outlined, svAmber);
-            open(41, pending[41] ?? 0, tasks, 'Mensajes de soporte', 'Sin responder', Icons.support_agent_rounded, svPurple);
-            open(38, pending[38] ?? 0, tasks, 'Dinero por aprobar', 'Retiros, recargas y cortes', Icons.account_balance_wallet_rounded, svGreen);
+            open(40, pending[40], tasks, 'Solicitudes', 'Conductores nuevos, fotos y documentos', Icons.how_to_reg_rounded, adminBlue);
+            open(39, pending[39], tasks, 'Viajes sospechosos', 'Por revisar', Icons.policy_outlined, svAmber);
+            open(41, pending[41], tasks, 'Mensajes de soporte', 'Sin responder', Icons.support_agent_rounded, svPurple);
+            open(38, pending[38], tasks, 'Dinero por aprobar', 'Retiros, recargas y cortes', Icons.account_balance_wallet_rounded, svGreen);
             return AdminHomePage(
               name: adminAccess['role'] == 'operator' ? 'Operador' : '',
               tasks: tasks,
