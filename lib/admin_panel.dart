@@ -42,14 +42,13 @@ import 'admin_services_dialogs.dart';
 import 'admin_services_model.dart';
 import 'admin_app_update.dart';
 import 'admin_default_zone.dart';
-import 'admin_driver_levels.dart';
 import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
 import 'admin_drivers_board.dart';
-import 'admin_landing_banners.dart';
 import 'admin_operators.dart';
 import 'admin_operator_fares.dart';
 import 'admin_money_page.dart';
+import 'admin_promos_page.dart';
 import 'admin_single_app_release.dart';
 import 'admin_audit_sandbox.dart';
 import 'admin_load_lab.dart';
@@ -60,10 +59,7 @@ import 'admin_marketplace_requirements.dart';
 import 'admin_marketplace_phase2.dart';
 import 'admin_delivery_unified.dart';
 import 'admin_delivery_settlements.dart';
-import 'admin_driver_priority.dart';
-import 'admin_driver_championship.dart';
 import 'admin_trip_integrity.dart';
-import 'admin_benefits.dart';
 import 'admin_dynamic_pricing.dart';
 import 'admin_detail_dialogs.dart';
 import 'admin_environment_reports.dart';
@@ -1704,14 +1700,17 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       );
 
   // Pantallas que ya traen sus reglas en pestañas.
-  static const _withRules = {4, 5, 8, 20, 23, 35, 40, 42, 44, 45};
+  static const _withRules = {4, 5, 8, 20, 23, 40, 42, 44, 45};
+
+  /// Promociones también es una sola pantalla.
+  static const _promoTabs = {35: 'todas', 36: 'todas', 25: 'niveles', 29: 'campeonato'};
 
   /// Dinero trae todas sus pestañas en una sola pantalla; cada sección abre la suya.
   static const _moneyTabs = {38: 'aprobar', 9: 'mov', 22: 'sus', 33: 'saldos'};
 
   /// Todas las pestañas del módulo en una sola fila: sus pantallas y las reglas de cada una.
   Widget _module(int value) {
-    if (_moneyTabs.containsKey(value)) return _body(value);
+    if (_moneyTabs.containsKey(value) || _promoTabs.containsKey(value)) return _body(value);
     final item = adminMenuItemOf(value);
     final siblings = item?.sections.where(_sectionAllowed).toList() ?? const <int>[];
     if (siblings.length < 2 || !siblings.contains(value)) return _body(value);
@@ -2059,14 +2058,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           padding: const EdgeInsets.all(16),
           child: AdminSalesAdvisorsPage(canEdit: !_readOnly),
         );
-      case 36:
-        return adminZoneId == null || adminZoneId!.isEmpty
-            ? const Center(child: Text('Selecciona una zona.'))
-            : AdminLandingBannersPage(
-                key: ValueKey('passenger-ads-${_sectionChannel(36)}-$adminZoneId'),
-                channel: _sectionChannel(36),
-                zoneId: adminZoneId!,
-              );
       case 23:
         return _moduleWithRules(23, 'Módulo', Icons.storefront_rounded, () {
           return AdminDeliveryUnifiedPage(
@@ -2099,18 +2090,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
         );
-      case 25:
-        return AdminDriverPriorityHub(
-          channel: _sectionChannel(25),
-          zoneId: adminZoneId,
-          canEditSettings: adminAccess['role'] == 'super_admin' && !_readOnly,
-          priority: AdminDriverPriorityPage(
-            channel: _sectionChannel(25),
-            configChannel: 'production',
-            countryCode: adminCountryCode,
-            zoneId: adminZoneId,
-          ),
-        );
       case 27:
         return AdminManualIdentityPage(
           channel: _sectionChannel(27),
@@ -2137,35 +2116,37 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           channel: _sectionChannel(31),
           zoneId: adminZoneId,
         );
-      case 29:
-        return AdminDriverChampionshipPage(
-          channel: _sectionChannel(29),
+      case 35 || 25 || 29 || 36:
+        final zone = adminZoneId;
+        if (zone == null || zone.isEmpty) return const Center(child: Text('Selecciona una zona.'));
+        return AdminPromosPage(
+          key: ValueKey('promos-$value-$zone-${_sectionChannel(35)}-${_sectionChannel(36)}-${_sectionChannel(29)}-${_sectionChannel(25)}-$revision'),
+          zoneId: zone,
           countryCode: adminCountryCode,
-          zoneId: adminZoneId,
+          programsChannel: _sectionChannel(35),
+          bannersChannel: _sectionChannel(36),
+          championshipChannel: _sectionChannel(29),
+          levelsChannel: _sectionChannel(25),
+          programs: _sectionAllowed(35),
+          banners: _sectionAllowed(36),
+          championship: _sectionAllowed(29),
+          levels: _sectionAllowed(25),
+          canEdit: !_readOnly,
+          canEditBanners: _can('marketplace.edit'),
+          canEditLevels: adminAccess['role'] == 'super_admin' && !_readOnly,
+          canEditRules: _superAdminEdits,
+          centralAdmin: _centralAdmin,
+          allowPreview: allowPreview,
+          couponRules: const [
+            AdminRuleGroup('Cupones', [
+              'passenger_available_coupons_enabled',
+              'coupon_sequential_dispatch_enabled',
+              'coupons_window_enforced',
+              'gift_coupons_bulk_enabled',
+            ]),
+          ],
+          initialTab: _promoTabs[value]!,
         );
-      case 35:
-        return _moduleWithRules(35, 'Beneficios', Icons.card_giftcard_outlined, () {
-          return AdminBenefitsPage(
-            channel: _sectionChannel(35),
-            zoneId: adminZoneId,
-            countryCode: adminCountryCode,
-          );
-        }, [
-          AdminModuleTab('Reglas de cupones', Icons.tune_rounded, (_) => AdminRulesPage(
-            icon: Icons.tune_rounded,
-            title: 'Reglas de los cupones',
-            subtitle: 'Cómo se muestran y se reparten.',
-            channel: _sectionChannel(35), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            groups: const [
-              AdminRuleGroup('Cupones', [
-                'passenger_available_coupons_enabled',
-                'coupon_sequential_dispatch_enabled',
-                'coupons_window_enforced',
-                'gift_coupons_bulk_enabled',
-              ]),
-            ],
-          )),
-        ]);
       case 28:
         return AdminDynamicPricingPage(
           channel: 'production',

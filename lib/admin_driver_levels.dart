@@ -54,63 +54,18 @@ List<Map<String, dynamic>> _rows(Object? v) => v is List
     : const [];
 
 /// Pestañas de la sección: prioridad de solicitudes (la de siempre) y niveles.
-class AdminDriverPriorityHub extends StatelessWidget {
-  final String channel;
-  final String? zoneId;
-  final bool canEditSettings;
-  final Widget priority;
-
-  const AdminDriverPriorityHub({
-    super.key,
-    required this.channel,
-    required this.zoneId,
-    required this.canEditSettings,
-    required this.priority,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Column(
-        children: [
-          const Material(
-            color: Colors.white,
-            child: TabBar(
-              tabs: [
-                Tab(text: 'Prioridad'),
-                Tab(text: 'Niveles'),
-              ],
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                priority,
-                AdminDriverLevelsPage(
-                  channel: channel,
-                  zoneId: zoneId,
-                  canEditSettings: canEditSettings,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class AdminDriverLevelsPage extends StatefulWidget {
   final String channel;
   final String? zoneId;
   final bool canEditSettings;
+  final VoidCallback? onOpenPriority;
 
   const AdminDriverLevelsPage({
     super.key,
     required this.channel,
     required this.zoneId,
     required this.canEditSettings,
+    this.onOpenPriority,
   });
 
   @override
@@ -211,9 +166,15 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
     return ListView(
       padding: const EdgeInsets.all(22),
       children: [
-        const Text('Niveles de conductor',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 6),
+        if (widget.onOpenPriority != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: widget.onOpenPriority,
+              icon: const Icon(Icons.low_priority_rounded, size: 18),
+              label: const Text('Prioridad por reputación'),
+            ),
+          ),
         const Text(
           'Inicio, Pro y Élite según los últimos 30 días: viajes, calificación, respuesta a solicitudes y cancelaciones. '
           'El nivel decide quién recibe primero el aviso de precio fijo (entre los conductores casi igual de cerca) '
@@ -229,7 +190,12 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
                 !snap.hasData) {
               return const LinearProgressIndicator();
             }
-            if (snap.hasError) return Text(friendlyError(snap.error));
+            if (snap.hasError) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(friendlyError(snap.error)),
+                TextButton(onPressed: () => setState(() => revision++), child: const Text('Reintentar')),
+              ]);
+            }
             final drivers = snap.data ?? const <Map<String, dynamic>>[];
             int count(String level) =>
                 drivers.where((d) => d['level'] == level).length;

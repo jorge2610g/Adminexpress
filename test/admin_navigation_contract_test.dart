@@ -38,7 +38,8 @@ void main() {
     expect(panel, contains("if (index == 35 && adminAccess['role'] == 'super_admin')"));
     expect(panel, contains("36: 'passenger_ads'"));
     expect(panel, contains("if (index == 36 && adminAccess['role'] == 'super_admin')"));
-    expect(panel, contains('case 35:\n        return _moduleWithRules(35,'));
+    expect(panel, contains('case 35 || 25 || 29 || 36:'));
+    expect(panel, contains('programs: _sectionAllowed(35),'));
     expect(panel, contains('_sectionChannel(35)'));
 
     final environmentBlock = RegExp(

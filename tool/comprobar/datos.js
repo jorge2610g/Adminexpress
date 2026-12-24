@@ -43,3 +43,15 @@ return{...prev(o),
  admin_driver_welcome_gifts_v1:()=>[{driver_id:'d3',gift_days:7}],
  admin_driver_subscriptions_channel_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',email:'ejemplo1@correo.com',plan_id:'s2',plan_name:'Plan Semanal',subscription_status:'active',remaining_seconds:259200,expires_at:new Date(Date.now()+3*864e5).toISOString()},{driver_id:'d2',full_name:'Marta Rojas',email:'ejemplo2@correo.com'},{driver_id:'d3',full_name:'Pedro Soto',email:'ejemplo3@correo.com',subscription_status:'active',remaining_seconds:518400,plan_id:'s1',expires_at:new Date(Date.now()+6*864e5).toISOString()}],
 };};}
+// Promociones
+{const prev=exports.base;exports.base=o=>{const{h}=o;const f=n=>new Date(Date.now()+n*864e5).toISOString();
+const P=(id,name,description,state,config={})=>({id,name,description,state,config,starts_at:f(-5),ends_at:f(20)});
+const byType={coupon:[P('c1','BIENVENIDA','CLP 1.000 en tu primer viaje','active',{code:'BIENVENIDA',uses:34,audience:'passengers',discount_type:'fixed',discount_value:1000})],loyalty:[P('f1','Viaje gratis','Cada 10 viajes, uno gratis','active',{threshold:10})],driver_challenge:[P('r1','Reto de fin de semana','30 viajes, premio CLP 10.000','active',{participants:12,audience:'drivers'}),P('r2','Reto de noviembre','Terminado','closed',{participants:9})],activation:[],referral:[],referral_commission:[]};
+return{...prev(o),
+ admin_benefit_program_list:b=>byType[b.p_type]||[],
+ admin_landing_banners_list_v2:()=>[{id:'b1',title:'Pizzería Demo 2x1',subtitle:'Solo los jueves',active:true,impressions:1200,clicks:48,ctr:4,placements:['home_landing']}],
+ admin_driver_championship_list:()=>[{id:'k1',title:'Campeonato de diciembre',state:'active',service_key:'*',goal_first:50,goal_second:30,goal_third:10,starts_at:f(-20),ends_at:f(11)}],
+ admin_driver_championship_ranking:()=>({rows:[]}),
+ admin_driver_levels_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',level:'elite',metrics:{trips:42,rating:4.9,response_rate:78,cancel_rate:3,notified:50}},{driver_id:'d2',full_name:'Marta Rojas',level:'pro',metrics:{trips:20,rating:4.7,response_rate:64,cancel_rate:6,notified:30}}],
+ admin_driver_level_settings_get_v1:()=>({window_days:30}),
+};};}
