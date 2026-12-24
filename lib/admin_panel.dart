@@ -2071,10 +2071,10 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
             open(6, _list(state['emergencies']).length, tasks, 'Emergencias', 'Atender ahora', Icons.sos_rounded, svRed);
             open(43, rows.where((p) => serviceInTab(p, 'Por atender')).length, tasks, 'Pedidos con problema',
                 'Sin repartidor, sin respuesta o sin reembolso', Icons.receipt_long_rounded, const Color(0xFFC2410C));
-            open(40, pending[40] ?? 0, tasks, 'Solicitudes', 'Conductores, fotos y documentos', Icons.how_to_reg_rounded, adminBlue);
+            open(40, pending[40] ?? 0, tasks, 'Solicitudes', 'Conductores nuevos, fotos y documentos', Icons.how_to_reg_rounded, adminBlue);
             open(39, pending[39] ?? 0, tasks, 'Viajes sospechosos', 'Por revisar', Icons.policy_outlined, svAmber);
             open(41, pending[41] ?? 0, tasks, 'Mensajes de soporte', 'Sin responder', Icons.support_agent_rounded, svPurple);
-            open(38, pending[38] ?? 0, tasks, 'Dinero por aprobar', 'Retiros y recargas', Icons.account_balance_wallet_rounded, svGreen);
+            open(38, pending[38] ?? 0, tasks, 'Dinero por aprobar', 'Retiros, recargas y cortes', Icons.account_balance_wallet_rounded, svGreen);
             return AdminHomePage(
               name: adminAccess['role'] == 'operator' ? 'Operador' : '',
               tasks: tasks,
@@ -2838,11 +2838,7 @@ class _NavEntry extends StatelessWidget {
                   listenable: Listenable.merge([adminPending, adminServicesAttention]),
                   builder: (_, __) {
                     final count = adminPendingOf(item);
-                    if (count == 0) {
-                      return selected
-                          ? const Icon(Icons.chevron_right_rounded, size: 17, color: adminCyan)
-                          : const SizedBox.shrink();
-                    }
+                    if (count == 0) return const SizedBox.shrink();
                     final urgent = item.sections.first == 6;
                     return AdminCountBadge(count,
                         color: urgent ? const Color(0xFFD92D20) : adminCyan, ink: urgent ? Colors.white : adminNavy);
