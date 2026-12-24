@@ -86,7 +86,7 @@ class AdminHomePage extends StatelessWidget {
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
         const SizedBox(height: 14),
         LayoutBuilder(builder: (context, box) {
-          final columns = box.maxWidth < 620 ? 1 : box.maxWidth < 900 ? 2 : 3;
+          final columns = phone || box.maxWidth < 900 ? 2 : 3;
           final gap = phone ? 9.0 : 12.0;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (var i = 0; i < cards.length; i += columns) ...[
@@ -95,7 +95,7 @@ class AdminHomePage extends StatelessWidget {
               IntrinsicHeight(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: gap, children: [
                   for (var j = i; j < i + columns; j++)
-                    Expanded(child: j < cards.length ? _task(cards[j]) : const SizedBox.shrink()),
+                    Expanded(child: j < cards.length ? _task(cards[j], phone) : const SizedBox.shrink()),
                 ]),
               ),
             ],
@@ -128,40 +128,53 @@ class AdminHomePage extends StatelessWidget {
 
   static const _title = TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: adminUiInk);
 
-  /// En cero queda en gris y sigue abriendo su módulo.
-  Widget _task(AdminHomeTask t) {
+  /// En cero queda en gris y sigue abriendo su módulo. En el teléfono es un cuadro: número, icono y título.
+  Widget _task(AdminHomeTask t, bool phone) {
     final color = (t.count ?? 0) > 0 ? t.color : const Color(0xFF64748B);
+    final number = Container(
+      constraints: const BoxConstraints(minWidth: 42),
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(12)),
+      child: Text(t.count == null ? '—' : t.count! > 999 ? '999+' : '${t.count}',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: color)),
+    );
+    final icon = Icon(t.icon, color: color, size: 22);
     return Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: const BorderSide(color: adminUiLine)),
-        child: InkWell(
-          onTap: t.onTap,
-          borderRadius: BorderRadius.circular(15),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-            child: Row(children: [
-              Container(
-                constraints: const BoxConstraints(minWidth: 42),
-                height: 42,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(12)),
-                child: Text(t.count == null ? '—' : t.count! > 999 ? '999+' : '${t.count}',
-                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: color)),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: adminUiInk)),
-                  Text(t.help, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: adminUiMuted)),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: const BorderSide(color: adminUiLine)),
+      child: InkWell(
+        onTap: t.onTap,
+        borderRadius: BorderRadius.circular(15),
+        child: Padding(
+          padding: phone ? const EdgeInsets.all(12) : const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+          child: phone
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    UnconstrainedBox(child: number),
+                    icon,
+                  ]),
+                  const SizedBox(height: 10),
+                  Text(t.title,
+                      style: const TextStyle(
+                          fontSize: 13.5, letterSpacing: -.2, fontWeight: FontWeight.w800, color: adminUiInk)),
+                ])
+              : Row(children: [
+                  number,
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(t.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: adminUiInk)),
+                      Text(t.help, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: adminUiMuted)),
+                    ]),
+                  ),
+                  const SizedBox(width: 13),
+                  icon,
                 ]),
-              ),
-              const SizedBox(width: 13),
-              Icon(t.icon, color: color, size: 22),
-            ]),
-          ),
         ),
-      );
+      ),
+    );
   }
 
   Widget _live(bool phone, bool wide) {

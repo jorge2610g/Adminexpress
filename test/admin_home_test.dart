@@ -109,7 +109,13 @@ void main() {
       expect(find.text('6 cosas esperan por ti'), findsOneWidget);
       expect(find.text('99+'), findsOneWidget);
       // La que está en cero también se ve, después de las que esperan respuesta.
-      expect(find.text('x'), findsOneWidget);
+      expect(find.text('Solicitudes'), findsWidgets);
+      // El texto de ayuda solo cabe en computadora; en el teléfono los cuadros van de dos en dos.
+      expect(find.text('x'), width < 700 ? findsNothing : findsOneWidget);
+      if (width < 700) {
+        expect(tester.getTopLeft(find.text('Emergencias')).dx, lessThan(tester.getTopLeft(find.text('Pedidos con problema')).dx));
+        expect(tester.getTopLeft(find.text('Emergencias')).dy, tester.getTopLeft(find.text('Pedidos con problema')).dy);
+      }
       final last = tester.getTopLeft(find.text('Solicitudes').first), first = tester.getTopLeft(find.text('Emergencias'));
       expect(last.dy > first.dy || last.dx > first.dx, isTrue);
       for (final t in ['Trinidad', 'Emergencias', 'Pedidos', 'Más']) {
@@ -150,6 +156,6 @@ void main() {
     expect(find.text('Todo en orden'), findsNothing);
     await show(2);
     expect(find.text('2 cosas esperan por ti'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Dinero por aprobar')).dy, lessThan(tester.getTopLeft(find.text('Solicitudes')).dy));
+    expect(tester.getTopLeft(find.text('Dinero por aprobar')).dx, lessThan(tester.getTopLeft(find.text('Solicitudes')).dx));
   });
 }
