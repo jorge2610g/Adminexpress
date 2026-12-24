@@ -6,6 +6,7 @@ import 'admin_module_ui.dart';
 import 'admin_services_board.dart' show SvPills;
 import 'admin_services_dialogs.dart' show SvNote;
 import 'admin_services_model.dart';
+import 'core/admin_controls.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/admin_ui.dart';
@@ -221,16 +222,20 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: SvPills(
-            options: [
-              const ('Hoy', 'Hoy', null),
-              const ('Semana', 'Semana', null),
-              const ('Mes', 'Mes', null),
-              ('Fecha', custom == null ? 'Fecha' : '${_day(custom!.start)} – ${_day(custom!.end)}', Icons.date_range_outlined),
-            ],
-            value: period,
-            onChanged: (v) => v == 'Fecha' ? _pickDates() : _pick(v),
-          ),
+          child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            SvPills(
+              options: const [('Hoy', 'Hoy', null), ('Semana', 'Semana', null), ('Mes', 'Mes', null)],
+              value: period,
+              onChanged: _pick,
+            ),
+            AdminSmallButtons(
+              child: OutlinedButton.icon(
+                onPressed: _pickDates,
+                icon: const Icon(Icons.date_range_outlined, size: 17),
+                label: Text(custom == null ? 'Fecha' : '${_day(custom!.start)} – ${_day(custom!.end)}'),
+              ),
+            ),
+          ]),
         ),
         if (error != null) ...[
           SvNote(friendlyError(error), svRed, Icons.cloud_off_rounded),
@@ -309,7 +314,14 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(children: [
             // `.br`: el rótulo ocupa el 36 %.
-            Expanded(flex: 36, child: Text(label, style: const TextStyle(fontSize: 12.5, color: adminUiInk))),
+            Expanded(
+              flex: MediaQuery.sizeOf(context).width < 600 ? 46 : 36,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(label, style: const TextStyle(fontSize: 12.5, color: adminUiInk)),
+              ),
+            ),
             const SizedBox(width: 10),
             Expanded(
               flex: 60,

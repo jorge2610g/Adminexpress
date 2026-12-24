@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'admin_b_ui.dart';
+import 'admin_module_ui.dart';
 import 'admin_money_approvals.dart';
 import 'admin_money_balances.dart';
 import 'admin_money_common.dart';

@@ -1026,27 +1026,18 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
           if (t.trim().isNotEmpty) t.trim(),
       ];
 
-  Widget _hero() {
-    final sub = [_categoryName(), _zoneName(), _address.text.trim()]
-        .where((e) => e.isNotEmpty)
-        .join(' · ');
-    return RestHero(
-      name: _name.text.trim().isEmpty ? 'Nuevo $_noun' : _name.text.trim(),
-      subtitle: sub,
-      logoUrl: _logo.text,
-      radius: 18,
-      chips: [
-        RestChip(_active ? 'Activo' : 'Inactivo',
-            tone: _active ? RestChipTone.green : RestChipTone.red),
-        RestChip(_visible ? 'Visible para clientes' : 'Oculto para clientes',
-            tone: _visible ? RestChipTone.blue : RestChipTone.slate),
-        RestChip(_openOverride ? 'Recibiendo pedidos' : 'Pedidos en pausa',
-            tone: _openOverride ? RestChipTone.green : RestChipTone.amber),
-        RestChip('${_etaMin.text.trim()}–${_etaMax.text.trim()} min',
-            tone: RestChipTone.glass),
-      ],
-    );
-  }
+  /// Cómo está el local hoy, en etiquetas.
+  Widget _stateChips() => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          RestChip(_active ? 'Activo' : 'Inactivo', tone: _active ? RestChipTone.green : RestChipTone.red),
+          RestChip(_visible ? 'Visible para clientes' : 'Oculto para clientes',
+              tone: _visible ? RestChipTone.blue : RestChipTone.slate),
+          RestChip(_openOverride ? 'Recibiendo pedidos' : 'Pedidos en pausa',
+              tone: _openOverride ? RestChipTone.green : RestChipTone.amber),
+          RestChip('${_etaMin.text.trim()}–${_etaMax.text.trim()} min', tone: RestChipTone.slate),
+        ]),
+      );
 
   /// «Así lo ve el cliente»: se arma con lo que hay escrito en los campos.
   Widget _customerPreview() {
@@ -1284,7 +1275,8 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
       ]);
 
   Widget _datosPage() => LayoutBuilder(builder: (context, box) {
-        final wide = box.maxWidth >= 980;
+        final wide = box.maxWidth >= 760;
+        final side = box.maxWidth >= 980 ? 320.0 : (box.maxWidth - 60) / 2;
         return ListView(
           padding: EdgeInsets.all(box.maxWidth < 600 ? 12 : 20),
           children: [
@@ -1298,13 +1290,15 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                             Expanded(child: _datosCards()),
                             const SizedBox(width: 20),
                             SizedBox(
-                                width: 320,
+                                width: side,
                                 child: Column(children: [
+                                  _stateChips(),
                                   _customerPreview(),
                                   _statusCard()
                                 ])),
                           ])
                     : Column(children: [
+                        _stateChips(),
                         _customerPreview(),
                         _datosCards(),
                         _statusCard()
@@ -1431,35 +1425,39 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
           title: Text(isNew ? 'Nuevo $_noun' : 'Editar · ${_name.text}'),
           backgroundColor: Colors.white,
           foregroundColor: const Color(0xFF1D2433),
+          surfaceTintColor: Colors.white,
           elevation: 0,
+          automaticallyImplyLeading: false,
           actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: FilledButton.icon(
-                onPressed: _saving ? null : _save,
-                style: FilledButton.styleFrom(backgroundColor: RestUi.navy),
-                icon: _saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.save_outlined),
-                label: const Text('Guardar cambios'),
-              ),
+            IconButton(
+              tooltip: 'Cerrar',
+              onPressed: () => Navigator.maybePop(context),
+              icon: const Icon(Icons.close_rounded),
             ),
+            const SizedBox(width: 8),
           ],
+        ),
+        bottomNavigationBar: Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            TextButton(
+              onPressed: _saving ? null : () => Navigator.maybePop(context),
+              child: const Text('Cancelar'),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: _saving
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.save_outlined),
+              label: const Text('Guardar cambios'),
+            ),
+          ]),
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : Column(children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                  child: Center(
-                    child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1180),
-                        child: _hero()),
-                  ),
-                ),
                 Material(
                   color: Colors.white,
                   child: TabBar(
@@ -1469,7 +1467,14 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                     indicatorColor: RestUi.navy,
                     tabs: [
                       for (final t in tabs)
-                        Tab(icon: Icon(t.$2, size: 20), text: t.$1)
+                        Tab(
+                          height: 44,
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(t.$2, size: 17),
+                            const SizedBox(width: 6),
+                            Text(t.$1),
+                          ]),
+                        )
                     ],
                   ),
                 ),

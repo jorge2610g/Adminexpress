@@ -1,6 +1,7 @@
 import 'package:adminexpress/admin_operators.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:adminexpress/core/admin_controls.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, {required List<String> calls, String? fails, bool active = true}) async {
@@ -37,7 +38,7 @@ void main() {
   Future<void> save(WidgetTester tester, {bool toggle = false}) async {
     await tester.tap(find.text('Permisos'));
     await tester.pumpAndSettle();
-    if (toggle) await tester.tap(find.byType(SwitchListTile));
+    if (toggle) await tester.tap(find.byType(AdminSwitchTile));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
@@ -60,7 +61,7 @@ void main() {
     await pump(tester, calls: calls, fails: 'admin_set_operator_permissions_v1');
     await tester.tap(find.text('Permisos'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(SwitchListTile));
+    await tester.tap(find.byType(AdminSwitchTile));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
@@ -108,9 +109,9 @@ void main() {
     await pump(tester, calls: calls, active: false);
     await addExisting(tester);
     expect(calls, isEmpty);
-    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+    expect(tester.widget<AdminSwitchTile>(find.byType(AdminSwitchTile)).value, isFalse);
     expect(find.text('Clientes'), findsOneWidget);
-    await tester.tap(find.byType(SwitchListTile));
+    await tester.tap(find.byType(AdminSwitchTile));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
@@ -121,7 +122,7 @@ void main() {
     final calls = <String>[];
     await pump(tester, calls: calls);
     await addExisting(tester);
-    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
+    expect(tester.widget<AdminSwitchTile>(find.byType(AdminSwitchTile)).value, isTrue);
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(calls, isEmpty);

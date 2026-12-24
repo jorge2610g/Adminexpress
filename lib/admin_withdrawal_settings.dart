@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart';
+
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 /// Texto del método de cobro que eligió el conductor.
 String withdrawalMethodLabel(String? raw) => switch (raw) {
@@ -180,7 +183,7 @@ class _AdminWithdrawalSettingsCardState
             ? 'Cargando…'
             : _error != null
             ? 'No se pudo cargar'
-            : 'Mínimo $_currency ${_min.text} · comisión ${_feeEnabled ? 'sí' : 'no'}'),
+            : 'Mínimo ${adminMoney(num.tryParse(_min.text) ?? 0, _currency)} · comisión ${_feeEnabled ? 'sí' : 'no'}'),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -205,7 +208,7 @@ class _AdminWithdrawalSettingsCardState
               _field('Retiros por mes', _month, hint: 'Sin límite'),
             ]),
             const SizedBox(height: 8),
-            SwitchListTile(
+            AdminSwitchTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Cobrar comisión por retiro'),
               value: _feeEnabled,
@@ -260,7 +263,7 @@ Future<void> showWithdrawalQr(BuildContext context, String path) async {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('QR del conductor'),
+        title: const AdminDialogHeader(child: Text('QR del conductor')),
         content: SizedBox(
           width: 360,
           child: InteractiveViewer(

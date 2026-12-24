@@ -232,3 +232,12 @@ return{...prev(o),
  admin_driver_phone_tests_v1:()=>({summary:{total:2,heard:1,not_heard:1},rows:[{name:'Julio Araya',phone:'+56 9 5550 0101',created_at:h(2),state:'heard',has_push_token:true},{name:'Marta Rojas',phone:'+56 9 5550 0102',created_at:h(26),state:'not_heard',has_push_token:true}]}),
 };};}
 {const antes=exports.base;exports.base=x=>({...antes(x),admin_country_list_scoped:()=>[{country_code:'BO',country:'Bolivia'},{country_code:'CL',country:'Chile'}]});}
+
+// Restaurantes, reglas y dinero: datos que otros bloques pisan.
+// Restaurantes: cortes con historial y ciudades de las reglas (los bloques de Dinero los pisan).
+{const prev=exports.base;exports.base=o=>{const{h,iq,tr}=o;const p=prev(o);const c=(id,n,st,a,ws='2026-12-14',we='2026-12-20',x={})=>({id,merchant_id:'m1',merchant_name:n,status:st,amount:a,commission:a,currency_code:'CLP',week_start:ws,week_end:we,reference:st==='under_review'?'TRX-123':null,orders:[],...x});
+return{...p,
+ admin_marketplace_settlements_v1:()=>({currency:'CLP',can_review:true,cuts:[c('k1','Pizzería Demo','under_review',48200),c('k2','Sushi Demo','pending',21500),c('k3','Pizzería Demo','paid',131000,'2026-12-07','2026-12-13',{reviewed_at:h(2)})],open_week:[{merchant_name:'Sushi Demo',amount:12400,orders:3}],payable:[]}),
+ admin_settings_get:()=>({maintenance_mode:false,maintenance_message:'Estamos actualizando Express. Vuelve en unos minutos.',currency:'CLP',dispatch_mode:'broadcast',search_timeout_seconds:180,max_driver_request_radius_km:15,fixed_dispatch_seconds:30,offer_timeout_seconds:20,request_visible_seconds:180,max_visible_requests_driver:10,min_driver_offer:0,max_driver_offer:0,scheduled_rides_enabled:true,scheduled_publish_before_minutes:10,share_trip_enabled:true,ratings_enabled:true,rating_comment_enabled:true,extra_moto_trips_max:3}),
+ admin_feature_switch_scopes_v1:()=>({switches:[],rules:[],zones:[{id:iq,name:'Iquique',country_code:'CL'},{id:tr,name:'Trinidad',country_code:'BO'}],log:[]}),
+};};}

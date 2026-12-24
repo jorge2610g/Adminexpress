@@ -229,6 +229,9 @@ class AdminPeopleBoard extends StatefulWidget {
   final String title;
   final String Function(Map<String, dynamic> data) subtitle;
   final List<Widget> headerActions;
+
+  /// El dato en gris y los botones debajo, a la izquierda.
+  final bool summaryBelow;
   final String searchHint;
   final List<(String, String)> tabs;
 
@@ -253,6 +256,7 @@ class AdminPeopleBoard extends StatefulWidget {
     required this.title,
     required this.subtitle,
     this.headerActions = const [],
+    this.summaryBelow = false,
     required this.searchHint,
     required this.tabs,
     this.hiddenWhenEmpty = const {},
@@ -343,7 +347,12 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(padding: EdgeInsets.fromLTRB(side, narrow ? 12 : 20, side, narrow ? 36 : 44), children: [
-        PeopleHeader(title: widget.title, subtitle: data == null ? 'Cargando…' : widget.subtitle(data!), actions: widget.headerActions),
+        if (widget.summaryBelow) ...[
+          Text(data == null ? 'Cargando…' : widget.subtitle(data!), style: const TextStyle(fontSize: 12, color: svGray)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: widget.headerActions),
+        ] else
+          PeopleHeader(title: widget.title, subtitle: data == null ? 'Cargando…' : widget.subtitle(data!), actions: widget.headerActions),
         const SizedBox(height: 14),
         Container(
           padding: EdgeInsets.all(narrow ? 13 : 16),
@@ -405,7 +414,7 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
       else if (data != null && rows.isEmpty)
         PeopleEmpty(search.text.trim().isNotEmpty ? 'No hay resultados para tu búsqueda.' : widget.empty, icon: widget.emptyIcon)
       else ...[
-        if (!narrow && rows.isNotEmpty) ...[_titles(), const SizedBox(height: 10)],
+        if (!narrow && rows.isNotEmpty && widget.columns.any((c) => c.title.isNotEmpty)) ...[_titles(), const SizedBox(height: 10)],
         if (narrow && rows.isNotEmpty) const SizedBox(height: 10),
         for (final (i, r) in rows.indexed) _row(r, narrow, first: i == 0),
         if (total > rows.length)

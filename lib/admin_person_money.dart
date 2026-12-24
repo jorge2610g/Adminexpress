@@ -3,8 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'admin_wallets_helpers.dart';
-import 'core/admin_dropdown_field.dart';
-import 'admin_module_ui.dart' show adminConfirm;
+import 'admin_module_ui.dart' show adminConfirm, AdminDialogHeader, AdminMoreOptions, AdminWide;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/supabase_client.dart';
@@ -286,51 +285,47 @@ Future<bool> assignDriverPlan(BuildContext context, {required String channel, re
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setLocal) => AlertDialog(
-        title: Text(
-          'Asignar plan · ' +
-              (driver['full_name']?.toString().trim().isNotEmpty == true
-                  ? driver['full_name'].toString()
-                  : driver['email']?.toString() ?? 'Conductor'),
+        title: AdminDialogHeader(
+          child: Text(
+            'Plan de ' +
+                (driver['full_name']?.toString().trim().isNotEmpty == true
+                    ? driver['full_name'].toString()
+                    : driver['email']?.toString() ?? 'Conductor'),
+          ),
         ),
         content: SizedBox(
           width: MediaQuery.of(dialogContext).size.width < 560
               ? MediaQuery.of(dialogContext).size.width - 96
               : 480,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AdminDropdownField<int>(
-                initialValue: selected,
-                decoration: const InputDecoration(labelText: 'Plan'),
-                items: [
-                  for (final plan in plans)
-                    DropdownMenuItem<int>(
-                      value: _int(plan['id']),
-                      child: Text(
-                        (plan['name']?.toString() ?? 'Plan') +
-                            ' · ' +
-                            money(plan['amount']) +
-                            ' · ' +
-                            plan['days'].toString() +
-                            ' días',
-                      ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final plan in plans)
+                  RadioListTile<int>(
+                    contentPadding: EdgeInsets.zero,
+                    value: _int(plan['id']),
+                    groupValue: selected,
+                    title: Text(plan['name']?.toString() ?? 'Plan'),
+                    secondary: Text(money(plan['amount']) + ' · ' + plan['days'].toString() + ' días',
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF667085))),
+                    onChanged: (v) {
+                      if (v != null) setLocal(() => selected = v);
+                    },
+                  ),
+                AdminMoreOptions([
+                  AdminWide(TextFormField(
+                    initialValue: '$customDays',
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Días personalizados (opcional)',
+                      helperText: '0 usa la duración normal del plan.',
                     ),
-                ],
-                onChanged: (v) {
-                  if (v != null) setLocal(() => selected = v);
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                initialValue: '0',
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Días personalizados (opcional)',
-                  helperText: '0 usa la duración normal del plan.',
-                ),
-                onChanged: (v) => customDays = int.tryParse(v) ?? 0,
-              ),
-            ],
+                    onChanged: (v) => customDays = int.tryParse(v) ?? 0,
+                  )),
+                ]),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -340,7 +335,7 @@ Future<bool> assignDriverPlan(BuildContext context, {required String channel, re
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Activar plan'),
+            child: const Text('Asignar'),
           ),
         ],
       ),

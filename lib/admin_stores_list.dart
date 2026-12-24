@@ -24,7 +24,7 @@ String storeRating(Map<String, dynamic> m) {
 Widget storeIcon(Map<String, dynamic> m, [double size = 38]) => Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(color: Color(0xFFFDE7D3), shape: BoxShape.circle),
+      decoration: BoxDecoration(color: const Color(0xFFFDE7D3), borderRadius: BorderRadius.circular(size * .29)),
       child: Icon(m['category_key'] == 'markets' ? Icons.shopping_cart_outlined : Icons.storefront_rounded,
           size: size / 2, color: const Color(0xFFC2410C)),
     );
@@ -135,14 +135,42 @@ class _AdminStoresListState extends State<AdminStoresList> {
     const strong = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: svInk);
     const soft = TextStyle(fontSize: 12, color: Color(0xFF64748B));
     return LayoutBuilder(builder: (_, box) {
+      const cell = TextStyle(fontSize: 13, color: svInk);
       if (box.maxWidth < 760) {
-        return AdminRow(
-          leading: storeIcon(m),
-          title: name,
-          badge: chip,
-          subtitle: '${storeKind(m)} · ${storeMode(m)}\n${storeRating(m)} · $orders pedidos hoy · $sales',
-          actions: _actions(m),
+        // `.fr.t`: nombre arriba y los datos en línea debajo.
+        Widget data(String label, String value, {bool bold = false}) => Text.rich(TextSpan(children: [
+              TextSpan(text: '$label ', style: soft.copyWith(fontSize: 11)),
+              TextSpan(text: value, style: TextStyle(fontSize: 12.5, fontWeight: bold ? FontWeight.w800 : FontWeight.w700, color: svInk)),
+            ]));
+        return InkWell(
           onTap: () => widget.onOpen(m),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            // Línea entre un local y otro; el último no la lleva.
+            decoration: BoxDecoration(border: identical(m, widget.merchants.last) ? null : const Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                storeIcon(m),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(name, style: strong),
+                    Text(storeKind(m), style: soft),
+                  ]),
+                ),
+                AdminRowMenu(_actions(m)),
+              ]),
+              Padding(
+                padding: const EdgeInsets.only(left: 49, top: 6),
+                child: Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  chip,
+                  data('Nota', storeRating(m)),
+                  data('Hoy', '$orders pedidos'),
+                  data('Vendido', sales, bold: true),
+                ]),
+              ),
+            ]),
+          ),
         );
       }
       return InkWell(
@@ -161,7 +189,7 @@ class _AdminStoresListState extends State<AdminStoresList> {
                 ]),
               ),
             ]),
-            [chip, Text(storeRating(m), style: soft), Text('$orders pedidos', style: soft), Text(sales, style: strong), Text(storeMode(m), style: soft)],
+            [chip, Text(storeRating(m), style: cell), Text('$orders pedidos', style: cell), Text(sales, style: strong), Text(storeMode(m), style: soft)],
             AdminRowMenu(_actions(m)),
           ),
         ),

@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import 'admin_module_ui.dart' show AdminFields, AdminMoreOptions, AdminWide;
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -14,7 +16,6 @@ import 'core/admin_zone_clock.dart';
 const _blue = Color(0xFF155EEF);
 const _ink = Color(0xFF101828);
 const _muted = Color(0xFF667085);
-const _line = Color(0xFFE4E7EC);
 const _green = Color(0xFF0F4A35);
 const _green2 = Color(0xFF0A3224);
 const _red = Color(0xFFC0262D);
@@ -459,29 +460,24 @@ class _AdminGiftCouponsPanelState extends State<AdminGiftCouponsPanel> {
     }
     final spec = _spec();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      LayoutBuilder(builder: (context, c) {
-        final wide = c.maxWidth > 860;
-        final form = _form();
-        final preview = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Así se verá cada tarjeta',
-              style: TextStyle(fontWeight: FontWeight.w800, color: _ink)),
-          const SizedBox(height: 8),
-          GiftCardView(spec: spec, code: '${_prefix.text.toUpperCase()}-XXXX-XXXX'),
-        ]);
-        return wide
-            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: form),
-                const SizedBox(width: 18),
-                Expanded(child: preview),
-              ])
-            : Column(children: [form, const SizedBox(height: 16), preview]);
-      }),
+      _form(),
       if (_fresh.isNotEmpty && _freshSpec != null) ...[
         const SizedBox(height: 20),
         _freshBox(_freshSpec!, _fresh),
       ],
       const SizedBox(height: 22),
       _statusSection(),
+      AdminMoreOptions([
+        AdminWide(Text(
+            'Cada código se guarda en una sola cuenta: la primera persona que lo escribe se lo queda. Zona: ${widget.zoneLabel.isEmpty ? 'la zona elegida' : widget.zoneLabel}.',
+            style: const TextStyle(color: _muted, fontSize: 12.5))),
+        AdminWide(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Así se verá cada tarjeta', style: TextStyle(fontWeight: FontWeight.w800, color: _ink)),
+          const SizedBox(height: 8),
+          GiftCardView(spec: spec, code: '${_prefix.text.toUpperCase()}-XXXX-XXXX'),
+        ])),
+      ]),
+      _footer(),
     ]);
   }
 
@@ -500,65 +496,28 @@ class _AdminGiftCouponsPanelState extends State<AdminGiftCouponsPanel> {
         ),
       );
 
-  Widget _form() => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: _line),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Nueva tanda de cupones de regalo',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _ink)),
-          const SizedBox(height: 4),
-          Text(
-              'Cada código se guarda en una sola cuenta: la primera persona que lo escribe se lo queda. Zona: ${widget.zoneLabel.isEmpty ? 'la zona elegida' : widget.zoneLabel}.',
-              style: const TextStyle(color: _muted, fontSize: 12.5)),
-          const SizedBox(height: 14),
-          _field('Nombre de la campaña', _campaign, maxLength: 60),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-                child: _field('Cuántos cupones', _qty, keyboard: TextInputType.number)),
-            const SizedBox(width: 10),
-            Expanded(child: _field('Inicio del código', _prefix, maxLength: 8)),
-          ]),
-          const SizedBox(height: 12),
-          SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: 'percent', label: Text('Porcentaje')),
-              ButtonSegment(value: 'fixed', label: Text('Monto fijo')),
+  Widget _form() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AdminFields([
+          _field('Campaña', _campaign, maxLength: 60),
+          _field('Cuántos', _qty, keyboard: TextInputType.number),
+          _field('Empiezan con', _prefix, maxLength: 8),
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _type,
+            decoration: const InputDecoration(labelText: 'Descuento'),
+            items: const [
+              DropdownMenuItem(value: 'percent', child: Text('Porcentaje')),
+              DropdownMenuItem(value: 'fixed', child: Text('Monto fijo')),
             ],
-            selected: {_type},
-            onSelectionChanged: (s) => setState(() {
-              _type = s.first;
+            onChanged: (v) => setState(() {
+              _type = v ?? _type;
               _value.text = _type == 'percent' ? '30' : '2000';
             }),
           ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-                child: _field(
-                    _type == 'percent' ? 'Descuento (%)' : 'Descuento (${widget.currency})',
-                    _value,
-                    keyboard: const TextInputType.numberWithOptions(decimal: true))),
-            const SizedBox(width: 10),
-            Expanded(
-                child: _field('Tope por viaje (${widget.currency})', _cap,
-                    hint: 'Sin tope',
-                    keyboard: const TextInputType.numberWithOptions(decimal: true))),
-          ]),
-          if (_type == 'fixed')
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: Text(
-                  'Monto fijo = se descuentan esos pesos del viaje (no es un precio final fijo). El tope solo aplica al porcentaje.',
-                  style: TextStyle(color: _muted, fontSize: 12)),
-            ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () async {
+          _field('Valor', _value, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          _field('Tope por viaje', _cap, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          InkWell(
+            onTap: () async {
               final picked = await showDatePicker(
                 context: context,
                 initialDate: _endsAt,
@@ -567,22 +526,36 @@ class _AdminGiftCouponsPanelState extends State<AdminGiftCouponsPanel> {
               );
               if (picked != null) setState(() => _endsAt = picked);
             },
-            icon: const Icon(Icons.event_outlined, size: 18),
-            label: Text('Válido hasta ${_date(_endsAt)}'),
+            child: InputDecorator(
+              decoration: const InputDecoration(labelText: 'Válidos hasta'),
+              child: Text(_date(_endsAt)),
+            ),
           ),
-          const SizedBox(height: 12),
-          _field('Mensaje de la tarjeta', _message, maxLength: 120),
-          const SizedBox(height: 14),
-          if (widget.canEdit) FilledButton.icon(
-            onPressed: _busy ? null : _generate,
-            icon: _busy
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.card_giftcard),
-            label: Text(_busy ? 'Generando…' : 'Generar cupones'),
-          ),
+          _field('Mensaje', _message, maxLength: 120),
+          if (_type == 'fixed')
+            const AdminWide(Text(
+                'Monto fijo = se descuentan esos pesos del viaje (no es un precio final fijo). El tope solo aplica al porcentaje.',
+                style: TextStyle(color: _muted, fontSize: 12))),
+        ]),
+      ]);
+
+  Widget _footer() => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          if (Navigator.canPop(context))
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+          const SizedBox(width: 8),
+          if (widget.canEdit)
+            FilledButton.icon(
+              onPressed: _busy ? null : _generate,
+              icon: _busy
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.card_giftcard),
+              label: Text(_busy ? 'Generando…' : 'Crear códigos'),
+            ),
         ]),
       );
 
@@ -695,6 +668,8 @@ class _AdminGiftCouponsPanelState extends State<AdminGiftCouponsPanel> {
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
+                  columnSpacing: 18,
+                  horizontalMargin: 4,
                   columns: const [
                     DataColumn(label: Text('Código')),
                     DataColumn(label: Text('Campaña')),

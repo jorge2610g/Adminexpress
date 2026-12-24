@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'admin_b_ui.dart';
+import 'core/admin_controls.dart';
 import 'admin_module_ui.dart';
 import 'admin_pricing_model.dart';
 import 'admin_services_dialogs.dart' show SvNote;
@@ -210,7 +210,7 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
             const SizedBox(width: 12),
             Semantics(
               label: 'Precio por demanda',
-              child: Switch(
+              child: AdminSwitch(
                 value: on,
                 onChanged: saving
                     ? null
@@ -222,12 +222,11 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
         AdminCard(
           title: 'Cuándo sube',
           subtitle: 'Cuenta los pedidos que buscan conductor cerca de un mismo punto.',
-          trailing: OutlinedButton.icon(
-            style: adminSmallButton(context),
+          trailing: AdminSmallButtons(child: OutlinedButton.icon(
             onPressed: saving ? null : _change,
             icon: const Icon(Icons.edit_outlined, size: 18),
             label: const Text('Cambiar'),
-          ),
+          )),
           children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _rule(numText(s['min_requests']), 'pedidos o más'),
@@ -358,30 +357,34 @@ class _DemandDialogState extends State<_DemandDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        title: const AdminDialogHeader(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Precio por demanda'),
           Text('Todas las ciudades', style: TextStyle(fontSize: 12.5, color: adminUiMuted)),
-        ]),
+        ])),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final (title, group) in _demandFields) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+              for (final (title, group) in _demandFields)
+                AdminDialogSection(
+                  icon: switch (title) {
+                    'Cuándo sube' => Icons.trending_up_rounded,
+                    'Cuánto sube' => Icons.percent_rounded,
+                    _ => Icons.arrow_downward_rounded,
+                  },
+                  title: title,
+                  children: [
+                    AdminFields([
+                      for (final (key, label, _) in group)
+                        TextField(
+                          key: ValueKey('demand-$key'),
+                          controller: fields[key],
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                          decoration: InputDecoration(labelText: label),
+                        ),
+                    ]),
+                  ],
                 ),
-                for (final (key, label, _) in group)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: TextField(
-                      key: ValueKey('demand-$key'),
-                      controller: fields[key],
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                      decoration: InputDecoration(labelText: label),
-                    ),
-                  ),
-              ],
               if (error != null) SvNote(error!, svRed, Icons.error_outline_rounded),
             ]),
           ),

@@ -1,12 +1,14 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'core/admin_responsive.dart';
 
-import 'admin_module_ui.dart' show adminConfirm;
+import 'admin_module_ui.dart' show adminConfirm, AdminDialogHeader, AdminFields, AdminMoreOptions, AdminWide;
 import 'admin_gift_coupons.dart';
 import 'benefit_period_dates.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
 import 'core/admin_zone_clock.dart';
+import 'core/admin_controls.dart';
 
 const _adminBlue = Color(0xFF155EEF);
 const _ink = Color(0xFF101828);
@@ -267,20 +269,30 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
           insetPadding: EdgeInsets.symmetric(horizontal: inset, vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: SizedBox(
-            width: screen.width < 868 ? screen.width - inset * 2 : 820,
-            height: (screen.height - 24).clamp(240.0, 900.0),
-            child: Column(children: [
+            width: math.min(screen.width - inset * 2, _category == 'referral' ? 680 : 720),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: (screen.height - 24).clamp(240.0, 900.0)),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 10, 8),
                 child: Row(children: [
                   Expanded(child: Text(_category == 'referral' ? 'Referidos' : 'Cupones de regalo',
-                      style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: _ink))),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _ink))),
                   IconButton(tooltip: 'Cerrar', onPressed: () => Navigator.of(dialogContext).pop(), icon: const Icon(Icons.close_rounded)),
                 ]),
               ),
-              const Divider(height: 1),
-              Expanded(child: _page(dialogContext)),
+              Flexible(child: _page(dialogContext)),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: _category == 'referral'
+                      ? TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cerrar'))
+                      : const SizedBox.shrink(),
+                ),
+              ),
             ]),
+            ),
           ),
         );
       }),
@@ -549,7 +561,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   /// activación: el servidor lee este horario también para los cupones que
   /// nacen de un programa (viaje gratis, activación).
   List<Widget> _windowFields(String noun) => [
-        SwitchListTile(
+        AdminSwitchTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Limitar a un horario'),
           subtitle: Text(
@@ -662,7 +674,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Historial de uso del cupón'),
+          title: const AdminDialogHeader(child: Text('Historial de uso del cupón')),
           content: SizedBox(
             width: MediaQuery.of(dialogContext).size.width < 560
                 ? MediaQuery.of(dialogContext).size.width - 96
@@ -823,10 +835,10 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                   : '0';
           final boxWidth = width < 620 ? (width - 120) / 2 : 150.0;
           return AlertDialog(
-            title: Row(children: [
+            title: AdminDialogHeader(child: Row(children: [
               Expanded(child: Text('${program['name'] ?? 'Reto'}')),
               Chip(label: Text(isPast ? 'Terminó' : 'En curso')),
-            ]),
+            ])),
             content: SizedBox(
               width: width < 720 ? width - 64 : 680,
               child: SingleChildScrollView(
@@ -1098,7 +1110,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(program['name']?.toString() ?? 'Personas'),
+          title: AdminDialogHeader(child: Text(program['name']?.toString() ?? 'Personas')),
           content: SizedBox(
             width: MediaQuery.of(dialogContext).size.width < 560
                 ? MediaQuery.of(dialogContext).size.width - 96
@@ -1256,46 +1268,34 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         return Dialog(
           insetPadding: EdgeInsets.symmetric(horizontal: inset, vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          child: SizedBox(
-            width: screen.width < 808 ? screen.width - inset * 2 : 760,
-            height: (screen.height - 24).clamp(240.0, 900.0),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 680, maxHeight: (screen.height - 24).clamp(240.0, 900.0)),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(compact ? 16 : 24, 16, 12, 12),
-                  child: Row(
-                  children: [
+                  padding: EdgeInsets.fromLTRB(compact ? 16 : 20, 14, 12, 4),
+                  child: Row(children: [
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(_editorTitle, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: _ink)),
-                          const SizedBox(height: 4),
-                          Text(_editorSubtitle, style: const TextStyle(color: _muted)),
-                        ],
-                      ),
+                      child: Text(_editorTitle,
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _ink)),
                     ),
                     IconButton(
                       tooltip: 'Cerrar',
                       onPressed: () => Navigator.of(dialogContext).pop(),
                       icon: const Icon(Icons.close_rounded),
                     ),
-                  ],
-                  ),
+                  ]),
                 ),
-                const Divider(height: 1),
-                Expanded(
+                Flexible(
                   child: ListView(
-                    padding: EdgeInsets.fromLTRB(compact ? 16 : 24, 18, compact ? 16 : 24, 20),
+                    shrinkWrap: true,
+                    padding: EdgeInsets.fromLTRB(compact ? 16 : 20, 10, compact ? 16 : 20, 12),
                     children: [
-                    ..._editorFields(),
+                    AdminFields(_editorFields()),
                     const SizedBox(height: 8),
-                    if (_programType == 'referral')
-                      _infoBox('Los referidos de conductores por pago de plan se configuran en Grupos MLM.'),
-                    if (_programType == 'activation' || _programType == 'loyalty' || _programType == 'driver_challenge')
-                      _infoBox('Las recompensas se aplican al completar viajes pagados y se liquidan dentro de la app.'),
                     if (const {'coupon', 'activation', 'loyalty', 'driver_challenge'}.contains(_programType))
-                      SwitchListTile(
+                      AdminSwitchTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(_programType == 'coupon' ? 'Cupón activo' : _programType == 'driver_challenge' ? 'Reto activo' : 'Campaña activa'),
                         subtitle: const Text('Los descuentos y bonos se liquidan al completar un viaje pagado.'),
@@ -1303,7 +1303,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                         onChanged: (value) => _refreshEditor(() => _enabled = value),
                       ),
                     if (_programType == 'referral_commission') ...[
-                      SwitchListTile(
+                      AdminSwitchTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Programa activo'),
                         subtitle: const Text('La recompensa va a la billetera del conductor líder según las reglas del programa.'),
@@ -1312,12 +1312,12 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                       ),
                       _dateFields(),
                     ],
+                    AdminMoreOptions(_moreFields()),
                     ],
                   ),
                 ),
-                const Divider(height: 1),
                 Padding(
-                  padding: EdgeInsets.all(compact ? 10 : 16),
+                  padding: EdgeInsets.all(compact ? 10 : 14),
                   child: Wrap(
                     alignment: WrapAlignment.end,
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -1350,16 +1350,6 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     setState(() {});
   }
 
-  String get _editorSubtitle => switch (_programType) {
-        'coupon' => 'Configura el descuento, su vigencia y quién puede usarlo.',
-        'activation' => 'Define el disparador y la recompensa automática.',
-        'loyalty' => 'Cada N viajes pagados, el siguiente viaje del pasajero es gratis.',
-        'referral' => 'Programa de referidos de conductores; la recompensa se usa dentro de la app.',
-        'referral_commission' => 'El líder recibe un porcentaje de cada pago de plan confirmado.',
-        'driver_challenge' => 'Incentivo para conductores por metas de viajes.',
-        _ => 'Configura el beneficio.',
-      };
-
   String get _editorActionLabel => switch (_programType) {
         'coupon' => 'Crear Cupón',
         'activation' => 'Crear Regla',
@@ -1376,53 +1366,36 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         _textField('Nombre *', _name, hint: 'Ej.: Viaje 6 gratis'),
       if (_programType == 'coupon')
         _textField('Código *', _code, hint: 'BIENVENIDO20'),
-      _textField(
-        'Descripción${_programType == 'coupon' ? '' : ' (opcional)'}',
-        _description,
-        hint: _programType == 'coupon' ? 'Describe el cupón…' : 'Texto interno para tu equipo',
-        maxLines: 3,
-      ),
+      if (_programType == 'coupon' || _programType == 'driver_challenge') AdminWide(_descriptionField()),
     ];
 
     switch (_programType) {
       case 'coupon':
         fields.addAll([
-          _twoColumns([
-            _dropdown('Tipo de descuento', _discount, const {'fixed': 'Monto fijo', 'percent': 'Porcentaje'}, (value) => _refreshEditor(() => _discount = value)),
-            _textField(_discount == 'percent' ? 'Porcentaje *' : 'Monto ($_currencyLabel) *', _value, keyboard: const TextInputType.numberWithOptions(decimal: true)),
-          ]),
-          _twoColumns([
-            _textField('Máximo de descuento ($_currencyLabel)', _maxDiscount, hint: 'Sin límite', keyboard: const TextInputType.numberWithOptions(decimal: true)),
-            _segmentedField('Servicio', _serviceMode, const {'transport': 'Transporte', 'delivery': 'Delivery'}, (value) => _refreshEditor(() => _serviceMode = value)),
-          ]),
+          _dropdown('Tipo de descuento', _discount, const {'fixed': 'Monto fijo', 'percent': 'Porcentaje'}, (value) => _refreshEditor(() => _discount = value)),
+          _textField(_discount == 'percent' ? 'Porcentaje *' : 'Monto ($_currencyLabel) *', _value, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          _textField('Máximo de descuento ($_currencyLabel)', _maxDiscount, hint: 'Sin límite', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          _dropdown('Servicio', _serviceMode, const {'transport': 'Transporte', 'delivery': 'Delivery'}, (value) => _refreshEditor(() => _serviceMode = value)),
           if (_serviceMode == 'transport')
             _dropdown('Tipos de servicio', _serviceType, const {'all': 'Todos los servicios', 'economy': 'Económico', 'comfort': 'Confort', 'moto': 'Moto', 'motocar': 'Motocar'}, (value) => _refreshEditor(() => _serviceType = value)),
           _textField(_serviceMode == 'delivery' ? 'Monto mínimo de pedido ($_currencyLabel)' : 'Monto mínimo de viaje ($_currencyLabel)', _minFare, hint: 'Sin mínimo', keyboard: const TextInputType.numberWithOptions(decimal: true)),
-          _dropdown('Audiencia', _serviceMode == 'delivery' ? 'clients' : 'passengers',
-              _serviceMode == 'delivery' ? const {'clients': 'Clientes de Delivery'} : const {'passengers': 'Pasajeros'},
-              (value) => _refreshEditor(() => _audience = value)),
-          _twoColumns([
-            _dropdown('Audiencia objetivo', _targetAudience, const {'all': 'Todos los usuarios', 'new': 'Usuarios nuevos', 'returning': 'Usuarios frecuentes'}, (value) => _refreshEditor(() => _targetAudience = value)),
-            _dropdown('Quién absorbe el descuento', _discountAbsorber, const {
-              'company': 'Empresa',
-              'driver': 'Conductor',
-              'split': 'Distribuido (50 % empresa · 50 % conductor)',
-            }, (value) => _refreshEditor(() => _discountAbsorber = value)),
-          ]),
-          _twoColumns([
-            _textField('Usos totales máximos', _maxTotalUses, hint: 'Ilimitado', keyboard: TextInputType.number),
-            _textField('Usos por usuario', _usesPerUser, hint: '1', keyboard: TextInputType.number),
-          ]),
-          _dateFields(),
+          _dropdown('Audiencia objetivo', _targetAudience, const {'all': 'Todos los usuarios', 'new': 'Usuarios nuevos', 'returning': 'Usuarios frecuentes'}, (value) => _refreshEditor(() => _targetAudience = value)),
+          _dropdown('Quién absorbe el descuento', _discountAbsorber, const {
+            'company': 'Empresa',
+            'driver': 'Conductor',
+            'split': 'Distribuido (50 % empresa · 50 % conductor)',
+          }, (value) => _refreshEditor(() => _discountAbsorber = value)),
+          _textField('Usos totales máximos', _maxTotalUses, hint: 'Ilimitado', keyboard: TextInputType.number),
+          _textField('Usos por usuario', _usesPerUser, hint: '1', keyboard: TextInputType.number),
           if (_serviceMode == 'transport')
-            SwitchListTile(
+            AdminWide(AdminSwitchTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Solo primer viaje'),
               value: _firstRide,
               onChanged: (value) => _refreshEditor(() => _firstRide = value),
-            ),
+            )),
           if (_serviceMode == 'transport')
-            SwitchListTile(
+            AdminWide(AdminSwitchTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Aplicar automáticamente'),
               subtitle: const Text(
@@ -1431,91 +1404,69 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               ),
               value: _autoApply,
               onChanged: (value) => _refreshEditor(() => _autoApply = value),
-            ),
-          ..._windowFields('este cupón'),
+            )),
+          ..._windowFields('este cupón').map(AdminWide.new),
           if (_editingId != null)
-            Align(
+            AdminWide(Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
                 onPressed: _showCouponUsage,
                 icon: const Icon(Icons.history_rounded),
                 label: const Text('Ver historial de uso'),
               ),
-            ),
+            )),
+          AdminWide(_dateFields()),
         ]);
       case 'activation':
         fields.addAll([
-          _twoColumns([
-            _dropdown('Tipo de disparador', _trigger, const {'first_trip': 'Primer viaje', 'paid_trips': 'Viajes pagados', 'first_delivery': 'Primer delivery'}, (value) => _refreshEditor(() => _trigger = value)),
-            _textField('Valor (opcional)', _triggerValue, hint: 'Opcional', keyboard: TextInputType.number),
-          ]),
-          _twoColumns([
-            _dropdown('Tipo de recompensa', _rewardType.text, {'fixed': 'Monto fijo ($_currencyLabel)', 'percent': 'Porcentaje', 'coupon': 'Cupón de viaje'}, (value) => _refreshEditor(() => _rewardType.text = value)),
-            _textField('Valor de recompensa', _value, keyboard: const TextInputType.numberWithOptions(decimal: true)),
-          ]),
-          _twoColumns([
-            _dropdown('Destino de recompensa', _rewardDestination, const {
-              'wallet': 'Billetera',
-              'coupon': 'Cupón de viaje',
-            }, (value) => _refreshEditor(() => _rewardDestination = value)),
-            _dropdown('Audiencia objetivo', _audience, const {'passengers': 'Pasajeros'}, (_) => _refreshEditor(() => _audience = 'passengers')),
-          ]),
+          _dropdown('Tipo de disparador', _trigger, const {'first_trip': 'Primer viaje', 'paid_trips': 'Viajes pagados', 'first_delivery': 'Primer delivery'}, (value) => _refreshEditor(() => _trigger = value)),
+          _textField('Valor (opcional)', _triggerValue, hint: 'Opcional', keyboard: TextInputType.number),
+          _dropdown('Tipo de recompensa', _rewardType.text, {'fixed': 'Monto fijo ($_currencyLabel)', 'percent': 'Porcentaje', 'coupon': 'Cupón de viaje'}, (value) => _refreshEditor(() => _rewardType.text = value)),
+          _textField('Valor de recompensa', _value, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          _dropdown('Destino de recompensa', _rewardDestination, const {
+            'wallet': 'Billetera',
+            'coupon': 'Cupón de viaje',
+          }, (value) => _refreshEditor(() => _rewardDestination = value)),
           _textField('Máximo de activaciones (opcional)', _maxActivations, hint: 'Sin límite', keyboard: TextInputType.number),
-          ..._windowFields('el cupón de la recompensa'),
-          _dateFields(),
+          ..._windowFields('el cupón de la recompensa').map(AdminWide.new),
+          AdminWide(_dateFields()),
         ]);
       case 'loyalty':
         fields.addAll([
-          _twoColumns([
-            _textField('Umbral N (viajes pagados)', _threshold, hint: '5', keyboard: TextInputType.number),
-            _textField('Tope del viaje gratis ($_currencyLabel)', _maxDiscount, hint: 'Sin límite', keyboard: const TextInputType.numberWithOptions(decimal: true)),
-          ]),
-          _twoColumns([
-            _textField('Máx. premios por cliente', _maxPerCustomer, hint: 'Sin límite', keyboard: TextInputType.number),
-            _textField('Máx. premios totales', _maxTotalRewards, hint: 'Sin límite', keyboard: TextInputType.number),
-          ]),
-          _twoColumns([
-            _textField('N.º de viajes sin comisión (conductor)', _driverNoCommission, hint: '0', keyboard: TextInputType.number),
-            _textField('Máx. créditos al conductor por día', _dailyDriverCap, hint: 'Sin límite', keyboard: TextInputType.number),
-          ]),
-          SwitchListTile(
+          _textField('Umbral N (viajes pagados)', _threshold, hint: '5', keyboard: TextInputType.number),
+          _textField('Tope del viaje gratis ($_currencyLabel)', _maxDiscount, hint: 'Sin límite', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          _textField('Máx. premios por cliente', _maxPerCustomer, hint: 'Sin límite', keyboard: TextInputType.number),
+          _textField('Máx. premios totales', _maxTotalRewards, hint: 'Sin límite', keyboard: TextInputType.number),
+          _textField('N.º de viajes sin comisión (conductor)', _driverNoCommission, hint: '0', keyboard: TextInputType.number),
+          _textField('Máx. créditos al conductor por día', _dailyDriverCap, hint: 'Sin límite', keyboard: TextInputType.number),
+          AdminWide(AdminSwitchTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Los viajes sin comisión comienzan el mismo día'),
             subtitle: const Text('Apagado: comienzan al día siguiente del viaje premiado.'),
             value: _sameDayCredits,
             onChanged: (value) => _refreshEditor(() => _sameDayCredits = value),
-          ),
-          _infoBox('Cada N viajes pagados, el pasajero recibe un cupón para su siguiente viaje. El conductor puede recibir viajes sin comisión según esta configuración.'),
-          ..._windowFields('el viaje gratis'),
-          _dateFields(),
+          )),
+          ..._windowFields('el viaje gratis').map(AdminWide.new),
+          AdminWide(_dateFields()),
         ]);
       case 'referral':
         fields.addAll([
-          const Text('Recompensa para quien refiere', style: TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          _twoColumns([
+          const AdminWide(Text('Recompensa para quien refiere', style: TextStyle(fontWeight: FontWeight.w800))),
             _dropdown('Tipo de recompensa', _referrerType, const {'fixed': 'Monto fijo'}, (value) => _refreshEditor(() => _referrerType = value)),
             _textField('Valor ($_currencyLabel)', _referrerReward, keyboard: const TextInputType.numberWithOptions(decimal: true)),
-          ]),
           _dropdown('Destino', _referrerDestination, const {'wallet': 'Monedero'}, (value) => _refreshEditor(() => _referrerDestination = value)),
-          const SizedBox(height: 14),
-          const Text('Recompensa para el conductor referido', style: TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          _twoColumns([
+          const AdminWide(Text('Recompensa para el conductor referido', style: TextStyle(fontWeight: FontWeight.w800))),
             _dropdown('Tipo de recompensa', _referredType, const {'fixed': 'Monto fijo'}, (value) => _refreshEditor(() => _referredType = value)),
             _textField('Valor ($_currencyLabel)', _referredReward, keyboard: const TextInputType.numberWithOptions(decimal: true)),
-          ]),
           _dropdown('Destino', _referredDestination, const {'wallet': 'Monedero'}, (value) => _refreshEditor(() => _referredDestination = value)),
-          _twoColumns([
-            _textField('Viajes mínimos para activar', _referralMinimumTrips, keyboard: TextInputType.number),
+          _textField('Viajes mínimos para activar', _referralMinimumTrips, keyboard: TextInputType.number),
             _textField('Máximo de referidos por usuario', _maxReferrals, hint: 'Sin límite', keyboard: TextInputType.number),
-          ]),
-          _infoBox('Este programa es para conductores. A los pasajeros se les asignan cupones, no saldo retirable.'),
+          AdminWide(_infoBox('Este programa es para conductores. A los pasajeros se les asignan cupones, no saldo retirable.')),
         ]);
       case 'referral_commission':
-        fields.addAll([
+        fields.addAll(<Widget>[
           _textField('Porcentaje del pago de plan', _leaderPercent, hint: 'Ej.: 1', keyboard: const TextInputType.numberWithOptions(decimal: true)),
-          SwitchListTile(
+          AdminSwitchTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Beneficio de por vida'),
             value: _lifetime,
@@ -1523,88 +1474,94 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
           ),
           if (!_lifetime) _textField('Vigencia del beneficio (meses)', _benefitMonths, keyboard: TextInputType.number),
           _infoBox('El crédito va a la billetera interna del conductor que refirió, únicamente por cada pago de plan confirmado en Bolivia.'),
-        ]);
+        ].map(AdminWide.new));
       case 'driver_challenge':
         fields.addAll([
-          _twoColumns([
-            _textField('Meta (número de viajes) *', _threshold, hint: '10', keyboard: TextInputType.number),
-            _dropdown('Periodo', _period, const {'daily': 'Diario', 'weekly': 'Semanal', 'monthly': 'Mensual', 'custom': 'Personalizado'}, (value) => _refreshEditor(() { _period = value; _applyPeriodRange(); })),
-          ]),
-          _dateFields(),
-          if (challengePeriodHint(_period, _startsAt, _endsAt) != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                '${challengePeriodHint(_period, _startsAt, _endsAt)}. Cambia el periodo a «Personalizado» para elegir otras fechas.',
-                style: const TextStyle(color: _muted, fontSize: 12),
-              ),
-            ),
-          _twoColumns([
-            _dropdown('Tipo de recompensa', _challengeRewardType, const {
-              'commission_free': 'Viajes sin comisión',
-              'wallet': 'Bono en billetera interna',
-            }, (value) => _refreshEditor(() => _challengeRewardType = value)),
-            _challengeRewardType == 'commission_free'
-                ? _textField('Número de viajes sin comisión', _challengeFreeTrips, hint: 'Ej.: 100', keyboard: TextInputType.number)
-                : _textField('Monto del bono ($_currencyLabel)', _value, keyboard: const TextInputType.numberWithOptions(decimal: true)),
-          ]),
+          _textField('Meta (número de viajes) *', _threshold, hint: '10', keyboard: TextInputType.number),
+          _dropdown('Periodo', _period, const {'daily': 'Diario', 'weekly': 'Semanal', 'monthly': 'Mensual', 'custom': 'Personalizado'}, (value) => _refreshEditor(() { _period = value; _applyPeriodRange(); })),
+          _dropdown('Tipo de recompensa', _challengeRewardType, const {
+            'commission_free': 'Viajes sin comisión',
+            'wallet': 'Bono en billetera interna',
+          }, (value) => _refreshEditor(() => _challengeRewardType = value)),
+          _challengeRewardType == 'commission_free'
+              ? _textField('Número de viajes sin comisión', _challengeFreeTrips, hint: 'Ej.: 100', keyboard: TextInputType.number)
+              : _textField('Monto del bono ($_currencyLabel)', _value, keyboard: const TextInputType.numberWithOptions(decimal: true)),
           _dropdown('Dirigido a', _audience, const {'drivers': 'Conductores', 'all': 'Todos los usuarios'}, (value) => _refreshEditor(() => _audience = value)),
           _dropdown('Zona', _allChallengeZones ? 'all' : 'selected', const {
             'all': 'Toda la app (todas las zonas)',
             'selected': 'Solo esta zona',
           }, (value) => _refreshEditor(() => _allChallengeZones = value == 'all')),
           if (!_allChallengeZones)
-            _infoBox('Zona seleccionada: ${_zoneLabel ?? 'zona actual'}'),
-          SwitchListTile(
+            AdminWide(_infoBox('Zona seleccionada: ${_zoneLabel ?? 'zona actual'}')),
+          AdminWide(AdminSwitchTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Reto exclusivo (el conductor no puede inscribirse a otros retos)'),
             value: _exclusive,
             onChanged: (value) => _refreshEditor(() => _exclusive = value),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(bottom: 6),
-            child: Text('Compatible con (opcional)', style: TextStyle(fontWeight: FontWeight.w700)),
-          ),
+          )),
+          AdminWide(_dateFields()),
+          if (challengePeriodHint(_period, _startsAt, _endsAt) != null)
+            AdminWide(Text(
+              '${challengePeriodHint(_period, _startsAt, _endsAt)}. Cambia el periodo a «Personalizado» para elegir otras fechas.',
+              style: const TextStyle(color: _muted, fontSize: 12),
+            )),
+        ]);
+    }
+    return fields;
+  }
+
+  Widget _descriptionField() => _textField(
+        'Descripción${_programType == 'coupon' ? '' : ' (opcional)'}',
+        _description,
+        hint: _programType == 'coupon' ? 'Describe el cupón…' : 'Texto interno para tu equipo',
+        maxLines: 2,
+      );
+
+  /// Lo que la maqueta no dibuja.
+  List<Widget> _moreFields() => [
+        if (_programType != 'coupon' && _programType != 'driver_challenge') AdminWide(_descriptionField()),
+        if (_programType == 'coupon')
+          _dropdown('Audiencia', _serviceMode == 'delivery' ? 'clients' : 'passengers',
+              _serviceMode == 'delivery' ? const {'clients': 'Clientes de Delivery'} : const {'passengers': 'Pasajeros'},
+              (value) => _refreshEditor(() => _audience = value)),
+        if (_programType == 'activation')
+          _dropdown('Audiencia objetivo', _audience, const {'passengers': 'Pasajeros'}, (_) => _refreshEditor(() => _audience = 'passengers')),
+        if (_programType == 'loyalty')
+          AdminWide(_infoBox('Cada N viajes pagados, el pasajero recibe un cupón para su siguiente viaje. El conductor puede recibir viajes sin comisión según esta configuración.')),
+        if (_programType == 'driver_challenge') ...[
+          const AdminWide(Text('Compatible con (opcional)', style: TextStyle(fontWeight: FontWeight.w700))),
           if (_challengeRows.isEmpty)
-            _infoBox('No hay otros retos disponibles para combinar en esta zona y entorno.')
+            AdminWide(_infoBox('No hay otros retos disponibles para combinar en esta zona y entorno.'))
           else
-            ..._challengeRows.where((challenge) => challenge['id']?.toString() != _editingId).map((challenge) {
-              final id = challenge['id']?.toString() ?? '';
-              final name = challenge['name']?.toString() ?? 'Reto';
-              return CheckboxListTile(
+            for (final challenge in _challengeRows.where((c) => c['id']?.toString() != _editingId))
+              AdminWide(CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                value: _compatibleChallengeIds.contains(id),
-                title: Text(name),
+                value: _compatibleChallengeIds.contains(challenge['id']?.toString() ?? ''),
+                title: Text(challenge['name']?.toString() ?? 'Reto'),
                 onChanged: (selected) => _refreshEditor(() {
+                  final id = challenge['id']?.toString() ?? '';
                   if (selected == true) {
                     _compatibleChallengeIds.add(id);
                   } else {
                     _compatibleChallengeIds.remove(id);
                   }
                 }),
-              );
-            }),
-        ]);
-    }
-    return fields;
-  }
+              )),
+        ],
+        if (_programType == 'activation' || _programType == 'loyalty' || _programType == 'driver_challenge')
+          AdminWide(_infoBox('Las recompensas se aplican al completar viajes pagados y se liquidan dentro de la app.')),
+        if (_programType == 'referral')
+          AdminWide(_infoBox('Los referidos de conductores por pago de plan se configuran en Grupos MLM.')),
+      ];
 
   Widget _dateFields() => _twoColumns([
         _dateButton('Fecha de inicio *', _startsAt, isEnd: false),
         _dateButton('Fecha de fin (opcional)', _endsAt, isEnd: true),
       ]);
 
-  Widget _dateButton(String label, DateTime? value, {required bool isEnd}) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 17),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            side: const BorderSide(color: _line),
-          ),
-          onPressed: () async {
+  Widget _dateButton(String label, DateTime? value, {required bool isEnd}) => InkWell(
+          onTap: () async {
             final selected = await showDatePicker(
               context: context,
               initialDate: value ?? zoneNow(),
@@ -1620,12 +1577,11 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               }
             });
           },
-          child: Row(children: [
-            Expanded(child: Text('$label\n${value == null ? 'Sin fecha' : _formatDate(value)}', style: const TextStyle(color: _ink))),
-            const Icon(Icons.calendar_today_outlined, size: 18),
-          ]),
-        ),
-      );
+          child: InputDecorator(
+            decoration: InputDecoration(labelText: label),
+            child: Text(value == null ? '' : _formatDate(value), style: const TextStyle(color: _ink)),
+          ),
+        );
 
   Widget _textField(
     String label,
@@ -1634,8 +1590,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     TextInputType? keyboard,
     int maxLines = 1,
     bool enabled = true,
-  }) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+  }) => SizedBox(
         child: TextField(
           controller: controller,
           enabled: enabled,
@@ -1654,16 +1609,16 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     String value,
     Map<String, String> items,
     ValueChanged<String> onChanged,
-  ) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+  ) => SizedBox(
         child: DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: items.containsKey(value) ? value : items.keys.first,
           decoration: InputDecoration(
             labelText: label,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
           items: items.entries
-              .map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value)))
+              .map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value, overflow: TextOverflow.ellipsis)))
               .toList(),
           onChanged: (next) {
             if (next != null) onChanged(next);
@@ -1671,34 +1626,9 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         ),
       );
 
-  Widget _segmentedField(
-    String label,
-    String value,
-    Map<String, String> items,
-    ValueChanged<String> onChanged,
-  ) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: label,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          child: Wrap(
-            spacing: 8,
-            children: items.entries
-                .map((entry) => ChoiceChip(
-                      label: Text(entry.value),
-                      selected: value == entry.key,
-                      onSelected: (_) => onChanged(entry.key),
-                    ))
-                .toList(),
-          ),
-        ),
-      );
-
   Widget _twoColumns(List<Widget> children) => LayoutBuilder(
         builder: (context, constraints) {
-          if (constraints.maxWidth < 560 || children.length != 2) {
+          if (constraints.maxWidth < 380 || children.length != 2) {
             return Column(children: children);
           }
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1751,7 +1681,8 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         }
         final compact = MediaQuery.sizeOf(context).width < 720;
         return ListView(
-          padding: EdgeInsets.all(compact ? 12 : 22),
+          shrinkWrap: window,
+          padding: window ? const EdgeInsets.fromLTRB(20, 6, 20, 8) : EdgeInsets.all(compact ? 12 : 22),
           children: [
             if (!window) _categoryButtons(),
             if (!window && _category == 'coupon') ...[
@@ -1840,7 +1771,6 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     final activations = _sumConfig(rows, 'activations');
     final participants = _sumConfig(rows, 'participants');
     final awards = _sumConfig(rows, 'awards');
-    final redeemed = _sumConfig(rows, 'redeemed');
     final driverCredits = _sumConfigAmount(rows, 'driver_credits');
     final challengeParticipants = _sumConfig(rows, 'challenge_participants');
     final challengeAwards = _sumConfig(rows, 'challenge_awards');
@@ -2094,47 +2024,49 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         ),
       );
 
-  Widget _referralSettings() => Card(
-        elevation: 0,
-        shape: RoundedRectangleBorder(side: const BorderSide(color: _line), borderRadius: BorderRadius.circular(14)),
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Configuración del Programa', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            const Text('Define las recompensas y condiciones para quien invita y para el referido.', style: TextStyle(color: _muted)),
-            const SizedBox(height: 16),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Programa activo'),
-              value: _enabled,
-              onChanged: (value) => setState(() => _enabled = value),
-            ),
-            const Text('Recompensa para quien refiere', style: TextStyle(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            _twoColumns([
-              _dropdown('Tipo de recompensa', _referrerType, const {'fixed': 'Monto fijo'}, (value) => setState(() => _referrerType = value)),
-              _textField('Valor', _referrerReward, keyboard: const TextInputType.numberWithOptions(decimal: true)),
-            ]),
-            _dropdown('Destino', _referrerDestination, const {'wallet': 'Monedero'}, (value) => setState(() => _referrerDestination = value)),
-            const Text('Recompensa para el referido', style: TextStyle(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            _twoColumns([
-              _dropdown('Tipo de recompensa', _referredType, const {'fixed': 'Monto fijo'}, (value) => setState(() => _referredType = value)),
-              _textField('Valor', _referredReward, keyboard: const TextInputType.numberWithOptions(decimal: true)),
-            ]),
-            _dropdown('Destino', _referredDestination, const {'wallet': 'Monedero'}, (value) => setState(() => _referredDestination = value)),
-            _twoColumns([
-              _textField('Viajes pagados mínimos para activar', _referralMinimumTrips, hint: '0', keyboard: TextInputType.number),
-              _textField('Máximo de referidos por usuario', _maxReferrals, hint: 'Sin límite', keyboard: TextInputType.number),
-            ]),
-            _infoBox('La moneda y la zona se determinan por la zona seleccionada arriba. No cambia el entorno de datos de la cuenta.'),
-            if (widget.canEdit) Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.icon(onPressed: _saving ? null : _save, icon: const Icon(Icons.save_outlined), label: const Text('Guardar configuración')),
-            ),
-          ]),
+  Widget _referralSettings() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Configuración del Programa', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        const Text('Define las recompensas y condiciones para quien invita y para el referido.',
+            style: TextStyle(color: _muted, fontSize: 12)),
+        const SizedBox(height: 8),
+        AdminSwitchTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Programa activo'),
+          value: _enabled,
+          onChanged: (value) => setState(() => _enabled = value),
         ),
-      );
+        for (final (title, type, setType, reward, destination, setDestination) in [
+          ('Recompensa para quien refiere', _referrerType, (String v) => _referrerType = v, _referrerReward, _referrerDestination,
+              (String v) => _referrerDestination = v),
+          ('Recompensa para el referido', _referredType, (String v) => _referredType = v, _referredReward, _referredDestination,
+              (String v) => _referredDestination = v),
+        ]) ...[
+          Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          AdminFields([
+            _dropdown('Tipo de recompensa', type, const {'fixed': 'Monto fijo'}, (value) => setState(() => setType(value))),
+            _textField('Valor', reward, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+            _dropdown('Destino', destination, const {'wallet': 'Monedero'}, (value) => setState(() => setDestination(value))),
+          ]),
+          const SizedBox(height: 12),
+        ],
+        AdminFields([
+          _textField('Viajes pagados mínimos para activar', _referralMinimumTrips, hint: '0', keyboard: TextInputType.number),
+          _textField('Máximo de referidos por usuario', _maxReferrals, hint: 'Sin límite', keyboard: TextInputType.number),
+        ]),
+        const SizedBox(height: 14),
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFFEAF2FF), borderRadius: BorderRadius.circular(12)),
+          child: const Text('La moneda y la zona se determinan por la zona seleccionada arriba. No cambia el entorno de datos de la cuenta.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF1E3A8A))),
+        ),
+        if (widget.canEdit)
+          FilledButton.icon(onPressed: _saving ? null : _save, icon: const Icon(Icons.save_outlined), label: const Text('Guardar configuración')),
+      ]);
 
   Widget _mlmSettings() => Card(
         elevation: 0,
@@ -2149,14 +2081,14 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               _textField('Porcentaje del pago de plan', _leaderPercent, hint: 'Ej.: 1', keyboard: const TextInputType.numberWithOptions(decimal: true)),
               if (!_lifetime) _textField('Vigencia del beneficio (meses)', _benefitMonths, keyboard: TextInputType.number),
             ]),
-            SwitchListTile(
+            AdminSwitchTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Beneficio de por vida'),
               subtitle: const Text('Si está activo, el beneficio no vence mientras el referido siga pagando planes.'),
               value: _lifetime,
               onChanged: (value) => setState(() => _lifetime = value),
             ),
-            SwitchListTile(
+            AdminSwitchTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Programa activo'),
               subtitle: const Text('Aplica a conductores de Bolivia y acredita la comisión en la billetera interna.'),

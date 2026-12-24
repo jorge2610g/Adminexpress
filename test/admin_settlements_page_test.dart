@@ -63,7 +63,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Confirmar'));
     await tester.pumpAndSettle();
-    expect(find.text('14 dic al 20 dic'), findsWidgets);
+    expect(find.text('14/12 al 20/12'), findsWidgets);
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
     expect(find.text('Confirmar dinero recibido'), findsOneWidget);
@@ -91,7 +91,8 @@ void main() {
     await tester.ensureVisible(find.text('Semana en curso'));
     await tester.tap(find.text('Semana en curso'));
     await tester.pumpAndSettle();
-    expect(find.text('Sushi · 1 pedido'), findsOneWidget);
+    expect(find.text('Sushi'), findsWidgets);
+    expect(find.text('1 pedido · Se cierra el lunes.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -132,5 +133,16 @@ void main() {
         of: find.text('Marcar como pagado'), matching: find.byType(FilledButton)));
     expect(pay.onPressed, isNull);
     expect(tester.takeException(), isNull);
+  });
+
+  test('cobrado este mes: solo lo pagado y revisado en el mes', () {
+    expect(
+        paidThisMonth([
+          {'status': 'paid', 'reviewed_at': '2026-12-10T12:00:00Z', 'amount': 1000},
+          {'status': 'paid', 'reviewed_at': '2026-11-10T12:00:00Z', 'amount': 500},
+          {'status': 'pending', 'reviewed_at': '2026-12-11T12:00:00Z', 'amount': 300},
+          {'status': 'paid', 'reviewed_at': null, 'amount': 200},
+        ], DateTime.utc(2026, 12, 24, 12)),
+        1000);
   });
 }

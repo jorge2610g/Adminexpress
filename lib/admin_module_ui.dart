@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'admin_people_board.dart';
 import 'admin_services_dialogs.dart' show SvNote;
@@ -23,11 +24,14 @@ class AdminModulePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final narrow = adminNarrow(context), side = narrow ? 12.0 : 22.0;
+    final scope = AdminTabsScope.of(context);
+    final bar = scope?.bar;
+    final header = summary.isNotEmpty || actions.isNotEmpty;
     final list = ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(side, narrow ? 12 : 20, side, narrow ? 36 : 44),
+      padding: EdgeInsets.fromLTRB(side, scope != null ? 14 : narrow ? 12 : 20, side, narrow ? 36 : 44),
       children: [
-        if (summary.isNotEmpty || actions.isNotEmpty)
+        if (header && bar == null)
           Container(
             // Cabecera (.cr).
             constraints: const BoxConstraints(minHeight: 42),
@@ -38,8 +42,102 @@ class AdminModulePage extends StatelessWidget {
         ...children,
       ],
     );
-    return onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list);
+    final body = onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list);
+    if (bar == null) return body;
+    // La cabecera va encima de las pestañas.
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (header) AdminHeaderLine(summary: summary, actions: actions) else SizedBox(height: narrow ? 6 : 14),
+      bar,
+      Expanded(child: body),
+    ]);
   }
+}
+
+/// Lo que las pestañas de un módulo le dicen a la página: que va debajo de ellas y,
+/// si la cabecera va encima, la barra de pestañas para pintarla bajo la cabecera.
+class AdminTabsScope extends InheritedWidget {
+  final Widget? bar;
+  const AdminTabsScope({super.key, this.bar, required super.child});
+
+  static AdminTabsScope? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AdminTabsScope>();
+
+  @override
+  bool updateShouldNotify(AdminTabsScope old) => old.bar != bar;
+}
+
+/// Dato y botones encima de las pestañas: alto 42 y 14 de hueco hasta ellas (las pestañas traen 6).
+class AdminHeaderLine extends StatelessWidget {
+  final String summary;
+  final List<Widget> actions;
+  const AdminHeaderLine({super.key, this.summary = '', this.actions = const []});
+
+  @override
+  Widget build(BuildContext context) {
+    final narrow = adminNarrow(context), side = narrow ? 12.0 : 22.0;
+    return Container(
+      constraints: BoxConstraints(minHeight: (narrow ? 12 : 20) + 42 + 8),
+      padding: EdgeInsets.fromLTRB(side, narrow ? 12 : 20, side, 8),
+      alignment: Alignment.centerLeft,
+      child: AdminModuleHeader(summary: summary, actions: actions),
+    );
+  }
+}
+
+/// Tarjetas lado a lado con la misma altura (`.g2`). Sirve aunque dentro haya `LayoutBuilder`.
+class AdminEqualRow extends MultiChildRenderObjectWidget {
+  final double gap;
+  const AdminEqualRow({super.key, this.gap = 14, required super.children});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderEqualRow(gap);
+
+  @override
+  void updateRenderObject(BuildContext context, covariant RenderObject renderObject) =>
+      (renderObject as _RenderEqualRow).gap = gap;
+}
+
+class _EqualData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderEqualRow extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _EqualData>, RenderBoxContainerDefaultsMixin<RenderBox, _EqualData> {
+  _RenderEqualRow(this._gap);
+
+  double _gap;
+  set gap(double v) {
+    if (v != _gap) {
+      _gap = v;
+      markNeedsLayout();
+    }
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _EqualData) child.parentData = _EqualData();
+  }
+
+  @override
+  void performLayout() {
+    final width = (constraints.maxWidth - _gap * (childCount - 1)) / childCount;
+    var height = 0.0;
+    for (var c = firstChild; c != null; c = childAfter(c)) {
+      c.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+      if (c.size.height > height) height = c.size.height;
+    }
+    var x = 0.0;
+    for (var c = firstChild; c != null; c = childAfter(c)) {
+      c.layout(BoxConstraints.tightFor(width: width, height: height), parentUsesSize: true);
+      (c.parentData! as _EqualData).offset = Offset(x, 0);
+      x += width + _gap;
+    }
+    size = constraints.constrain(Size(constraints.maxWidth, height));
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
 }
 
 /// Texto y botones de la cabecera (.cr): los botones van a la derecha mientras quepan.
@@ -86,7 +184,8 @@ class AdminCard extends StatelessWidget {
             if (title.isNotEmpty || trailing != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                // Sin subtítulo, título y botón van centrados entre sí.
+                child: Row(crossAxisAlignment: subtitle.isEmpty ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: adminUiInk)),
@@ -319,8 +418,12 @@ class AdminBoard<T> extends StatefulWidget {
   final IconData emptyIcon;
   final List<Widget> trailing;
   final Widget? header;
+
+  /// Título de la tarjeta, si lo lleva.
+  final String title;
   const AdminBoard({
     super.key,
+    this.title = '',
     required this.rows,
     this.error,
     required this.searchHint,
@@ -358,7 +461,7 @@ class _AdminBoardState<T> extends State<AdminBoard<T>> {
     ];
     final current = widget.tabs.firstWhere((t) => t.key == tab, orElse: () => widget.tabs.first);
     final list = found.where(current.test).toList();
-    return AdminCard(children: [
+    return AdminCard(title: widget.title, children: [
       LayoutBuilder(builder: (_, box) {
         final field = TextField(
           controller: search,
@@ -374,7 +477,8 @@ class _AdminBoardState<T> extends State<AdminBoard<T>> {
           ),
         );
         if (widget.trailing.isEmpty) return field;
-        if (box.maxWidth < 560) {
+        // Si al lado solo hay íconos, caben junto al buscador también en el teléfono.
+        if (box.maxWidth < 560 && !widget.trailing.every((w) => w is IconButton)) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             field,
             const SizedBox(height: 8),
@@ -429,3 +533,132 @@ Future<bool> adminConfirm(BuildContext context,
       ),
     ) ==
     true;
+
+/// Título de ficha con la «X» de cerrar de la maqueta.
+class AdminDialogHeader extends StatelessWidget {
+  final Widget child;
+
+  /// Guardando: la «X» se apaga igual que «Cancelar».
+  final bool busy;
+  const AdminDialogHeader({super.key, required this.child, this.busy = false});
+
+  @override
+  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: child),
+        IconButton(
+          tooltip: 'Cerrar ficha',
+          onPressed: busy ? null : () => Navigator.pop(context),
+          icon: const Icon(Icons.close_rounded, size: 20),
+        ),
+      ]);
+}
+
+/// Pantalla completa abierta como ventana en la computadora (en el teléfono, entera).
+Future<void> showAdminPageWindow(BuildContext context, Widget page, {double width = 920}) {
+  if (MediaQuery.sizeOf(context).width < 700) {
+    return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => Dialog(
+      insetPadding: const EdgeInsets.all(28),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(constraints: BoxConstraints(maxWidth: width, maxHeight: 900), child: page),
+    ),
+  );
+}
+
+/// Campo que ocupa toda la fila dentro de [AdminFields].
+class AdminWide extends StatelessWidget {
+  final Widget child;
+  const AdminWide(this.child, {super.key});
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+/// Campos de las ventanas (.fs de la maqueta): columnas de 170 o más, iguales.
+class AdminFields extends StatelessWidget {
+  final List<Widget> children;
+  final double min;
+  const AdminFields(this.children, {super.key, this.min = 170});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
+        // Como «auto-fit»: no quedan columnas vacías.
+        var longest = 0, run = 0;
+        for (final c in children) {
+          run = c is AdminWide ? 0 : run + 1;
+          if (run > longest) longest = run;
+        }
+        final fit = ((box.maxWidth + 12) / (min + 12)).floor();
+        final columns = fit < longest ? fit : longest;
+        final width = columns < 2 ? box.maxWidth : ((box.maxWidth - 12 * (columns - 1)) / columns).floorToDouble();
+        return Wrap(spacing: 12, runSpacing: 14, children: [
+          for (final c in children) SizedBox(width: c is AdminWide ? box.maxWidth : width, child: c),
+        ]);
+      });
+}
+
+/// Lo que la maqueta no dibuja, plegado al final de la ventana.
+class AdminMoreOptions extends StatefulWidget {
+  final List<Widget> children;
+  const AdminMoreOptions(this.children, {super.key});
+
+  @override
+  State<AdminMoreOptions> createState() => _AdminMoreOptionsState();
+}
+
+class _AdminMoreOptionsState extends State<AdminMoreOptions> {
+  bool open = false;
+
+  @override
+  Widget build(BuildContext context) => widget.children.isEmpty
+      ? const SizedBox.shrink()
+      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          InkWell(
+            onTap: () => setState(() => open = !open),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(children: [
+                const Expanded(
+                  child: Text('Más opciones',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: adminUiInk)),
+                ),
+                Icon(open ? Icons.expand_more_rounded : Icons.chevron_right_rounded, size: 20, color: adminUiMuted),
+              ]),
+            ),
+          ),
+          if (open)
+            Padding(padding: const EdgeInsets.only(top: 6), child: AdminFields(widget.children)),
+        ]);
+}
+
+/// Bloque con borde dentro de una ventana (.sec de la maqueta).
+class AdminDialogSection extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final List<Widget> children;
+  const AdminDialogSection({super.key, required this.icon, required this.title, required this.children});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xFFEDF1F6)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(icon, size: 17, color: const Color(0xFF2563EB)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: adminUiInk))),
+          ]),
+          const SizedBox(height: 10),
+          ...children,
+        ]),
+      );
+}

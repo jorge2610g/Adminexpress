@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'admin_b_ui.dart';
+import 'core/admin_controls.dart';
 import 'admin_control_sections.dart' show showAdminZonePaymentMethodsEditor;
 import 'admin_debt_management.dart';
 import 'admin_environment_store.dart';
@@ -204,9 +204,9 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(
+        title: AdminDialogHeader(child: Text(
           'Mercado Pago · ${zone['name'] ?? 'Zona'}',
-        ),
+        )),
         content: SizedBox(
           width: 540,
           child: SingleChildScrollView(
@@ -382,7 +382,7 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Conectar VeriPagos'),
+        title: const AdminDialogHeader(child: Text('Conectar VeriPagos')),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
@@ -579,19 +579,18 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
         subtitle: 'Qué se puede usar en cada cosa',
         trailing: !widget.canEdit
             ? null
-            : OutlinedButton.icon(
-                style: adminSmallButton(context),
+            : AdminSmallButtons(child: OutlinedButton.icon(
                 onPressed: () async {
                   final changed = await showAdminZonePaymentMethodsEditor(context, found, channel: widget.channel);
                   if (changed && mounted) _reload();
                 },
                 icon: const Icon(Icons.edit_outlined, size: 17),
                 label: const Text('Editar'),
-              ),
+              )),
         children: [
           if (methods.isEmpty) const Text('Sin métodos activos') else _table(methods),
           if (methods.isNotEmpty)
-            SwitchListTile(
+            AdminSwitchTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Cobros activos en la ciudad'),
               value: enabled,
@@ -610,8 +609,8 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
               ready: mpReady,
               buttons: [
                 if (mercadoPago['credentials_configured'] == true)
-                  TextButton(style: adminSmallButton(context), onPressed: busy ? null : () => _verifyMercadoPago(found), child: const Text('Comprobar')),
-                OutlinedButton(style: adminSmallButton(context), onPressed: busy ? null : () => _configureMercadoPago(found, mercadoPago), child: const Text('Credenciales')),
+                  AdminSmallButtons(child: TextButton(onPressed: busy ? null : () => _verifyMercadoPago(found), child: const Text('Comprobar'))),
+                AdminSmallButtons(child: OutlinedButton(onPressed: busy ? null : () => _configureMercadoPago(found, mercadoPago), child: const Text('Credenciales'))),
               ],
             ),
           if (_has('veripagos_qr'))
@@ -624,8 +623,8 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
                       : 'VeriPagos · faltan las credenciales.',
               ready: qrReady,
               buttons: [
-                if (qrStored) TextButton(style: adminSmallButton(context), onPressed: busy ? null : _verifyProvider, child: const Text('Comprobar')),
-                OutlinedButton(style: adminSmallButton(context), onPressed: busy ? null : _configureProvider, child: const Text('Credenciales')),
+                if (qrStored) AdminSmallButtons(child: TextButton(onPressed: busy ? null : _verifyProvider, child: const Text('Comprobar'))),
+                AdminSmallButtons(child: OutlinedButton(onPressed: busy ? null : _configureProvider, child: const Text('Credenciales'))),
               ],
             ),
         ]),
@@ -638,6 +637,7 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
           if (widget.central) ..._central(),
           AdminDebtLimitsCard(zoneId: widget.zoneId, canEdit: widget.canDebtLimits, rpc: widget.rpc),
           AdminWithdrawalSettingsCard(zoneId: widget.zoneId, canEdit: widget.canWithdrawalRules),
+          if (widget.central) const SizedBox(height: 12),
           if (widget.central)
             AdminRulesPage(
               embedded: true,

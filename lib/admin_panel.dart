@@ -1474,7 +1474,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       final inner = body is AdminModuleTabs ? body.tabs : [AdminModuleTab('', Icons.circle, (_) => _body(s))];
       for (final (i, tab) in inner.indexed) {
         tabs.add(AdminModuleTab(i == 0 ? adminTabLabels[s] ?? sections[s].$1 : tab.label, i == 0 ? sections[s].$2 : tab.icon,
-            tab.builder, count: tab.count));
+            tab.builder, count: tab.count, header: item?.label == 'Reportes'));
         targets.add((s, i));
       }
     }
@@ -1482,6 +1482,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     final selected = targets.indexOf((value, inner));
     return AdminModuleTabs(
       key: ValueKey('module-${item!.label}'),
+      atTop: const {'App y pruebas', 'Avisos y tutoriales'}.contains(item.label),
       tabs: tabs,
       selected: selected < 0 ? targets.indexWhere((t) => t.$1 == value) : selected,
       onSelected: (tab) {
@@ -1595,6 +1596,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       case 14:
         return AdminAuditTrailPage(
           key: ValueKey('audit-$revision'),
+          zoneName: _zoneNames[adminZoneId] ?? '',
           includePreview: allowPreview,
           includeProduction: allowProduction,
         );
@@ -1619,7 +1621,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           title: '',
           subtitle: '',
           lead: const [AdminDriverTutorialsPage()],
-          channel: 'production', zoneId: null, canEdit: _superAdminEdits, allowPreview: allowPreview,
+          channel: 'production', zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
           groups: const [
             AdminRuleGroup('Conductores nuevos', ['driver_tutorials_required_enabled']),
           ],
@@ -1695,6 +1697,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           zoneId: adminZoneId,
           canEdit: _superAdminEdits,
           allowPreview: allowPreview,
+          showPlaceNote: false,
           lead: [AdminAuditSandboxPage(canEdit: !_readOnly)],
           after: (_, __, ___) => const [AdminFacePilotResultsCard(), AdminDocumentReadSection()],
           groups: const [
@@ -1775,8 +1778,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           readOnly: _readOnly,
           settings: (extras) => AdminRulesPage(
             icon: Icons.tune_rounded,
-            title: 'Reglas de pedidos',
-            subtitle: 'Restaurante, súper y envíos.',
+            title: '',
+            subtitle: '',
             channel: _sectionChannel(23), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
             after: extras,
             groups: const [

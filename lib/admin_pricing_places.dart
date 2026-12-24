@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'core/admin_ui.dart';
 import 'package:latlong2/latlong.dart';
 
-import 'admin_b_ui.dart';
+import 'core/admin_controls.dart';
 import 'admin_module_ui.dart';
 import 'admin_polygon_editor.dart';
 import 'admin_pricing_model.dart';
@@ -142,12 +143,11 @@ class _PlacesState extends State<_Places> {
   Widget build(BuildContext context) => AdminCard(
         title: 'Lugares con precio propio',
         subtitle: 'Si el viaje sale o llega ahí, manda este precio.',
-        trailing: OutlinedButton.icon(
-          style: adminSmallButton(context),
+        trailing: AdminSmallButtons(child: OutlinedButton.icon(
           onPressed: d.services.isEmpty ? null : () => _edit(),
           icon: const Icon(Icons.add_location_alt_outlined, size: 18),
           label: const Text('Agregar lugar'),
-        ),
+        )),
         children: [
           const Divider(height: 1),
           if (error != null)
@@ -169,13 +169,13 @@ class _PlacesState extends State<_Places> {
               value: Row(mainAxisSize: MainAxisSize.min, children: [
                 Semantics(
                   label: 'Activa',
-                  child: Switch(
+                  child: AdminSwitch(
                       value: row['active'] != false, onChanged: (v) => _save(_params({...row, 'active': v}))),
                 ),
                 const SizedBox(width: 6),
                 IconButton(
                     tooltip: 'Editar',
-                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    icon: const Icon(Icons.edit_outlined, size: 20, color: adminUiInk),
                     onPressed: () => _edit(row)),
               ]),
               last: true,
@@ -230,8 +230,9 @@ class _PlaceDialogState extends State<_PlaceDialog> {
   Widget _choice(String label, String value, Map<String, String> items, ValueChanged<String> onChanged) =>
       AdminDropdownField<String>(
         initialValue: value,
+        isExpanded: true,
         decoration: InputDecoration(labelText: label),
-        items: [for (final e in items.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+        items: [for (final e in items.entries) DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))],
         onChanged: (v) => v == null ? null : setState(() => onChanged(v)),
       );
 
@@ -242,33 +243,29 @@ class _PlaceDialogState extends State<_PlaceDialog> {
     final valid = points.length >= 3 && (numOf(fare.text) ?? 0) > 0 && name.text.trim().isNotEmpty;
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
-      title: Text(row == null ? 'Nuevo lugar con precio propio' : 'Editar lugar'),
+      title: AdminDialogHeader(child: Text(row == null ? 'Nuevo lugar con precio propio' : 'Editar lugar')),
       content: SizedBox(
-        width: 820,
+        width: 640,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Si el origen o el destino entra en el dibujo, este precio manda sobre el normal de ${d.zoneName}. '
                 'Si dos se cruzan, manda el de mayor prioridad.'),
             const SizedBox(height: 12),
+            AdminFields([
             _field(name, 'Nombre', number: false, hint: 'Ej. Aeropuerto'),
-            const SizedBox(height: 10),
             _choice('Tipo de lugar', type, _placeTypes, (v) => type = v),
-            const SizedBox(height: 10),
             _choice(
                 'Servicio',
                 service,
                 {'*': 'Todos los servicios', for (final s in d.services) '${s['service_key']}': '${s['name']}'},
                 (v) => service = v),
-            const SizedBox(height: 10),
             _choice('Modo de precio', mode,
                 const {'*': 'Ofertas y precio fijo', 'offer': 'Solo ofertas', 'fixed': 'Solo precio fijo'},
                 (v) => mode = v),
-            const SizedBox(height: 10),
             _field(fare, 'Tarifa base · ${d.currency}'),
-            const SizedBox(height: 10),
             _field(perKm, 'Por km · ${d.currency}'),
-            const SizedBox(height: 10),
             _field(priority, 'Prioridad'),
+            ]),
             const SizedBox(height: 6),
             const Text(
               'El viaje cuesta la tarifa base más el precio por km. Si dejas «Por km» vacío se usa el del servicio. '
@@ -289,7 +286,7 @@ class _PlaceDialogState extends State<_PlaceDialog> {
               onUndo: () => setState(() => points = points.sublist(0, points.length - 1)),
               onClear: () => setState(() => points = []),
             ),
-            SwitchListTile.adaptive(
+            AdminSwitchTile(
               contentPadding: EdgeInsets.zero,
               value: active,
               onChanged: (v) => setState(() => active = v),

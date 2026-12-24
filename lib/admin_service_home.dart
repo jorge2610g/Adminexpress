@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'admin_image_upload_field.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
+import 'core/admin_ui.dart';
 
 /// Claves de servicio del inicio de Delivery (`merchant_category_key`).
 const kServiceRestaurants = 'restaurants';
@@ -101,15 +103,10 @@ class ServiceScopeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<String?>(
-      showSelectedIcon: false,
-      segments: [
-        for (final s in kServiceScopes)
-          ButtonSegment<String?>(value: s.$1, label: FittedBox(fit: BoxFit.scaleDown, child: Text(s.$2, maxLines: 1))),
-      ],
-      selected: {value},
-      onSelectionChanged: (s) => onChanged(s.first),
-    );
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      for (final s in kServiceScopes)
+        AdminPillChoice(label: s.$2, selected: value == s.$1, onSelected: (_) => onChanged(s.$1)),
+    ]);
   }
 }
 
@@ -221,20 +218,20 @@ class _AdminServiceCategoriesSectionState
                   decoration: const InputDecoration(labelText: 'Foto (URL)'),
                 ),
                 const SizedBox(height: 10),
-                AdminImageUploadField(controller: image, label: 'Subir foto'),
+                AdminImageUploadField(controller: image, label: 'Subir foto', compact: true),
                 const SizedBox(height: 10),
                 TextField(
                   controller: order,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Orden'),
                 ),
-                SwitchListTile.adaptive(
+                AdminSwitchTile(
                   contentPadding: EdgeInsets.zero,
                   value: active,
                   onChanged: (v) => setLocal(() => active = v),
                   title: const Text('Categoría activa'),
                 ),
-                SwitchListTile.adaptive(
+                AdminSwitchTile(
                   contentPadding: EdgeInsets.zero,
                   value: visible,
                   onChanged: (v) => setLocal(() => visible = v),

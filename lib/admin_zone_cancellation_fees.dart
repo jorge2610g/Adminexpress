@@ -3,6 +3,7 @@ import 'admin_module_ui.dart';
 import 'core/admin_friendly_error.dart';
 
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 /// Zone-scoped cancellation fees, separated by the authenticated runtime.
 /// The database defaults every unseen zone to disabled.
@@ -190,7 +191,7 @@ class _AdminZoneCancellationFeesEditorState
                 child: Center(child: CircularProgressIndicator()),
               )
             else ...[
-              SwitchListTile.adaptive(
+              AdminSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 value: _enabled,
                 title: const Text('Activar cobros en esta zona'),
@@ -204,13 +205,10 @@ class _AdminZoneCancellationFeesEditorState
                           _error = null;
                         }),
               ),
-              Row(
-                children: [
-                  Expanded(child: _amountField(_passenger, 'Pasajero')),
-                  const SizedBox(width: 12),
-                  Expanded(child: _amountField(_driver, 'Conductor')),
-                ],
-              ),
+              AdminFields([
+                _amountField(_passenger, 'Pasajero'),
+                _amountField(_driver, 'Conductor'),
+              ]),
               const SizedBox(height: 10),
               const Text(
                 'Pasajero: se cobra si cancela antes de que el conductor llegue dentro de 5 minutos. '

@@ -10,7 +10,7 @@ import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
-import 'admin_b_ui.dart';
+import 'core/admin_controls.dart';
 import 'admin_module_ui.dart';
 import 'admin_money_common.dart' show MoneyRpc, moneyError, moneyNum, moneyRpc;
 import 'admin_people_board.dart';
@@ -353,7 +353,7 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(advisor == null ? 'Nuevo asesor' : 'Editar asesor'),
+          title: AdminDialogHeader(child: Text(advisor == null ? 'Nuevo asesor' : 'Editar asesor')),
           content: SizedBox(
             width: 420,
             child: Column(
@@ -388,7 +388,7 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
                       : 'Déjalo vacío para no cambiar la cuenta.',
                   setDialogState,
                 ),
-                SwitchListTile(
+                AdminSwitchTile(
                   contentPadding: EdgeInsets.zero,
                   value: active,
                   onChanged: (value) => setDialogState(() => active = value),
@@ -459,9 +459,9 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
     final approve = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(
+        title: AdminDialogHeader(child: Text(
           'Foto de ${row['first_name'] ?? 'registro'} · ${row['role'] == 'driver' ? 'Conductor' : 'Pasajero'}',
-        ),
+        )),
         content: SizedBox(
           width: 460,
           child: Column(
@@ -519,7 +519,7 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Pagar ${_money(row['amount'])} a ${row['advisor']}'),
+        title: AdminDialogHeader(child: Text('Pagar ${_money(row['amount'])} a ${row['advisor']}')),
         content: TextField(
           controller: reference,
           autofocus: true,
@@ -580,8 +580,8 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
       if (!widget.canEdit) return null;
       final action = _busy ? null : onPressed;
       return filled
-          ? FilledButton(style: adminSmallButton(context), onPressed: action, child: Text(label))
-          : OutlinedButton(style: adminSmallButton(context), onPressed: action, child: Text(label));
+          ? AdminSmallButtons(child: FilledButton(onPressed: action, child: Text(label)))
+          : AdminSmallButtons(child: OutlinedButton(onPressed: action, child: Text(label)));
     }
 
     // El botón va como «value» para que en el teléfono también quede a la derecha.

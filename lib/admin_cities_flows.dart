@@ -75,9 +75,9 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(
+          title: AdminDialogHeader(child: Text(
             row == null ? 'Nuevo sindicato · ${zone['name'] ?? 'Zona'}' : 'Editar aliado · ${zone['name'] ?? 'Zona'}',
-          ),
+          )),
           content: SizedBox(
             width: 560,
             child: SingleChildScrollView(
@@ -343,7 +343,7 @@ class _CityFlows {
         context: dialogContext,
         builder: (accessContext) => StatefulBuilder(
           builder: (context, setAccess) => AlertDialog(
-            title: const Text('Asignar acceso al panel'),
+            title: const AdminDialogHeader(child: Text('Asignar acceso al panel')),
             content: SizedBox(
               width: 500,
               child: Column(
@@ -460,7 +460,7 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Row(
+          title: AdminDialogHeader(child: Row(
             children: [
               const Icon(Icons.admin_panel_settings_outlined, color: _blue),
               const SizedBox(width: 9),
@@ -475,7 +475,7 @@ class _CityFlows {
                 label: const Text('Asignar acceso'),
               ),
             ],
-          ),
+          )),
           content: SizedBox(
             width: 760,
             height: 430,
@@ -532,7 +532,7 @@ class _CityFlows {
                         subtitle: Text(
                           (row['email'] ?? '—').toString() + ' · ' + roleLabel,
                         ),
-                        trailing: Switch.adaptive(
+                        trailing: AdminSwitch(
                           value: active,
                           onChanged: (value) async {
                             try {
@@ -691,7 +691,7 @@ class _CityFlows {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Marcar liquidación como pagada'),
+          title: const AdminDialogHeader(child: Text('Marcar liquidación como pagada')),
           content: SizedBox(
             width: 460,
             child: Column(
@@ -772,7 +772,7 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Row(
+          title: AdminDialogHeader(child: Row(
             children: [
               const Icon(Icons.dashboard_customize_outlined, color: _blue),
               const SizedBox(width: 10),
@@ -806,7 +806,7 @@ class _CityFlows {
                 label: const Text('Crear liquidación'),
               ),
             ],
-          ),
+          )),
           content: SizedBox(
             width: 1020,
             height: 650,
@@ -996,7 +996,7 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Row(
+          title: AdminDialogHeader(child: Row(
             children: [
               const Icon(Icons.groups_2_outlined, color: _blue),
               const SizedBox(width: 10),
@@ -1014,7 +1014,7 @@ class _CityFlows {
                 label: const Text('Nuevo'),
               ),
             ],
-          ),
+          )),
           content: SizedBox(
             width: 920,
             height: 560,
@@ -1444,34 +1444,19 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(row == null ? 'Nueva zona' : 'Editar zona · ${row['name'] ?? ''}'),
+          title: AdminDialogHeader(child: Text(row == null ? 'Nueva zona' : 'Editar zona · ${row['name'] ?? ''}')),
           content: SizedBox(
             width: 760,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF2FF),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.hub_outlined, color: _blue),
-                        SizedBox(width: 9),
-                        Expanded(
-                          child: Text(
-                            'Cada zona puede tener servicios, tarifas, suscripciones y varios métodos de pago propios. Las credenciales sensibles se administran de forma segura por integración.',
-                            style: TextStyle(fontSize: 11, height: 1.35),
-                          ),
-                        ),
-                      ],
-                    ),
+                  const Text(
+                    'Cada zona puede tener servicios, tarifas, suscripciones y varios métodos de pago propios. Las credenciales sensibles se administran de forma segura por integración.',
+                    style: TextStyle(fontSize: 12, color: _muted, height: 1.35),
                   ),
-                  const SizedBox(height: 12),
-                  ..._pairs(context, [
+                  const SizedBox(height: 14),
+                  AdminFields([
                     TextField(
                       controller: name,
                       decoration: const InputDecoration(labelText: 'Nombre'),
@@ -1482,7 +1467,7 @@ class _CityFlows {
                       decoration: const InputDecoration(
                         labelText: 'Clave de zona',
                         hintText: 'Ej. trinidad, iquique, santa_cruz',
-                        helperMaxLines: 2,
+                        helperMaxLines: 4,
                         helperText: 'Se genera desde la ciudad si la dejas vacía. No cambia después de crearla.',
                       ),
                     ),
@@ -1493,10 +1478,7 @@ class _CityFlows {
                     AdminDropdownField<String>(
                       initialValue: selectedCountryCode,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'País',
-                        prefixIcon: Icon(Icons.public_rounded),
-                      ),
+                      decoration: const InputDecoration(labelText: 'País'),
                       items: countries
                           .map(
                             (countryRow) => DropdownMenuItem<String>(
@@ -1537,6 +1519,7 @@ class _CityFlows {
                       ),
                     ),
                   ]),
+                  const SizedBox(height: 10),
                   const SizedBox(height: 6),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -1617,6 +1600,7 @@ class _CityFlows {
                         Material(
                             type: MaterialType.transparency,
                             child: CheckboxListTile(
+ controlAffinity: ListTileControlAffinity.leading,
                               contentPadding: EdgeInsets.zero,
                               value: showRides,
                               title: const Text('Viajes · Taxi / mototaxi'),
@@ -1626,6 +1610,7 @@ class _CityFlows {
                         Material(
                             type: MaterialType.transparency,
                             child: CheckboxListTile(
+ controlAffinity: ListTileControlAffinity.leading,
                               contentPadding: EdgeInsets.zero,
                               value: showParcels,
                               title: const Text('Envíos · Paquetería'),
@@ -1635,6 +1620,7 @@ class _CityFlows {
                         Material(
                             type: MaterialType.transparency,
                             child: CheckboxListTile(
+ controlAffinity: ListTileControlAffinity.leading,
                               contentPadding: EdgeInsets.zero,
                               value: showMarket,
                               title: const Text('Express Market · Delivery'),
@@ -1660,14 +1646,16 @@ class _CityFlows {
                             height: 1.4,
                           ),
                         ),
-                        for (final module in const <(String, String)>[
-                          ('restaurants', 'Restaurante'),
-                          ('markets', 'Supermercado'),
-                        ])
-                          Row(children: [
-                            Expanded(child: Text(module.$2, style: const TextStyle(fontWeight: FontWeight.w700))),
-                            DropdownButton<String>(
-                              value: marketModuleStates[module.$1],
+                        const SizedBox(height: 10),
+                        AdminFields([
+                          for (final module in const <(String, String)>[
+                            ('restaurants', 'Restaurante'),
+                            ('markets', 'Supermercado'),
+                          ])
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              initialValue: marketModuleStates[module.$1],
+                              decoration: InputDecoration(labelText: module.$2),
                               items: const [
                                 DropdownMenuItem(value: 'active', child: Text('Activo')),
                                 DropdownMenuItem(value: 'coming_soon', child: Text('Muy pronto')),
@@ -1681,7 +1669,7 @@ class _CityFlows {
                                       })
                                   : null,
                             ),
-                          ]),
+                        ]),
                         const Divider(height: 22),
                         // Barra de la app: orden de los botones de servicio.
                         const Text('Barra de la app', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -1703,11 +1691,15 @@ class _CityFlows {
                               final key = barOrder[i];
                               final label = serviceBarLabels[key] ?? key;
                               final state = barServiceState(key);
-                              return Row(children: [
-                                SizedBox(
-                                    width: 24,
+                              return Container(
+                                  decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFEDF1F6)))),
+                                  child: Row(children: [
+                                CircleAvatar(
+                                    radius: 12,
+                                    backgroundColor: const Color(0xFFEAF2FF),
                                     child: Text('${i + 1}',
-                                        style: const TextStyle(fontWeight: FontWeight.w800, color: _muted))),
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _blue))),
+                                const SizedBox(width: 10),
                                 Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
                                 if (state != null)
                                   Padding(
@@ -1735,7 +1727,7 @@ class _CityFlows {
                                       ? null
                                       : () => setLocal(() => barOrder = moveServiceBarItem(barOrder, i, 1)),
                                 ),
-                              ]);
+                              ]));
                             }),
                           const SizedBox(height: 4),
                           Text(
@@ -1817,7 +1809,7 @@ class _CityFlows {
                     }),
                   ),
                   const SizedBox(height: 8),
-                  SwitchListTile(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: active,
                     onChanged: (value) => setLocal(() => active = value),
@@ -1826,7 +1818,7 @@ class _CityFlows {
                       'La app puede detectarla automáticamente por GPS.',
                     ),
                   ),
-                  SwitchListTile(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: driverRegistrationEnabled,
                     onChanged: active
@@ -2086,71 +2078,46 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(row == null ? 'Crear zona de seguridad' : 'Editar zona de seguridad'),
+          title: AdminDialogHeader(child: Text(row == null ? 'Crear zona de seguridad' : 'Editar zona de seguridad')),
           content: SizedBox(
-            width: 780,
+            width: 640,
             child: SingleChildScrollView(
               child: Column(
                 children: [
-                  TextField(
-                    controller: name,
-                    decoration: const InputDecoration(
-                      labelText: 'Nombre',
-                      hintText: 'Ej. Zona roja nocturna',
+                  AdminFields([
+                    TextField(
+                      controller: name,
+                      decoration: const InputDecoration(labelText: 'Nombre', hintText: 'Ej. Zona roja nocturna'),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AdminDropdownField<String>(
-                          initialValue: type,
-                          decoration: const InputDecoration(labelText: 'Tipo'),
-                          items: const [
-                            DropdownMenuItem(value: 'red', child: Text('Zona roja')),
-                            DropdownMenuItem(value: 'caution', child: Text('Precaución')),
-                            DropdownMenuItem(value: 'safe', child: Text('Zona segura')),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) setLocal(() => type = value);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: AdminDropdownField<String>(
-                          initialValue: applies,
-                          decoration: const InputDecoration(labelText: 'Aplica a'),
-                          items: const [
-                            DropdownMenuItem(value: 'both', child: Text('Pasajero y conductor')),
-                            DropdownMenuItem(value: 'driver', child: Text('Solo conductor')),
-                            DropdownMenuItem(value: 'passenger', child: Text('Solo pasajero')),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) setLocal(() => applies = value);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: city,
-                          decoration: const InputDecoration(labelText: 'Ciudad'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: country,
-                          decoration: const InputDecoration(labelText: 'País'),
-                        ),
-                      ),
-                    ],
-                  ),
+                    AdminDropdownField<String>(
+                      initialValue: type,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Tipo'),
+                      items: const [
+                        DropdownMenuItem(value: 'red', child: Text('Zona roja')),
+                        DropdownMenuItem(value: 'caution', child: Text('Precaución')),
+                        DropdownMenuItem(value: 'safe', child: Text('Zona segura')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) setLocal(() => type = value);
+                      },
+                    ),
+                    AdminDropdownField<String>(
+                      initialValue: applies,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Aplica a'),
+                      items: const [
+                        DropdownMenuItem(value: 'both', child: Text('Pasajero y conductor', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 'driver', child: Text('Solo conductor')),
+                        DropdownMenuItem(value: 'passenger', child: Text('Solo pasajero')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) setLocal(() => applies = value);
+                      },
+                    ),
+                    TextField(controller: city, decoration: const InputDecoration(labelText: 'Ciudad')),
+                    TextField(controller: country, decoration: const InputDecoration(labelText: 'País')),
+                  ]),
                   const SizedBox(height: 10),
                   TextField(
                     controller: message,
@@ -2199,7 +2166,7 @@ class _CityFlows {
                     },
                     onClear: () => setLocal(() => points = <LatLng>[]),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: active,
                     onChanged: (value) => setLocal(() => active = value),

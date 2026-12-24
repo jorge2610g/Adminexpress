@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart' show AdminDialogHeader, AdminTabsScope;
+
 import 'admin_people_board.dart' show CountTabs;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_ui.dart';
@@ -423,7 +425,7 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
   void _showPlaces(String key) => showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(adminRuleTitle(key)),
+          title: AdminDialogHeader(child: Text(adminRuleTitle(key))),
           content: SizedBox(
             width: 420,
             child: ListenableBuilder(
@@ -521,7 +523,7 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
 }
 
 class AdminModuleTab {
-  const AdminModuleTab(this.label, this.icon, this.builder, {this.count});
+  const AdminModuleTab(this.label, this.icon, this.builder, {this.count, this.header = false});
 
   final String label;
   final IconData icon;
@@ -529,11 +531,17 @@ class AdminModuleTab {
 
   /// Lo que espera respuesta en esa pestaña.
   final int? count;
+
+  /// Su página tiene cabecera y va encima de las pestañas.
+  final bool header;
 }
 
 /// Pestañas de un módulo: la primera es su pantalla de siempre y luego sus reglas.
 class AdminModuleTabs extends StatelessWidget {
-  const AdminModuleTabs({super.key, required this.tabs, required this.selected, required this.onSelected});
+  const AdminModuleTabs({super.key, required this.tabs, required this.selected, required this.onSelected, this.atTop = false});
+
+  /// La barra es lo primero de la pantalla: lleva el margen de arriba de la página.
+  final bool atTop;
 
   final List<AdminModuleTab> tabs;
   final int selected;
@@ -545,16 +553,19 @@ class AdminModuleTabs extends StatelessWidget {
     final page = KeyedSubtree(key: ValueKey('module-tab-$current'), child: tabs[current].builder(context));
     if (tabs.length == 1) return page;
     final narrow = MediaQuery.sizeOf(context).width < 700;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: EdgeInsets.fromLTRB(narrow ? 12 : 22, 6, narrow ? 12 : 22, 0),
-        child: CountTabs(
-          tabs: [for (final (i, t) in tabs.indexed) ('$i', t.label, t.count)],
-          value: '$current',
-          onChanged: (v) => onSelected(int.parse(v)),
-        ),
+    final header = tabs[current].header;
+    final bar = Padding(
+      padding: EdgeInsets.fromLTRB(narrow ? 12 : 22, !header && atTop ? (narrow ? 12 : 20) : 6, narrow ? 12 : 22, 0),
+      child: CountTabs(
+        tabs: [for (final (i, t) in tabs.indexed) ('$i', t.label, t.count)],
+        value: '$current',
+        onChanged: (v) => onSelected(int.parse(v)),
       ),
-      Expanded(child: page),
+    );
+    if (header) return AdminTabsScope(bar: bar, child: page);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      bar,
+      Expanded(child: AdminTabsScope(child: page)),
     ]);
   }
 }

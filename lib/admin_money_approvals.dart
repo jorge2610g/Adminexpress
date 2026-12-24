@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'admin_b_ui.dart';
+import 'core/admin_controls.dart';
 import 'admin_environment_store.dart';
 import 'admin_module_ui.dart';
 import 'admin_money_common.dart';
@@ -202,7 +202,7 @@ Future<String?> askMoneyNote(BuildContext context, {required String title, requi
   return showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(title),
+      title: AdminDialogHeader(child: Text(title)),
       content: Form(
         key: formKey,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -255,7 +255,7 @@ Future<void> _showCutReceipt(BuildContext context, String path) async {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Comprobante'),
+        title: const AdminDialogHeader(child: Text('Comprobante')),
         content: SizedBox(
           width: 440,
           child: InteractiveViewer(
@@ -301,13 +301,12 @@ class MoneyApprovalsTab extends StatelessWidget {
                     buttons: [
                       if (qr != null) KeyedSubtree(key: const ValueKey('withdrawal-view-qr'), child: _eye('Ver QR', () => showWithdrawalQr(context, qr))),
                       if (canWithdraw) ...[
-                        FilledButton.icon(
-                          style: adminSmallButton(context),
+                        AdminSmallButtons(child: FilledButton.icon(
                           onPressed: busy ? null : () => data.resolveWithdrawal(context, w, 'pay'),
                           icon: const Icon(Icons.check_rounded, size: 17),
                           label: const Text('Ya lo pagué'),
-                        ),
-                        moneyReject('Rechazar', busy ? null : () => data.resolveWithdrawal(context, w, 'reject'), context),
+                        )),
+                        moneyReject('Rechazar', busy ? null : () => data.resolveWithdrawal(context, w, 'reject'), small: true),
                       ],
                     ],
                     last: last,
@@ -323,13 +322,12 @@ class MoneyApprovalsTab extends StatelessWidget {
                     value: moneyAmount(adminMoney(t['amount'], '${t['currency'] ?? t['currency_code'] ?? ''}')),
                     buttons: [
                       if (canEdit) ...[
-                        FilledButton.icon(
-                          style: adminSmallButton(context),
+                        AdminSmallButtons(child: FilledButton.icon(
                           onPressed: busy ? null : () => data.resolveTopup(context, t, 'approved'),
                           icon: const Icon(Icons.check_rounded, size: 17),
                           label: const Text('Confirmar'),
-                        ),
-                        moneyReject('Rechazar', busy ? null : () => data.resolveTopup(context, t, 'rejected'), context),
+                        )),
+                        moneyReject('Rechazar', busy ? null : () => data.resolveTopup(context, t, 'rejected'), small: true),
                       ],
                     ],
                     last: last,
@@ -351,13 +349,12 @@ class MoneyApprovalsTab extends StatelessWidget {
                     buttons: [
                       if (receipt.isNotEmpty) _eye('Ver comprobante', () => _showCutReceipt(context, receipt)),
                       if (canEdit) ...[
-                        FilledButton.icon(
-                          style: adminSmallButton(context),
+                        AdminSmallButtons(child: FilledButton.icon(
                           onPressed: busy ? null : () => data.reviewCut(context, c, true),
                           icon: const Icon(Icons.check_rounded, size: 17),
                           label: const Text('Confirmar'),
-                        ),
-                        moneyReject('Rechazar', busy ? null : () => data.reviewCut(context, c, false), context),
+                        )),
+                        moneyReject('Rechazar', busy ? null : () => data.reviewCut(context, c, false), small: true),
                       ],
                     ],
                     last: last,
@@ -436,16 +433,20 @@ class _ResolvedDialogState extends State<_ResolvedDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.data.withTopups ? 'Retiros y recargas' : 'Retiros'),
+        title: AdminDialogHeader(child: Text(widget.data.withTopups ? 'Retiros y recargas' : 'Retiros')),
         content: SizedBox(
           width: 560,
           height: 480,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (widget.data.withTopups) CountTabs(
-              tabs: const [('withdrawals', 'Retiros', null), ('topups', 'Recargas', null)],
-              value: kind,
-              onChanged: (v) { kind = v; status = states[v]!.first.$1; _load(); },
-            ),
+            if (widget.data.withTopups)
+              Wrap(spacing: 8, children: [
+                for (final (key, label) in const [('withdrawals', 'Retiros'), ('topups', 'Recargas')])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: kind == key,
+                    onSelected: (_) { kind = key; status = states[key]!.first.$1; _load(); },
+                  ),
+              ]),
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final (key, label) in states[kind]!)

@@ -5,12 +5,14 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'admin_express_payouts.dart';
 import 'admin_module_ui.dart';
 import 'admin_people_board.dart';
-import 'admin_services_dialogs.dart' show SvChip, SvNote;
+import 'admin_services_dialogs.dart' show SvChip;
 import 'admin_services_model.dart';
 import 'admin_stores_list.dart' show storeIcon;
+import 'core/admin_controls.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/admin_restaurant_ui.dart';
+import 'core/admin_zone_clock.dart';
 import 'core/supabase_client.dart';
 
 /// Liquidaciones con los locales: lo que cada uno debe a Express (corte semanal) y lo que
@@ -44,6 +46,19 @@ String settlementDate(Object? value) {
   ];
   return '${date.day} ${months[date.month - 1]}';
 }
+
+/// «14/12», como la fila del corte en la maqueta.
+String _dayMonth(Object? value) {
+  final date = DateTime.tryParse('${value ?? ''}')?.toLocal();
+  if (date == null) return '—';
+  return '${'${date.day}'.padLeft(2, '0')}/${'${date.month}'.padLeft(2, '0')}';
+}
+
+/// Lo cobrado en el mes de la ciudad: cortes pagados según la fecha en que se confirmaron.
+num paidThisMonth(Iterable<Map<String, dynamic>> cuts, DateTime now) => settlementSum(cuts.where((c) {
+      final at = zoneParse(c['reviewed_at']);
+      return c['status'] == 'paid' && at != null && at.year == now.year && at.month == now.month;
+    }));
 
 num settlementSum(Iterable<Map<String, dynamic>> rows, [String key = 'amount']) =>
     rows.fold<num>(
@@ -125,7 +140,7 @@ class _AdminDeliverySettlementsPageState
       await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(title),
+          title: AdminDialogHeader(child: Text(title)),
           content: Text(body),
           actions: [
             TextButton(
@@ -162,9 +177,9 @@ class _AdminDeliverySettlementsPageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('Cuenta para recibir pagos'),
+          title: const AdminDialogHeader(child: Text('Cuenta para recibir pagos')),
           content: SizedBox(
-            width: 440,
+            width: 480,
             child: SingleChildScrollView(
               child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -176,19 +191,16 @@ class _AdminDeliverySettlementsPageState
                             : 'La ven todos los locales de esta ciudad al pagar su corte.',
                         style: const TextStyle(
                             fontSize: 13, color: RestUi.muted)),
-                    for (final entry in fields.entries)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: TextField(
+                    const SizedBox(height: 12),
+                    AdminFields([
+                      for (final entry in fields.entries)
+                        TextField(
                           controller: entry.value,
                           enabled: !saving,
-                          keyboardType: entry.key == 'email'
-                              ? TextInputType.emailAddress
-                              : TextInputType.text,
-                          decoration:
-                              InputDecoration(labelText: labels[entry.key]),
+                          keyboardType: entry.key == 'email' ? TextInputType.emailAddress : TextInputType.text,
+                          decoration: InputDecoration(labelText: labels[entry.key]),
                         ),
-                      ),
+                    ]),
                     if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
@@ -257,12 +269,13 @@ class _AdminDeliverySettlementsPageState
                     .map((e) => e?.toString().trim() ?? '')
                     .where((e) => e.isNotEmpty)
                     .join(' · '),
-          buttons: [
-            if (canEdit)
-              OutlinedButton(
-                  onPressed: () => _editAccount(account),
-                  child: Text(account == null ? 'Agregar' : 'Editar')),
-          ],
+          // A la derecha también en el teléfono.
+          value: canEdit
+              ? AdminSmallButtons(
+                  child: TextButton(
+                      onPressed: () => _editAccount(account),
+                      child: Text(account == null ? 'Agregar' : 'Editar')))
+              : null,
           last: true,
         ),
       ]);
@@ -499,7 +512,7 @@ class _AdminDeliverySettlementsPageState
     return AdminRow(
       leading: storeIcon(const {}),
       title: cut['merchant_name']?.toString() ?? 'Local',
-      subtitle: '${settlementDate(cut['week_start'])} al ${settlementDate(cut['week_end'])}',
+      subtitle: '${_dayMonth(cut['week_start'])} al ${_dayMonth(cut['week_end'])}',
       value: Text(adminMoney(cut['amount'], cut['currency_code']?.toString()),
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
       chips: [
@@ -511,7 +524,7 @@ class _AdminDeliverySettlementsPageState
       buttons: [
         if (status == 'under_review') ...[
           if (receipt.isNotEmpty || (cut['reference']?.toString() ?? '').isNotEmpty)
-            OutlinedButton.icon(
+            TextButton.icon(
                 onPressed: detail,
                 icon: const Icon(Icons.visibility_outlined, size: 17),
                 label: const Text('Comprobante')),
@@ -642,6 +655,7 @@ class _AdminDeliverySettlementsPageState
           children: [
             AdminFigures([
               ('Por cobrar', adminMoney(settlementSum(open), currency), svAmber),
+              ('Cobrado este mes', adminMoney(paidThisMonth(cuts, zoneNow()), currency), svGreen),
               if (data.containsKey('payable'))
                 ('Debes a locales', adminMoney(settlementSum(payable), currency), null),
             ]),
@@ -673,13 +687,13 @@ class _AdminDeliverySettlementsPageState
               else if (filter == 'payable')
                 for (final row in shown) _payableCard(row, currency)
               else if (filter == 'week') ...[
-                const SvNote('Se cierra el lunes.', svGray, Icons.schedule_rounded),
                 for (final row in shown)
-                  _line(
-                      '${row['merchant_name']} · '
-                      '${row['orders'] == 1 ? '1 pedido' : '${row['orders']} pedidos'}',
-                      adminMoney(row['amount'], currency),
-                      strong: true),
+                  AdminRow(
+                    leading: storeIcon(const {}),
+                    title: '${row['merchant_name']}',
+                    subtitle: '${row['orders'] == 1 ? '1 pedido' : '${row['orders']} pedidos'} · Se cierra el lunes.',
+                    value: Text(adminMoney(row['amount'], currency), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                  ),
               ] else
                 for (final cut in shown) _cutRow(cut, canReview),
             ]),

@@ -270,7 +270,7 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
     final open = storeOpen(m);
     return AlertDialog(
       insetPadding: const EdgeInsets.all(14),
-      title: Row(children: [
+      title: AdminDialogHeader(child: Row(children: [
         storeIcon(m),
         const SizedBox(width: 11),
         Expanded(
@@ -279,8 +279,7 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
             Text(storeKind(m), style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
           ]),
         ),
-        AdminRowMenu([PeopleAction(Icons.visibility_outlined, 'Vista del local (como la ve el cliente)', widget.onPreview)]),
-      ]),
+      ])),
       content: SizedBox(
         width: 820,
         child: SingleChildScrollView(
@@ -293,6 +292,7 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
                 selected: m['is_sponsored'] == true,
                 onSelected: widget.readOnly || busy || d == null ? null : _sponsored,
               ),
+              AdminRowMenu([PeopleAction(Icons.visibility_outlined, 'Vista del local (como la ve el cliente)', widget.onPreview)]),
             ]),
             const SizedBox(height: 12),
             AdminFigures([

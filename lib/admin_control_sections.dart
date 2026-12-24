@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'admin_module_ui.dart' show AdminDialogHeader, AdminMoreOptions, AdminWide;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
@@ -8,7 +9,7 @@ import 'core/admin_ui.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
-import 'admin_b_ui.dart';
+import 'core/admin_controls.dart';
 import 'admin_environment_store.dart';
 import 'admin_driver_document_requirements.dart';
 
@@ -968,13 +969,14 @@ Future<bool> showAdminZonePaymentMethodsEditor(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(
-            'Métodos de pago · ' + (zone['name'] ?? 'Zona').toString(),
+          title: AdminDialogHeader(
+            child: Text('Métodos de pago · ' + (zone['name'] ?? 'Zona').toString()),
           ),
           content: SizedBox(
-            width: 720,
-            height: 590,
-            child: Column(
+            width: 640,
+            child: SingleChildScrollView(
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const _AdminPaymentNotice(
@@ -982,11 +984,10 @@ Future<bool> showAdminZonePaymentMethodsEditor(
                       'Puedes habilitar varios métodos en una misma zona y decidir si cada uno se usa en Viajes, Delivery, Suscripciones y/o Billetera. “Principal” mantiene compatibilidad con la app móvil publicada.',
                 ),
                 const SizedBox(height: 12),
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: catalog.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
+                for (var index = 0; index < catalog.length; index++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Builder(builder: (context) {
                       final provider = catalog[index];
                       final key = provider['provider_key']?.toString() ?? '';
                       final row = state[key]!;
@@ -1021,6 +1022,7 @@ Future<bool> showAdminZonePaymentMethodsEditor(
                           children: [
                             Material(type: MaterialType.transparency, child: CheckboxListTile(
                               dense: true,
+                              controlAffinity: ListTileControlAffinity.leading,
                               contentPadding: EdgeInsets.zero,
                               value: selected,
                               onChanged: (value) {
@@ -1044,12 +1046,6 @@ Future<bool> showAdminZonePaymentMethodsEditor(
                                     (provider['credential_scope'] ?? 'zone')
                                         .toString(),
                                 style: const TextStyle(fontSize: 10),
-                              ),
-                              secondary: Switch(
-                                value: row['enabled'] == true,
-                                onChanged: selected
-                                    ? (value) => setFlag('enabled', value)
-                                    : null,
                               ),
                             )),
                             if (selected)
@@ -1116,10 +1112,22 @@ Future<bool> showAdminZonePaymentMethodsEditor(
                           ],
                         ),
                       );
-                    },
+                    }),
                   ),
-                ),
+                // Lo que la maqueta no dibuja: encender o apagar cada método elegido.
+                AdminMoreOptions([
+                  for (final provider in catalog)
+                    if (state[provider['provider_key']?.toString() ?? '']?['selected'] == true)
+                      AdminWide(AdminSwitchTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('${provider['display_name'] ?? provider['provider_key']} activo'),
+                        value: state[provider['provider_key'].toString()]!['enabled'] == true,
+                        onChanged: (value) =>
+                            setLocal(() => state[provider['provider_key'].toString()]!['enabled'] = value),
+                      )),
+                ]),
               ],
+            ),
             ),
           ),
           actions: [
@@ -1893,8 +1901,7 @@ class _AdminSocialLinksSettingsCardState
             ),
           ),
           const SizedBox(width: 8),
-          FilledButton(
-            style: adminSmallButton(context),
+          AdminSmallButtons(child: FilledButton(
             onPressed: !widget.canEdit || saving
                 ? null
                 : () => _saveField(audience, network),
@@ -1904,7 +1911,7 @@ class _AdminSocialLinksSettingsCardState
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Text('Guardar'),
-          ),
+          )),
         ],
       ),
     );

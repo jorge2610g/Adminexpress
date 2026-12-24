@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'admin_config_pages.dart' show AdminSettingsRpc;
+import 'admin_csv_download.dart';
 import 'admin_module_ui.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_zone_clock.dart';
@@ -12,7 +13,11 @@ class AdminAuditTrailPage extends StatefulWidget {
   final bool includePreview;
   final bool includeProduction;
   final AdminSettingsRpc? rpc;
-  const AdminAuditTrailPage({super.key, required this.includePreview, required this.includeProduction, this.rpc});
+
+  /// La ciudad elegida arriba, para la cabecera.
+  final String zoneName;
+  const AdminAuditTrailPage(
+      {super.key, required this.includePreview, required this.includeProduction, this.rpc, this.zoneName = ''});
 
   @override
   State<AdminAuditTrailPage> createState() => _AdminAuditTrailPageState();
@@ -91,8 +96,32 @@ class _AdminAuditTrailPageState extends State<AdminAuditTrailPage> {
     return '$day ${two(at.hour)}:${two(at.minute)}';
   }
 
+  /// La lista que se ve, en CSV.
+  String _csv() {
+    String cell(Object? v) {
+      final text = '${v ?? ''}'.replaceAll('"', '""');
+      return text.startsWith(RegExp(r'[=@+-]')) ? '"\'$text"' : '"$text"';
+    }
+
+    return [
+      ['Fecha', 'Persona', 'Acción', 'Entorno'],
+      for (final r in rows ?? const <Map<String, dynamic>>[])
+        [_when(r['created_at']), _who(r), _title(r), r['source_channel'] == 'preview' ? 'Prueba' : 'Producción'],
+    ].map((line) => line.map(cell).join(',')).join('\n');
+  }
+
   @override
   Widget build(BuildContext context) => AdminModulePage(
+        summary: widget.zoneName,
+        actions: [
+          OutlinedButton.icon(
+            onPressed: rows == null
+                ? null
+                : () => adminDownloadTextFile('acciones-${DateTime.now().toIso8601String().split('T').first}.csv', _csv()),
+            icon: const Icon(Icons.download_rounded, size: 18),
+            label: const Text('Exportar'),
+          ),
+        ],
         onRefresh: _load,
         children: [
           if (error != null)

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import 'admin_module_ui.dart';
 import 'core/supabase_client.dart';
 import 'core/admin_dropdown_field.dart';
 
@@ -44,7 +46,7 @@ class _AdminMarketplaceDemoSectionState extends State<AdminMarketplaceDemoSectio
     final confirmed=await showDialog<bool>(context:context,
       builder:(dialogContext)=>StatefulBuilder(builder:(context,setLocal)=>
         AlertDialog(
-          title:const Text('Crear restaurante demo'),
+          title: const AdminDialogHeader(child: Text('Crear restaurante demo')),
           content:ConstrainedBox(
             constraints:const BoxConstraints(maxWidth:460),
             child:Column(mainAxisSize:MainAxisSize.min,
@@ -111,7 +113,7 @@ class _AdminMarketplaceDemoSectionState extends State<AdminMarketplaceDemoSectio
     final accepted=await showDialog<bool>(context:context,
       builder:(dialogContext)=>StatefulBuilder(builder:(context,setLocal)=>
         AlertDialog(
-          title:const Text('Asignar usuario al restaurante'),
+          title: const AdminDialogHeader(child: Text('Asignar usuario al restaurante')),
           content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:440),
             child:Column(mainAxisSize:MainAxisSize.min,
               crossAxisAlignment:CrossAxisAlignment.start,children:[

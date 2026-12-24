@@ -11,6 +11,7 @@ import 'core/admin_dropdown_field.dart';
 import 'core/admin_ui.dart';
 import 'core/admin_zone_clock.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 /// Avisos · Enviar: notificación al teléfono y, si se quiere, guardada en la app.
 class AdminNoticeSendPage extends StatefulWidget {
@@ -196,7 +197,7 @@ class _AdminNoticeSendPageState extends State<AdminNoticeSendPage> {
           onChanged: (v) => _choose(() => partnerId = v),
         ),
       ],
-      SwitchListTile(
+      AdminSwitchTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Guardarlo en la app'),
         subtitle: const Text('Lo pueden abrir después en «Avisos».'),

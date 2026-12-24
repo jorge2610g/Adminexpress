@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'admin_comm_support_avisos.dart' show AdminCommRpc;
 import 'admin_config_pages.dart' show AdminSettingsRpc;
-import 'admin_b_ui.dart';
+import 'core/admin_controls.dart';
 import 'admin_module_ui.dart';
 import 'admin_notices_editor.dart';
 import 'admin_notices_page.dart';
@@ -242,15 +242,23 @@ class _AdminNoticesSentPageState extends State<AdminNoticesSentPage> {
           if ((p['provider_invalid_attempts'] ?? 0) != 0) 'Teléfonos sin registro ${p['provider_invalid_attempts']}',
         ].join(' · '),
     ];
+    final counts = p == null
+        ? null
+        : Text('${p['provider_accepted_users'] ?? 0} recibidos\n${p['opened_users'] ?? 0} abiertos',
+            textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)));
+    final actions = _actions(s);
+    // En el teléfono las cifras y el menú bajan debajo del texto.
+    final narrow = adminNarrow(context);
     return AdminRow(
       icon: Icons.campaign_outlined,
       title: '${source['title'] ?? 'Aviso'}',
       subtitle: lines.join('\n'),
-      value: p == null
-          ? null
-          : Text('${p['provider_accepted_users'] ?? 0} recibidos\n${p['opened_users'] ?? 0} abiertos',
-              textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-      actions: _actions(s),
+      value: narrow ? null : counts,
+      chips: [
+        if (narrow && counts != null) counts,
+        if (narrow && actions.isNotEmpty) AdminRowMenu(actions),
+      ],
+      actions: narrow ? const [] : actions,
     );
   }
 
@@ -296,12 +304,11 @@ class _AdminNoticesSentPageState extends State<AdminNoticesSentPage> {
         ],
         trailing: [
           if (error != null) TextButton(onPressed: _load, child: const Text('Reintentar')),
-          if (widget.canWrite) FilledButton.icon(
-            style: adminSmallButton(context),
+          if (widget.canWrite) AdminSmallButtons(child: FilledButton.icon(
             onPressed: () => _edit(null),
             icon: const Icon(Icons.add_rounded, size: 18),
             label: const Text('Nuevo aviso'),
-          ),
+          )),
         ],
         empty: 'Todavía no enviaste avisos.',
         emptyIcon: Icons.campaign_outlined,

@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'core/supabase_client.dart';
 import 'admin_module_ui.dart';
 import 'core/admin_ui.dart';
+import 'core/admin_controls.dart';
 
 class AdminLoadLabPage extends StatefulWidget {
   final String channel;
@@ -164,7 +165,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Confirmar prueba de carga en Producción'),
+        title: const AdminDialogHeader(child: Text('Confirmar prueba de carga en Producción')),
         content: Text(
           'Ciudad de prueba: $selectedCityLabel. '
           'Este escenario será visible dentro del alcance operativo real. '
@@ -614,11 +615,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
                         }).whereType<Marker>(),
                       ],
                     ),
-                    const RichAttributionWidget(
-                      attributions: [
-                        TextSourceAttribution('OpenStreetMap contributors'),
-                      ],
-                    ),
+                    const AdminMapAttribution(),
                   ],
                 ),
                 Positioned(
@@ -684,11 +681,27 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
 
   /// En Producción la prueba de carga no crea ni muestra datos: solo lo explica.
   Widget _productionBlocked() => const AdminModulePage(children: [
-        AdminCard(title: 'La prueba de carga no se usa en Producción', children: [
-          Text(
-            'Para crear conductores y solicitudes de prueba, entra con una '
-            'cuenta de Prueba. Producción no carga ni modifica esos registros.',
-            style: TextStyle(color: adminUiMuted, height: 1.45),
+        Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: Text('Prueba de carga', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: adminUiInk)),
+        ),
+        AdminCard(children: [
+          Padding(
+            padding: EdgeInsets.all(20),
+            child: Column(children: [
+              Icon(Icons.science_outlined, size: 40, color: adminUiBlue),
+              SizedBox(height: 10),
+              Text('La prueba de carga no se usa en Producción',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: adminUiInk)),
+              SizedBox(height: 6),
+              Text(
+                'Para crear conductores y solicitudes de prueba, entra con una '
+                'cuenta de Prueba. Producción no carga ni modifica esos registros.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: adminUiMuted, height: 1.45),
+              ),
+            ]),
           ),
         ]),
       ]);

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'admin_b_ui.dart';
 import 'admin_module_ui.dart';
 import 'admin_pricing_rules.dart';
 import 'admin_operator_fares.dart';

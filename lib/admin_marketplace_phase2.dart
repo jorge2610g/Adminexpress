@@ -243,169 +243,60 @@ class _AdminMarketplacePhase2PageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text('Delivery · ' + (row['zone_name']?.toString() ?? 'Zona')),
+          title: AdminDialogHeader(child: Text('Delivery · ' + (row['zone_name']?.toString() ?? 'Zona'))),
           content: SizedBox(
             width: 680,
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Tarifa que paga el cliente',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: customerBase,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Base cliente',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: customerKm,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Por km cliente',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: customerMin,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Mínimo cliente',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Pago independiente al repartidor',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Fórmula: recogida + km recorridos × tarifa por km + entrega. '
-                    'No depende de cuánto cobramos al cliente.',
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      SizedBox(
-                        width: 145,
-                        child: TextField(
-                          controller: pickupFee,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Recogida',
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 145,
-                        child: TextField(
-                          controller: dropoffFee,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Entrega',
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 145,
-                        child: TextField(
-                          controller: serviceFee,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Servicio Express cliente',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: driverKm,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Por km repartidor',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: driverMin,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Mínimo repartidor',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Envío Plus · prioridad',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: priorityFee,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Recargo al cliente',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: priorityBonus,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Bono al repartidor',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
+                  AdminDialogSection(icon: Icons.payments_outlined, title: 'Tarifa que paga el cliente', children: [
+                    AdminFields([
+                      TextField(controller: customerBase, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Base cliente')),
+                      TextField(controller: customerKm, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Por km cliente')),
+                      TextField(controller: customerMin, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Mínimo cliente')),
+                      TextField(controller: serviceFee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Servicio Express cliente')),
+                    ]),
+                  ]),
+                  AdminDialogSection(icon: Icons.two_wheeler_rounded, title: 'Pago independiente al repartidor', children: [
+                    const Text(
+                        'Fórmula: recogida + km recorridos × tarifa por km + entrega. No depende de cuánto cobramos al cliente.',
+                        style: TextStyle(fontSize: 12, color: Color(0xFF667085))),
+                    const SizedBox(height: 12),
+                    AdminFields([
+                      TextField(controller: pickupFee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Recogida')),
+                      TextField(controller: dropoffFee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entrega')),
+                      TextField(controller: driverKm, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Por km repartidor')),
+                      TextField(controller: driverMin, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Mínimo repartidor')),
+                    ]),
+                  ]),
+                  AdminDialogSection(icon: Icons.bolt_rounded, title: 'Envío Plus · prioridad', children: [
+                    AdminFields([
+                      TextField(controller: priorityFee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Recargo al cliente')),
+                      TextField(controller: priorityBonus, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Bono al repartidor')),
+                    ]),
+                    const SizedBox(height: 6),
                   AdminSwitchTile(
+                    contentPadding: EdgeInsets.zero,
                     value: priority,
                     onChanged: (v) => setLocal(() => priority = v),
                     title: const Text('Habilitar Envío Plus prioritario'),
                   ),
                   AdminSwitchTile(
+                    contentPadding: EdgeInsets.zero,
                     value: tips,
                     onChanged: (v) => setLocal(() => tips = v),
                     title: const Text('Permitir propinas'),
                   ),
                   const Divider(),
                   AdminSwitchTile(
+                    contentPadding: EdgeInsets.zero,
                     value: cash,
                     onChanged: (v) => setLocal(() => cash = v),
                     title: const Text('Efectivo'),
                   ),
                   AdminSwitchTile(
+                    contentPadding: EdgeInsets.zero,
                     value: transfer,
                     onChanged: (v) => setLocal(() => transfer = v),
                     title: const Text('Transferencia al comercio'),
@@ -414,17 +305,20 @@ class _AdminMarketplacePhase2PageState
                     ),
                   ),
                   AdminSwitchTile(
+                    contentPadding: EdgeInsets.zero,
                     value: online,
                     onChanged: (v) => setLocal(() => online = v),
                     title: const Text('Tarjeta / Mercado Pago'),
                   ),
                   AdminSwitchTile(
+                    contentPadding: EdgeInsets.zero,
                     value: plus,
                     onChanged: (v) => setLocal(() => plus = v),
                     title: const Text('Suscripción Express Plus clientes'),
                   ),
                   const Divider(),
                   AdminSwitchTile(
+                    contentPadding: EdgeInsets.zero,
                     value: available,
                     onChanged: (v) => setLocal(() => available = v),
                     title: const Text('Delivery Fase 2 disponible'),
@@ -432,6 +326,7 @@ class _AdminMarketplacePhase2PageState
                       'La disponibilidad se comparte entre cuentas de prueba y producción.',
                     ),
                   ),
+                  ]),
                 ],
               ),
             ),
@@ -541,17 +436,17 @@ class _AdminMarketplacePhase2PageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text('Express Plus · ' + (row['zone_name']?.toString() ?? '')),
+          title: AdminDialogHeader(child: Text('Express Plus · ' + (row['zone_name']?.toString() ?? ''))),
           content: SizedBox(
-            width: 560,
+            width: 520,
             child: SingleChildScrollView(
               child: Column(
                 children: [
+                  AdminFields([
                   TextField(
                     controller: name,
                     decoration: const InputDecoration(labelText: 'Nombre'),
                   ),
-                  const SizedBox(height: 8),
                   TextField(
                     controller: price,
                     keyboardType: TextInputType.number,
@@ -559,7 +454,6 @@ class _AdminMarketplacePhase2PageState
                       labelText: 'Precio mensual',
                     ),
                   ),
-                  const SizedBox(height: 8),
                   TextField(
                     controller: discount,
                     keyboardType: TextInputType.number,
@@ -567,7 +461,6 @@ class _AdminMarketplacePhase2PageState
                       labelText: 'Descuento general %',
                     ),
                   ),
-                  const SizedBox(height: 8),
                   TextField(
                     controller: priority,
                     keyboardType: TextInputType.number,
@@ -575,12 +468,12 @@ class _AdminMarketplacePhase2PageState
                       labelText: 'Envíos prioritarios incluidos / mes',
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
+                  AdminWide(TextField(
                     controller: description,
                     maxLines: 3,
                     decoration: const InputDecoration(labelText: 'Descripción'),
-                  ),
+                  )),
+                  ]),
                   AdminSwitchTile(
                     value: freeDelivery,
                     onChanged: (v) => setLocal(() => freeDelivery = v),
@@ -683,7 +576,7 @@ class _AdminMarketplacePhase2PageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text('Plus · ' + (merchant['name']?.toString() ?? 'Comercio')),
+          title: AdminDialogHeader(child: Text('Plus · ' + (merchant['name']?.toString() ?? 'Comercio'))),
           content: SizedBox(
             width: 480,
             child: Column(
@@ -792,7 +685,7 @@ class _AdminMarketplacePhase2PageState
     final save = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Logística · ' + (merchant['name']?.toString() ?? '')),
+        title: AdminDialogHeader(child: Text('Logística · ' + (merchant['name']?.toString() ?? ''))),
         content: SizedBox(
           width: 560,
           child: SingleChildScrollView(
@@ -929,9 +822,9 @@ class _AdminMarketplacePhase2PageState
           }
 
           return AlertDialog(
-            title: Text(
+            title: AdminDialogHeader(child: Text(
               'Accesos · ' + (merchant['name']?.toString() ?? 'Comercio'),
-            ),
+            )),
             content: SizedBox(
               width: 620,
               child: SingleChildScrollView(
@@ -1012,7 +905,7 @@ class _AdminMarketplacePhase2PageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('Cambiar acceso del restaurante'),
+          title: const AdminDialogHeader(child: Text('Cambiar acceso del restaurante')),
           content: SizedBox(
             width: 460,
             child: Column(
@@ -1079,7 +972,7 @@ class _AdminMarketplacePhase2PageState
           await showDialog<void>(
             context: context,
             builder: (dialogContext) => AlertDialog(
-              title: const Text('Acceso actualizado'),
+              title: const AdminDialogHeader(child: Text('Acceso actualizado')),
               content: SelectableText(
                 'Correo: ${data['email'] ?? user['email']}\n' +
                     (password == null
@@ -1199,9 +1092,9 @@ class _AdminMarketplacePhase2PageState
           }
 
           return AlertDialog(
-            title: Text(
+            title: AdminDialogHeader(child: Text(
               'Pedido · ' + (orderRow['id']?.toString().substring(0, 8) ?? ''),
-            ),
+            )),
             content: SizedBox(
               width: 720,
               height: 620,
@@ -1482,10 +1375,10 @@ class _AdminMarketplacePhase2PageState
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Locales · beneficios y logística'),
+        title: const AdminDialogHeader(child: Text('Locales · beneficios y logística')),
         content: SizedBox(
-          width: 840,
-          height: 560,
+          width: 512,
+          height: merchants.isEmpty ? 120 : (merchants.length * 84.0).clamp(120.0, 520.0),
           child: merchants.isEmpty
               ? const Center(
                   child: Text('Todavía no hay locales configurados.'),
@@ -1723,11 +1616,7 @@ class _AdminMarketplacePhase2PageState
               LayoutBuilder(
                 builder: (context, box) => box.maxWidth < 760
                     ? Column(children: [shipping, plus])
-                    : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(child: shipping),
-                        const SizedBox(width: 14),
-                        Expanded(child: plus),
-                      ]),
+                    : AdminEqualRow(children: [shipping, plans.length > 1 ? plus : plusCard(plans.firstOrNull)]),
               ),
               AdminCard(children: [
                 AdminRow(

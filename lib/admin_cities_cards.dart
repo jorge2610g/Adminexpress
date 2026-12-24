@@ -113,6 +113,7 @@ class _MiniMap extends StatelessWidget {
                             ),
                           ),
                     ]),
+                  const AdminMapAttribution(),
                 ],
               ),
       ),
@@ -172,7 +173,6 @@ class _CitiesTab extends StatelessWidget {
           title: 'Países',
           subtitle:
               names.length < 2 ? names.join() : '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}',
-          value: const Icon(Icons.chevron_right_rounded),
           onTap: onCountries,
           last: true,
         ),
@@ -296,13 +296,13 @@ class _CityCardState extends State<_CityCard> {
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _muted)),
           ]),
         ),
-        _MiniStatus(
-          text: zone['country_active'] == false
+        SvChip(
+          zone['country_active'] == false
               ? 'País apagado'
               : open
                   ? 'Abierta'
                   : 'Cerrada',
-          positive: open,
+          open ? svGreen : svGray,
         ),
         AdminRowMenu([
           PeopleAction(Icons.edit_outlined, 'Editar todo', widget.onEdit),
@@ -321,9 +321,9 @@ class _CityCardState extends State<_CityCard> {
       if (services != null && services!.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Wrap(spacing: 6, runSpacing: 6, children: [
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
             for (final (label, soon) in services!)
-              _MiniStatus(text: soon ? '$label · muy pronto' : label, positive: !soon, warning: soon),
+              SvChip(soon ? '$label · muy pronto' : label, soon ? svAmber : svGreen),
           ]),
         ),
       AdminInfoGrid([
@@ -376,10 +376,10 @@ class _RiskTab extends StatelessWidget {
           value: Row(mainAxisSize: MainAxisSize.min, children: [
             Semantics(
               label: 'Activa',
-              child: Switch(value: r['active'] == true, onChanged: (v) => onToggle(r, v)),
+              child: AdminSwitch(value: r['active'] == true, onChanged: (v) => onToggle(r, v)),
             ),
             IconButton(
-                tooltip: 'Editar', onPressed: () => onEdit(r), icon: const Icon(Icons.edit_outlined, size: 20)),
+                tooltip: 'Editar', onPressed: () => onEdit(r), icon: const Icon(Icons.edit_outlined, size: 20, color: svInk)),
           ]),
           onTap: () => onEdit(r),
         ),

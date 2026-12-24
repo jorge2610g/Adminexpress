@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart';
+
 import 'core/admin_restaurant_ui.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 class AdminMarketplaceRequirementsPage extends StatefulWidget {
   const AdminMarketplaceRequirementsPage({
@@ -107,7 +110,7 @@ class _AdminMarketplaceRequirementsPageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(row == null ? 'Añadir requisito' : 'Editar requisito'),
+          title: AdminDialogHeader(child: Text(row == null ? 'Añadir requisito' : 'Editar requisito')),
           content: SizedBox(
             width: 520,
             child: SingleChildScrollView(
@@ -124,13 +127,13 @@ class _AdminMarketplaceRequirementsPageState
                   decoration: const InputDecoration(
                       labelText: 'Qué debe cargar el restaurante'),
                 ),
-                SwitchListTile.adaptive(
+                AdminSwitchTile(
                   contentPadding: EdgeInsets.zero,
                   value: required,
                   onChanged: (value) => setLocal(() => required = value),
                   title: const Text('Obligatorio'),
                 ),
-                SwitchListTile.adaptive(
+                AdminSwitchTile(
                   contentPadding: EdgeInsets.zero,
                   value: active,
                   onChanged: (value) => setLocal(() => active = value),
@@ -183,7 +186,7 @@ class _AdminMarketplaceRequirementsPageState
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Eliminar requisito'),
+        title: const AdminDialogHeader(child: Text('Eliminar requisito')),
         content: Text(
             '¿Eliminar “${row['label'] ?? 'este requisito'}”? Si ya se enviaron documentos, puedes desactivarlo para conservar el historial.'),
         actions: [
@@ -216,6 +219,14 @@ class _AdminMarketplaceRequirementsPageState
         backgroundColor: RestUi.bg,
         appBar: AppBar(
           title: const Text('Requisitos de restaurantes'),
+          automaticallyImplyLeading: false,
+          actions: [
+            if (Navigator.canPop(context))
+              IconButton(
+                  tooltip: 'Cerrar ficha',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.pop(context)),
+          ],
           backgroundColor: Colors.white,
           foregroundColor: RestUi.ink,
           elevation: 0,

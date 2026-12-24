@@ -11,6 +11,7 @@ import 'admin_config_pages.dart' show AdminSettingsRpc;
 import 'admin_module_ui.dart';
 import 'core/admin_ui.dart';
 import 'admin_services_model.dart' show svGreen, svRed;
+import 'core/admin_controls.dart';
 
 /// One Express Android package. The signed Production candidate itself is
 /// tested/certified; no permanent Preview APK is involved.
@@ -38,6 +39,7 @@ class AdminSingleAppReleasePage extends StatefulWidget {
 }
 
 class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
+  bool _howOpen = false;
   Map<String, dynamic> status = const {};
   List<Map<String, dynamic>> releases = const [];
   List<Map<String, dynamic>> buildHistory = const [];
@@ -173,7 +175,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: Text(title),
+            title: AdminDialogHeader(child: Text(title)),
             content: Text(detail),
             actions: [
               TextButton(
@@ -210,7 +212,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
     final data = await showDialog<Map<String, String>>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Preparar candidata oficial APK + AAB'),
+        title: const AdminDialogHeader(child: Text('Preparar candidata oficial APK + AAB')),
         content: SizedBox(
           width: 480,
           child: Column(
@@ -288,7 +290,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Registrar pruebas Android del APK real'),
+          title: const AdminDialogHeader(child: Text('Registrar pruebas Android del APK real')),
           content: SizedBox(
             width: 480,
             child: Column(
@@ -394,7 +396,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
-          title: const Text('Registrar actualización en Google Play'),
+          title: AdminDialogHeader(busy: !playConfirmed, child: Text('Registrar actualización en Google Play')),
           content: SizedBox(
             width: 475,
             child: SingleChildScrollView(
@@ -512,7 +514,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
           final mustConfirm = isCurrent && !confirmedPlay;
           final mustConfirmCritical = isCritical && !confirmedCritical;
           return AlertDialog(
-            title: const Text('Distribución · Google Play Producción'),
+            title: const AdminDialogHeader(child: Text('Distribución · Google Play Producción')),
             content: SizedBox(
               width: 510,
               child: SingleChildScrollView(
@@ -532,7 +534,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 10),
-                    SwitchListTile.adaptive(
+                    AdminSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Versión actual'),
                       subtitle: const Text(
@@ -547,7 +549,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
                         confirmedCritical = false;
                       }),
                     ),
-                    SwitchListTile.adaptive(
+                    AdminSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Actualización crítica'),
                       subtitle: const Text(
@@ -692,7 +694,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
         builder: (context, setDialog) {
           final scopedZone = globalScope ? null : widget.zoneId;
           return AlertDialog(
-            title: const Text('Avisar actualización a usuarios'),
+            title: const AdminDialogHeader(child: Text('Avisar actualización a usuarios')),
             content: SizedBox(
               width: 485,
               child: SingleChildScrollView(
@@ -719,7 +721,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
                     },
                   ),
                   const SizedBox(height: 10),
-                  SwitchListTile(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: globalScope,
                     title: const Text('Todas las zonas de Producción'),
@@ -816,7 +818,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
 
   static const _small = TextStyle(fontSize: 12, color: adminUiMuted);
 
-  Widget _details(Map<String, dynamic> row) {
+  Widget _details(Map<String, dynamic> row, {bool compact = false}) {
     final sha = row['commit_sha']?.toString() ?? '';
     // Identificadores y huellas: útiles para revisión técnica, ocultos por defecto.
     final technical = <Widget>[
@@ -836,9 +838,11 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Versión ${row['version_name']} · build ${row['build_number']} '
-            '· ${friendlyStatus(row['status']?.toString() ?? '')}'),
-        const SizedBox(height: 8),
+        if (!compact) ...[
+          Text('Versión ${row['version_name']} · build ${row['build_number']} '
+              '· ${friendlyStatus(row['status']?.toString() ?? '')}'),
+          const SizedBox(height: 8),
+        ],
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (row['apk_url'] != null)
             OutlinedButton.icon(
@@ -860,8 +864,11 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
               tilePadding: EdgeInsets.zero,
               childrenPadding: const EdgeInsets.only(bottom: 8),
               expandedCrossAxisAlignment: CrossAxisAlignment.start,
-              title: const Text('Detalles técnicos',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              title: Text(
+                  compact
+                      ? 'Versión ${row['version_name']} · build ${row['build_number']} · Detalles técnicos'
+                      : 'Detalles técnicos',
+                  style: compact ? _small : const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               children: technical,
             ),
           ),
@@ -880,13 +887,25 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
         ]),
       );
 
-  Widget _step(String title, String detail, {required bool done, required bool current, List<Widget> buttons = const []}) =>
+  Widget _step(String title, String detail, {required bool done, required bool current, List<Widget> buttons = const [], Widget? value}) =>
       AdminRow(
-        icon: done ? Icons.check_circle_rounded : current ? Icons.schedule_rounded : Icons.more_horiz_rounded,
-        color: done ? svGreen : current ? const Color(0xFFD97706) : adminUiMuted,
+        leading: Container(
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: (done ? svGreen : current ? const Color(0xFFD97706) : adminUiMuted).withValues(alpha: .12),
+          ),
+          child: Icon(
+            done ? Icons.check_rounded : current ? Icons.schedule_rounded : Icons.more_horiz_rounded,
+            size: 16,
+            color: done ? svGreen : current ? const Color(0xFFD97706) : adminUiMuted,
+          ),
+        ),
         title: title,
         subtitle: detail,
         buttons: buttons,
+        value: value,
       );
 
   /// Cómo se muestra el aviso dentro de la app para la versión de Play.
@@ -978,12 +997,14 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
               ),
             ]),
             const SizedBox(height: 6),
-            _step('Crear la versión', '', done: open, current: !open, buttons: [
-              Tooltip(
-                message: 'Preparar candidata $nextCandidateVersion + build ${nextBuildNumber ?? '—'}',
-                child: FilledButton(onPressed: canManage && !busy ? _queue : null, child: const Text('Crear')),
-              ),
-            ]),
+            _step('Crear la versión', '', done: open, current: !open,
+                // Va a la derecha también en el teléfono.
+                value: AdminSmallButtons(
+                  child: Tooltip(
+                    message: 'Preparar candidata $nextCandidateVersion + build ${nextBuildNumber ?? '—'}',
+                    child: FilledButton(onPressed: canManage && !busy ? _queue : null, child: const Text('Crear')),
+                  ),
+                )),
             _step('Probarla en un teléfono', 'Se descarga el APK', done: open && certified, current: open && !certified, buttons: [
               if (row['apk_url'] != null)
                 OutlinedButton(onPressed: () => _open(row['apk_url']?.toString()), child: const Text('Probar APK real')),
@@ -1048,20 +1069,28 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
               const SizedBox(height: 8),
               _details(row),
             ],
-            const ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              shape: Border(),
-              title: Text('Cómo funciona', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              children: [
-                Text(
-                  'Probar la APK firmada y registrar las pruebas antes de promover ese mismo AAB a Producción. '
-                  'El flujo unificado genera APK + AAB del mismo commit. La autorización en GitHub ejecuta la '
-                  'compilación, deja la APK descargable para QA y carga el mismo AAB a la pista Internal. '
-                  'No se publica en Producción.',
-                  style: _small,
-                ),
-              ],
+            InkWell(
+              onTap: () => setState(() => _howOpen = !_howOpen),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(children: [
+                  const Expanded(
+                    child: Text('Cómo funciona',
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: adminUiInk)),
+                  ),
+                  Icon(_howOpen ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
+                      size: 20, color: adminUiMuted),
+                ]),
+              ),
             ),
+            if (_howOpen)
+              const Text(
+                'Probar la APK firmada y registrar las pruebas antes de promover ese mismo AAB a Producción. '
+                'El flujo unificado genera APK + AAB del mismo commit. La autorización en GitHub ejecuta la '
+                'compilación, deja la APK descargable para QA y carga el mismo AAB a la pista Internal. '
+                'No se publica en Producción.',
+                style: _small,
+              ),
           ],
         ),
         AdminCard(title: 'Avisar que hay una versión nueva', children: [
@@ -1103,7 +1132,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
         AdminCard(title: 'Publicaciones de Producción', children: [
           if (releases.isEmpty) const Text('Aún no hay APK/AAB promovidos y listos.', style: _small),
           for (final release in releases) ...[
-            _details(release),
+            _details(release, compact: true),
             const SizedBox(height: 6),
             OutlinedButton.icon(
               onPressed: !busy && _isCertifiedPromotion(release) ? () => _publish(release) : null,

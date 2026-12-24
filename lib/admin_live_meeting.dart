@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'admin_b_ui.dart';
+import 'core/admin_controls.dart';
+import 'core/admin_ui.dart' show adminUiMuted;
 import 'admin_module_ui.dart';
 import 'admin_notices_editor.dart' show confirmNoticePush;
 import 'core/admin_dropdown_field.dart';
@@ -274,9 +275,9 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
               Text(endTime == null
                   ? 'Se apaga solo: sin hora (lo terminas tú)'
-                  : 'Se apaga solo a las ${endTime!.format(context)}'),
-              TextButton(
-                style: adminSmallButton(context),
+                  : 'Se apaga solo a las ${endTime!.format(context)}',
+                  style: const TextStyle(fontSize: 12, color: adminUiMuted)),
+              AdminSmallButtons(child: TextButton(
                 onPressed: () async {
                   final picked = await showTimePicker(
                     context: context,
@@ -285,7 +286,7 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
                   if (picked != null) setState(() => endTime = picked);
                 },
                 child: const Text('Elegir hora'),
-              ),
+              )),
               if (endTime != null)
                 IconButton(
                   tooltip: 'Quitar hora',
@@ -295,6 +296,9 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
             ]),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
+              dense: true,
+              horizontalTitleGap: 4,
+              visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
               controlAffinity: ListTileControlAffinity.leading,
               value: sendPush,
               onChanged: (v) => setState(() => sendPush = v ?? false),

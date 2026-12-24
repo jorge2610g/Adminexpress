@@ -7,6 +7,7 @@ import 'admin_module_ui.dart';
 import 'admin_csv_download.dart';
 import 'admin_file_download.dart';
 import 'admin_qr_code.dart';
+import 'core/admin_controls.dart';
 
 /// Edición centralizada del QR público de Express.
 class AdminAppDownloadLinksCard extends StatefulWidget {
@@ -129,25 +130,16 @@ class _AdminAppDownloadLinksCardState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(data.$2, color: const Color(0xFF1454BD)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(data.$1,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w800)),
-                ),
-                Switch.adaptive(
-                  value: active,
-                  onChanged: widget.canEdit && _saving == null
-                      ? (value) => setState(() => _enabled[platform] = value)
-                      : null,
-                ),
-              ],
+            AdminRow(icon: data.$2, title: data.$1, subtitle: data.$3, last: true),
+            AdminSwitchTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('${data.$1} activo'),
+              subtitle: Text(active ? 'Activo al escanear el QR' : 'No disponible para usuarios'),
+              value: active,
+              onChanged: widget.canEdit && _saving == null
+                  ? (value) => setState(() => _enabled[platform] = value)
+                  : null,
             ),
-            const SizedBox(height: 6),
-            Text(data.$3, style: const TextStyle(color: Color(0xFF64748B))),
             const SizedBox(height: 12),
             TextField(
               controller: _urls[platform],
@@ -157,7 +149,6 @@ class _AdminAppDownloadLinksCardState
               decoration: InputDecoration(
                 labelText: 'Enlace HTTPS para ${data.$1}',
                 hintText: 'https://...',
-                helperText: active ? 'Activo al escanear el QR' : 'No disponible para usuarios',
               ),
             ),
             const SizedBox(height: 12),
@@ -242,15 +233,15 @@ class _AdminAppDownloadLinksCardState
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                const AdminQrPanel(
-                  title: 'QR de descarga de Express',
-                  data: qrUrl,
-                  fileBase: 'qr-express-app',
-                  note: 'Es un solo QR para todo: reconoce el teléfono y lo lleva a Google '
-                      'Play (Android), a la App Store (iPhone) o a la web. Si cambias '
-                      'un enlace de abajo, este QR no cambia ni hay que reimprimirlo.',
-                ),
+          ],
+        ),
+        const AdminCard(
+          title: 'QR de descarga de Express',
+          subtitle: 'Es un solo QR para todo: reconoce el teléfono y lo lleva a Google '
+              'Play (Android), a la App Store (iPhone) o a la web. Si cambias '
+              'un enlace de abajo, este QR no cambia ni hay que reimprimirlo.',
+          children: [
+            AdminQrPanel(title: 'QR de descarga de Express', data: qrUrl, fileBase: 'qr-express-app', bare: true),
           ],
         ),
         for (final platform in platforms.keys) _platformCard(platform),
@@ -275,6 +266,7 @@ class AdminQrPanel extends StatelessWidget {
     required this.fileBase,
     this.emptyText = '',
     this.note,
+    this.bare = false,
   });
 
   final String title;
@@ -282,6 +274,9 @@ class AdminQrPanel extends StatelessWidget {
   final String fileBase;
   final String emptyText;
   final String? note;
+
+  /// Dentro de una tarjeta que ya trae título: sin marco y los botones en fila.
+  final bool bare;
 
   void _snack(BuildContext context, String message) {
     if (!context.mounted) return;
@@ -333,9 +328,58 @@ class AdminQrPanel extends StatelessWidget {
     }
   }
 
+  List<Widget> _buttons(BuildContext context, String? value) => [
+                        FilledButton.icon(
+                          onPressed:
+                              value == null ? null : () => _downloadPng(context),
+                          icon: const Icon(Icons.download_rounded),
+                          label: const Text('Descargar PNG'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed:
+                              value == null ? null : () => _downloadSvg(context),
+                          icon: const Icon(Icons.draw_outlined),
+                          label: const Text('Descargar SVG'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: value == null ? null : () => _share(context),
+                          icon: const Icon(Icons.share_outlined),
+                          label: const Text('Compartir'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: value == null
+                              ? null
+                              : () async {
+                                  await Clipboard.setData(
+                                      ClipboardData(text: value));
+                                  _snack(context, 'Enlace copiado.');
+                                },
+                          icon: const Icon(Icons.copy),
+                          label: const Text('Copiar enlace'),
+                        ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final value = data;
+    final buttons = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: _buttons(context, value),
+    );
+    if (bare && value != null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Padding(padding: const EdgeInsets.all(12), child: AdminQrView(data: value, size: 88)),
+        ),
+        const SizedBox(height: 10),
+        AdminSmallButtons(child: buttons),
+      ]);
+    }
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
@@ -386,40 +430,7 @@ class AdminQrPanel extends StatelessWidget {
                               fontSize: 12, color: Color(0xFF475569))),
                       const SizedBox(height: 10),
                     ],
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        FilledButton.icon(
-                          onPressed:
-                              value == null ? null : () => _downloadPng(context),
-                          icon: const Icon(Icons.download_rounded),
-                          label: const Text('Descargar PNG'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed:
-                              value == null ? null : () => _downloadSvg(context),
-                          icon: const Icon(Icons.draw_outlined),
-                          label: const Text('Descargar SVG'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: value == null ? null : () => _share(context),
-                          icon: const Icon(Icons.share_outlined),
-                          label: const Text('Compartir'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: value == null
-                              ? null
-                              : () async {
-                                  await Clipboard.setData(
-                                      ClipboardData(text: value));
-                                  _snack(context, 'Enlace copiado.');
-                                },
-                          icon: const Icon(Icons.copy),
-                          label: const Text('Copiar enlace'),
-                        ),
-                      ],
-                    ),
+                    buttons,
                     if (note != null) ...[
                       const SizedBox(height: 10),
                       Text(note!,

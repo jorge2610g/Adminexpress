@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'admin_b_ui.dart';
+import 'core/admin_controls.dart';
 import 'admin_module_ui.dart';
 import 'admin_people_board.dart' show PersonAvatar;
 import 'admin_money_common.dart' show MoneyRpc, moneyError, moneyRpc;
@@ -88,16 +88,16 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
   bool passengerBadge = false;
 
   static const fields = <(String, String)>[
-    ('window_days', 'Días de la ventana'),
-    ('pro_min_trips', 'Pro: viajes mínimos'),
-    ('elite_min_trips', 'Élite: viajes mínimos'),
-    ('pro_min_rating', 'Pro: calificación mínima'),
-    ('elite_min_rating', 'Élite: calificación mínima'),
-    ('pro_min_response', 'Pro: respuesta mínima (%)'),
-    ('elite_min_response', 'Élite: respuesta mínima (%)'),
-    ('pro_max_cancel', 'Pro: cancelaciones máximas (%)'),
-    ('elite_max_cancel', 'Élite: cancelaciones máximas (%)'),
-    ('dispatch_tolerance_km', 'Franja de cercanía para la prioridad (km)'),
+    ('pro_min_trips', 'Viajes Pro'),
+    ('elite_min_trips', 'Viajes Élite'),
+    ('pro_min_rating', 'Nota Pro'),
+    ('elite_min_rating', 'Nota Élite'),
+    ('pro_min_response', 'Responde Pro · %'),
+    ('elite_min_response', 'Responde Élite · %'),
+    ('pro_max_cancel', 'Cancela Pro · %'),
+    ('elite_max_cancel', 'Cancela Élite · %'),
+    ('window_days', 'Días que cuentan'),
+    ('dispatch_tolerance_km', 'Cercanía para dar prioridad (km)'),
   ];
 
   @override
@@ -189,33 +189,23 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('Reglas de los niveles'),
+          title: const AdminDialogHeader(child: Text('Reglas de los niveles')),
           content: SizedBox(
             width: 600,
             child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                const Text(
-                  'Inicio, Pro y Élite según los últimos 30 días: viajes, calificación, respuesta a solicitudes y cancelaciones. '
-                  'El nivel decide quién recibe primero el aviso de precio fijo (entre los conductores casi igual de cerca) '
-                  'y cómo se ordena su lista de solicitudes. No da premios en dinero.',
-                  style: TextStyle(color: _muted, fontSize: 12),
-                ),
-                const SizedBox(height: 12),
                 _levelTable(),
                 const SizedBox(height: 12),
-                Wrap(spacing: 12, runSpacing: 10, children: [
+                AdminFields([
                   for (final f in fields)
-                    SizedBox(
-                      width: 270,
-                      child: TextField(
-                        controller: controllers[f.$1],
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        onChanged: (_) => setLocal(() {}),
-                        decoration: InputDecoration(labelText: f.$2),
-                      ),
+                    TextField(
+                      controller: controllers[f.$1],
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setLocal(() {}),
+                      decoration: InputDecoration(labelText: f.$2),
                     ),
                 ]),
-                SwitchListTile(
+                AdminSwitchTile(
                   contentPadding: EdgeInsets.zero,
                   value: dispatchPriority,
                   onChanged: (v) => setLocal(() => dispatchPriority = v),
@@ -225,7 +215,7 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
                     'del conductor más cercano. Apagado: solo cuenta la distancia.',
                   ),
                 ),
-                SwitchListTile(
+                AdminSwitchTile(
                   contentPadding: EdgeInsets.zero,
                   value: passengerBadge,
                   onChanged: (v) => setLocal(() => passengerBadge = v),
@@ -234,6 +224,14 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
                     'El pasajero ve «Pro» o «Élite» junto a la calificación de su conductor. Apagado: no se muestra.',
                   ),
                 ),
+                const AdminMoreOptions([
+                  AdminWide(Text(
+                    'Inicio, Pro y Élite según los últimos 30 días: viajes, calificación, respuesta a solicitudes y cancelaciones. '
+                    'El nivel decide quién recibe primero el aviso de precio fijo (entre los conductores casi igual de cerca) '
+                    'y cómo se ordena su lista de solicitudes. No da premios en dinero.',
+                    style: TextStyle(color: _muted, fontSize: 12),
+                  )),
+                ]),
               ]),
             ),
           ),
@@ -264,6 +262,7 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
 
   Widget _levelTable() => Table(
         columnWidths: const {0: FlexColumnWidth(2)},
+        border: const TableBorder(horizontalInside: BorderSide(color: Color(0xFFEDF1F6))),
         children: [
           for (final (label, pro, elite, unit) in [
             ('', 'Pro', 'Élite', ''),
@@ -317,12 +316,11 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
                 title: 'Niveles de conductor',
                 subtitle: 'Quién recibe primero los pedidos de precio fijo.',
                 trailing: widget.canEditSettings && loadedSettings != null
-                    ? OutlinedButton.icon(
-                        style: adminSmallButton(context),
+                    ? AdminSmallButtons(child: OutlinedButton.icon(
                         onPressed: _showRules,
                         icon: const Icon(Icons.tune_rounded, size: 18),
                         label: const Text('Cambiar reglas'),
-                      )
+                      ))
                     : null,
                 children: [
                   LayoutBuilder(builder: (_, box) {

@@ -11,10 +11,14 @@ class AdminImageUploadField extends StatefulWidget {
     super.key,
     required this.controller,
     this.label = 'Imagen',
+    this.compact = false,
   });
 
   final TextEditingController controller;
   final String label;
+
+  /// Sin imagen es solo un botón chico con [label], como en la maqueta.
+  final bool compact;
 
   @override
   State<AdminImageUploadField> createState() => _AdminImageUploadFieldState();
@@ -68,6 +72,22 @@ class _AdminImageUploadFieldState extends State<AdminImageUploadField> {
   @override
   Widget build(BuildContext context) {
     final url = widget.controller.text.trim();
+    if (widget.compact && url.isEmpty) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        OutlinedButton.icon(
+          onPressed: _uploading ? null : _pick,
+          icon: _uploading
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.add_photo_alternate_outlined, size: 18),
+          label: Text(widget.label),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(_error!, style: const TextStyle(color: Color(0xFFC2413B))),
+          ),
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(widget.label, style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),

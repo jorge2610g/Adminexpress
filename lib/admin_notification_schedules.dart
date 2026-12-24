@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'admin_b_ui.dart';
+import 'core/admin_controls.dart';
 import 'admin_module_ui.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
@@ -333,7 +333,7 @@ class _AdminNotificationSchedulesSectionState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Eliminar programación'),
+        title: const AdminDialogHeader(child: Text('Eliminar programación')),
         content: Text(
           'Se eliminará “${row['label']?.toString().isNotEmpty == true ? row['label'] : row['title']}”. '
           'Los avisos ya enviados se mantienen en el historial.',
@@ -401,12 +401,11 @@ class _AdminNotificationSchedulesSectionState
       title: 'Se envían solos',
       subtitle: 'A la hora indicada, hora local de la zona.',
       trailing: widget.canEdit
-          ? OutlinedButton.icon(
-              style: adminSmallButton(context),
+          ? AdminSmallButtons(child: OutlinedButton.icon(
               onPressed: () => _edit(),
               icon: const Icon(Icons.add_alarm_rounded, size: 18),
               label: const Text('Agregar'),
-            )
+            ))
           : null,
       children: [
         FutureBuilder<List<Map<String, dynamic>>>(
@@ -466,7 +465,7 @@ class _AdminNotificationSchedulesSectionState
       buttons: [
         if (widget.canEdit)
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Switch(value: active, onChanged: busy.contains(id) ? null : (value) => _toggle(row, value)),
+            AdminSwitch(value: active, onChanged: busy.contains(id) ? null : (value) => _toggle(row, value)),
             IconButton(
               tooltip: 'Editar',
               onPressed: busy.contains(id) ? null : () => _edit(row),
@@ -715,26 +714,23 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
     // StatefulBuilder: cada cambio del formulario redibuja el diálogo.
     return StatefulBuilder(
       builder: (context, update) => AlertDialog(
-        title: Text(
+        title: AdminDialogHeader(busy: saving, child: Text(
           '${widget.initial == null ? 'Nueva programación' : 'Editar programación'}'
           ' · ${widget.channel == 'preview' ? 'Prueba' : 'Producción'}',
-        ),
+        )),
         content: SizedBox(
-          width: 600,
+          width: 580,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Atajos',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    const Text('Atajos', style: TextStyle(fontSize: 12, color: Color(0xFF667085))),
                     for (final preset in presets)
                       ActionChip(
                         avatar: const Icon(Icons.schedule_rounded, size: 16),
@@ -747,6 +743,7 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                AdminFields([
                 TextField(
                   controller: label,
                   maxLength: 40,
@@ -763,16 +760,19 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
                     hintText: 'Ej. ¿Ya almorzaste?',
                   ),
                 ),
+                ]),
                 TextField(
                   controller: body,
                   maxLength: 1000,
-                  minLines: 3,
+                  minLines: 2,
                   maxLines: 6,
                   decoration: const InputDecoration(labelText: 'Mensaje'),
                 ),
                 const SizedBox(height: 8),
+                AdminFields([
                 AdminDropdownField<String>(
                   initialValue: audience,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Destinatarios'),
                   items: const [
                     DropdownMenuItem(value: 'drivers', child: Text('Conductores')),
@@ -787,13 +787,14 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
                     });
                   },
                 ),
-                if (audience == 'drivers' && widget.partners.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                if (audience == 'drivers' && widget.partners.isNotEmpty)
                   AdminDropdownField<String?>(
                     initialValue: partnerId,
+                    isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Empresa / sindicato / cooperativa',
                       helperText: 'Opcional: limita el aviso a los conductores afiliados.',
+                      helperMaxLines: 3,
                     ),
                     items: [
                       const DropdownMenuItem<String?>(
@@ -809,15 +810,10 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
                     ],
                     onChanged: (value) => update(() => partnerId = value),
                   ),
-                ],
-                const SizedBox(height: 12),
-                InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Zona',
-                    helperText: 'La zona seleccionada en la barra superior.',
-                  ),
-                  child: Text(widget.zoneName ?? 'Zona actual'),
-                ),
+                ]),
+                const SizedBox(height: 8),
+                Text('Zona: ${widget.zoneName ?? 'Zona actual'} (la de la barra superior)',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF667085))),
                 const SizedBox(height: 14),
                 const Text(
                   'Cuándo se envía',
@@ -883,15 +879,7 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
                       icon: const Icon(Icons.access_time_rounded),
                       label: Text('Hora ${scheduleTimeLabel(time)}'),
                     ),
-                  ],
-                ),
-                if (kind != 'once') ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
+                    if (kind != 'once') ...[
                       _dateButton(
                         update,
                         text: startsOn == null
@@ -909,8 +897,8 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
                         current: endsOn,
                       ),
                     ],
-                  ),
-                ],
+                  ],
+                ),
                 const SizedBox(height: 12),
                 AdminDropdownField<String>(
                   initialValue: timezone,
@@ -934,7 +922,7 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
                 const SizedBox(height: 10),
                 _estimateBox(),
                 const SizedBox(height: 6),
-                SwitchListTile(
+                AdminSwitchTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Activa'),
                   subtitle: const Text('Si la pausas, no se envía hasta reactivarla.'),

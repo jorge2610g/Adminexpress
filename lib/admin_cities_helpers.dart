@@ -157,7 +157,7 @@ Color _securityTone(String? type) {
     case 'safe':
       return const Color(0xFF12B76A);
     case 'caution':
-      return const Color(0xFFF79009);
+      return const Color(0xFFB54708);
     default:
       return const Color(0xFFD92D20);
   }
@@ -179,20 +179,3 @@ double? _double(Object? value) {
   return double.tryParse(value?.toString() ?? '');
 }
 
-/// Dos campos por fila en pantallas anchas.
-List<Widget> _pairs(BuildContext context, List<Widget> fields) {
-  final wide = !adminNarrow(context);
-  return [
-    for (var i = 0; i < fields.length; i += wide ? 2 : 1)
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: wide
-            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: fields[i]),
-                const SizedBox(width: 10),
-                Expanded(child: i + 1 < fields.length ? fields[i + 1] : const SizedBox()),
-              ])
-            : fields[i],
-      ),
-  ];
-}

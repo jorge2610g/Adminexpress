@@ -237,7 +237,7 @@ class _AdminSettingsFormState extends State<AdminSettingsForm> {
       );
 
   Widget numbers(List<AdminRuleNumber> items) => LayoutBuilder(builder: (context, box) {
-        final columns = box.maxWidth < 420 ? 1 : box.maxWidth < 820 ? 2 : 3;
+        final columns = items.length == 1 || box.maxWidth < 420 ? 1 : box.maxWidth < 820 ? 2 : 3;
         final width = (box.maxWidth - 12 * (columns - 1)) / columns;
         return Wrap(spacing: 12, runSpacing: 14, children: [
           for (final n in items)
@@ -471,8 +471,7 @@ class AdminSearchRulesPage extends StatelessWidget {
               subtitle: 'Se ofrece a un conductor a la vez.',
               children: [form.numbers(adminFixedNumbers)],
             ),
-            AdminRuleCard(title: 'Con ofertas', children: [form.numbers(adminOfferNumbers)]),
-            form.saveButton(),
+            AdminRuleCard(title: 'Con ofertas', children: [form.numbers(adminOfferNumbers), form.saveButton()]),
           ],
         ),
       ]);
@@ -528,17 +527,15 @@ class _AdminExtraTripsMaxState extends State<AdminExtraTripsMax> {
   @override
   Widget build(BuildContext context) => _max == null
       ? const SizedBox.shrink()
-      : Row(children: [
-          const Expanded(
-            child: Text('Viajes a la vez por pasajero (todas las ciudades)',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-          ),
-          DropdownButton<int>(
-            value: _max!.clamp(2, 5),
+      : Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: AdminDropdownField<int>(
+            initialValue: _max!.clamp(2, 5),
+            decoration: const InputDecoration(labelText: 'Viajes a la vez por pasajero (todas las ciudades)'),
             items: [for (final v in const [2, 3, 4, 5]) DropdownMenuItem(value: v, child: Text('$v'))],
             onChanged: widget.canEdit && !_saving ? (v) => v == null ? null : _save(v) : null,
           ),
-        ]);
+        );
 }
 
 List<Widget> adminScheduledForm({required bool canEdit}) => [
