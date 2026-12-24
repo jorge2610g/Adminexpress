@@ -28,6 +28,7 @@ import 'admin_passenger_verification.dart';
 import 'admin_csv_download.dart';
 import 'admin_trip_ranking_export.dart';
 import 'admin_runtime_scope.dart';
+import 'admin_cities_page.dart';
 import 'admin_control_sections.dart';
 import 'admin_pricing_page.dart';
 import 'admin_comm_support_avisos.dart';
@@ -1818,43 +1819,13 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       case 6:
         return _security();
       case 7:
-        return DefaultTabController(
-          key: ValueKey('unified-zones-$adminZoneId-shared'),
-          length: 2,
-          child: Column(
-            children: [
-              const Material(
-                color: Colors.white,
-                child: TabBar(
-                  tabs: [
-                    Tab(
-                      icon: Icon(Icons.location_city_outlined),
-                      text: 'Zonas y cobertura',
-                    ),
-                    Tab(icon: Icon(Icons.shield_outlined), text: 'Seguridad'),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    AdminZonesPage(
-                      key: ValueKey('zones-${_sectionChannel(7)}'),
-                      channel: 'production',
-                      countryCode: adminCountryCode,
-                      zoneId: adminZoneId,
-                      servicesChannel: _sectionChannel(7),
-                    ),
-                    AdminGeoSafetyPage(
-                      channel: 'production',
-                      countryCode: adminCountryCode,
-                      zoneId: adminZoneId,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        return AdminCitiesPage(
+          key: ValueKey('cities-$adminZoneId-${_sectionChannel(7)}'),
+          channel: 'production',
+          countryCode: adminCountryCode,
+          zoneId: adminZoneId,
+          servicesChannel: _sectionChannel(7),
+          allCities: adminAccess['role'] == 'super_admin',
         );
       case 8 || 16 || 28 || 44:
         return _pricing(value);
@@ -1928,10 +1899,12 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           zoneId: adminZoneId,
         );
       case 17:
-        return AdminGeoSafetyPage(
+        return AdminCitiesPage(
           channel: 'production',
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
+          allCities: adminAccess['role'] == 'super_admin',
+          initialTab: 1,
         );
       case 18:
         return DefaultTabController(

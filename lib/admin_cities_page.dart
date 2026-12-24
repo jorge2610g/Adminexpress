@@ -1,0 +1,195 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
+
+import 'admin_control_sections.dart' show showAdminZonePaymentMethodsEditor;
+import 'admin_country_coverage.dart';
+import 'admin_environment_store.dart';
+import 'admin_module_ui.dart';
+import 'admin_people_board.dart';
+import 'admin_polygon_editor.dart';
+import 'admin_zone_coverage_editor.dart';
+import 'core/admin_dropdown_field.dart';
+import 'core/admin_friendly_error.dart';
+import 'core/admin_service_bar_order.dart';
+import 'core/admin_zone_coverage_label.dart';
+import 'core/admin_zone_passenger_services.dart';
+import 'core/supabase_client.dart';
+import 'partner_panel.dart';
+
+part 'admin_cities_cards.dart';
+part 'admin_cities_flows.dart';
+part 'admin_cities_helpers.dart';
+
+/// Ciudades y zonas de riesgo.
+class AdminCitiesPage extends StatefulWidget {
+  const AdminCitiesPage({
+    super.key,
+    this.channel = 'production',
+    this.countryCode,
+    this.zoneId,
+    this.servicesChannel = 'production',
+    this.allCities = false,
+    this.initialTab = 0,
+  });
+
+  final String channel;
+  final String? countryCode;
+  final String? zoneId;
+  final String servicesChannel;
+
+  /// El administrador central ve todas sus ciudades; los demás solo la elegida arriba.
+  final bool allCities;
+  final int initialTab;
+
+  @override
+  State<AdminCitiesPage> createState() => _AdminCitiesPageState();
+}
+
+typedef _CitiesData = ({
+  List<Map<String, dynamic>> countries,
+  List<Map<String, dynamic>> zones,
+  List<Map<String, dynamic>> safety
+});
+
+class _AdminCitiesPageState extends State<AdminCitiesPage> {
+  late int tab = widget.initialTab;
+  int revision = 0;
+  _CitiesData? data;
+  Object? error;
+
+  AdminEnvironmentStore get _environment => AdminEnvironmentStore(widget.channel);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminCitiesPage old) {
+    super.didUpdateWidget(old);
+    if (old.zoneId != widget.zoneId || old.countryCode != widget.countryCode) _load();
+  }
+
+  Future<_CitiesData> _fetch() async {
+    final selected = widget.zoneId, code = widget.countryCode?.trim().toUpperCase();
+    final countries = _environment.isPreview
+        ? await _environment.previewList('service_countries')
+        : _list(await supabase.rpc('admin_country_list'));
+    var zones = <Map<String, dynamic>>[];
+    if (_environment.isPreview) {
+      zones = await _environment.previewList('service_zones');
+    } else {
+      final codes = widget.allCities
+          ? [for (final c in countries) '${c['country_code']}'.toUpperCase()]
+          : [if (code != null && code.isNotEmpty) code];
+      for (final c in codes) {
+        zones.addAll(_list(await supabase.rpc('admin_zone_list_for_country', params: {'p_country_code': c})));
+      }
+    }
+    if (!widget.allCities) zones = zones.where((z) => '${z['id']}' == selected).toList();
+    final safety = selected == null || selected.isEmpty
+        ? <Map<String, dynamic>>[]
+        : (_environment.isPreview
+                ? await _environment.previewList('security_zones')
+                : _list(await supabase.rpc('admin_security_zone_list')))
+            .where((r) => '${r['zone_id']}' == selected)
+            .toList();
+    return (countries: countries, zones: zones, safety: safety);
+  }
+
+  Future<void> _load() async {
+    try {
+      final next = await _fetch();
+      if (mounted) {
+        setState(() {
+          data = next;
+          error = null;
+          revision++;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e);
+    }
+  }
+
+  _CityFlows _flows(BuildContext context) => _CityFlows(context,
+      channel: widget.channel, servicesChannel: widget.servicesChannel, countryCode: widget.countryCode);
+
+  Future<void> _run(Future<void> Function(_CityFlows flows) action) async {
+    final flows = _flows(context);
+    await action(flows);
+    if (flows.saved) await _load();
+  }
+
+  Future<void> _countries() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => AdminCountryCoveragePage(channel: widget.channel)));
+    if (mounted) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = data;
+    if (d == null) {
+      return AdminModulePage(children: [
+        if (error == null) const Center(child: CircularProgressIndicator()) else _Error(error: error, onRetry: _load),
+      ]);
+    }
+    final side = adminNarrow(context) ? 12.0 : 22.0;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: EdgeInsets.fromLTRB(side, 10, side, 0),
+        child: Wrap(alignment: WrapAlignment.end, children: [
+          if (tab == 0)
+            FilledButton.icon(
+              onPressed: () => _run((f) => f.edit()),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Nueva ciudad'),
+            )
+          else
+            FilledButton.icon(
+              onPressed: () => _run((f) => f.editSafety()),
+              icon: const Icon(Icons.add_moderator_outlined),
+              label: const Text('Nueva zona'),
+            ),
+        ]),
+      ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(side, 4, side, 0),
+        child: CountTabs(
+          tabs: [('0', 'Ciudades', d.zones.length), ('1', 'Zonas de riesgo', d.safety.length)],
+          value: '$tab',
+          onChanged: (v) => setState(() => tab = int.parse(v)),
+        ),
+      ),
+      Expanded(
+        child: tab == 0
+            ? _CitiesTab(
+                key: ValueKey('cities-$revision'),
+                zones: d.zones,
+                countries: d.countries,
+                channel: widget.channel,
+                servicesChannel: widget.servicesChannel,
+                onRefresh: _load,
+                onEdit: (zone) => _run((f) => f.edit(zone)),
+                onPayments: (zone) async {
+                  if (await showAdminZonePaymentMethodsEditor(context, zone, channel: widget.channel)) await _load();
+                },
+                onPartners: (zone) async {
+                  await _flows(context).showPartners(zone);
+                  if (mounted) await _load();
+                },
+                onCountries: _countries,
+              )
+            : _RiskTab(
+                rows: d.safety,
+                onRefresh: _load,
+                onEdit: (row) => _run((f) => f.editSafety(row)),
+                onToggle: (row, active) => _run((f) => f.setSafetyActive(row, active)),
+              ),
+      ),
+    ]);
+  }
+}

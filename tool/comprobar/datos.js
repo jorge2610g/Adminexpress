@@ -16,7 +16,8 @@ return{admin_drivers_board_v1:b=>{const s=(b.p_search||'').toLowerCase(),x=all.f
  admin_document_review_overview_v1:b=>({counts:{pending:1},cases:[{id:'c1',kind:'driver_license',status:'pending',reasons:['number_mismatch'],blocks_online:true,is_blocking:true,min_confidence:.8,number_tail:'789',card_type:'new',account_code:'A1B2',created_at:h(1)}]}),
  admin_driver_review_people_v1:()=>({c1:{name:'Iván Lagos',driver_id:'d4'}}),
  admin_zone_list_scoped:()=>[{id:iq,name:'Iquique',city:'Iquique',country:'Chile',country_code:'CL',zone_key:'iquique',currency_code:'CLP'}],
- ...preciosDemo({h,iq,tr})}};
+ ...preciosDemo({h,iq,tr}),
+ ...ciudadesDemo({iq,tr})}};
 // Respuestas inventadas de «Servicios y precios».
 const preciosDemo=({h,iq,tr})=>{
 const sv=(k,n,v,m,o={})=>({id:'sv-'+k,service_key:k,name:n,description:'',icon_key:'local_taxi',vehicle_type:v,enabled:true,passenger_visible:true,driver_visible:true,allow_bidding:true,allow_fixed_price:true,scheduled_enabled:true,sort_order:10,price_mode:m,coming_soon:false,...o});
@@ -36,3 +37,21 @@ return{
  admin_settings_get:()=>({currency:'CLP',dispatch_mode:'broadcast',search_timeout_seconds:180,search_radius_km:15,fixed_dispatch_seconds:30,offer_timeout_seconds:20,search_offer_visible_seconds:180,scheduled_rides_enabled:true,scheduled_reminder_minutes:10,share_trip_enabled:true,ratings_enabled:true,rating_comment_enabled:true,extra_moto_trips_max:3}),
  admin_feature_switch_scopes_v1:()=>({rules:[{switch_key:'call_normal_enabled',environment:'production',zone_id:iq,enabled:true}],zones:[{id:iq,name:'Iquique',country_code:'CL'},{id:tr,name:'Trinidad',country_code:'BO'}],log:[]}),
  };};
+// Respuestas inventadas de «Ciudades».
+const ciudadesDemo=({iq,tr})=>{
+const z=(id,name,country,cc,cur,lat,lng,x)=>({id,zone_key:name.toLowerCase(),name,city:name,region_department:'',country,country_code:cc,currency_code:cur,active:true,center_latitude:lat,center_longitude:lng,radius_km:18,coverage_mode:'radius',driver_registration_enabled:true,country_active:true,passenger_landing_order:['ride','delivery','market'],...x});
+const zones=[z(iq,'Iquique','Chile','CL','CLP',-20.23,-70.135),z(tr,'Trinidad','Bolivia','BO','BOB',-14.83,-64.9,{coverage_mode:'polygon',passenger_landing_order:['ride','delivery']})];
+const poly=(lat,lng,d)=>[{lat:lat+d,lng:lng-d},{lat:lat+d,lng:lng+d},{lat:lat-d,lng:lng}];
+return{
+ admin_country_list:()=>[{country_code:'CL',name:'Chile',currency_code:'CLP',active:true},{country_code:'BO',name:'Bolivia',currency_code:'BOB',active:true}],
+ admin_zone_list_for_country:b=>zones.filter(x=>x.country_code===b.p_country_code),
+ admin_zone_coverage_get:b=>({coverage_mode:b.p_zone_id===tr?'polygon':'radius',polygon:b.p_zone_id===tr?poly(-14.83,-64.9,.05):null}),
+ admin_zone_market_modules_v1:b=>b.p_zone_id===tr?[{module_key:'restaurants',state:'coming_soon'},{module_key:'markets',state:'coming_soon'}]:[],
+ admin_payment_method_catalog_list:()=>[{provider_key:'cash',display_name:'Efectivo'},{provider_key:'mp',display_name:'Mercado Pago'},{provider_key:'qr',display_name:'QR Bolivia'}],
+ admin_zone_payment_methods:b=>(b.p_zone_id===tr?['cash','qr']:['cash','mp']).map(k=>({provider_key:k,enabled:true})),
+ admin_partner_list:b=>b.p_zone_id===iq?[{id:'p1',name:'Sindicato Demo',organization_type:'syndicate',status:'active',commission_percent:10,drivers_active:12}]:[],
+ admin_security_zone_list:()=>[{id:'s1',zone_id:iq,name:'Sector nocturno',zone_type:'caution',applies_to:'both',severity:3,active:true,message:'Este sector requiere mayor precaución.',city:'Iquique',country:'Chile',polygon:poly(-20.23,-70.14,.012)}],
+ admin_zone_service_bar_order_v1:()=>['ride','delivery','restaurants','markets'],
+ admin_marketplace_state_scoped:()=>({settings:{production_enabled:true},merchants:[{active:true,production_visible:true}]}),
+ admin_environment_allowed:()=>true,
+};};
