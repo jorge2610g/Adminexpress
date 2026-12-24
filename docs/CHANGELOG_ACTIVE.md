@@ -1,3 +1,7 @@
+## 2026-12-24 · Express Admin 1.1.6 (54): accesos del Inicio de dos en dos (#390)
+
+- En el teléfono los seis accesos son cuadros de dos en dos, con número, icono y título. En la computadora no cambian. Panel, maqueta y APK, pedido por el propietario.
+
 ## 2026-12-24 · Express Admin 1.1.5 (53), web y APK (#389)
 
 - La app Android trae el diseño nuevo del panel (#386, #387 y #388). Pedido por el propietario.
