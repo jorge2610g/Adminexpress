@@ -125,7 +125,7 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
     final state = d.stateOf(row);
     final vehicle = friendlyVehicle('${row['vehicle_type'] ?? ''}');
     final chip = SvChip(state, serviceStateColors[state]!);
-    final cost = Text(_cost(row), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: adminUiBlue));
+    final cost = Text(_cost(row), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: adminUiBlue));
     final head = InkWell(
       onTap: () => _edit(row),
       child: Row(children: [

@@ -209,7 +209,7 @@ class _AdminAppDownloadLinksCardState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text('QR inteligente de descarga',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         const Text(
           'Modifica el destino de cada plataforma sin cambiar ni reimprimir '

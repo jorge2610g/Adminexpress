@@ -58,8 +58,9 @@ class PersonAvatar extends StatelessWidget {
             width: size,
             height: size,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(color: adminUiBlueSoft, shape: BoxShape.circle),
-            child: Text(personInitials(name), style: TextStyle(color: svBlue, fontWeight: FontWeight.w800, fontSize: size * .34)),
+            decoration: const BoxDecoration(color: Color(0xFFE8EEF8), shape: BoxShape.circle),
+            child: Text(personInitials(name),
+                style: const TextStyle(color: Color(0xFF33507E), fontWeight: FontWeight.w800, fontSize: 13)),
           ),
           if (dot != null)
             Positioned(
@@ -84,11 +85,8 @@ class RatingText extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = num.tryParse(svText(value));
     if (n == null || none) return const Text('—', style: TextStyle(color: svGray));
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF59E0B)),
-      const SizedBox(width: 2),
-      Text(n.toStringAsFixed(1).replaceAll('.', ','), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: svInk)),
-    ]);
+    return Text('★ ${n.toStringAsFixed(1).replaceAll('.', ',')}',
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: svInk));
   }
 }
 
@@ -98,7 +96,7 @@ class PersonFigures extends StatelessWidget {
   const PersonFigures(this.items, {super.key});
 
   static Widget text(String value, [Color color = svInk]) =>
-      Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: color));
+      Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: color));
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
@@ -112,7 +110,7 @@ class PersonFigures extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
               decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: adminUiLine)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w700)),
+                Text(label, style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 3),
                 value,
               ]),
@@ -130,31 +128,35 @@ class CountTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0)))),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: adminUiLine))),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
-            for (final (key, label, count) in tabs)
-              Semantics(
-                button: true,
-                selected: key == value,
-                child: InkWell(
-                  onTap: () => onChanged(key),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 11),
-                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: key == value ? svBlue : Colors.transparent, width: 2))),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: key == value ? svBlue : svGray)),
-                      if (count != null) ...[
-                        const SizedBox(width: 7),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(color: key == value ? adminUiBlueSoft : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(999)),
-                          child: Text('$count', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: key == value ? svBlue : svInk)),
-                        ),
-                      ],
-                    ]),
+            for (final (i, (key, label, count)) in tabs.indexed)
+              Padding(
+                padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                child: Semantics(
+                  button: true,
+                  selected: key == value,
+                  child: InkWell(
+                    onTap: () => onChanged(key),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                          border: Border(bottom: BorderSide(color: key == value ? svBlue : Colors.transparent, width: 2.5))),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(label,
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: key == value ? FontWeight.w800 : FontWeight.w700,
+                                color: key == value ? svBlue : svGray)),
+                        if (count != null) ...[
+                          const SizedBox(width: 7),
+                          SvChip('$count', key == value ? svBlue : const Color(0xFF475467)),
+                        ],
+                      ]),
+                    ),
                   ),
                 ),
               ),
@@ -178,7 +180,7 @@ class PeopleHeader extends StatelessWidget {
         if (title.isEmpty)
           Text(subtitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569)))
         else ...[
-          Text(title, style: TextStyle(fontSize: narrow ? 18 : 22, fontWeight: FontWeight.w900, color: svInk)),
+          Text(title, style: TextStyle(fontSize: narrow ? 19 : 23, fontWeight: FontWeight.w800, letterSpacing: -.3, color: svInk)),
           Text(subtitle, style: const TextStyle(fontSize: 12.5, color: svGray)),
         ],
       ]),
@@ -304,12 +306,12 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
     final side = narrow ? 12.0 : 22.0;
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: EdgeInsets.fromLTRB(side, narrow ? 12 : 18, side, 26), children: [
+      child: ListView(padding: EdgeInsets.fromLTRB(side, narrow ? 12 : 20, side, narrow ? 36 : 44), children: [
         PeopleHeader(title: widget.title, subtitle: data == null ? 'Cargando…' : widget.subtitle(data!), actions: widget.headerActions),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Container(
-          padding: EdgeInsets.all(narrow ? 10 : 14),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFDDE6F0))),
+          padding: EdgeInsets.all(narrow ? 13 : 16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(narrow ? 16 : 18), border: Border.all(color: const Color(0xFFDDE6F0))),
           child: LayoutBuilder(builder: (_, box) => _card(box.maxWidth < 860)),
         ),
       ]),
@@ -381,10 +383,10 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
       : SizedBox(width: c.width, child: child);
 
   Widget _titles() => Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        padding: const EdgeInsets.only(top: 12, bottom: 6),
         child: Row(children: [
           for (final c in widget.columns)
-            _sized(c, Text(c.title, style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w800))),
+            _sized(c, Text(c.title, style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w700))),
           if (widget.actions != null) const SizedBox(width: 44),
         ]),
       );
@@ -394,8 +396,10 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
     return InkWell(
       onTap: widget.onOpen == null ? null : () => widget.onOpen!(r),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
+        // Filas de 62 con la línea entre ellas.
+        constraints: BoxConstraints(minHeight: narrow ? 0 : 62),
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: adminUiLine))),
         child: Row(crossAxisAlignment: narrow ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
           if (narrow)
             Expanded(child: widget.narrowRow(r, data!))
@@ -446,10 +450,10 @@ class PersonName extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: svInk))),
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: svInk))),
               if (badge != null) ...[const SizedBox(width: 6), badge!],
             ]),
-            if (detail.isNotEmpty) Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: svGray)),
+            if (detail.isNotEmpty) Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: svGray)),
             ...below,
           ]),
         ),
@@ -505,7 +509,7 @@ class PersonBar extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5, color: svGray, fontWeight: FontWeight.w700))),
-            Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: svInk)),
+            Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: svInk)),
           ]),
           const SizedBox(height: 5),
           ClipRRect(

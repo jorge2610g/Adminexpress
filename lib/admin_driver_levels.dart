@@ -372,7 +372,7 @@ class _LevelBox extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(border: Border(top: BorderSide(color: color, width: 4))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
             if (rule != null) Text(rule!, style: const TextStyle(color: _muted, fontSize: 12)),
             const SizedBox(height: 6),
             Text('$count', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
@@ -399,7 +399,7 @@ class _DriverLevelCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: _line))),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 26, child: Text('$position', style: const TextStyle(fontWeight: FontWeight.w900))),
+        SizedBox(width: 26, child: Text('$position', style: const TextStyle(fontWeight: FontWeight.w800))),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(driver['name']?.toString() ?? 'Conductor', style: const TextStyle(fontWeight: FontWeight.w800)),

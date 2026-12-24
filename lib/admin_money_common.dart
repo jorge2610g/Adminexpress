@@ -36,7 +36,7 @@ Widget moneyReject(String label, VoidCallback? onPressed) => OutlinedButton(
     );
 
 Widget moneyAmount(String text, [Color color = svInk]) =>
-    Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color));
+    Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: color));
 
 /// Lo que no se pudo cargar, con su botón para volver a intentarlo.
 Widget moneyError(String text, VoidCallback onRetry) => Padding(

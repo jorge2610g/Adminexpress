@@ -515,7 +515,7 @@ class _AdminDriverDocumentRequirementsPanelState
                         children: [
                           Text(
                             'Documentos requeridos para conductores',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                           ),
                           SizedBox(height: 3),
                           Text(
@@ -565,7 +565,7 @@ class _AdminDriverDocumentRequirementsPanelState
                               children: [
                                 Text(
                                   (row['label'] ?? 'Documento').toString(),
-                                  style: const TextStyle(fontWeight: FontWeight.w900),
+                                  style: const TextStyle(fontWeight: FontWeight.w800),
                                 ),
                                 const SizedBox(height: 3),
                                 Wrap(

@@ -306,7 +306,7 @@ class _SuspectTripsState extends _AlertsTabState<AdminSuspectTripsTab, _Suspects
           decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w700)),
-            Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: svInk)),
+            Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: svInk)),
             if (of.isNotEmpty) Text(of, style: const TextStyle(fontSize: 11, color: svGray)),
           ]),
         ),

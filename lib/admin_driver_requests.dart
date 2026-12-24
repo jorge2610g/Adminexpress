@@ -436,7 +436,7 @@ class RequestDetail extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(r.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: svInk)),
+            Text(r.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: svInk)),
             Text('${r.title}${at == null ? '' : ' · ${serviceClock(at)}'}', style: const TextStyle(fontSize: 12.5, color: svGray)),
           ]),
         ),
@@ -522,7 +522,7 @@ class RequestDetail extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w700)),
               const SizedBox(height: 3),
-              Text(value.isEmpty ? '—' : value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: svInk)),
+              Text(value.isEmpty ? '—' : value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: svInk)),
             ]),
           ),
         );

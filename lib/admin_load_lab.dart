@@ -641,7 +641,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
                       style: const TextStyle(
                         color: Color(0xFF0F172A),
                         fontSize: 11,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),

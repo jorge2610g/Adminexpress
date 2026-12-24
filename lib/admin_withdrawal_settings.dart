@@ -210,6 +210,7 @@ class _AdminWithdrawalSettingsCardState
             ),
             Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
               SegmentedButton<String>(
+                showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(value: 'fixed', label: Text('Monto fijo')),
                   ButtonSegment(value: 'percent', label: Text('Porcentaje')),

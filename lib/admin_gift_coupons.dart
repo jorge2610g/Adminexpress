@@ -126,7 +126,7 @@ class GiftCardView extends StatelessWidget {
                           style: const TextStyle(
                               color: _gold,
                               fontSize: 34,
-                              fontWeight: FontWeight.w900)),
+                              fontWeight: FontWeight.w800)),
                       const TextSpan(
                           text: '  de descuento',
                           style: TextStyle(color: _snow, fontSize: 13)),
@@ -525,6 +525,7 @@ class _AdminGiftCouponsPanelState extends State<AdminGiftCouponsPanel> {
           ]),
           const SizedBox(height: 12),
           SegmentedButton<String>(
+            showSelectedIcon: false,
             segments: const [
               ButtonSegment(value: 'percent', label: Text('Porcentaje')),
               ButtonSegment(value: 'fixed', label: Text('Monto fijo')),

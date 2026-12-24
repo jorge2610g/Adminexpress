@@ -180,7 +180,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Umbrales',
-                      style: TextStyle(fontWeight: FontWeight.w900),
+                      style: TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -214,7 +214,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Pesos del puntaje',
-                      style: TextStyle(fontWeight: FontWeight.w900),
+                      style: TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -262,7 +262,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Metas para llegar a 100%',
-                      style: TextStyle(fontWeight: FontWeight.w900),
+                      style: TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -373,7 +373,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
         style: TextStyle(
           color: color,
           fontSize: 10,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -406,7 +406,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
               style: TextStyle(
                 color: color,
                 fontSize: 10,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ],
@@ -524,7 +524,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
                 style: const TextStyle(
                   color: _ink,
                   fontSize: 18,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 10),
@@ -593,7 +593,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
                                 row['name']?.toString() ?? 'Conductor',
                                 style: const TextStyle(
                                   color: _ink,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(height: 5),

@@ -65,6 +65,7 @@ import 'admin_detail_dialogs.dart';
 import 'admin_reports_audit.dart';
 import 'admin_reports_page.dart';
 import 'admin_manual_identity.dart';
+import 'core/admin_theme.dart';
 
 const Color adminBlue = Color(0xFF2563EB);
 const Color adminDark = Color(0xFF0F172A);
@@ -74,190 +75,6 @@ const Color adminNavy = Color(0xFF0B1220);
 const Color adminNavySoft = Color(0xFF111C31);
 const Color adminCyan = Color(0xFF22D3EE);
 
-ThemeData _expressAdminTheme(BuildContext context) {
-  final base = Theme.of(context);
-  final scheme = ColorScheme.fromSeed(
-    seedColor: adminBlue,
-    brightness: Brightness.light,
-    surface: Colors.white,
-  ).copyWith(primary: adminBlue);
-
-  OutlineInputBorder inputBorder(Color color) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: color),
-      );
-
-  return base.copyWith(
-    colorScheme: scheme,
-    scaffoldBackgroundColor: adminBg,
-    canvasColor: Colors.white,
-    textTheme: base.textTheme.apply(fontFamily: 'Plus Jakarta Sans').copyWith(
-          // Texto base de 14 px: los desplegables y las listas heredan este tamaño.
-          titleMedium: base.textTheme.titleMedium?.copyWith(
-            fontFamily: 'Plus Jakarta Sans',
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-          bodyLarge: base.textTheme.bodyLarge?.copyWith(
-            fontFamily: 'Plus Jakarta Sans',
-            fontSize: 14,
-          ),
-        ),
-    dividerColor: const Color(0xFFEAECF0),
-    cardColor: Colors.white,
-    cardTheme: CardThemeData(
-      color: Colors.white,
-      surfaceTintColor: Colors.white,
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shadowColor: const Color(0x1A0F172A),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFFDDE6F0)),
-      ),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.white,
-      foregroundColor: adminDark,
-      surfaceTintColor: Colors.white,
-      elevation: 0,
-      centerTitle: false,
-      toolbarHeight: 60,
-      titleTextStyle: TextStyle(
-        color: adminDark,
-        fontFamily: 'Plus Jakarta Sans',
-        fontSize: 15,
-        fontWeight: FontWeight.w900,
-      ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      isDense: true,
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      labelStyle: const TextStyle(color: adminMuted, fontSize: 11),
-      hintStyle: const TextStyle(color: Color(0xFF98A2B3), fontSize: 11),
-      border: inputBorder(const Color(0xFFD0D5DD)),
-      enabledBorder: inputBorder(const Color(0xFFD0D5DD)),
-      focusedBorder: inputBorder(adminBlue),
-      errorBorder: inputBorder(const Color(0xFFD92D20)),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 40),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 40),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        side: const BorderSide(color: Color(0xFFD0D5DD)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        foregroundColor: adminDark,
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        minimumSize: const Size(0, 40),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-      ),
-    ),
-    iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(
-        minimumSize: const Size(38, 38),
-        maximumSize: const Size(42, 42),
-        padding: const EdgeInsets.all(8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-      ),
-    ),
-    chipTheme: base.chipTheme.copyWith(
-      backgroundColor: Colors.white,
-      selectedColor: const Color(0xFFEAF2FF),
-      disabledColor: const Color(0xFFF2F4F7),
-      side: const BorderSide(color: Color(0xFFE4E7EC)),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      labelStyle: const TextStyle(
-        color: adminDark,
-        fontSize: 10,
-        fontWeight: FontWeight.w700,
-      ),
-      secondaryLabelStyle: const TextStyle(
-        color: adminBlue,
-        fontSize: 10,
-        fontWeight: FontWeight.w900,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.white,
-      elevation: 12,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      titleTextStyle: const TextStyle(
-        inherit: false,
-        color: adminDark,
-        fontSize: 18,
-        fontWeight: FontWeight.w800,
-      ),
-      contentTextStyle: const TextStyle(
-        inherit: false,
-        color: adminDark,
-        fontSize: 13.5,
-        height: 1.4,
-        fontWeight: FontWeight.w500,
-      ),
-    ),
-    listTileTheme: const ListTileThemeData(
-      iconColor: adminDark,
-      titleTextStyle: TextStyle(
-        inherit: false,
-        color: adminDark,
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
-      ),
-      subtitleTextStyle: TextStyle(
-        inherit: false,
-        color: adminMuted,
-        fontSize: 11.5,
-        fontWeight: FontWeight.w600,
-      ),
-      contentPadding: EdgeInsets.symmetric(horizontal: 14),
-      minVerticalPadding: 8,
-    ),
-    popupMenuTheme: PopupMenuThemeData(
-      color: Colors.white,
-      surfaceTintColor: Colors.white,
-      elevation: 8,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFE4E9F2)),
-      ),
-      textStyle: const TextStyle(
-        inherit: false,
-        color: adminDark,
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-    snackBarTheme: SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: adminDark,
-      contentTextStyle: const TextStyle(
-        color: Colors.white,
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-    ),
-  );
-}
-
 /// El tema va por encima del panel para que también lo usen sus ventanas.
 class ExpressAdminPanel extends StatelessWidget {
   final VoidCallback onExit;
@@ -266,7 +83,7 @@ class ExpressAdminPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Theme(data: _expressAdminTheme(context), child: _ExpressAdminPanel(onExit: onExit));
+      Theme(data: adminTheme(), child: _ExpressAdminPanel(onExit: onExit));
 }
 
 class _ExpressAdminPanel extends StatefulWidget {
@@ -2567,7 +2384,7 @@ class _ScopeSelectionRequired extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.location_city_rounded, size: 42, color: adminBlue),
             const SizedBox(height: 12),
-            const Text('Elige una ciudad', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: adminDark)),
+            const Text('Elige una ciudad', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: adminDark)),
             const SizedBox(height: 6),
             const Text('Puedes dejarla fija para que el panel abra siempre ahí.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: adminMuted)),
@@ -2600,7 +2417,7 @@ class _PermissionRestricted extends StatelessWidget {
               style: TextStyle(
                 color: adminDark,
                 fontSize: 16,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w800,
               ),
             ),
             SizedBox(height: 6),
@@ -2646,7 +2463,7 @@ class _Navigation extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(13),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF17243B), Color(0xFF101A2C)],
@@ -2658,15 +2475,7 @@ class _Navigation extends StatelessWidget {
                 ),
                 child: const Row(
                   children: [
-                    CircleAvatar(
-                      radius: 17,
-                      backgroundColor: Color(0xFF1E3A5F),
-                      child: Icon(
-                        Icons.apartment_rounded,
-                        size: 18,
-                        color: adminCyan,
-                      ),
-                    ),
+                    Icon(Icons.apartment_rounded, size: 19, color: Color(0xFF91A4BF)),
                     SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -2676,19 +2485,18 @@ class _Navigation extends StatelessWidget {
                             'EMPRESA ACTUAL',
                             style: TextStyle(
                               color: Color(0xFF8FA3BF),
-                              fontSize: 8,
-                              fontWeight: FontWeight.w900,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
                               letterSpacing: .9,
                             ),
                           ),
-                          SizedBox(height: 3),
                           Text(
                             'Express Delivery',
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 12,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ],
@@ -2696,8 +2504,8 @@ class _Navigation extends StatelessWidget {
                     ),
                     Icon(
                       Icons.unfold_more_rounded,
-                      size: 16,
-                      color: Color(0xFF8FA3BF),
+                      size: 18,
+                      color: Color(0xFF91A4BF),
                     ),
                   ],
                 ),
@@ -2708,17 +2516,17 @@ class _Navigation extends StatelessWidget {
               child: ColoredBox(
                 color: adminNavy,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
                   children: [
                     for (final group in groups) ...[
                       if (group.$1.isNotEmpty) Padding(
-                        padding: const EdgeInsets.fromLTRB(11, 12, 10, 6),
+                        padding: const EdgeInsets.fromLTRB(11, 12, 11, 6),
                         child: Text(
                           group.$1,
                           style: const TextStyle(
-                            color: Color(0xFF71839D),
-                            fontSize: 8,
-                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF8494AD),
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
                             letterSpacing: 1.05,
                           ),
                         ),
@@ -2736,27 +2544,22 @@ class _Navigation extends StatelessWidget {
             ),
             const Divider(height: 1, color: Color(0xFF1E2B41)),
             const AdminUpdateMenuTile(),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: ListTile(
-                dense: true,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            InkWell(
+              onTap: onExit,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                child: Row(
+                  children: [
+                    Icon(Icons.logout_rounded, size: 19, color: Color(0xFFD9E2EF)),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Cerrar sesión',
+                        style: TextStyle(color: Color(0xFFD9E2EF), fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
                 ),
-                leading: const Icon(
-                  Icons.logout_rounded,
-                  size: 18,
-                  color: Color(0xFF94A3B8),
-                ),
-                title: const Text(
-                  'Cerrar sesión',
-                  style: TextStyle(
-                    color: Color(0xFFD9E2EF),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                onTap: onExit,
               ),
             ),
           ],
@@ -2789,22 +2592,13 @@ class _NavEntry extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
             decoration: BoxDecoration(
               color: selected ? const Color(0xFF173A68) : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: selected ? const Color(0xFF25558E) : Colors.transparent,
               ),
-              boxShadow: selected
-                  ? const [
-                      BoxShadow(
-                        color: Color(0x3322D3EE),
-                        blurRadius: 14,
-                        offset: Offset(0, 5),
-                      ),
-                    ]
-                  : null,
             ),
             child: Row(
               children: [
@@ -2829,8 +2623,8 @@ class _NavEntry extends StatelessWidget {
                     item.label,
                     style: TextStyle(
                       color: selected ? Colors.white : const Color(0xFFC5D0DF),
-                      fontSize: 12.5,
-                      fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+                      fontSize: 12,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     ),
                   ),
                 ),
@@ -2841,7 +2635,8 @@ class _NavEntry extends StatelessWidget {
                     if (count == 0) return const SizedBox.shrink();
                     final urgent = item.sections.first == 6;
                     return AdminCountBadge(count,
-                        color: urgent ? const Color(0xFFD92D20) : adminCyan, ink: urgent ? Colors.white : adminNavy);
+                        color: urgent ? const Color(0xFFEF4444) : adminCyan,
+                        ink: urgent ? Colors.white : const Color(0xFF06202B));
                   },
                 ),
               ],
@@ -2872,9 +2667,8 @@ class _Brand extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: primary,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
             fontSize: 14,
-            letterSpacing: -.2,
           ),
         ),
         if (!compact)
@@ -2882,8 +2676,8 @@ class _Brand extends StatelessWidget {
             'COMMAND CENTER',
             style: TextStyle(
               color: secondary,
-              fontSize: 8,
-              fontWeight: FontWeight.w900,
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
               letterSpacing: 1.4,
             ),
           ),
@@ -2903,15 +2697,8 @@ class _Brand extends StatelessWidget {
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(11),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x3322D3EE),
-                blurRadius: 12,
-                offset: Offset(0, 5),
-              ),
-            ],
           ),
-          child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 21),
+          child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 22),
         ),
         const SizedBox(width: 10),
         if (compact) Flexible(child: text) else Expanded(child: text),
@@ -2983,7 +2770,7 @@ class _Header extends StatelessWidget {
                       title,
                       style: const TextStyle(
                         fontSize: 23,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         color: Colors.white,
                         letterSpacing: -.4,
                       ),
@@ -3020,7 +2807,7 @@ class _Header extends StatelessWidget {
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 9,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ],
@@ -3175,7 +2962,7 @@ class _LiveSidePanelState extends State<_LiveSidePanel> {
                       style: TextStyle(
                         color: adminBlue,
                         fontSize: 9,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
@@ -3183,13 +2970,7 @@ class _LiveSidePanelState extends State<_LiveSidePanel> {
                     onPressed: () => widget.onTripSelected(null),
                     icon: const Icon(Icons.close_rounded, size: 15),
                     label: const Text('Mostrar todo'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: adminBlue,
-                      textStyle: const TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                    style: TextButton.styleFrom(foregroundColor: adminBlue),
                   ),
                 ],
               ),
@@ -3275,7 +3056,7 @@ class _LiveMetricCard extends StatelessWidget {
                 value.toString(),
                 style: const TextStyle(
                   fontSize: 22,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   color: adminDark,
                 ),
               ),
@@ -3329,7 +3110,7 @@ class _LiveTab extends StatelessWidget {
               style: TextStyle(
                 color: selected ? adminBlue : adminMuted,
                 fontSize: 10,
-                fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
               ),
             ),
           ),
@@ -4051,7 +3832,7 @@ class _OperationsMapState extends State<_OperationsMap> {
                   SizedBox(width: 8),
                   Text(
                     'Mapa operativo',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                   ),
                 ],
               ),
@@ -4094,7 +3875,7 @@ class _OperationsMapState extends State<_OperationsMap> {
                         style: const TextStyle(
                           color: adminDark,
                           fontSize: 9,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
@@ -4180,7 +3961,7 @@ class _TripPointMarker extends StatelessWidget {
         style: const TextStyle(
           color: Colors.white,
           fontSize: 15,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -4340,7 +4121,7 @@ class _FocusedTripMapBanner extends StatelessWidget {
               style: const TextStyle(
                 color: adminDark,
                 fontSize: 10,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -4418,7 +4199,7 @@ class _DriverMapCard extends StatelessWidget {
                       style: const TextStyle(
                         color: adminDark,
                         fontSize: 11,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -4547,7 +4328,7 @@ class _FocusedTripLegend extends StatelessWidget {
             style: TextStyle(
               color: adminDark,
               fontSize: 9,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 6),
@@ -4626,7 +4407,7 @@ class _MapStatusLegend extends StatelessWidget {
             'Conductores',
             style: TextStyle(
               fontSize: 10,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
               color: adminDark,
             ),
           ),
@@ -4656,7 +4437,7 @@ class _MapStatusLegend extends StatelessWidget {
                     style: const TextStyle(
                       color: adminDark,
                       fontSize: 8,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
@@ -5140,7 +4921,7 @@ class _RecordsState extends State<_Records> {
                             decoration: const InputDecoration(
                               isDense: true,
                               prefixIcon: Icon(Icons.search_rounded, size: 18),
-                              hintText: 'Buscar',
+                              labelText: 'Buscar',
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -5387,7 +5168,7 @@ class _Unauthorized extends StatelessWidget {
                   const SizedBox(height: 12),
                   const Text(
                     'Acceso de administrador',
-                    style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
+                    style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 10),
                   const Text(
@@ -5540,7 +5321,7 @@ class _LiveQueuedSection extends StatelessWidget {
                   style: const TextStyle(
                     color: Color(0xFF93370D),
                     fontSize: 11,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -5563,7 +5344,7 @@ class _LiveQueuedSection extends StatelessWidget {
                         ' · conductor ' +
                         _name(trip['driver_name'], 'sin nombre'),
                     style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w900),
+                        fontSize: 11, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 2),
                   Text(

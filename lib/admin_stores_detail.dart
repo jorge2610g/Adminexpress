@@ -275,7 +275,7 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
         const SizedBox(width: 11),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(svText(m['name']), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            Text(svText(m['name']), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             Text(storeKind(m), style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
           ]),
         ),

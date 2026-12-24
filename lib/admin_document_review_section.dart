@@ -336,7 +336,7 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_name(c), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                    Text(_name(c), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                     Text(
                       '${documentReviewKindText(c['kind']?.toString())}'
                       '${c['card_type'] == 'old' ? ' (carnet antiguo)' : c['card_type'] == 'new' ? ' (carnet nuevo)' : ''}'

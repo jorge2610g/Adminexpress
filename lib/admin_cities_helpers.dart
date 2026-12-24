@@ -45,7 +45,7 @@ class _MiniStatus extends StatelessWidget {
         style: TextStyle(
           color: fg,
           fontSize: 9,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -81,7 +81,7 @@ class _Loading extends StatelessWidget {
           title,
           style: const TextStyle(
             fontSize: 25,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 18),

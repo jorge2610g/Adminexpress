@@ -251,7 +251,7 @@ class _AdminMarketplacePhase2PageState
                 children: [
                   const Text(
                     'Tarifa que paga el cliente',
-                    style: TextStyle(fontWeight: FontWeight.w900),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -290,7 +290,7 @@ class _AdminMarketplacePhase2PageState
                   const SizedBox(height: 18),
                   const Text(
                     'Pago independiente al repartidor',
-                    style: TextStyle(fontWeight: FontWeight.w900),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 6),
                   const Text(
@@ -361,7 +361,7 @@ class _AdminMarketplacePhase2PageState
                   const SizedBox(height: 18),
                   const Text(
                     'Envío Plus · prioridad',
-                    style: TextStyle(fontWeight: FontWeight.w900),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -1211,7 +1211,7 @@ class _AdminMarketplacePhase2PageState
                         (orderRow['status']?.toString() ?? '') +
                         ' · Pago: ' +
                         (orderRow['payment_status']?.toString() ?? ''),
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 12),
                   Card(
@@ -1285,7 +1285,7 @@ class _AdminMarketplacePhase2PageState
                                               ?.toString() ??
                                           'pending'),
                               style: const TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
@@ -1356,7 +1356,7 @@ class _AdminMarketplacePhase2PageState
                   const SizedBox(height: 12),
                   const Text(
                     'Chat / comprobantes',
-                    style: TextStyle(fontWeight: FontWeight.w900),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                   ...messages.map(
                     (message) => ListTile(
@@ -1503,7 +1503,7 @@ class _AdminMarketplacePhase2PageState
                         ),
                         title: Text(
                           merchant['name']?.toString() ?? 'Comercio',
-                          style: const TextStyle(fontWeight: FontWeight.w900),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                         subtitle: Text(merchant['zone_key']?.toString() ?? ''),
                         trailing: PopupMenuButton<String>(
@@ -1564,7 +1564,7 @@ class _AdminMarketplacePhase2PageState
                     style: const TextStyle(
                       color: _ink,
                       fontSize: 26,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   SizedBox(height: 4),
@@ -1604,7 +1604,7 @@ class _AdminMarketplacePhase2PageState
                 ),
                 title: Text(
                   row['merchant_name']?.toString() ?? 'Pedido',
-                  style: const TextStyle(fontWeight: FontWeight.w900),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 subtitle: Text(
                   (row['zone_key']?.toString() ?? '') +
@@ -1620,7 +1620,7 @@ class _AdminMarketplacePhase2PageState
                   ),
                   style: const TextStyle(
                     color: _blue,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 onTap: () => _openOrder(row),

@@ -181,7 +181,7 @@ class AdminDriversBoard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPeopleBoard(
-      title: 'Conductores',
+      title: '',
       subtitle: (d) => '${d['counts']?['todos'] ?? 0} en $zoneName · ${d['counts']?['conectados'] ?? 0} conectados ahora',
       headerActions: [
         if (onSettings != null) OutlinedButton.icon(onPressed: onSettings, icon: const Icon(Icons.tune_rounded, size: 18), label: const Text('Ajustes')),

@@ -759,7 +759,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
           const SizedBox(height: 4),
-          Text(value, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: color ?? _ink)),
+          Text(value, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: color ?? _ink)),
           if (note != null) Text(note, style: const TextStyle(color: _muted, fontSize: 11)),
         ]),
       );
@@ -1892,7 +1892,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [Expanded(child: Text(item.$1, style: const TextStyle(color: _muted, fontSize: 12))), Icon(item.$3, size: 18, color: _adminBlue)]),
               const SizedBox(height: 12),
-              Text(item.$2, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: _ink)),
+              Text(item.$2, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, color: _ink)),
               const SizedBox(height: 3),
               Text(_programType == 'referral' || _programType == 'referral_commission' ? 'Solo conductores' : '$drafts borradores · $active activas', style: const TextStyle(fontSize: 11, color: _muted)),
             ]),
@@ -2271,7 +2271,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [Expanded(child: Text(title, style: const TextStyle(color: _muted, fontSize: 12))), Icon(icon, size: 19, color: color)]),
               const SizedBox(height: 12),
-              Text(value, style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: color)),
+              Text(value, style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, color: color)),
             ]),
           ),
         ),

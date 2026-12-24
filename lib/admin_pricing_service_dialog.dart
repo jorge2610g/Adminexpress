@@ -281,7 +281,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(border: Border.all(color: adminUiLine), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(b.mode == 'offer' ? 'Con ofertas' : 'Precio fijo', style: const TextStyle(fontWeight: FontWeight.w900)),
+        Text(b.mode == 'offer' ? 'Con ofertas' : 'Precio fijo', style: const TextStyle(fontWeight: FontWeight.w800)),
         if (b.note.isNotEmpty) Text(b.note, style: const TextStyle(fontSize: 12, color: adminUiMuted)),
         for (final f in main) _number(b.fields[f]!, _fareFields[f]!.$2),
         ExpansionTile(
@@ -303,7 +303,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
           Text.rich(TextSpan(text: '${numText(kilometers)} km = ', children: [
             TextSpan(
                 text: adminMoney(price, d.currency),
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: adminUiBlue)),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: adminUiBlue)),
           ])),
       ]),
     );

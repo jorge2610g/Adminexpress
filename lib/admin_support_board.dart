@@ -351,7 +351,7 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(_name(t), maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: svInk)),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: svInk)),
                 Text('${_kind(t)} · abierta ${_when(t['opened_at'])}', maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, color: svGray)),
               ]),

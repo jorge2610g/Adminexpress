@@ -875,7 +875,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
         decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: _small),
-          Text(version, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: adminUiInk)),
+          Text(version, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: adminUiInk)),
           Text(detail, style: _small),
         ]),
       );

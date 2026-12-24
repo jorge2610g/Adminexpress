@@ -167,7 +167,7 @@ class _AdminMarketplaceDemoSectionState extends State<AdminMarketplaceDemoSectio
           crossAxisAlignment:WrapCrossAlignment.center,children:[
             const Icon(Icons.science_outlined,color:Color(0xFF2563EB),size:29),
             const Text('Restaurantes demo',
-              style:TextStyle(fontWeight:FontWeight.w900,fontSize:18)),
+              style:TextStyle(fontWeight:FontWeight.w800,fontSize:18)),
             Chip(label:Text(widget.channel.toUpperCase())),
             FilledButton.icon(
               onPressed:_busy?null:_createDemo,

@@ -231,7 +231,7 @@ class _AdminNoticeSendPageState extends State<AdminNoticeSendPage> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title.text.trim().isEmpty ? 'Título' : title.text.trim(),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: adminUiInk)),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: adminUiInk)),
                 Text(body.text.trim().isEmpty ? 'Aquí va tu mensaje.' : body.text.trim(),
                     maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: adminUiInk)),
               ]),

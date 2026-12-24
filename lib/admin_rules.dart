@@ -202,7 +202,7 @@ class AdminRuleCard extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Text(title,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adminUiInk)),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: adminUiInk)),
               ),
               if (trailing != null) trailing!,
             ]),
@@ -463,7 +463,7 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
               if (!widget.embedded && widget.title.isNotEmpty) Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: adminUiInk)),
+                  Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: adminUiInk)),
                   if (widget.subtitle.isNotEmpty)
                     Text(widget.subtitle, style: const TextStyle(fontSize: 13, color: adminUiMuted)),
                 ]),

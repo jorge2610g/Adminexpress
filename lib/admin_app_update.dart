@@ -219,7 +219,7 @@ class _AdminUpdateBannerState extends State<AdminUpdateBanner> with WidgetsBindi
                     ),
                   ),
                   if (!updater.downloading)
-                    const Text('Actualizar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13, decoration: TextDecoration.underline, decorationColor: Colors.white)),
+                    const Text('Actualizar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13, decoration: TextDecoration.underline, decorationColor: Colors.white)),
                 ]),
               ),
             ),

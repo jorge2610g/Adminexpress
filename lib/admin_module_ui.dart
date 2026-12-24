@@ -24,21 +24,28 @@ class AdminModulePage extends StatelessWidget {
     final narrow = adminNarrow(context), side = narrow ? 12.0 : 22.0;
     final list = ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(side, narrow ? 12 : 16, side, 26),
+      padding: EdgeInsets.fromLTRB(side, narrow ? 12 : 20, side, narrow ? 36 : 44),
       children: [
         if (summary.isNotEmpty || actions.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 10,
-              children: [
-                if (summary.isNotEmpty)
-                  Text(summary, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
-                if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
-              ],
+          Container(
+            // Cabecera (.cr).
+            constraints: const BoxConstraints(minHeight: 42),
+            margin: const EdgeInsets.only(bottom: 14),
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: narrow ? 6 : 10,
+                runSpacing: 10,
+                children: [
+                  if (summary.isNotEmpty)
+                    Text(summary,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                  if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
+                ],
+              ),
             ),
           ),
         ...children,
@@ -62,10 +69,10 @@ class AdminCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 14),
-        padding: EdgeInsets.all(adminNarrow(context) ? 12 : 16),
+        padding: EdgeInsets.all(adminNarrow(context) ? 13 : 16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(adminNarrow(context) ? 16 : 18),
           border: Border.all(color: outline ?? const Color(0xFFDDE6F0), width: outline == null ? 1 : 2),
         ),
         child: Material(
@@ -73,14 +80,14 @@ class AdminCard extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (title.isNotEmpty || trailing != null)
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: 10),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adminUiInk)),
+                      Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: adminUiInk)),
                       if (subtitle.isNotEmpty)
                         Padding(
-                          padding: const EdgeInsets.only(top: 3),
+                          padding: const EdgeInsets.only(top: 2),
                           child: Text(subtitle, style: const TextStyle(fontSize: 12.5, color: adminUiMuted)),
                         ),
                     ]),
@@ -94,68 +101,81 @@ class AdminCard extends StatelessWidget {
       );
 }
 
-/// Cifras del módulo en una sola franja; en el teléfono, de dos en dos.
+/// Franja de cifras (.cif) con líneas entre ellas; en el teléfono, de dos en dos.
 class AdminFigures extends StatelessWidget {
   final List<(String, String, Color?)> items;
 
   /// Dentro de una tarjeta va sin borde y con fondo gris.
   final bool inCard;
-  const AdminFigures(this.items, {super.key, this.inCard = false});
+
+  /// Menos relleno y cifra más chica: tarjeta que comparte el ancho con otra.
+  final bool compact;
+  final EdgeInsetsGeometry margin;
+  const AdminFigures(this.items,
+      {super.key, this.inCard = false, this.compact = false, this.margin = const EdgeInsets.only(bottom: 14)});
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 14),
+        margin: margin,
         decoration: BoxDecoration(
           color: inCard ? const Color(0xFFF8FAFC) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: inCard ? null : Border.all(color: const Color(0xFFDDE6F0)),
+          borderRadius: BorderRadius.circular(inCard ? 12 : 14),
+          border: inCard ? null : Border.all(color: adminUiLine),
         ),
         child: LayoutBuilder(builder: (_, box) {
-          final per = box.maxWidth < 560 && items.length > 3 ? 2 : items.length;
-          return Column(children: [
-            for (var i = 0; i < items.length; i += per)
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                for (var j = i; j < i + per; j++)
-                  Expanded(
-                    child: j >= items.length
-                        ? const SizedBox()
-                        : Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(items[j].$1, style: const TextStyle(fontSize: 11.5, color: adminUiMuted, fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 3),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(items[j].$2,
-                                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: items[j].$3 ?? adminUiInk)),
-                              ),
-                            ]),
-                          ),
-                  ),
-              ]),
-          ]);
+          // Dentro de una tarjeta las cifras siguen en una fila mientras quepan 430.
+          final columns = box.maxWidth < (inCard ? 430 : 560) && items.length > 3 ? 2 : items.length;
+          const line = BorderSide(color: adminUiLine);
+          return Table(
+            border: const TableBorder(verticalInside: line, horizontalInside: line),
+            children: [
+              for (var i = 0; i < items.length; i += columns)
+                TableRow(children: [
+                  for (var j = i; j < i + columns; j++)
+                    j >= items.length ? const SizedBox() : _figure(items[j]),
+                ]),
+            ],
+          );
         }),
+      );
+
+  Widget _figure((String, String, Color?) item) => Padding(
+        padding: compact
+            ? const EdgeInsets.symmetric(horizontal: 9, vertical: 10)
+            : const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(item.$1, style: const TextStyle(fontSize: 11.5, color: adminUiMuted, fontWeight: FontWeight.w600)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(item.$2,
+                style: TextStyle(
+                    fontSize: compact ? 15 : 17,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: item.$3 ?? adminUiInk)),
+          ),
+        ]),
       );
 }
 
-/// Datos con su etiqueta encima, en columnas que se acomodan al ancho.
+/// Datos con su etiqueta encima (.ig): columnas de 150 como mínimo; en el teléfono, dos.
 class AdminInfoGrid extends StatelessWidget {
   final List<(String, String)> items;
   const AdminInfoGrid(this.items, {super.key});
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
-        final per = box.maxWidth < 420 ? 2 : box.maxWidth < 760 ? 3 : 4;
-        final width = ((box.maxWidth - 12 * (per - 1)) / per).floorToDouble();
-        return Wrap(spacing: 12, runSpacing: 12, children: [
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final per = adminNarrow(context) ? 2 : ((box.maxWidth + 14) / (150 + 14)).floor().clamp(1, 12);
+        final width = ((box.maxWidth - 14 * (per - 1)) / per).floorToDouble();
+        return Wrap(spacing: 14, runSpacing: 11, children: [
           for (final (label, value) in items)
             SizedBox(
               width: width,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: const TextStyle(fontSize: 11.5, color: adminUiMuted, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(value.isEmpty ? '—' : value, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: adminUiInk)),
+                Text(label, style: const TextStyle(fontSize: 11, color: adminUiMuted, fontWeight: FontWeight.w500)),
+                Text(value.isEmpty ? '—' : value,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: adminUiInk)),
               ]),
             ),
         ]);
@@ -229,22 +249,22 @@ class AdminRow extends StatelessWidget {
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 11),
-            decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
+            decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: adminUiLine))),
             child: Row(crossAxisAlignment: narrow && extra.isNotEmpty ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
               if (leading != null || icon != null) ...[
                 leading ?? AdminIconTile(icon: icon!, color: color, background: color.withValues(alpha: .1), size: 38),
-                const SizedBox(width: 11),
+                const SizedBox(width: 12),
               ],
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Wrap(spacing: 7, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: adminUiInk)),
+                    Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: adminUiInk)),
                     if (badge != null) badge!,
                   ]),
                   if (subtitle.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 1),
-                      child: Text(subtitle, style: const TextStyle(fontSize: 12, color: adminUiMuted, height: 1.35)),
+                      child: Text(subtitle, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: adminUiMuted, height: 1.35)),
                     ),
                   if (narrow && extra.isNotEmpty)
                     Padding(

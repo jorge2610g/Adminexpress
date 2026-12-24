@@ -454,7 +454,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                           style: const TextStyle(
                             color: _ink,
                             fontSize: 15,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -629,7 +629,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                           style: TextStyle(
                             color: _ink,
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),

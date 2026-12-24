@@ -173,7 +173,7 @@ class _SummaryTabState extends State<_SummaryTab> {
       padding: const EdgeInsets.all(22),
       children: [
         const Text('Resumen de despachos',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         const Text(
           'Cuántas solicitudes entran, cuántas se concretan y qué hacen los conductores con ellas. '
@@ -294,7 +294,7 @@ class _SummaryTabState extends State<_SummaryTab> {
                 const SizedBox(height: 16),
                 const Text('Por día',
                     style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -369,7 +369,7 @@ class _Kpi extends StatelessWidget {
           children: [
             Text(value,
                 style: TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w900, color: color)),
+                    fontSize: 20, fontWeight: FontWeight.w800, color: color)),
             const SizedBox(height: 4),
             Text(label, style: const TextStyle(color: _muted, fontSize: 11)),
           ],
@@ -421,7 +421,7 @@ class _UnservedTabState extends State<_UnservedTab> {
       padding: const EdgeInsets.all(22),
       children: [
         const Text('Solicitudes no concretadas',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         const Text(
           'Todo lo que se pidió y no llegó a ser un viaje: cancelado, vencido o todavía buscando conductor. Toca uno para ver quién fue '
@@ -533,7 +533,7 @@ class _UnservedCard extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(_fmt(row['created_at']),
-                          style: const TextStyle(fontWeight: FontWeight.w900)),
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
                       _Pill(friendlyService(row['category']?.toString() ?? ''), _blue),
                       _Pill(friendlyStatus(row['status']?.toString() ?? ''), _muted),
                     ],
@@ -708,7 +708,7 @@ class _DriversTabState extends State<_DriversTab> {
       padding: const EdgeInsets.all(22),
       children: [
         const Text('Respuesta de los conductores',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         const Text(
           'Quién recibe, ve y responde las solicitudes. Ordenado por los que más veces la vieron y no respondieron.',
@@ -777,7 +777,7 @@ class _DriverStatCard extends StatelessWidget {
             Expanded(
               child: Text(row['name']?.toString() ?? 'Conductor',
                   style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 15)),
+                      fontWeight: FontWeight.w800, fontSize: 15)),
             ),
             Text(rate == null ? '' : '$rate% responde',
                 style: const TextStyle(fontWeight: FontWeight.w800)),

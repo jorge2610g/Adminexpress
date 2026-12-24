@@ -78,6 +78,7 @@ Future<bool> adjustPersonWallet(BuildContext context,
                 Text('$name · saldo actual ${adminWalletMoney(balance, currency)}'),
                 const SizedBox(height: 12),
                 SegmentedButton<String>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(
                         value: 'credit',

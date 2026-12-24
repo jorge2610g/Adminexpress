@@ -139,7 +139,7 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
           decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
           child: Column(children: [
-            Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: adminUiInk)),
+            Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: adminUiInk)),
             Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: adminUiMuted)),
           ]),
         ),
@@ -173,7 +173,7 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
               ),
               const SizedBox(height: 5),
               Text(multiplier == 1 && name == 'Normal' ? name : demandPercent(multiplier),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: adminUiInk)),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: adminUiInk)),
               Text(name == 'Normal' ? '0 %' : name, style: const TextStyle(fontSize: 11, color: adminUiMuted)),
             ]),
           ),
@@ -356,7 +356,7 @@ class _DemandDialogState extends State<_DemandDialog> {
               for (final (title, group) in _demandFields) ...[
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+                  child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
                 for (final (key, label, _) in group)
                   Padding(

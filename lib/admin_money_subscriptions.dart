@@ -692,7 +692,7 @@ class _AdminDriverSubscriptionsPageState
             ]),
       children: [
         Text(_money(plan['amount'], plan['currency_code']?.toString()),
-            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: svInk)),
+            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: svInk)),
         Text(
             '${days == 1 ? '1 día' : '$days días'} · $using ${using == 1 ? 'conductor' : 'conductores'}'
             '${plan['active'] == false ? ' · Inactivo' : ''}',

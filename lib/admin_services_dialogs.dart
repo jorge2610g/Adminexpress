@@ -44,21 +44,33 @@ class SvNote extends StatelessWidget {
   final IconData icon;
   const SvNote(this.text, this.color, this.icon, {super.key});
 
+  /// Fondo y letra exactos de `.nota`, según el color que pide cada pantalla.
+  (Color, Color) get _tones => switch (color) {
+        svAmber => (const Color(0xFFFFF7E6), const Color(0xFF93370D)),
+        svRed => (const Color(0xFFFEE4E2), const Color(0xFF912018)),
+        svGreen => (const Color(0xFFE8F8EF), const Color(0xFF0B5D34)),
+        svGray => (const Color(0xFFF2F4F7), const Color(0xFF475467)),
+        svBlue => (const Color(0xFFEAF2FF), const Color(0xFF1E3A8A)),
+        _ => (color.withValues(alpha: .09), color),
+      };
+
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(color: color.withValues(alpha: .09), borderRadius: BorderRadius.circular(12)),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: TextStyle(color: color, fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600))),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final (background, ink) = _tones;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 19, color: ink),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: TextStyle(color: ink, fontSize: 12.5, fontWeight: FontWeight.w600))),
+      ]),
+    );
+  }
 }
 
-/// Marco común: título, texto, contenido que se desliza y botones abajo.
 class _Shell extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -82,7 +94,7 @@ class _Shell extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: svInk)),
+                    Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: svInk)),
                     if (subtitle.isNotEmpty) Text(subtitle, style: const TextStyle(fontSize: 12.5, color: svGray)),
                   ]),
                 ),
@@ -1128,7 +1140,7 @@ class ServicePinCard extends StatelessWidget {
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: SelectableText(code, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 5, color: svInk)),
+              child: SelectableText(code, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: 5, color: svInk)),
             ),
             const SizedBox(height: 4),
             Text(

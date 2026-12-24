@@ -501,7 +501,7 @@ class _AdminDeliverySettlementsPageState
       title: cut['merchant_name']?.toString() ?? 'Local',
       subtitle: '${settlementDate(cut['week_start'])} al ${settlementDate(cut['week_end'])}',
       value: Text(adminMoney(cut['amount'], cut['currency_code']?.toString()),
-          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
       chips: [
         if (status == 'paid') const SvChip('Pagado', svGreen),
         if (status == 'rejected') const SvChip('Aviso rechazado', svRed),

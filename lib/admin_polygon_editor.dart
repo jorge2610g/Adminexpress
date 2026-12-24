@@ -85,7 +85,7 @@ class AdminPolygonEditor extends StatelessWidget {
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 8,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),

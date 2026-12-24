@@ -355,7 +355,7 @@ class _AdminPreviewModulePageState extends State<AdminPreviewModulePage> {
                       ),
                       title: Text(
                         _recordTitle(row),
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                       subtitle: Text(
                         _summary(row),

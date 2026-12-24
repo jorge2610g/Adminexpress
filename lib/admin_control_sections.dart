@@ -606,7 +606,7 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
                   const Divider(height: 26),
                   const Text(
                     'Cambios registrados',
-                    style: TextStyle(fontWeight: FontWeight.w900),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 8),
                   ...lines.map(
@@ -683,7 +683,7 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
                         const Icon(Icons.history_rounded, color: _blue),
                     title: Text(
                       _actionLabel(row['action'], row['entity_type']),
-                      style: const TextStyle(fontWeight: FontWeight.w900),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     subtitle: Text(
                       _entityLabel(row['entity_type']) +
@@ -833,7 +833,7 @@ class _AdminHero extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 19,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -872,7 +872,7 @@ class _AdminHero extends StatelessWidget {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
@@ -1033,7 +1033,7 @@ Future<bool> showAdminZonePaymentMethodsEditor(
                               title: Text(
                                 provider['display_name']?.toString() ?? key,
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                               subtitle: Text(
@@ -1287,7 +1287,7 @@ class _Header extends StatelessWidget {
           title,
           style: const TextStyle(
             fontSize: 23,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
             color: Colors.white,
             letterSpacing: -.35,
           ),
@@ -1462,7 +1462,7 @@ class _SettingsCard extends StatelessWidget {
                       title,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         color: _dark,
                       ),
                     ),
@@ -1665,7 +1665,7 @@ class _MiniStatus extends StatelessWidget {
         style: TextStyle(
           color: fg,
           fontSize: 9,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -1701,7 +1701,7 @@ class _Loading extends StatelessWidget {
           title,
           style: const TextStyle(
             fontSize: 25,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 18),
@@ -1984,7 +1984,7 @@ class _AdminSocialLinksSettingsCardState
             padding: const EdgeInsets.only(top: 6, bottom: 8),
             child: Text(
               audience.value,
-              style: const TextStyle(fontWeight: FontWeight.w900),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
           for (final network in _networks.keys)

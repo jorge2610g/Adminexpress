@@ -251,7 +251,7 @@ class _CityCardState extends State<_CityCard> {
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${zone['name'] ?? 'Ciudad'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            Text('${zone['name'] ?? 'Ciudad'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             Text('${zone['country'] ?? '—'} · ${zone['currency_code'] ?? '—'}',
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _muted)),
           ]),

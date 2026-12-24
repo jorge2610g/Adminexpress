@@ -95,7 +95,7 @@ class _PartnerExpressPanelState extends State<PartnerExpressPanel> {
                           'No se pudo abrir el panel de la organización',
                           style: TextStyle(
                             fontSize: 19,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -140,7 +140,7 @@ class _PartnerExpressPanelState extends State<PartnerExpressPanel> {
                           'Sin organización asignada',
                           style: TextStyle(
                             fontSize: 20,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -305,7 +305,7 @@ class _PartnerShell extends StatelessWidget {
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 20,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ],
@@ -431,7 +431,7 @@ class _PartnerNav extends StatelessWidget {
           label,
           style: TextStyle(
             color: Colors.white,
-            fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
           ),
         ),
         onTap: onTap,
@@ -470,7 +470,7 @@ class _PartnerPageFrame extends StatelessWidget {
                     style: const TextStyle(
                       color: _partnerDark,
                       fontSize: 25,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -616,7 +616,7 @@ class _PartnerMetric extends StatelessWidget {
                       value,
                       style: const TextStyle(
                         fontSize: 22,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
@@ -907,7 +907,7 @@ class _PartnerDriversState extends State<_PartnerDrivers> {
                   ),
                   title: Text(
                     '${row['full_name']?.toString() ?? 'Conductor'} · SOCIOS ${row['member_number'] ?? '—'}',
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   subtitle: Text(
                     (row['phone'] ?? 'Sin teléfono').toString() +
@@ -1045,7 +1045,7 @@ class _PartnerJoinRequestsState extends State<_PartnerJoinRequests> {
                 leading: const Icon(Icons.person_add_alt_rounded, color: _partnerBlue),
                 title: Text(
                   row['driver_name']?.toString() ?? 'Conductor',
-                  style: const TextStyle(fontWeight: FontWeight.w900),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 subtitle: Text(
                   'Solicitado ' + _partnerDate(row['requested_at']) +
@@ -1140,10 +1140,10 @@ class _PartnerPaymentsState extends State<_PartnerPayments> {
             if (rows.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(22), child: Text('No hay pagos completados en este periodo.')))
             else ...rows.map((row) => Card(elevation: 0, child: ListTile(
               leading: const Icon(Icons.receipt_long_rounded, color: _partnerBlue),
-              title: Text(row['driver_name']?.toString() ?? 'Conductor', style: const TextStyle(fontWeight: FontWeight.w900)),
+              title: Text(row['driver_name']?.toString() ?? 'Conductor', style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text('Pago completado · ${_partnerDate(row['paid_at'])}'),
               trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('${row['currency'] ?? ''} ${_partnerDouble(row['amount']).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                Text('${row['currency'] ?? ''} ${_partnerDouble(row['amount']).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text('Comisión ${_partnerDouble(row['commission']).toStringAsFixed(2)}', style: const TextStyle(color: _partnerMuted, fontSize: 10)),
               ]),
             ))),

@@ -50,6 +50,7 @@ class AdminPillChoice extends StatelessWidget {
     required this.onSelected,
     this.dotColor,
     this.showCheck = false,
+    this.icon,
   });
 
   final String label;
@@ -57,10 +58,14 @@ class AdminPillChoice extends StatelessWidget {
   final ValueChanged<bool> onSelected;
   final Color? dotColor;
   final bool showCheck;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
       color: selected ? adminUiBlueSoft : Colors.white,
       shape: StadiumBorder(
         side: BorderSide(
@@ -71,7 +76,7 @@ class AdminPillChoice extends StatelessWidget {
         customBorder: const StadiumBorder(),
         onTap: () => onSelected(true),
         child: SizedBox(
-          height: 32,
+          height: MediaQuery.sizeOf(context).width < 700 ? 38 : 34,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 13),
             child: Row(
@@ -80,6 +85,10 @@ class AdminPillChoice extends StatelessWidget {
                 if (showCheck && selected) ...[
                   const Icon(Icons.check_rounded, size: 15, color: adminUiBlue),
                   const SizedBox(width: 6),
+                ],
+                if (icon != null) ...[
+                  Icon(icon, size: 16, color: selected ? adminUiBlue : adminUiInk),
+                  const SizedBox(width: 7),
                 ],
                 if (dotColor != null) ...[
                   Container(
@@ -105,11 +114,12 @@ class AdminPillChoice extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
 
-/// Pastilla de estado con punto de color, como en las tablas de la referencia.
+/// Pastilla de estado (.ch).
 class AdminStatusPill extends StatelessWidget {
   const AdminStatusPill({super.key, required this.label, required this.color});
 
@@ -119,33 +129,16 @@ class AdminStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
+        color: color.withValues(alpha: .11),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: color,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800),
       ),
     );
   }
@@ -180,10 +173,9 @@ class AdminDetailCell extends StatelessWidget {
               style: const TextStyle(
                 color: adminUiMuted,
                 fontSize: 11,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w500,
               ),
             ),
-            const SizedBox(height: 2),
           ],
           Text(
             value,
@@ -191,8 +183,8 @@ class AdminDetailCell extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: adminUiInk,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],

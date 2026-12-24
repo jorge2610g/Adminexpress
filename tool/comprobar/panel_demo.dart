@@ -1,4 +1,5 @@
 import 'package:adminexpress/admin_panel.dart';
+import 'package:adminexpress/core/admin_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -8,7 +9,7 @@ Future<void> main() async {
   await Supabase.initialize(url: 'http://localhost:1', publishableKey: 'x');
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(fontFamily: 'Plus Jakarta Sans', useMaterial3: true),
+    theme: adminTheme(),
     home: ExpressAdminPanel(onExit: () {}),
   ));
 }

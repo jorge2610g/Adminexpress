@@ -54,6 +54,13 @@ Future<void> _show(WidgetTester tester, Widget child, {bool settle = true}) asyn
 }
 
 void main() {
+  test('el signo de un monto negativo va delante de la moneda', () {
+    expect(adminMoney(-3200, 'CLP'), '−CLP 3.200');
+    expect(adminMoney(-15.5, 'BOB'), '−Bs 15,50');
+    expect(adminMoney(-7, ''), '−7');
+    expect(adminMoney(3200, 'CLP'), 'CLP 3.200');
+  });
+
   Future<MoneyApprovals> approvals(_Rpc rpc) async {
     final data = MoneyApprovals(zoneId: 'z', channel: 'production', cutsChannel: 'production', withTopups: true, rpc: rpc.call);
     await data.load();

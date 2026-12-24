@@ -338,7 +338,7 @@ class _AdminServiceCategoriesSectionState
               children: [
                 const Text('Categorías del servicio',
                     style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 3),
                 Text('Categorías que ve el cliente en $label.',
                     style: const TextStyle(

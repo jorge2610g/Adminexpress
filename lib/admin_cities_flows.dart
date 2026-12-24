@@ -526,7 +526,7 @@ class _CityFlows {
                           (row['full_name']?.toString().trim().isNotEmpty == true ? row['full_name'] : row['email'])
                               .toString(),
                           style: const TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         subtitle: Text(
@@ -846,7 +846,7 @@ class _CityFlows {
                           value?.toString() ?? '0',
                           style: const TextStyle(
                             fontSize: 20,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
@@ -893,7 +893,7 @@ class _CityFlows {
                       'Liquidaciones',
                       style: TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -911,7 +911,7 @@ class _CityFlows {
                             title: Text(
                               currency + ' ' + (settlement['commission_amount'] ?? 0).toString(),
                               style: const TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                             subtitle: Text(
@@ -938,7 +938,7 @@ class _CityFlows {
                       'Pagos de conductores',
                       style: TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1075,7 +1075,7 @@ class _CityFlows {
                                   Text(
                                     row['name']?.toString() ?? 'Aliado',
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w800,
                                       fontSize: 15,
                                     ),
                                   ),
@@ -1586,7 +1586,7 @@ class _CityFlows {
                           Expanded(
                               child: Text(
                             'Servicios para pasajeros',
-                            style: TextStyle(fontWeight: FontWeight.w900),
+                            style: TextStyle(fontWeight: FontWeight.w800),
                           )),
                         ]),
                         const SizedBox(height: 6),
@@ -1684,7 +1684,7 @@ class _CityFlows {
                           ]),
                         const Divider(height: 22),
                         // Barra de la app: orden de los botones de servicio.
-                        const Text('Barra de la app', style: TextStyle(fontWeight: FontWeight.w900)),
+                        const Text('Barra de la app', style: TextStyle(fontWeight: FontWeight.w800)),
                         const SizedBox(height: 4),
                         if (!barOrderAvailable || currentZoneId.isEmpty)
                           const Text(
@@ -1707,7 +1707,7 @@ class _CityFlows {
                                 SizedBox(
                                     width: 24,
                                     child: Text('${i + 1}',
-                                        style: const TextStyle(fontWeight: FontWeight.w900, color: _muted))),
+                                        style: const TextStyle(fontWeight: FontWeight.w800, color: _muted))),
                                 Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
                                 if (state != null)
                                   Padding(
@@ -2181,7 +2181,7 @@ class _CityFlows {
                           severity.toString(),
                           style: TextStyle(
                             color: _securityTone(type),
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),

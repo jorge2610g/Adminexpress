@@ -376,7 +376,7 @@ class _AdminCountryCoveragePageState
               ? const Color(0xFF14804A)
               : const Color(0xFF667085),
           fontSize: 10,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -429,7 +429,7 @@ class _AdminCountryCoveragePageState
                           'Países de operación',
                           style: TextStyle(
                             fontSize: 23,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         SizedBox(height: 4),
@@ -494,7 +494,7 @@ class _AdminCountryCoveragePageState
                       title: Text(
                         (row['name'] ?? row['country_code'] ?? 'País')
                             .toString(),
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                       subtitle: Text(
                         (row['country_code'] ?? '—').toString() +

@@ -40,7 +40,7 @@ class AdminZoneCoverageEditor extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text('Tipo de cobertura', style: TextStyle(
-          fontSize: 15, fontWeight: FontWeight.w900,
+          fontSize: 15, fontWeight: FontWeight.w800,
         )),
         const SizedBox(height: 5),
         const Text('Selecciona un solo método. El otro no tendrá efecto.',
@@ -48,6 +48,7 @@ class AdminZoneCoverageEditor extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         SegmentedButton<String>(
+          showSelectedIcon: false,
           segments: const [
             ButtonSegment(value: 'radius', icon: Icon(Icons.radar_rounded),
               label: Text('Radio')),

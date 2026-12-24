@@ -265,7 +265,7 @@ class _AdminDriverChampionshipPageState
               return Column(mainAxisSize:MainAxisSize.min,
                 crossAxisAlignment:CrossAxisAlignment.start,children:[
                 Text(d['title']?.toString()??'',style:const TextStyle(
-                  fontWeight:FontWeight.w900,fontSize:16)),
+                  fontWeight:FontWeight.w800,fontSize:16)),
                 const SizedBox(height:10),
                 Wrap(spacing:10,runSpacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
                   Text('Cierre: '+(closeAt==null?'ahora (':'')
@@ -293,7 +293,7 @@ class _AdminDriverChampionshipPageState
                   'Metas: 1.º ${goals['first']} · 2.º ${goals['second']} · 3.º ${goals['third']} viajes.',
                   style:const TextStyle(color:Color(0xFF667085),fontSize:12)),
                 const SizedBox(height:12),
-                const Text('Ganadores',style:TextStyle(fontWeight:FontWeight.w900)),
+                const Text('Ganadores',style:TextStyle(fontWeight:FontWeight.w800)),
                 if(winners.isEmpty)
                   const Text('Nadie alcanzó la meta de ningún puesto con esta hora de cierre.',
                     style:TextStyle(color:Color(0xFFB42318))),
@@ -303,7 +303,7 @@ class _AdminDriverChampionshipPageState
                     '${w['name']} · ${w['rides']} viajes · premio: '
                     '${(w['prize']??'').toString().isEmpty?'—':w['prize']}')),
                 const SizedBox(height:12),
-                const Text('Clasificación al cierre',style:TextStyle(fontWeight:FontWeight.w900)),
+                const Text('Clasificación al cierre',style:TextStyle(fontWeight:FontWeight.w800)),
                 for(final r in top.take(6))
                   Text('${r['position']}. ${r['name']} · ${r['rides']} viajes'),
                 const SizedBox(height:12),
@@ -411,7 +411,7 @@ class _AdminDriverChampionshipPageState
               ],onChanged:(v)=>both(()=>_state=v??'draft')),
             const SizedBox(height:17),
             const Text('Premios para los 3 ganadores',
-              style:TextStyle(fontWeight:FontWeight.w900)),
+              style:TextStyle(fontWeight:FontWeight.w800)),
             const SizedBox(height:9),
             _input('🥇 Primer lugar (ej. 50.000 CLP + bono)',_first),
             const SizedBox(height:9),
@@ -420,7 +420,7 @@ class _AdminDriverChampionshipPageState
             _input('🥉 Tercer lugar',_third),
             const SizedBox(height:17),
             const Text('Metas de viajes para ganar cada puesto',
-              style:TextStyle(fontWeight:FontWeight.w900)),
+              style:TextStyle(fontWeight:FontWeight.w800)),
             const SizedBox(height:4),
             const Text('Cada puesto se entrega solo si el conductor llega a su meta. '
               'Los conductores ven estas metas en la app.',
@@ -529,7 +529,7 @@ class _AdminDriverChampionshipPageState
                     maxLines:4,overflow:TextOverflow.ellipsis),
                   trailing:Row(mainAxisSize:MainAxisSize.min,children:[
                     Text(money(t['fare'],t['currency']),
-                      style:const TextStyle(fontWeight:FontWeight.w900)),
+                      style:const TextStyle(fontWeight:FontWeight.w800)),
                     const SizedBox(width:6),
                     const Icon(Icons.chevron_right_rounded,size:20),
                   ]),
@@ -573,7 +573,7 @@ class _AdminDriverChampionshipPageState
         const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(row['title']?.toString()??'Campeonato',
-            style:const TextStyle(fontSize:16,fontWeight:FontWeight.w900)),
+            style:const TextStyle(fontSize:16,fontWeight:FontWeight.w800)),
           Text(_period(row),style:const TextStyle(fontSize:12.5,color:Color(0xFF667085))),
           Text(_serviceName(row['service_key']?.toString()??'*')+' · '+_championshipStateOf(row)
             +' · metas '+(row['goal_first']??50).toString()+'/'+(row['goal_second']??30).toString()
@@ -639,7 +639,7 @@ class _AdminDriverChampionshipPageState
       padding:const EdgeInsets.symmetric(vertical:8),
       child:Row(children:[
         CircleAvatar(radius:14,backgroundColor:medal,child:Text('$position',
-          style:const TextStyle(fontSize:12,fontWeight:FontWeight.w900,color:Color(0xFF101828)))),
+          style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800,color:Color(0xFF101828)))),
         const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(r['name']?.toString()??'Conductor',style:const TextStyle(fontWeight:FontWeight.w700)),
@@ -648,7 +648,7 @@ class _AdminDriverChampionshipPageState
             minHeight:6,borderRadius:BorderRadius.circular(6)),
         ])),
         const SizedBox(width:12),
-        Text('$rides',style:const TextStyle(fontWeight:FontWeight.w900)),
+        Text('$rides',style:const TextStyle(fontWeight:FontWeight.w800)),
         const SizedBox(width:4),
         Text('de $goal',style:const TextStyle(fontSize:12,color:Color(0xFF667085))),
       ])));

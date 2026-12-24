@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart' show AdminFigures;
 import 'admin_services_dialogs.dart' show SvChip;
 import 'admin_services_model.dart';
 import 'core/admin_money.dart';
@@ -170,44 +171,6 @@ class AdminHomePage extends StatelessWidget {
         ),
       );
 
-  /// Cifras en una franja separadas por líneas; en el teléfono, de dos en dos.
-  static Widget _figures(List<(String, String, Color)> items, {bool compact = false}) =>
-      LayoutBuilder(builder: (context, box) {
-        final columns = box.maxWidth < 430 ? 2 : items.length;
-        const line = BorderSide(color: adminUiLine);
-        return Container(
-          decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
-          child: Table(
-            border: const TableBorder(verticalInside: line, horizontalInside: line),
-            children: [
-              for (var i = 0; i < items.length; i += columns)
-                TableRow(children: [
-                  for (final (label, value, color) in items.sublist(i, i + columns))
-                    Padding(
-                      padding: compact
-                          ? const EdgeInsets.symmetric(horizontal: 9, vertical: 10)
-                          : const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(label,
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: adminUiMuted)),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(value,
-                              style: TextStyle(
-                                  fontSize: compact ? 15 : 17,
-                                  fontWeight: FontWeight.w700,
-                                  fontFeatures: const [FontFeature.tabularFigures()],
-                                  color: color)),
-                        ),
-                      ]),
-                    ),
-                ]),
-            ],
-          ),
-        );
-      });
-
   Widget _live(bool phone, bool wide) {
     final open = rows.where((p) => serviceInTab(p, 'En curso') || serviceInTab(p, 'Buscando')).toList();
     int metric(String key) => (metrics[key] as num?)?.toInt() ?? 0;
@@ -227,12 +190,12 @@ class AdminHomePage extends StatelessWidget {
           ),
       ]),
       const SizedBox(height: 10),
-      _figures([
+      AdminFigures(inCard: true, compact: wide, margin: EdgeInsets.zero, [
         ('En curso', '${open.length}', adminUiInk),
         ('Buscando', '${open.where((p) => p['state'] == 'busca').length}', svAmber),
         ('Conectados', '${metric('drivers_online')}', svGreen),
         ('Libres', '${metric('drivers_available')}', adminUiInk),
-      ], compact: wide),
+      ]),
       if (open.isEmpty)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 22),
@@ -303,12 +266,12 @@ class AdminHomePage extends StatelessWidget {
     return _card(phone, [
       const Text('Hoy', style: _title),
       const SizedBox(height: 10),
-      _figures([
+      AdminFigures(inCard: true, compact: wide, margin: EdgeInsets.zero, [
         ('Pedidos', '${orders.length}', adminUiInk),
         ('Completados', '${done.length}', svGreen),
         ('Cancelados', '${cancelled.length}', svRed),
         ('Cobrado', adminMoney(money, currency), adminUiInk),
-      ], compact: wide),
+      ]),
       const SizedBox(height: 14),
       SizedBox(
         height: 120,

@@ -243,7 +243,7 @@ class _AdminEmergenciesTabState extends State<AdminEmergenciesTab> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adminUiInk)),
+                    Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: adminUiInk)),
                     Text(subtitle, style: const TextStyle(fontSize: 12.5, color: adminUiMuted)),
                   ]),
                 ),
@@ -335,7 +335,7 @@ class _AdminEmergencyDetailDialogState extends State<AdminEmergencyDetailDialog>
           Row(children: [
             Icon(icon, size: 18, color: adminUiBlue),
             const SizedBox(width: 8),
-            Text(title, style: const TextStyle(color: adminUiInk, fontWeight: FontWeight.w900)),
+            Text(title, style: const TextStyle(color: adminUiInk, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 8),
           ...rows,

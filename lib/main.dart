@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'admin_panel.dart';
 import 'admin_push.dart';
+import 'core/admin_theme.dart';
 import 'core/supabase_client.dart';
 import 'partner_panel.dart';
 
@@ -38,12 +39,7 @@ class AdminExpressApp extends StatelessWidget {
     return MaterialApp(
       title: 'Adminexpress · Central',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF0B57D0),
-        scaffoldBackgroundColor: const Color(0xFFF7F9FC),
-        fontFamily: 'Plus Jakarta Sans',
-      ),
+      theme: adminTheme(),
       // En el teléfono, el panel no queda debajo de la barra de estado ni de los botones.
       builder: kIsWeb
           ? null
@@ -613,7 +609,7 @@ class _AccessDenied extends StatelessWidget {
                     title,
                     style: const TextStyle(
                       fontSize: 21,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -662,7 +658,7 @@ class _StartupError extends StatelessWidget {
                     'Adminexpress no pudo iniciar',
                     style: TextStyle(
                       fontSize: 22,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 10),

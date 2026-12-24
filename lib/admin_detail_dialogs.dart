@@ -207,7 +207,6 @@ class _DialogFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final maxWidth = width < 900 ? width - 28 : 860.0;
-    final base = Theme.of(context);
     return AlertDialog(
       insetPadding: const EdgeInsets.all(14),
       titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 14),
@@ -251,23 +250,7 @@ class _DialogFrame extends StatelessWidget {
           ],
         ],
       ),
-      content: Theme(
-        // Etiquetas de campo un poco mayores dentro de las fichas.
-        data: base.copyWith(
-          inputDecorationTheme: base.inputDecorationTheme.copyWith(
-            labelStyle: const TextStyle(
-              color: _detailMuted,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-            floatingLabelStyle: const TextStyle(
-              color: _detailMuted,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        child: SizedBox(
+      content: SizedBox(
           width: maxWidth,
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -277,7 +260,6 @@ class _DialogFrame extends StatelessWidget {
             child: child,
           ),
         ),
-      ),
       actions: actions,
     );
   }
@@ -316,7 +298,7 @@ class _Section extends StatelessWidget {
                 title,
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   color: _detailDark,
                 ),
               ),
@@ -339,16 +321,14 @@ class _InfoGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (_, constraints) {
-        // Tres columnas en diálogos anchos, como en la referencia; una en pantallas angostas.
-        final columns = constraints.maxWidth < 480
-            ? 1
-            : constraints.maxWidth < 680
-                ? 2
-                : 3;
-        final itemWidth = (constraints.maxWidth - 16.0 * (columns - 1)) / columns;
+        // `.ig`: columnas de 150 como mínimo; en el teléfono, dos.
+        final columns = MediaQuery.sizeOf(context).width < 700
+            ? 2
+            : ((constraints.maxWidth + 14) / 164).floor().clamp(1, 8);
+        final itemWidth = ((constraints.maxWidth - 14.0 * (columns - 1)) / columns).floorToDouble();
         return Wrap(
-          spacing: 16,
-          runSpacing: 12,
+          spacing: 14,
+          runSpacing: 11,
           children: items
               .map(
                 (item) => SizedBox(
@@ -361,16 +341,15 @@ class _InfoGrid extends StatelessWidget {
                         style: const TextStyle(
                           color: _detailMuted,
                           fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 3),
                       SelectableText(
                         item.$2,
                         style: const TextStyle(
                           color: _detailDark,
                           fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
@@ -1931,7 +1910,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         title: 'Suscripción',
         icon: Icons.workspace_premium_outlined,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(plan.isEmpty ? 'Sin plan' : plan, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: _detailDark)),
+          Text(plan.isEmpty ? 'Sin plan' : plan, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _detailDark)),
           Text(plan.isEmpty ? 'No tiene plan vigente.' : '${driverPlanLeft(_row['plan_expires_at'])} · ${_date(_row['plan_expires_at'])}',
               style: const TextStyle(fontSize: 12.5, color: _detailMuted)),
           if (widget.canChangeEmail) ...[
@@ -2670,7 +2649,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                             const Divider(),
                             const Text(
                               'Historial de verificaciones de identidad',
-                              style: TextStyle(fontWeight: FontWeight.w900),
+                              style: TextStyle(fontWeight: FontWeight.w800),
                             ),
                             const Text(
                               'Estos son intentos anteriores de verificación, '
@@ -3401,7 +3380,7 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
                     children: [
                       Text(
                         _text(request['pickup_address'], 'Origen'),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 7),
@@ -3409,7 +3388,7 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
                       ),
                       Text(
                         _text(request['destination_address'], 'Destino'),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 12),
                       _InfoGrid([
@@ -3575,7 +3554,7 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
                               leading: const Icon(Icons.star_rounded, color: Color(0xFFF59E0B)),
                               title: Text(
                                 '${_text(r['score'])} / 5',
-                                style: const TextStyle(fontWeight: FontWeight.w900),
+                                style: const TextStyle(fontWeight: FontWeight.w800),
                               ),
                               subtitle: Text(
                                 _text(r['comment'], 'Sin comentario') +

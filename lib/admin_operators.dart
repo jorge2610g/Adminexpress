@@ -639,7 +639,7 @@ class _OperatorEditDialogState extends State<OperatorEditDialog> {
                 const SvNote('No se pudieron leer los permisos. Cierra y vuelve a intentar.', svAmber, Icons.cloud_off_rounded),
               if ((active || !widget.initialActive) && rows.isNotEmpty) ...[
                 Row(children: [
-                  const Expanded(child: Text('Qué puede hacer', style: TextStyle(fontWeight: FontWeight.w900, color: adminUiInk))),
+                  const Expanded(child: Text('Qué puede hacer', style: TextStyle(fontWeight: FontWeight.w800, color: adminUiInk))),
                   TextButton(onPressed: () => _all(rows, OperatorLevel.all), child: const Text('Todo')),
                   TextButton(onPressed: () => _all(rows, OperatorLevel.none), child: const Text('Nada')),
                 ]),

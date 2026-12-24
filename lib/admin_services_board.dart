@@ -53,17 +53,7 @@ class SvPills extends StatelessWidget {
           for (final (key, label, icon) in options)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                avatar: icon == null ? null : Icon(icon, size: 16, color: value == key ? adminUiBlue : svInk),
-                label: Text(label),
-                labelStyle: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: value == key ? adminUiBlue : svInk),
-                selected: value == key,
-                showCheckmark: false,
-                selectedColor: adminUiBlueSoft,
-                backgroundColor: Colors.white,
-                shape: StadiumBorder(side: BorderSide(color: value == key ? adminUiBlueLine : const Color(0xFFE4E7EC))),
-                onSelected: (_) => onChanged(key),
-              ),
+              child: AdminPillChoice(label: label, icon: icon, selected: value == key, onSelected: (_) => onChanged(key)),
             ),
         ]),
       );
@@ -190,17 +180,7 @@ class _AdminServicesBoardState extends State<AdminServicesBoard> {
     final header = Padding(
       padding: EdgeInsets.fromLTRB(narrow ? 12 : 22, narrow ? 12 : 18, narrow ? 12 : 22, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Pedidos y viajes', style: TextStyle(fontSize: narrow ? 18 : 22, fontWeight: FontWeight.w900, color: svInk)),
-              const Text('Todos los servicios de la zona en una sola lista.', style: TextStyle(fontSize: 12.5, color: svGray)),
-            ]),
-          ),
-          IconButton(tooltip: 'Actualizar', onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
-        ]),
         if (widget.showDispatch) ...[
-          const SizedBox(height: 8),
           SvPills(
             options: const [('Pedidos', 'Pedidos', null), ('Resumen', 'Resumen', null), ('No concretadas', 'No concretadas', null), ('Por conductor', 'Por conductor', null)],
             value: view,
