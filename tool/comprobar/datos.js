@@ -79,7 +79,6 @@ return{
  admin_partner_list:b=>b.p_zone_id===iq?[{id:'p1',name:'Sindicato Demo',organization_type:'syndicate',status:'active',commission_percent:10,drivers_active:12}]:[],
  admin_security_zone_list:()=>[{id:'s1',zone_id:iq,name:'Sector nocturno',zone_type:'caution',applies_to:'both',severity:3,active:true,message:'Este sector requiere mayor precaución.',city:'Iquique',country:'Chile',polygon:poly(-20.23,-70.14,.012)}],
  admin_zone_service_bar_order_v1:()=>['ride','delivery','restaurants','markets'],
- admin_marketplace_state_scoped:()=>({settings:{production_enabled:true},merchants:[{active:true,production_visible:true}]}),
  admin_environment_allowed:()=>true,
 };};
 
