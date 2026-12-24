@@ -27,8 +27,15 @@ String _stateLabel(String state) => switch (state) {
       _ => state,
     };
 
+/// Qué abrir al llegar desde la lista de promociones.
+enum PromoAction { open, create, edit, turnOff, turnOn, people }
+
 class AdminBenefitsPage extends StatefulWidget {
   const AdminBenefitsPage({
+    this.startType,
+    this.startId,
+    this.startAction = PromoAction.open,
+    this.canEdit = true,
     super.key,
     required this.channel,
     required this.zoneId,
@@ -39,6 +46,12 @@ class AdminBenefitsPage extends StatefulWidget {
   final String? zoneId;
   // Solo para mostrar el nombre de la zona en el formulario (no el UUID).
   final String? countryCode;
+
+  /// coupon, gifts, activation, loyalty, referral, referral_commission o driver_challenge.
+  final String? startType;
+  final String? startId;
+  final PromoAction startAction;
+  final bool canEdit;
 
   @override
   State<AdminBenefitsPage> createState() => _AdminBenefitsPageState();
@@ -116,16 +129,6 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         _ => _category,
       };
 
-  String get _title => switch (_programType) {
-        'coupon' => 'Cupones y Promociones',
-        'activation' => 'Reglas de Activación',
-        'loyalty' => 'Fidelidad',
-        'referral' => 'Referidos',
-        'referral_commission' => 'Referidos',
-        'driver_challenge' => 'Retos',
-        _ => 'Beneficios Express',
-      };
-
   String get _newButtonLabel => switch (_programType) {
         'coupon' => 'Nuevo Cupón',
         'activation' => 'Nueva Regla',
@@ -154,8 +157,19 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   void initState() {
     super.initState();
     _referralDashboardFuture = Future.value(const <String, dynamic>{});
+    switch (widget.startType) {
+      case 'gifts' || 'activation':
+        _couponTab = widget.startType == 'activation' ? 'rules' : 'gifts';
+        _rewardDestination = _couponTab == 'rules' ? 'wallet' : 'coupon';
+      case 'referral_commission':
+        _category = 'referral';
+        _referralTab = 'mlm';
+      case final type?:
+        _category = type;
+    }
     _reload();
     _loadZoneLabel();
+    if (widget.startAction != PromoAction.open) WidgetsBinding.instance.addPostFrameCallback((_) => _runStartAction());
   }
 
   @override
@@ -169,6 +183,37 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         oldWidget.countryCode != widget.countryCode) {
       _loadZoneLabel();
     }
+  }
+
+  Future<void> _runStartAction() async {
+    final List<Map<String, dynamic>> rows;
+    try {
+      rows = await _future;
+    } catch (_) {
+      return; // La pantalla ya muestra el error.
+    }
+    if (!mounted) return;
+    if (widget.startAction == PromoAction.create) {
+      if (!widget.canEdit || _category == 'referral') return;
+      _clear();
+      await _showEditor();
+      return;
+    }
+    final found = rows.where((r) => '${r['id']}' == widget.startId);
+    if (found.isEmpty) return;
+    final row = found.first;
+    if (widget.startAction == PromoAction.people) {
+      await _showProgramPeople(row);
+      return;
+    }
+    if (!widget.canEdit) return;
+    // Los referidos se editan en la misma pantalla; lo demás, en su ventana.
+    setState(() {
+      _open(row);
+      if (widget.startAction == PromoAction.turnOff) _enabled = false;
+      if (widget.startAction == PromoAction.turnOn) _enabled = true;
+    });
+    if (_category != 'referral') await _showEditor();
   }
 
   /// Nombre y ciudad de la zona para el formulario. Si falla, se muestra un
@@ -1029,7 +1074,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     final programName = _name.text.trim().isNotEmpty
         ? _name.text.trim()
         : (_programType == 'coupon' ? _code.text.trim().toUpperCase() : defaultProgramName);
-    if (_saving || widget.zoneId == null || programName.length < 2) {
+    if (!widget.canEdit || _saving || widget.zoneId == null || programName.length < 2) {
       return;
     }
     if (_programType == 'coupon' &&
@@ -1598,7 +1643,10 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return Center(child: Text('No se pudieron cargar los programas: ${friendlyError(snapshot.error)}'));
+          return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('No se pudieron cargar los programas: ${friendlyError(snapshot.error)}'),
+            TextButton(onPressed: () => setState(_reload), child: const Text('Reintentar')),
+          ]));
         }
         final rows = snapshot.data ?? const <Map<String, dynamic>>[];
         if (_programType == 'driver_challenge') {
@@ -1613,15 +1661,6 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         return ListView(
           padding: EdgeInsets.all(compact ? 12 : 22),
           children: [
-            Row(children: [
-              const Icon(Icons.card_giftcard_outlined, color: _adminBlue, size: 29),
-              const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: _ink)),
-                Text(_subtitle, style: const TextStyle(color: _muted)),
-              ])),
-            ]),
-            const SizedBox(height: 18),
             _categoryButtons(),
             if (_category == 'coupon') ...[
               const SizedBox(height: 10),
@@ -1644,6 +1683,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
             const SizedBox(height: 16),
             if (_category == 'coupon' && _couponTab == 'gifts')
               AdminGiftCouponsPanel(
+                canEdit: widget.canEdit,
                 channel: widget.channel,
                 zoneId: widget.zoneId,
                 currency: _currencyLabel,
@@ -1665,16 +1705,6 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       },
     );
   }
-
-  String get _subtitle => switch (_programType) {
-        'coupon' => 'Crea y administra cupones de descuento para tus clientes.',
-        'activation' => 'Configura recompensas automáticas basadas en acciones de usuarios.',
-        'loyalty' => 'Premia a tus pasajeros frecuentes con viajes gratis.',
-        'referral' => 'Configura y administra el programa de referidos de conductores.',
-        'referral_commission' => 'Configura y administra el programa de referidos de tu empresa.',
-        'driver_challenge' => 'Crea y administra retos para motivar a tus conductores.',
-        _ => 'Administra tus programas de beneficios.',
-      };
 
   Widget _categoryButtons() => SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -1902,7 +1932,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                       onChanged: (value) => setState(() => _filter = value ?? 'all'),
                     ),
                   ),
-                  FilledButton.icon(
+                  if (widget.canEdit) FilledButton.icon(
                     onPressed: () { _clear(); _showEditor(); },
                     icon: const Icon(Icons.add),
                     label: Text(_newButtonLabel),
@@ -1955,7 +1985,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                               ? Colors.green.shade700
                               : (cell.key == cells.length - 3 ? _adminBlue : _ink),
                         )),
-                        onTap: cell.key == cells.length - 1
+                        onTap: cell.key == cells.length - 1 && widget.canEdit
                             ? () {
                                 _open(row);
                                 _showEditor();
@@ -2006,7 +2036,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               _textField('Máximo de referidos por usuario', _maxReferrals, hint: 'Sin límite', keyboard: TextInputType.number),
             ]),
             _infoBox('La moneda y la zona se determinan por la zona seleccionada arriba. No cambia el entorno de datos de la cuenta.'),
-            Align(
+            if (widget.canEdit) Align(
               alignment: Alignment.centerRight,
               child: FilledButton.icon(onPressed: _saving ? null : _save, icon: const Icon(Icons.save_outlined), label: const Text('Guardar configuración')),
             ),
@@ -2042,7 +2072,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               onChanged: (value) => setState(() => _enabled = value),
             ),
             _dateFields(),
-            Align(
+            if (widget.canEdit) Align(
               alignment: Alignment.centerRight,
               child: FilledButton.icon(onPressed: _saving ? null : _save, icon: const Icon(Icons.save_outlined), label: const Text('Guardar configuración MLM')),
             ),

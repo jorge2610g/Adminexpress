@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
 
 /// Planes, montos y recibos de suscripción de una sola zona.
 class AdminOperatorSubscriptionsPage extends StatefulWidget {
-  const AdminOperatorSubscriptionsPage({super.key, required this.zoneId, required this.zoneName});
+  const AdminOperatorSubscriptionsPage({super.key, required this.zoneId, required this.zoneName, this.canEdit = true});
+  final bool canEdit;
   final String zoneId;
   final String zoneName;
   @override
@@ -137,18 +139,14 @@ class _AdminOperatorSubscriptionsPageState extends State<AdminOperatorSubscripti
     final payments = _rows(data['payments']);
     final currency = data['currency_code']?.toString() ?? '';
     return ListView(padding: const EdgeInsets.all(18), children: [
-      Row(children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
-          const Text('Suscripciones de mi zona', style: TextStyle(fontSize: 22,fontWeight: FontWeight.bold)),
-          Text(widget.zoneName),
-        ])),
-        IconButton(onPressed: _load,icon: const Icon(Icons.refresh),tooltip: 'Actualizar'),
-      ]),
       const SizedBox(height: 16),
       if (loading) const Center(child: CircularProgressIndicator()),
-      if (error != null) Text('No se pudieron cargar las suscripciones: $error'),
+      if (error != null) ...[
+        Text('No se pudieron cargar las suscripciones: ${friendlyError(error)}'),
+        TextButton(onPressed: _load, child: const Text('Reintentar')),
+      ],
       if (!loading && error == null) ...[
-        FilledButton.icon(onPressed: () => _edit(),
+        if (widget.canEdit) FilledButton.icon(onPressed: () => _edit(),
           icon: const Icon(Icons.add), label: const Text('Crear plan de mi zona')),
         const SizedBox(height: 12),
         Text('Planes y montos', style: Theme.of(context).textTheme.titleMedium),
@@ -157,7 +155,7 @@ class _AdminOperatorSubscriptionsPageState extends State<AdminOperatorSubscripti
           child: ListTile(
             title: Text(plan['name']?.toString() ?? 'Plan'),
             subtitle: Text('${plan['amount']} $currency · ${plan['days']} días · ${plan['active'] == false ? 'Inactivo' : 'Activo'}'),
-            trailing: IconButton(icon: const Icon(Icons.edit_outlined),
+            trailing: !widget.canEdit ? null : IconButton(icon: const Icon(Icons.edit_outlined),
               tooltip: 'Editar plan de zona', onPressed: () => _edit(plan)),
           ),
         ),

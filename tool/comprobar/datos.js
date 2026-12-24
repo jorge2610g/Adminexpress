@@ -159,3 +159,46 @@ return{...prev(o),
  admin_audit_load_snapshot_v2:()=>({run:{id:'r1',status:'active',city:'Iquique',center_latitude:-20.2307,center_longitude:-70.1357,metrics:{seed_duration_ms:412}},drivers:[{latitude:-20.231,longitude:-70.136}],requests:[{pickup_latitude:-20.229,pickup_longitude:-70.134}]}),
  admin_dynamic_pricing_qa_state:()=>({cities:[]})});}
 {const antes=exports.base;exports.base=x=>({...antes(x),admin_settings_get:()=>({maintenance_mode:false,maintenance_message:'Estamos actualizando Express. Vuelve en unos minutos.'})});}
+// Dinero
+{const prev=exports.base;exports.base=o=>{const{h,iq}=o;
+const W=(i,n,a,x={})=>({id:'w'+i,user_id:'u'+i,full_name:n,amount:a,currency:'CLP',method:'bank',destination:'12.345.678-9',destination_details:{},status:'pending',created_at:h(i),fee_amount:0,net_amount:a,balance:18400,...x});
+const P=(i,n,role,bal,x={})=>({user_id:'u'+i,full_name:n,phone:'+56 9 5550 020'+i,role,balance:bal,currency_code:'CLP',tx_count:4,pending_withdrawals:0,...x});
+const ps=[P(1,'Julio Araya','driver',18400,{pending_withdrawals:1}),P(2,'Camila Vera','passenger',5000),P(3,'Iván Lagos','driver',-8500),P(4,'Marta Rojas','driver',0),P(5,'Rosa Díaz','passenger',12500)];
+const F={all:()=>1,debt:r=>r.balance<0,balance:r=>r.balance>0};
+const methods=[{provider_key:'cash',display_name:'Efectivo',enabled:true,use_rides:true,use_delivery:true},{provider_key:'mercado_pago',display_name:'Mercado Pago',enabled:true,use_rides:true,use_delivery:true,use_subscriptions:true,use_wallet:true},{provider_key:'bank_transfer',display_name:'Transferencia',enabled:true,use_subscriptions:true,use_wallet:true}];
+return{...prev(o),
+ admin_zone_list_for_country:()=>[{id:iq,name:'Iquique',city:'Iquique',country:'Chile',country_code:'CL',zone_key:'iquique',currency_code:'CLP',active:true,payment_methods:methods}],
+ admin_wallet_withdrawals_v1:()=>({rows:[W(1,'Julio Araya',15000),W(3,'Pedro Soto',38200,{fee_amount:200,net_amount:38000,method:'bank',destination:'Banco Demo 000123',balance:40000})]}),
+ admin_topup_requests:()=>[{id:'t1',full_name:'Camila Vera',phone:'+56 9 5550 0202',amount:20000,currency:'CLP',method:'Transferencia',provider_reference:'TR-0091',status:'pending',created_at:h(3)}],
+ admin_marketplace_settlements_v1:()=>({currency:'CLP',can_review:true,cuts:[{id:'c1',merchant_name:'Pizzería Demo',week_start:'2026-12-14',week_end:'2026-12-20',status:'under_review',amount:42000,currency_code:'CLP',reference:'TR-0107',receipt_path:'x/y.jpg',reported_at:h(20)}]}),
+ admin_wallets_overview_v1:()=>({currency_code:'CLP',total_balance:35900,driver_payable:18400,debt_total:8500,processed_today:2}),
+ admin_wallets_list_v1:b=>{const x=ps.filter(r=>(b.p_role==='all'||r.role===b.p_role)&&F[b.p_filter](r)&&r.full_name.toLowerCase().includes((b.p_search||'').toLowerCase()));return{currency_code:'CLP',total:x.length,rows:x.slice(b.p_offset,b.p_offset+b.p_limit)}},
+ admin_payment_overview_v2:()=>({summary:{paid_count:2,pending_count:1,totals_by_currency:{CLP:7700},pending_by_currency:{CLP:3200}},recent:[{id:'p1',amount:4500,currency:'CLP',method:'cash',status:'paid',created_at:h(1),payer_name:'Camila Vera',trip_id:'t1'},{id:'p2',amount:3200,currency:'CLP',method:'mercado_pago',status:'paid',created_at:h(4),payer_name:'Rosa Díaz',delivery_id:'e1'},{id:'p3',amount:3200,currency:'CLP',method:'cash',status:'pending',created_at:h(5),payer_name:'Nadia Pérez',trip_id:'t2'}]}),
+ admin_subscription_payment_list_channel_v1:()=>[{driver_id:'d2',amount:5000,currency_code:'CLP',status:'paid',provider:'mercado_pago',created_at:h(2)}],
+ admin_finance_debts_v1:()=>({currency_code:'CLP',debts:[{debt_id:'g1',user_id:'u3',full_name:'Iván Lagos',amount:8500,currency_code:'CLP',status:'pending',reason:'Cancelación',created_at:h(30)}],adjustments:[{full_name:'Iván Lagos',amount:-2000,currency_code:'CLP',reason:'Cobro duplicado',balance_before:-6500,balance_after:-8500,created_at:h(2)}],targets:[]}),
+ admin_finance_adjustment_debts_v1:()=>({debts:[]}),
+ admin_wallet_debt_limits_get_v1:()=>({currency_code:'CLP',passenger_limit:5000,driver_limit:10000}),
+ admin_wallet_withdrawal_settings_v1:()=>({currency_code:'CLP',min_amount:5000,max_amount:200000,fee_percent:0,fee_fixed:200,methods:['cuenta_rut','bank_transfer']}),
+ admin_feature_switch_scopes_v1:()=>({switches:[]}),
+ admin_subscription_groups_v1:()=>({general:{enabled:true,enforce_access:false,plans:[{id:'s1',code:'dia',name:'Plan Día',amount:1000,currency_code:'CLP',days:1,benefits:['Trabaja hoy'],active:true},{id:'s2',code:'semana',name:'Plan Semanal',amount:5000,currency_code:'CLP',days:7,benefits:['Sin comisión'],active:true},{id:'s3',code:'mes',name:'Plan Mensual',amount:18000,currency_code:'CLP',days:30,benefits:[],active:true}]},partners:[]}),
+ admin_zone_subscription_settings:()=>({currency_code:'CLP',zone_name:'Iquique',provider_enabled:false}),
+ admin_driver_trial_days_get_v1:()=>7,
+ admin_driver_welcome_gifts_v1:()=>[{driver_id:'d3',gift_days:7}],
+ admin_driver_subscriptions_channel_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',email:'ejemplo1@correo.com',plan_id:'s2',plan_name:'Plan Semanal',subscription_status:'active',remaining_seconds:259200,expires_at:new Date(Date.now()+3*864e5).toISOString()},{driver_id:'d2',full_name:'Marta Rojas',email:'ejemplo2@correo.com'},{driver_id:'d3',full_name:'Pedro Soto',email:'ejemplo3@correo.com',subscription_status:'active',remaining_seconds:518400,plan_id:'s1',expires_at:new Date(Date.now()+6*864e5).toISOString()}],
+};};}
+// Promociones
+{const prev=exports.base;exports.base=o=>{const{h}=o;const f=n=>new Date(Date.now()+n*864e5).toISOString();
+const P=(id,name,description,state,config={})=>({id,name,description,state,config,starts_at:f(-5),ends_at:f(20)});
+const byType={coupon:[P('c1','BIENVENIDA','CLP 1.000 en tu primer viaje','active',{code:'BIENVENIDA',uses:34,audience:'passengers',discount_type:'fixed',discount_value:1000})],loyalty:[P('f1','Viaje gratis','Cada 10 viajes, uno gratis','active',{threshold:10})],driver_challenge:[P('r1','Reto de fin de semana','30 viajes, premio CLP 10.000','active',{participants:12,audience:'drivers'}),P('r2','Reto de noviembre','Terminado','closed',{participants:9})],activation:[],referral:[],referral_commission:[]};
+return{...prev(o),
+ admin_benefit_program_list:b=>byType[b.p_type]||[],
+ admin_landing_banners_list_v2:()=>[{id:'b1',title:'Pizzería Demo 2x1',subtitle:'Solo los jueves',active:true,impressions:1200,clicks:48,ctr:4,placements:['home_landing']}],
+ admin_driver_championship_list:()=>[{id:'k1',title:'Campeonato de diciembre',state:'active',service_key:'*',goal_first:50,goal_second:30,goal_third:10,starts_at:f(-20),ends_at:f(11)}],
+ admin_driver_championship_ranking:()=>({rows:[]}),
+ admin_driver_levels_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',level:'elite',metrics:{trips:42,rating:4.9,response_rate:78,cancel_rate:3,notified:50}},{driver_id:'d2',full_name:'Marta Rojas',level:'pro',metrics:{trips:20,rating:4.7,response_rate:64,cancel_rate:6,notified:30}}],
+ admin_driver_level_settings_get_v1:()=>({window_days:30}),
+};};}
+// Asesores de ventas
+{const prev=exports.base;exports.base=o=>({...prev(o),
+ admin_sales_overview:()=>({advisors:[{id:'a1',name:'Laura Demo',code:'LAURA-7K3',active:true,has_account:true,today:2,attributed:31,registered:24,to_pay:9,paid:20}],evidence_pending:[{evidence_id:'e1',first_name:'Rubén',role:'driver',advisor:'Laura Demo',storage_path:'x'}],flagged:[{attribution_id:'f1',first_name:'Ana',advisor:'Laura Demo',reason:'Teléfono repetido'}],payouts_to_pay:[{payout_id:'p1',advisor:'Laura Demo',amount:2,role:'driver'}],by_day:[{day:'2026-12-23',advisor:'Laura Demo',attributed:3,registered:2}]}),
+});}

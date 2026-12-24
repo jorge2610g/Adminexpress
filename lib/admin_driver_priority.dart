@@ -14,6 +14,7 @@ const _bg = Color(0xFFF1F5F9);
 class AdminDriverPriorityPage extends StatefulWidget {
   final String channel;
   final String configChannel;
+  final bool canEdit;
   final String? countryCode;
   final String? zoneId;
 
@@ -21,6 +22,7 @@ class AdminDriverPriorityPage extends StatefulWidget {
     super.key,
     this.channel = 'preview',
     this.configChannel = 'production',
+    this.canEdit = true,
     this.countryCode,
     this.zoneId,
   });
@@ -455,26 +457,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
             children: [
               AdminBar(
                 children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Prioridad de conductores',
-                          style: TextStyle(
-                            color: _ink,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Alta, Media y Baja según reputación, reseñas, experiencia y frecuencia.',
-                          style: TextStyle(color: _muted),
-                        ),
-                      ],
-                    ),
-                  ),
+                  const Spacer(),
                   OutlinedButton.icon(
                     onPressed: _refresh,
                     icon: const Icon(Icons.refresh_rounded),
@@ -482,7 +465,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
-                    onPressed: () => _editSettings(settings),
+                    onPressed: widget.canEdit ? () => _editSettings(settings) : null,
                     icon: const Icon(Icons.tune_rounded),
                     label: const Text('Configurar'),
                   ),

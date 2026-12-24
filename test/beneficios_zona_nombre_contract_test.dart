@@ -13,16 +13,10 @@ void main() {
   });
 
   test('el panel pasa el país a la página de beneficios', () {
-    expect(
-      panel,
-      contains(
-        '          return AdminBenefitsPage(\n'
-        '            channel: _sectionChannel(35),\n'
-        '            zoneId: adminZoneId,\n'
-        '            countryCode: adminCountryCode,\n'
-        '          );',
-      ),
-    );
+    expect(panel, contains('countryCode: adminCountryCode,\n          programsChannel: _sectionChannel(35),'));
+    final promos = File('lib/admin_promos_page.dart').readAsStringSync();
+    expect(promos, contains('AdminBenefitsPage('));
+    expect(promos, contains('countryCode: widget.countryCode,'));
   });
 
   test('el nombre de la zona sale de la misma RPC que el resto del panel', () {

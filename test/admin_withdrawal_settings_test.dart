@@ -10,8 +10,8 @@ void main() {
     expect(withdrawalMethodLabel('cash'), 'Efectivo');
   });
 
-  test('la pestaña Retiros muestra las reglas y el interruptor está listado', () {
-    final wallets = File('lib/admin_wallets.dart').readAsStringSync();
+  test('Formas de pago muestra las reglas y el interruptor está listado', () {
+    final wallets = File('lib/admin_money_methods.dart').readAsStringSync();
     expect(wallets, contains('AdminWithdrawalSettingsCard('));
     final card = File('lib/admin_withdrawal_settings.dart').readAsStringSync();
     expect(card, contains('admin_set_wallet_withdrawal_settings_v1'));

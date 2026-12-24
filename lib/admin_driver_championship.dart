@@ -33,7 +33,8 @@ String _championshipState(String state) => switch (state) {
 /// Admin championships by assigned city and account-bound runtime.
 /// Writes are limited to superadmins in the Postgres RPC.
 class AdminDriverChampionshipPage extends StatefulWidget {
-  const AdminDriverChampionshipPage({
+  final bool canEdit;
+  const AdminDriverChampionshipPage({this.canEdit=true,
     super.key,required this.channel,required this.zoneId,this.countryCode});
   final String channel;
   final String? zoneId;
@@ -608,19 +609,10 @@ class _AdminDriverChampionshipPageState
           ]));
         final records=snapshot.data??<Map<String,dynamic>>[];
         return ListView(padding:const EdgeInsets.all(22),children:[
-          AdminBar(children:[
-            const Icon(Icons.emoji_events_outlined,color:Color(0xFF2563EB),size:30),
-            const SizedBox(width:12),
-            const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text('Campeonato Express',style:TextStyle(
-                fontSize:21,fontWeight:FontWeight.w900)),
-              Text('Clasificación de viajes por ciudad y servicio, con premios configurables',
-                style:TextStyle(fontSize:12,color:Color(0xFF667085))),
-            ])),
-            FilledButton.icon(onPressed:()=>_showEditor(),
-              icon:const Icon(Icons.add),label:const Text('Crear campeonato')),
-          ]),
-          const SizedBox(height:16),
+          if(widget.canEdit)Align(alignment:Alignment.centerRight,
+            child:FilledButton.icon(onPressed:()=>_showEditor(),
+              icon:const Icon(Icons.add),label:const Text('Crear campeonato'))),
+          const SizedBox(height:12),
           Card(child:Padding(padding:const EdgeInsets.all(16),
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Text('Campeonatos de esta zona · '+(widget.channel=='preview'
@@ -643,7 +635,7 @@ class _AdminDriverChampionshipPageState
                       (row['goal_third']??10).toString()+' viajes',
                       style:const TextStyle(fontSize:12.5,color:Color(0xFF667085))),
                   ]),
-                  actions:[
+                  actions:!widget.canEdit?const []:[
                     TextButton.icon(
                       onPressed:()=>_showEditor(nextFrom:row),
                       icon:const Icon(Icons.event_repeat_outlined,size:18),

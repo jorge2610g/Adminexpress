@@ -2,18 +2,25 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import 'core/supabase_client.dart';
+import 'admin_module_ui.dart';
+import 'admin_money_common.dart';
 
-/// Gestión financiera zonal. Lecturas y escrituras se autorizan en RPC.
+/// Deudas y ajustes de la zona. Lecturas y escrituras se autorizan en RPC.
 class AdminDebtManagementPage extends StatefulWidget {
   const AdminDebtManagementPage({
     super.key,
     required this.zoneId,
     required this.zoneName,
+    this.initialSearch = '',
+    this.canEdit = true,
+    this.rpc,
   });
 
   final String zoneId;
   final String zoneName;
+  final String initialSearch;
+  final bool canEdit;
+  final MoneyRpc? rpc;
 
   @override
   State<AdminDebtManagementPage> createState() =>
@@ -26,10 +33,8 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
   String status = 'pending';
   String role = 'all';
   String currency = '';
-  final passengerDebtLimitController = TextEditingController();
-  final driverDebtLimitController = TextEditingController();
-  bool savingDebtLimits = false;
-  final searchController = TextEditingController();
+  late final searchController = TextEditingController(text: widget.initialSearch);
+  MoneyRpc get rpc => widget.rpc ?? moneyRpc;
   List<Map<String, dynamic>> debts = [];
   List<Map<String, dynamic>> adjustments = [];
   List<Map<String, dynamic>> targets = [];
@@ -53,8 +58,6 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
   @override
   void dispose() {
     searchController.dispose();
-    passengerDebtLimitController.dispose();
-    driverDebtLimitController.dispose();
     super.dispose();
   }
 
@@ -78,9 +81,9 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
       error = null;
     });
     try {
-      final result = await supabase.rpc(
+      final result = await rpc(
         'admin_finance_debts_v1',
-        params: {
+        {
           'p_zone_id': widget.zoneId,
           'p_status': status,
           'p_role': role,
@@ -91,9 +94,9 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
         },
       );
       final data = result is Map ? Map<String, dynamic>.from(result) : {};
-      final adjustmentResult = await supabase.rpc(
+      final adjustmentResult = await rpc(
         'admin_finance_adjustment_debts_v1',
-        params: {
+        {
           'p_zone_id': widget.zoneId,
           'p_status': status,
           'p_role': role,
@@ -106,22 +109,9 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
       final adjustmentData = adjustmentResult is Map
           ? Map<String, dynamic>.from(adjustmentResult)
           : <String, dynamic>{};
-      final limitsResult = await supabase.rpc(
-        'admin_wallet_debt_limits_get_v1',
-        params: {'p_zone_id': widget.zoneId},
-      );
-      final limits = limitsResult is Map
-          ? Map<String, dynamic>.from(limitsResult)
-          : <String, dynamic>{};
-      if (limits.isEmpty) {
-        throw StateError('No se pudo leer el tope de deuda de la zona.');
-      }
       if (!mounted) return;
       setState(() {
-        currency = (limits['currency_code'] ?? data['currency_code'] ?? '')
-            .toString();
-        passengerDebtLimitController.text = _format(limits['passenger_limit']);
-        driverDebtLimitController.text = _format(limits['driver_limit']);
+        currency = (data['currency_code'] ?? '').toString();
         debts = [..._rows(data['debts']), ..._rows(adjustmentData['debts'])];
         adjustments = _rows(data['adjustments']);
         targets = _rows(data['targets']);
@@ -136,74 +126,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
     }
   }
 
-  Future<void> _saveDebtLimits() async {
-    if (savingDebtLimits || loading || error != null) return;
-    final passenger = double.tryParse(
-      passengerDebtLimitController.text.trim().replaceAll(',', '.'),
-    );
-    final driver = double.tryParse(
-      driverDebtLimitController.text.trim().replaceAll(',', '.'),
-    );
-    if (passenger == null ||
-        driver == null ||
-        !passenger.isFinite ||
-        !driver.isFinite ||
-        passenger < 0 ||
-        driver < 0 ||
-        passenger > 10000000 ||
-        driver > 10000000 ||
-        (currency.toUpperCase() == 'CLP' &&
-            (passenger != passenger.roundToDouble() ||
-                driver != driver.roundToDouble()))) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Revisa los topes: deben ser válidos y no negativos.'),
-        ),
-      );
-      return;
-    }
-    setState(() => savingDebtLimits = true);
-    try {
-      final result = await supabase.rpc(
-        'admin_wallet_debt_limits_set_v1',
-        params: {
-          'p_zone_id': widget.zoneId,
-          'p_passenger_limit': passenger,
-          'p_driver_limit': driver,
-        },
-      );
-      if (!mounted) return;
-      if (result is Map) {
-        final saved = Map<String, dynamic>.from(result);
-        passengerDebtLimitController.text = _format(saved['passenger_limit']);
-        driverDebtLimitController.text = _format(saved['driver_limit']);
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Topes de deuda guardados para esta zona.'),
-        ),
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_friendlyError(e))));
-      }
-    } finally {
-      if (mounted) setState(() => savingDebtLimits = false);
-    }
-  }
-
-  String _friendlyError(Object error) {
-    final value = error.toString();
-    if (value.contains('Modulo sin autorizacion') ||
-        value.contains('Modulo no autorizado')) {
-      return 'Tu cuenta no tiene habilitado el módulo de pagos para esta zona.';
-    }
-    if (value.contains('No autorizado') || value.contains('fuera de la zona')) {
-      return 'No tienes permiso para consultar o modificar registros de esta zona.';
-    }
-    return value.replaceFirst(RegExp(r'^Exception: '), '');
-  }
+  String _friendlyError(Object error) => _debtError(error);
 
   String _idempotencyKey() {
     final random = Random.secure();
@@ -218,13 +141,6 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
     final number = amount is num ? amount : num.tryParse('$amount') ?? 0;
     final decimals = (code ?? currency) == 'CLP' ? 0 : 2;
     return '${code ?? currency} ${number.toStringAsFixed(decimals)}';
-  }
-
-  String _format(Object? value) {
-    final number = value is num ? value : num.tryParse('$value') ?? 0;
-    return number == number.roundToDouble()
-        ? number.toStringAsFixed(0)
-        : number.toStringAsFixed(2);
   }
 
   String _date(dynamic value) {
@@ -298,11 +214,11 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
     pendingSettlementReasons[id] = reason;
     setState(() => busyIds.add(id));
     try {
-      await supabase.rpc(
+      await rpc(
         debt['debt_type'] == 'admin_adjustment'
             ? 'admin_finance_settle_adjustment_debt_v1'
             : 'admin_finance_settle_debt_v1',
-        params: {
+        {
           'p_zone_id': widget.zoneId,
           'p_debt_id': id,
           'p_reason': reason,
@@ -461,9 +377,9 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
     reasonController.dispose();
     setState(() => busyIds.add(userId));
     try {
-      final result = await supabase.rpc(
+      final result = await rpc(
         'admin_finance_adjust_wallet_v1',
-        params: {
+        {
           'p_zone_id': widget.zoneId,
           'p_user_id': userId,
           'p_direction': direction,
@@ -561,7 +477,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
               Text(
                 'Liquidada por ${debt['resolved_by_name']} · ${_date(debt['resolved_at'])}',
               ),
-            if (isOpen) ...[
+            if (isOpen && widget.canEdit) ...[
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerRight,
@@ -603,10 +519,12 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
           '${target['role'] == 'driver' ? 'Conductor' : 'Pasajero'} · ${(target['email'] ?? 'Sin correo').toString()} · ${(target['phone'] ?? 'Sin teléfono').toString()}\nSaldo: ${_money(target['balance'], target['currency_code']?.toString())}',
         ),
         isThreeLine: true,
-        trailing: FilledButton.tonal(
-          onPressed: busyIds.contains(id) ? null : () => _adjust(target),
-          child: const Text('Ajustar'),
-        ),
+        trailing: !widget.canEdit
+            ? null
+            : FilledButton.tonal(
+                onPressed: busyIds.contains(id) ? null : () => _adjust(target),
+                child: const Text('Ajustar'),
+              ),
       ),
     );
   }
@@ -692,77 +610,6 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
             'Las liquidaciones y ajustes requieren motivo y quedan registrados con el operador, zona y saldo anterior y nuevo.',
           ),
           const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Tope de deuda de billetera',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'El pasajero o conductor puede continuar mientras su deuda total esté dentro del tope. Se bloquea al superarlo. Un tope de 0 bloquea desde cualquier deuda pendiente.',
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: passengerDebtLimitController,
-                          enabled:
-                              !loading && !savingDebtLimits && error == null,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: InputDecoration(
-                            labelText: 'Tope pasajero',
-                            suffixText: currency,
-                            border: const OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: driverDebtLimitController,
-                          enabled:
-                              !loading && !savingDebtLimits && error == null,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: InputDecoration(
-                            labelText: 'Tope conductor',
-                            suffixText: currency,
-                            border: const OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton.icon(
-                      onPressed: loading || savingDebtLimits || error != null
-                          ? null
-                          : _saveDebtLimits,
-                      icon: savingDebtLimits
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.save_outlined),
-                      label: const Text('Guardar topes'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
           TextField(
             controller: searchController,
             textInputAction: TextInputAction.search,
@@ -840,7 +687,10 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
-                child: Text(error!, style: const TextStyle(color: Colors.red)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(error!, style: const TextStyle(color: Colors.red)),
+                  TextButton(onPressed: _load, child: const Text('Reintentar')),
+                ]),
               ),
             ),
           if (!loading && error == null) ...[
@@ -887,4 +737,178 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
       ),
     );
   }
+}
+
+String _debtError(Object error) {
+  final value = error.toString();
+  if (value.contains('Modulo sin autorizacion') ||
+      value.contains('Modulo no autorizado')) {
+    return 'Tu cuenta no tiene habilitado el módulo de pagos para esta zona.';
+  }
+  if (value.contains('No autorizado') || value.contains('fuera de la zona')) {
+    return 'No tienes permiso para consultar o modificar registros de esta zona.';
+  }
+  return value.replaceFirst(RegExp(r'^Exception: '), '');
+}
+
+/// Cuánto puede deber cada uno en la ciudad.
+class AdminDebtLimitsCard extends StatefulWidget {
+  const AdminDebtLimitsCard({super.key, required this.zoneId, this.canEdit = true, this.rpc});
+
+  final String zoneId;
+  final bool canEdit;
+  final MoneyRpc? rpc;
+
+  @override
+  State<AdminDebtLimitsCard> createState() => _AdminDebtLimitsCardState();
+}
+
+class _AdminDebtLimitsCardState extends State<AdminDebtLimitsCard> {
+  final passengerDebtLimitController = TextEditingController();
+  final driverDebtLimitController = TextEditingController();
+  bool loading = true, savingDebtLimits = false;
+  String? error;
+  String currency = '';
+
+  MoneyRpc get rpc => widget.rpc ?? moneyRpc;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    passengerDebtLimitController.dispose();
+    driverDebtLimitController.dispose();
+    super.dispose();
+  }
+
+  String _friendlyError(Object error) => _debtError(error);
+
+  Future<void> _load() async {
+    try {
+      final limitsResult = await rpc(
+        'admin_wallet_debt_limits_get_v1',
+        {'p_zone_id': widget.zoneId},
+      );
+      final limits = limitsResult is Map
+          ? Map<String, dynamic>.from(limitsResult)
+          : <String, dynamic>{};
+      if (limits.isEmpty) {
+        throw StateError('No se pudo leer el tope de deuda de la zona.');
+      }
+      if (!mounted) return;
+      setState(() {
+        currency = (limits['currency_code'] ?? '').toString();
+        passengerDebtLimitController.text = _format(limits['passenger_limit']);
+        driverDebtLimitController.text = _format(limits['driver_limit']);
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { error = _friendlyError(e); loading = false; });
+    }
+  }
+
+  Future<void> _saveDebtLimits() async {
+    if (savingDebtLimits || loading || error != null) return;
+    final passenger = double.tryParse(
+      passengerDebtLimitController.text.trim().replaceAll(',', '.'),
+    );
+    final driver = double.tryParse(
+      driverDebtLimitController.text.trim().replaceAll(',', '.'),
+    );
+    if (passenger == null ||
+        driver == null ||
+        !passenger.isFinite ||
+        !driver.isFinite ||
+        passenger < 0 ||
+        driver < 0 ||
+        passenger > 10000000 ||
+        driver > 10000000 ||
+        (currency.toUpperCase() == 'CLP' &&
+            (passenger != passenger.roundToDouble() ||
+                driver != driver.roundToDouble()))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Revisa los topes: deben ser válidos y no negativos.'),
+        ),
+      );
+      return;
+    }
+    setState(() => savingDebtLimits = true);
+    try {
+      final result = await rpc(
+        'admin_wallet_debt_limits_set_v1',
+        {
+          'p_zone_id': widget.zoneId,
+          'p_passenger_limit': passenger,
+          'p_driver_limit': driver,
+        },
+      );
+      if (!mounted) return;
+      if (result is Map) {
+        final saved = Map<String, dynamic>.from(result);
+        passengerDebtLimitController.text = _format(saved['passenger_limit']);
+        driverDebtLimitController.text = _format(saved['driver_limit']);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Topes de deuda guardados para esta zona.'),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_friendlyError(e))));
+      }
+    } finally {
+      if (mounted) setState(() => savingDebtLimits = false);
+    }
+  }
+
+  String _format(Object? value) {
+    final number = value is num ? value : num.tryParse('$value') ?? 0;
+    return number == number.roundToDouble()
+        ? number.toStringAsFixed(0)
+        : number.toStringAsFixed(2);
+  }
+
+  Widget _field(TextEditingController controller, {required String labelText}) => TextField(
+        controller: controller,
+        enabled: widget.canEdit && !loading && !savingDebtLimits && error == null,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(labelText: labelText, suffixText: currency, border: const OutlineInputBorder()),
+      );
+
+  @override
+  Widget build(BuildContext context) => AdminCard(
+        title: 'Cuánto puede deber cada uno',
+        subtitle: 'El pasajero o conductor puede continuar mientras su deuda total esté dentro del tope. '
+            'Se bloquea al superarlo. Un tope de 0 bloquea desde cualquier deuda pendiente.',
+        children: [
+          if (error != null)
+            moneyError(error!, () {
+              setState(() { error = null; loading = true; });
+              _load();
+            }),
+          Row(children: [
+            Expanded(child: _field(labelText: 'Tope pasajero', passengerDebtLimitController)),
+            const SizedBox(width: 10),
+            Expanded(child: _field(labelText: 'Tope conductor', driverDebtLimitController)),
+          ]),
+          if (widget.canEdit) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: loading || savingDebtLimits || error != null ? null : _saveDebtLimits,
+                icon: const Icon(Icons.save_outlined),
+                label: Text(savingDebtLimits ? 'Guardando…' : 'Guardar topes'),
+              ),
+            ),
+          ],
+        ],
+      );
 }
