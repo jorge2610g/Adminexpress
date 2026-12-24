@@ -211,6 +211,7 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
                   countryCode: widget.countryCode,
                   zoneId: widget.zoneId,
                   canEdit: widget.canEdit,
+                  canNotify: widget.canNotify,
                 )),
           ),
         if (widget.programs) ('reglas', AdminModuleTab('Reglas', Icons.tune_rounded, (_) => _rules())),
