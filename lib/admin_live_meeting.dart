@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart';
+import 'admin_notices_editor.dart' show confirmNoticePush;
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
@@ -8,7 +10,6 @@ import 'core/supabase_client.dart';
 /// círculo parpadeante en su pantalla con el botón para entrar.
 const Color _live = Color(0xFFE5252A);
 const Color _muted = Color(0xFF64748B);
-const Color _line = Color(0xFFE7ECF3);
 
 class AdminLiveMeetingRpc {
   static const get = 'admin_live_meeting_get_v1';
@@ -34,6 +35,7 @@ class AdminLiveMeetingTab extends StatefulWidget {
   final String? zoneId;
   final String? zoneName;
   final bool operatorOnly;
+  final bool canEdit;
 
   const AdminLiveMeetingTab({
     super.key,
@@ -41,6 +43,7 @@ class AdminLiveMeetingTab extends StatefulWidget {
     required this.zoneId,
     this.zoneName,
     this.operatorOnly = false,
+    this.canEdit = false,
   });
 
   @override
@@ -60,6 +63,8 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
   TimeOfDay? endTime;
   bool busy = false;
   bool loading = true;
+  Object? loadError;
+  int request = 0;
   Map<String, dynamic>? current;
 
   bool get active => current?['active'] == true;
@@ -87,13 +92,17 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
   String? get _scopeZone => allZones ? null : widget.zoneId;
 
   Future<void> _load() async {
-    setState(() => loading = true);
+    final ticket = ++request;
+    setState(() {
+      loading = true;
+      loadError = null;
+    });
     try {
       final value = await supabase.rpc(
         AdminLiveMeetingRpc.get,
         params: {'p_channel': widget.channel, 'p_zone_id': _scopeZone},
       );
-      if (!mounted) return;
+      if (!mounted || ticket != request) return;
       setState(() {
         current = value is Map ? Map<String, dynamic>.from(value) : null;
         final m = current;
@@ -105,9 +114,14 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
         }
       });
     } catch (e) {
-      _toast(e);
+      if (mounted && ticket == request) {
+        setState(() {
+          current = null;
+          loadError = e;
+        });
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted && ticket == request) setState(() => loading = false);
     }
   }
 
@@ -131,6 +145,15 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
           'El enlace debe ser de Google Meet (https://meet.google.com/...).');
       return;
     }
+    if (sendPush) {
+      final ok = await confirmNoticePush(context,
+          channel: widget.channel,
+          text: 'Se mostrará la reunión y se avisará al teléfono.',
+          audience: audience,
+          zoneId: _scopeZone,
+          partnerId: null);
+      if (!ok || !mounted) return;
+    }
     setState(() => busy = true);
     try {
       await supabase.rpc(
@@ -149,7 +172,7 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
         },
       );
       await _load();
-      _toast('En directo activado. Los conductores ya ven el círculo.');
+      _toast('Reunión empezada. El círculo ya se ve en la app.');
     } catch (e) {
       _toast(e);
     } finally {
@@ -177,194 +200,126 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
   @override
   Widget build(BuildContext context) {
     final joins = (current?['joins'] as num?)?.toInt() ?? 0;
-    return ListView(
-      padding: const EdgeInsets.all(22),
+    final fields = <Widget>[
+      TextField(controller: title, maxLength: 80, decoration: const InputDecoration(labelText: 'Título')),
+      TextField(
+        controller: link,
+        keyboardType: TextInputType.url,
+        decoration: const InputDecoration(
+          labelText: 'Enlace de Google Meet',
+          hintText: 'https://meet.google.com/abc-defg-hij',
+        ),
+      ),
+      AdminDropdownField<String>(
+        initialValue: audience,
+        decoration: const InputDecoration(labelText: 'Quién la ve'),
+        items: const [
+          DropdownMenuItem(value: 'drivers', child: Text('Conductores')),
+          DropdownMenuItem(value: 'passengers', child: Text('Pasajeros')),
+          DropdownMenuItem(value: 'all', child: Text('Todos')),
+        ],
+        onChanged: (v) {
+          if (v != null) setState(() => audience = v);
+        },
+      ),
+      AdminDropdownField<bool>(
+        initialValue: allZones,
+        decoration: const InputDecoration(labelText: 'Zona'),
+        items: [
+          DropdownMenuItem(value: false, child: Text(widget.zoneName ?? 'Zona seleccionada')),
+          if (!widget.operatorOnly) const DropdownMenuItem(value: true, child: Text('Todas las zonas')),
+        ],
+        onChanged: (v) {
+          if (v == null) return;
+          setState(() => allZones = v);
+          _load();
+        },
+      ),
+      TextField(
+        controller: message,
+        maxLength: 300,
+        minLines: 2,
+        maxLines: 4,
+        decoration: const InputDecoration(labelText: 'Mensaje corto'),
+      ),
+    ];
+    return AdminModulePage(
       children: [
-        Row(
+        AdminCard(
+          title: 'Reunión por Google Meet',
+          subtitle: 'Un círculo parpadea en la app; al tocarlo entran.',
+          trailing: loading
+              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : loadError != null
+                  ? null
+                  : _StatePill(active: active),
           children: [
-            const Text(
-              'En directo',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(width: 10),
-            _StatePill(active: active),
-            if (loading)
-              const Padding(
-                padding: EdgeInsets.only(left: 12),
-                child: SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Al activarlo, a los conductores les aparece un círculo parpadeante en su pantalla. '
-          'Al tocarlo ven de qué trata y entran a Google Meet con un botón.',
-          style: TextStyle(color: _muted, fontSize: 12),
-        ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            border: Border.all(color: _line),
-            borderRadius: BorderRadius.circular(12),
-            color: Colors.white,
-          ),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Mostrar el círculo a los conductores',
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    Text(
-                      'Al apagarlo desaparece de inmediato.',
-                      style: TextStyle(color: _muted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: active,
-                activeThumbColor: _live,
-                onChanged: busy ? null : (on) => on ? _start() : _end(),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: title,
-          maxLength: 80,
-          decoration: const InputDecoration(labelText: 'Título'),
-        ),
-        TextField(
-          controller: message,
-          maxLength: 300,
-          minLines: 2,
-          maxLines: 4,
-          decoration: const InputDecoration(labelText: 'Mensaje corto'),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: link,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            labelText: 'Enlace de Google Meet',
-            hintText: 'https://meet.google.com/abc-defg-hij',
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: AdminDropdownField<String>(
-                initialValue: audience,
-                decoration: const InputDecoration(labelText: 'Quién lo ve'),
-                items: const [
-                  DropdownMenuItem(
-                      value: 'drivers', child: Text('Conductores')),
-                  DropdownMenuItem(
-                      value: 'passengers', child: Text('Pasajeros')),
-                  DropdownMenuItem(value: 'all', child: Text('Todos')),
-                ],
-                onChanged: (v) {
-                  if (v != null) setState(() => audience = v);
+            if (loadError != null)
+              Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text('No se pudo saber si hay una reunión: ${friendlyError(loadError)}', style: const TextStyle(color: _live)),
+                TextButton(onPressed: _load, child: const Text('Reintentar')),
+              ]),
+            LayoutBuilder(builder: (_, box) {
+              final width = box.maxWidth < 560 ? box.maxWidth : (box.maxWidth - 12) / 2;
+              return Wrap(spacing: 12, runSpacing: 10, children: [
+                for (final f in fields) SizedBox(width: width.floorToDouble(), child: f),
+              ]);
+            }),
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+              Text(endTime == null
+                  ? 'Se apaga solo: sin hora (lo terminas tú)'
+                  : 'Se apaga solo a las ${endTime!.format(context)}'),
+              TextButton(
+                onPressed: () async {
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: endTime ?? const TimeOfDay(hour: 21, minute: 0),
+                  );
+                  if (picked != null) setState(() => endTime = picked);
                 },
+                child: const Text('Elegir hora'),
               ),
+              if (endTime != null)
+                IconButton(
+                  tooltip: 'Quitar hora',
+                  onPressed: () => setState(() => endTime = null),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+            ]),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: sendPush,
+              onChanged: (v) => setState(() => sendPush = v ?? false),
+              title: const Text('Avisar también con una notificación push'),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: AdminDropdownField<bool>(
-                initialValue: allZones,
-                decoration: const InputDecoration(labelText: 'Zona'),
-                items: [
-                  DropdownMenuItem(
-                    value: false,
-                    child: Text(widget.zoneName ?? 'Zona seleccionada'),
-                  ),
-                  if (!widget.operatorOnly)
-                    const DropdownMenuItem(
-                      value: true,
-                      child: Text('Todas las zonas'),
-                    ),
-                ],
-                onChanged: (v) {
-                  if (v == null) return;
-                  setState(() => allZones = v);
-                  _load();
-                },
+            const SizedBox(height: 8),
+            if (widget.canEdit && loadError == null) Wrap(spacing: 10, runSpacing: 8, children: [
+              FilledButton.icon(
+                onPressed: busy || loading ? null : _start,
+                icon: const Icon(Icons.sensors_rounded),
+                label: Text(active ? 'Guardar cambios' : 'Empezar'),
               ),
+              if (active)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(foregroundColor: _live),
+                  onPressed: busy ? null : _end,
+                  child: const Text('Terminar reunión'),
+                ),
+            ]),
+            const SizedBox(height: 12),
+            if (loadError == null) Text(
+              active
+                  ? 'Han entrado $joins ${joins == 1 ? 'persona' : 'personas'} a la reunión.'
+                  : 'Cada vez que alguien entra queda registrado para que veas cuántos asistieron.',
+              style: const TextStyle(color: _muted, fontSize: 12),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                endTime == null
-                    ? 'Se apaga solo: sin hora (lo terminas tú)'
-                    : 'Se apaga solo a las ${endTime!.format(context)}',
-              ),
-            ),
-            TextButton(
-              onPressed: () async {
-                final picked = await showTimePicker(
-                  context: context,
-                  initialTime: endTime ?? const TimeOfDay(hour: 21, minute: 0),
-                );
-                if (picked != null) setState(() => endTime = picked);
-              },
-              child: const Text('Elegir hora'),
-            ),
-            if (endTime != null)
-              IconButton(
-                tooltip: 'Quitar hora',
-                onPressed: () => setState(() => endTime = null),
-                icon: const Icon(Icons.close_rounded),
-              ),
-          ],
-        ),
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          value: sendPush,
-          onChanged: (v) => setState(() => sendPush = v ?? false),
-          title: const Text('Avisar también con una notificación push'),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            FilledButton.icon(
-              onPressed: busy ? null : _start,
-              icon: const Icon(Icons.sensors_rounded),
-              label: Text(active ? 'Guardar cambios' : 'Guardar y activar'),
-            ),
-            OutlinedButton(
-              onPressed: busy || !active ? null : _end,
-              child: const Text('Terminar reunión'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Text(
-          active
-              ? 'Han entrado $joins ${joins == 1 ? 'persona' : 'personas'} a la reunión.'
-              : 'Cada vez que alguien entra queda registrado para que veas cuántos asistieron.',
-          style: const TextStyle(color: _muted, fontSize: 12),
         ),
       ],
     );
   }
 }
-
 class _StatePill extends StatelessWidget {
   final bool active;
   const _StatePill({required this.active});
@@ -379,7 +334,7 @@ class _StatePill extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        active ? '● Activo' : 'Apagado',
+        active ? 'En vivo' : 'Apagada',
         style: TextStyle(
           color: color,
           fontSize: 12,

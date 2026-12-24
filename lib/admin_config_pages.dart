@@ -4,6 +4,7 @@ import 'admin_app_download_links.dart';
 import 'admin_auto_approval_section.dart';
 import 'admin_document_review_section.dart';
 import 'admin_control_sections.dart' show AdminSocialLinksSettingsCard;
+import 'admin_module_ui.dart';
 import 'admin_rules.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
@@ -731,32 +732,16 @@ class AdminAutoApprovalPage extends StatelessWidget {
       );
 }
 
-/// Enlaces y redes: botones de redes del menú y QR de descarga.
+/// Redes y descarga: botones de redes del menú y QR de descarga.
 class AdminLinksPage extends StatelessWidget {
-  const AdminLinksPage({super.key, required this.canEdit, required this.selected, required this.onSelected});
+  const AdminLinksPage({super.key, required this.canEdit});
 
   final bool canEdit;
-  final int selected;
-  final ValueChanged<int> onSelected;
-
-  Widget _page(BuildContext context, IconData icon, String title, String subtitle, Widget child) =>
-      ListView(padding: _pagePadding(context), children: [
-        AdminHero(icon: icon, title: title, subtitle: subtitle),
-        const SizedBox(height: 14),
-        child,
-      ]);
 
   @override
-  Widget build(BuildContext context) => AdminModuleTabs(selected: selected, onSelected: onSelected, tabs: [
-        AdminModuleTab(
-            'Redes sociales',
-            Icons.share_outlined,
-            (c) => _page(c, Icons.share_outlined, 'Redes sociales', 'Los botones de redes del menú de la app.',
-                AdminSocialLinksSettingsCard(canEdit: canEdit))),
-        AdminModuleTab(
-            'QR de descarga',
-            Icons.qr_code_2_rounded,
-            (c) => _page(c, Icons.qr_code_2_rounded, 'QR de descarga', 'A dónde lleva el código al escanearlo.',
-                AdminAppDownloadLinksCard(canEdit: canEdit))),
+  Widget build(BuildContext context) => AdminModulePage(children: [
+        AdminSocialLinksSettingsCard(canEdit: canEdit),
+        const SizedBox(height: 14),
+        AdminAppDownloadLinksCard(canEdit: canEdit),
       ]);
 }

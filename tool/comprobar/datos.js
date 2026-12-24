@@ -30,3 +30,14 @@ return{admin_drivers_board_v1:b=>{const s=(b.p_search||'').toLowerCase(),x=all.f
   {id:2,admin_user_id:'op1',admin_name:'Operador Demo',action:'driver_profile_change_reject',entity_type:'driver_profile',created_at:x.h(3),details:{}},
   {id:3,admin_user_id:null,admin_name:null,action:'set_driver_approval',entity_type:'driver_profile',created_at:x.h(26),details:{source:'auto_approval'}}],
  admin_panel_access_list:()=>[{user_id:'op1',access_role:'operator'},{user_id:'a1',access_role:'super_admin'}]});}
+
+// Avisos y tutoriales: datos inventados.
+{const antes=exports.base;exports.base=x=>({...antes(x),
+ admin_partner_list:()=>[{id:'p1',zone_id:x.iq,name:'Sindicato Demo',organization_type:'sindicato'}],
+ admin_push_audience_estimate_v2:b=>b.p_audience==='passengers'?{recipients:1198,push_enabled:986,native_enabled:900,web_enabled:86}:{recipients:78,push_enabled:71,native_enabled:66,web_enabled:5},
+ admin_announcement_list_v1:()=>[{id:'a1',category:'evento',title:'Fiesta de aniversario',body:'Te invitamos este sábado.',audience:'drivers',zone_name:'Iquique',status:'published',state:'visible',with_push:true,push_campaign_id:'c1',read_count:40,audience_size:78,created_at:x.h(30),expires_at:null}],
+ admin_notification_campaign_list_scoped:()=>[{id:'c1',title:'Fiesta de aniversario',recipients_targeted:78,push_enabled_recipients:71,provider_accepted_users:69,opened_users:31,read_users:40,created_at:x.h(30)},{id:'c2',title:'Alta demanda en el centro',audience:'drivers',zone_name:'Iquique',recipients_targeted:78,push_enabled_recipients:71,provider_accepted_users:69,opened_users:31,read_users:0,created_at:x.h(50)}],
+ admin_notification_schedule_list_v1:()=>[{id:'s1',label:'Almuerzo',title:'¿Ya almorzaste?',body:'Pide ahora',audience:'passengers',kind:'daily',time_of_day:'12:30',next_run_local:'2026-12-25 12:30',timezone:'America/Santiago',active:true,recent_runs:[]}],
+ admin_live_meeting_get_v1:()=>({active:false}),
+ admin_driver_tutorials_v1:()=>({zones:[{id:x.iq,name:'Iquique'}],tutorials:[{id:'t1',title:'Cómo recibir tu primer viaje',duration_seconds:160,views:41,completed:33,category:'primeros_pasos',sort_order:0,published:true,required:true,zone_ids:[]}]}),
+ app_social_links_public_v1:()=>[],admin_app_social_links_list_v1:()=>[]});}

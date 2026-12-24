@@ -30,6 +30,7 @@ import 'admin_trip_ranking_export.dart';
 import 'admin_runtime_scope.dart';
 import 'admin_control_sections.dart';
 import 'admin_comm_support_avisos.dart';
+import 'admin_notices_page.dart';
 import 'core/admin_responsive.dart';
 import 'admin_services_board.dart';
 import 'admin_rules.dart';
@@ -1481,6 +1482,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   /// «Nuevo viaje» lleva a lo que está buscando conductor, para asignarlo a mano.
   void _newTrip() => _openServices(tab: 'Buscando');
 
+  /// Lo que se vuelve a enviar, ya escrito en «Enviar».
+  AdminNoticeDraft? _noticeDraft;
+
   String _servicesTab = 'Por atender';
   String? _servicesFocus;
 
@@ -1718,7 +1722,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       );
 
   // Pantallas que ya traen sus reglas en pestañas.
-  static const _withRules = {4, 5, 8, 20, 23, 35, 38, 40, 42, 44, 45};
+  static const _withRules = {4, 5, 8, 15, 20, 23, 35, 38, 40, 44};
 
   /// Todas las pestañas del módulo en una sola fila: sus pantallas y las reglas de cada una.
   Widget _module(int value) {
@@ -1898,28 +1902,32 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           includeProduction: allowProduction,
         );
       case 15:
-        return AdminCommunicationsPage(
+        return adminNoticeTabs(
           channel: _sectionChannel(15),
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
           operatorOnly: adminAccess['role'] == 'operator',
+          canSchedule: _can('notifications.send'),
+          canWrite: !_readOnly,
+          draft: _noticeDraft,
+          onResend: (draft) => setState(() {
+            _noticeDraft = draft;
+            _moduleTabs[15] = 0;
+          }),
+          selected: _moduleTabs[15] ?? 0,
+          onSelected: (tab) => setState(() => _moduleTabs[15] = tab),
         );
       case 42:
-        return _moduleWithRules(42, 'Tutoriales', Icons.school_rounded, () {
-          return const AdminDriverTutorialsPage();
-        }, [
-          AdminModuleTab('Videos obligatorios', Icons.tune_rounded, (_) => AdminRulesPage(
-            icon: Icons.tune_rounded,
-            title: 'Videos obligatorios',
-            subtitle: 'Cuáles son obligatorios se marca en cada video.',
-            channel: 'production', zoneId: null, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            groups: const [
-              AdminRuleGroup('Conductores nuevos', [
-                'driver_tutorials_required_enabled',
-              ]),
-            ],
-          )),
-        ]);
+        // Los videos y, debajo, si los conductores nuevos están obligados a verlos.
+        return AdminRulesPage(
+          title: '',
+          subtitle: '',
+          lead: const [AdminDriverTutorialsPage()],
+          channel: 'production', zoneId: null, canEdit: _superAdminEdits, allowPreview: allowPreview,
+          groups: const [
+            AdminRuleGroup('Conductores nuevos', ['driver_tutorials_required_enabled']),
+          ],
+        );
       case 41:
         return AdminSupportTicketsTab(
           channel: _sectionChannel(41),
@@ -2000,9 +2008,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       case 45:
         return AdminLinksPage(
           canEdit: adminAccess['role'] == 'super_admin' && !_readOnly,
-          selected: _moduleTabs[45] ?? 0,
-          onSelected: (tab) => setState(() => _moduleTabs[45] = tab),
-        ).build(context);
+        );
       case 20:
         return _moduleWithRules(20, 'Cuentas', Icons.science_rounded, () {
           return const AdminAuditSandboxPage();
