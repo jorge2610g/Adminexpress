@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'admin_money_common.dart' show moneyWhen;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/supabase_client.dart';
@@ -166,8 +167,19 @@ class _AdminOperatorSubscriptionsPageState extends State<AdminOperatorSubscripti
         if (payments.isEmpty) const Text('No hay movimientos de suscripción en la zona.'),
         for (final payment in payments) Card(
           child: ListTile(
-            title: Text('${payment['amount']} ${payment['currency_code'] ?? currency}'),
-            subtitle: Text('Estado: ${payment['status']} · ${payment['created_at']}'),
+            title: Text(adminMoney(num.tryParse('${payment['amount']}') ?? 0, '${payment['currency_code'] ?? currency}')),
+            subtitle: Text([
+              switch ('${payment['status']}') {
+                'paid' || 'approved' => 'Pagado',
+                'pending' => 'Pendiente',
+                'rejected' => 'Rechazado',
+                'refunded' => 'Devuelto',
+                'cancelled' => 'Cancelado',
+                'failed' => 'Falló',
+                final other => other,
+              },
+              moneyWhen(payment['created_at']),
+            ].where((x) => x.isNotEmpty).join(' · ')),
             leading: const Icon(Icons.receipt_long_outlined),
           ),
         ),

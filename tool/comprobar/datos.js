@@ -135,7 +135,7 @@ return{...prev(o),
   {id:1,admin_user_id:'a1',admin_name:'Administrador Demo',action:'set_driver_approval',entity_type:'driver_profile',created_at:x.h(1),details:{}},
   {id:2,admin_user_id:'op1',admin_name:'Operador Demo',action:'driver_profile_change_reject',entity_type:'driver_profile',created_at:x.h(3),details:{}},
   {id:3,admin_user_id:null,admin_name:null,action:'set_driver_approval',entity_type:'driver_profile',created_at:x.h(26),details:{source:'auto_approval'}}],
- admin_panel_access_list:()=>[{user_id:'op1',access_role:'operator'},{user_id:'a1',access_role:'super_admin'}]});}
+ admin_panel_access_list:()=>[...antes(x).admin_panel_access_list(),{user_id:'op1',full_name:'Operador Demo 2',access_role:'operator'}]});}
 
 // Avisos y tutoriales: datos inventados.
 {const antes=exports.base;exports.base=x=>({...antes(x),
@@ -167,7 +167,7 @@ const ps=[P(1,'Julio Araya','driver',18400,{pending_withdrawals:1}),P(2,'Camila 
 const F={all:()=>1,debt:r=>r.balance<0,balance:r=>r.balance>0};
 const methods=[{provider_key:'cash',display_name:'Efectivo',enabled:true,use_rides:true,use_delivery:true},{provider_key:'mercado_pago',display_name:'Mercado Pago',enabled:true,use_rides:true,use_delivery:true,use_subscriptions:true,use_wallet:true},{provider_key:'bank_transfer',display_name:'Transferencia',enabled:true,use_subscriptions:true,use_wallet:true}];
 return{...prev(o),
- admin_zone_list_for_country:()=>[{id:iq,name:'Iquique',city:'Iquique',country:'Chile',country_code:'CL',zone_key:'iquique',currency_code:'CLP',active:true,payment_methods:methods}],
+ admin_zone_list_for_country:b=>(b&&b.p_country_code==='BO')?prev(o).admin_zone_list_for_country(b):prev(o).admin_zone_list_for_country(b).map(z=>({...z,payment_methods:methods}))||[{id:iq,name:'Iquique',city:'Iquique',country:'Chile',country_code:'CL',zone_key:'iquique',currency_code:'CLP',active:true,payment_methods:methods}],
  admin_wallet_withdrawals_v1:()=>({rows:[W(1,'Julio Araya',15000),W(3,'Pedro Soto',38200,{fee_amount:200,net_amount:38000,method:'bank',destination:'Banco Demo 000123',balance:40000})]}),
  admin_topup_requests:()=>[{id:'t1',full_name:'Camila Vera',phone:'+56 9 5550 0202',amount:20000,currency:'CLP',method:'Transferencia',provider_reference:'TR-0091',status:'pending',created_at:h(3)}],
  admin_marketplace_settlements_v1:()=>({currency:'CLP',can_review:true,cuts:[{id:'c1',merchant_name:'Pizzería Demo',week_start:'2026-12-14',week_end:'2026-12-20',status:'under_review',amount:42000,currency_code:'CLP',reference:'TR-0107',receipt_path:'x/y.jpg',reported_at:h(20)}]}),
