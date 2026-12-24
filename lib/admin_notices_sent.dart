@@ -127,6 +127,8 @@ class _AdminNoticesSentPageState extends State<AdminNoticesSentPage> {
   }
 
   Future<void> _push(Map<String, dynamic> a) async {
+    if (busy) return;
+    setState(() => busy = true);
     final ok = await confirmNoticePush(
       context,
       channel: widget.channel,
@@ -137,7 +139,10 @@ class _AdminNoticesSentPageState extends State<AdminNoticesSentPage> {
       partnerId: a['partner_id'],
       rpc: widget.rpc,
     );
-    if (!ok) return;
+    if (!mounted) return;
+    // _run vuelve a marcarlo sin dejar hueco.
+    busy = false;
+    if (!ok) return setState(() {});
     await _run(
       () => _rpc(AdminCommRpc.sendPush, {
         'p_channel': widget.channel,

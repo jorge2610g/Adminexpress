@@ -34,7 +34,8 @@ String _championshipState(String state) => switch (state) {
 /// Writes are limited to superadmins in the Postgres RPC.
 class AdminDriverChampionshipPage extends StatefulWidget {
   final bool canEdit;
-  const AdminDriverChampionshipPage({this.canEdit=true,
+  final bool canNotify;
+  const AdminDriverChampionshipPage({this.canEdit=true, this.canNotify=false,
     super.key,required this.channel,required this.zoneId,this.countryCode});
   final String channel;
   final String? zoneId;
@@ -209,7 +210,7 @@ class _AdminDriverChampionshipPageState
     final id=row['id']?.toString();
     if(id==null)return;
     DateTime? closeAt; // null = ahora
-    bool notify=true,busy=false;
+    bool notify=widget.canNotify,busy=false;
     Future<Map<String,dynamic>> preview()async{
       final raw=await supabase.rpc('admin_driver_championship_finalize_preview',
         params:{'p_id':id,'p_closed_at':closeAt==null?null:zoneInstant(closeAt!).toIso8601String()});
@@ -277,6 +278,7 @@ class _AdminDriverChampionshipPageState
                 for(final r in top.take(6))
                   Text('${r['position']}. ${r['name']} · ${r['rides']} viajes'),
                 const SizedBox(height:12),
+                if(widget.canNotify)
                 CheckboxListTile(
                   contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,
                   value:notify,

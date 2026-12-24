@@ -17,8 +17,6 @@ class AdminNoticeSendPage extends StatefulWidget {
   final String? countryCode;
   final String? zoneId;
   final NoticeTargets targets;
-  final bool canSchedule;
-  final bool canWrite;
   final AdminNoticeDraft? draft;
   final AdminSettingsRpc? rpc;
   const AdminNoticeSendPage(
@@ -27,8 +25,6 @@ class AdminNoticeSendPage extends StatefulWidget {
       required this.countryCode,
       required this.zoneId,
       required this.targets,
-      required this.canSchedule,
-      this.canWrite = false,
       this.draft,
       this.rpc});
 
@@ -79,7 +75,18 @@ class _AdminNoticeSendPageState extends State<AdminNoticeSendPage> {
   Future<void> _send() async {
     final t = title.text.trim(), b = body.text.trim();
     if (t.isEmpty || b.isEmpty || sending) return;
-    if (keep) return _publish();
+    // Se marca antes de contar y confirmar: un segundo toque no abre otro envío.
+    setState(() => sending = true);
+    try {
+      keep ? await _publish() : await _confirmAndSend(t, b);
+    } catch (e) {
+      if (mounted) adminNoticeToast(context, e);
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Future<void> _confirmAndSend(String t, String b) async {
     final audienceLabel = switch (audience) {
       'drivers' => 'conductores',
       'passengers' => 'pasajeros',
@@ -96,27 +103,20 @@ class _AdminNoticeSendPageState extends State<AdminNoticeSendPage> {
         partnerId: _partner,
         rpc: widget.rpc);
     if (!ok || !mounted) return;
-    setState(() => sending = true);
-    try {
-      final result = await _rpc(AdminCommRpc.sendPush, {
-        'p_channel': widget.channel,
-        'p_mode': 'push_only',
-        'p_title': t,
-        'p_body': b,
-        'p_audience': audience,
-        'p_zone_id': widget.zoneId,
-        'p_partner_id': _partner,
-      });
-      if (!mounted) return;
-      title.clear();
-      body.clear();
-      adminNoticeToast(context,
-          'Notificación push enviada a ${result is Map ? result['recipients'] ?? 0 : 0} destinatarios.');
-    } catch (e) {
-      if (mounted) adminNoticeToast(context, e);
-    } finally {
-      if (mounted) setState(() => sending = false);
-    }
+    final result = await _rpc(AdminCommRpc.sendPush, {
+      'p_channel': widget.channel,
+      'p_mode': 'push_only',
+      'p_title': t,
+      'p_body': b,
+      'p_audience': audience,
+      'p_zone_id': widget.zoneId,
+      'p_partner_id': _partner,
+    });
+    if (!mounted) return;
+    title.clear();
+    body.clear();
+    adminNoticeToast(context,
+        'Notificación push enviada a ${result is Map ? result['recipients'] ?? '—' : '—'} destinatarios.');
   }
 
   /// Guardado en la app: se completa categoría, imagen, botones y cuánto dura.
@@ -159,11 +159,6 @@ class _AdminNoticeSendPageState extends State<AdminNoticeSendPage> {
   Widget build(BuildContext context) {
     final ready = title.text.trim().isNotEmpty && body.text.trim().isNotEmpty;
     final form = AdminCard(title: 'Nuevo aviso', children: [
-      if (!widget.canWrite)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 10),
-          child: Text('Solo lectura: no puedes enviar avisos.', style: TextStyle(fontSize: 12.5, color: adminUiMuted)),
-        ),
       const Text('A quién', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: adminUiMuted)),
       const SizedBox(height: 6),
       SvPills(
@@ -209,12 +204,11 @@ class _AdminNoticeSendPageState extends State<AdminNoticeSendPage> {
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton.icon(
-          onPressed: ready && !sending && widget.canWrite ? _send : null,
+          onPressed: ready && !sending ? _send : null,
           icon: const Icon(Icons.send_rounded, size: 18),
           label: const Text('Enviar ahora'),
         ),
-        if (widget.canSchedule)
-          OutlinedButton.icon(
+        OutlinedButton.icon(
             onPressed: _schedule,
             icon: const Icon(Icons.schedule_rounded, size: 18),
             label: const Text('Programar'),

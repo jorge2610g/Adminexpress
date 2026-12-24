@@ -326,6 +326,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     final raw = adminAccess['allowed_permissions'];
     return raw is List && raw.map((e) => e.toString()).contains(permission);
   }
+  /// Enviar cualquier aviso al teléfono. El monitor solo mira.
+  bool get _canSend => _can('notifications.send') && adminAccess['role'] != 'zone_monitor';
+
   static const Set<int> _environmentFilteredSections = <int>{
     0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 29, 30,
     31, 33, 34, 35, 36, 39, 40, 41, 43, 44,
@@ -1727,6 +1730,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           productionAccess: allowProduction,
           zoneId: adminZoneId,
           canEdit: !_readOnly,
+          canNotify: _canSend,
         );
       case 2 || 3 || 13 || 26 || 43:
         return AdminServicesBoard(
@@ -1752,8 +1756,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
           operatorOnly: adminAccess['role'] == 'operator',
-          canSchedule: _can('notifications.send'),
-          canWrite: !_readOnly,
+          canSend: _canSend,
           draft: _noticeDraft,
           onResend: (draft) => setState(() {
             _noticeDraft = draft;
@@ -1858,7 +1861,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           ],
         );
       case 21:
-        return AdminLoadLabPage(channel: _sectionChannel(21), canEdit: !_readOnly);
+        return AdminLoadLabPage(
+            channel: _sectionChannel(21), canEdit: !_readOnly, zoneName: _zoneNames[adminZoneId]);
       case 40:
         final channel = _sectionChannel(40);
         return AdminDriverRequestsPage(
@@ -1982,6 +1986,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           championship: _sectionAllowed(29),
           levels: _sectionAllowed(25),
           canEdit: !_readOnly,
+          canNotify: _canSend,
           canEditBanners: _can('marketplace.edit'),
           canEditLevels: adminAccess['role'] == 'super_admin' && !_readOnly,
           canEditRules: _superAdminEdits,

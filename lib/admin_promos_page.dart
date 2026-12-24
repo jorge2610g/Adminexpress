@@ -26,7 +26,8 @@ class AdminPromosPage extends StatefulWidget {
     this.championship = true,
     this.levels = true,
     this.canEdit = true,
-    this.canEditBanners = true,
+    this.canNotify = false,
+      this.canEditBanners = true,
     this.canEditLevels = false,
     this.canEditRules = false,
     this.centralAdmin = false,
@@ -42,6 +43,8 @@ class AdminPromosPage extends StatefulWidget {
 
   /// Qué módulos abre la cuenta.
   final bool programs, banners, championship, levels;
+  /// Con permiso para enviar avisos al teléfono.
+  final bool canNotify;
   final bool canEdit, canEditBanners, canEditLevels, canEditRules, centralAdmin, allowPreview;
 
   /// Interruptores de cupones, por ciudad y entorno.
@@ -95,6 +98,7 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
         countryCode: widget.countryCode,
         zoneId: widget.zoneId,
         canEdit: widget.canEdit,
+        canNotify: widget.canNotify,
       );
 
   Future<void> _act(Promo p, PromoAction action) => switch (p.type) {

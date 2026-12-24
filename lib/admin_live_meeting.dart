@@ -145,6 +145,7 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
           'El enlace debe ser de Google Meet (https://meet.google.com/...).');
       return;
     }
+    setState(() => busy = true);
     if (sendPush) {
       final ok = await confirmNoticePush(context,
           channel: widget.channel,
@@ -152,9 +153,9 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
           audience: audience,
           zoneId: _scopeZone,
           partnerId: null);
-      if (!ok || !mounted) return;
+      if (!mounted) return;
+      if (!ok) return setState(() => busy = false);
     }
-    setState(() => busy = true);
     try {
       await supabase.rpc(
         AdminLiveMeetingRpc.save,
@@ -259,6 +260,8 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
                 Text('No se pudo saber si hay una reunión: ${friendlyError(loadError)}', style: const TextStyle(color: _live)),
                 TextButton(onPressed: _load, child: const Text('Reintentar')),
               ]),
+            if (!widget.canEdit && active) Text('${title.text}\n${link.text}'),
+            if (widget.canEdit) ...[
             LayoutBuilder(builder: (_, box) {
               final width = box.maxWidth < 560 ? box.maxWidth : (box.maxWidth - 12) / 2;
               return Wrap(spacing: 12, runSpacing: 10, children: [
@@ -294,7 +297,7 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
               title: const Text('Avisar también con una notificación push'),
             ),
             const SizedBox(height: 8),
-            if (widget.canEdit && loadError == null) Wrap(spacing: 10, runSpacing: 8, children: [
+            if (loadError == null) Wrap(spacing: 10, runSpacing: 8, children: [
               FilledButton.icon(
                 onPressed: busy || loading ? null : _start,
                 icon: const Icon(Icons.sensors_rounded),
@@ -307,6 +310,7 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
                   child: const Text('Terminar reunión'),
                 ),
             ]),
+            ],
             const SizedBox(height: 12),
             if (loadError == null) Text(
               active

@@ -201,7 +201,7 @@ void main() {
     expect(page, contains('AdminNotificationSchedulesSection('));
     expect(page, contains('channel: channel,'));
     expect(page, contains('operatorOnly: operatorOnly,'));
-    expect(page, contains('canEdit: canSchedule,'));
+    expect(page, contains('canEdit: canSend,'));
     expect(page, contains("'Programados'"));
     expect(section, contains('StatefulBuilder('));
     expect(section, contains('AdminDropdownField<String>('));

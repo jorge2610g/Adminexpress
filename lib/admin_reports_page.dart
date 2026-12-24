@@ -49,8 +49,8 @@ String reportsCsv(List<ReportCity> cities, Map<String, dynamic> all) {
       [c.name, 'Pedidos', c.data['total']],
       [c.name, 'Completados', c.data['completed']],
       [c.name, 'Cancelados', c.data['cancelled']],
-      [c.name, 'Clientes nuevos', c.data['new_customers']],
-      [c.name, 'Pagado por clientes (${c.data['currency'] ?? ''})', c.data['amount']],
+      [c.name, 'Clientes nuevos', c.data['new_customers'] ?? '—'],
+      [c.name, 'Pagado por clientes (${c.data['currency'] ?? ''})', c.data['amount'] ?? '—'],
       for (final s in _list(c.data['by_service'])) [c.name, 'Pedidos · ${reportServiceNames[s['service']] ?? 'Otro'}', s['total']],
       for (final d in _list(c.data['by_day'])) [c.name, 'Pedidos del ${d['day']}', d['total']],
       for (final w in _list(c.data['why'])) [c.name, reportReasons[w['reason']] ?? 'Sin motivo guardado', w['total']],
@@ -71,6 +71,14 @@ const _allCities = [
   ('Usuarios nuevos', 'new_users'),
   ('Emergencias', 'emergencies'),
 ];
+
+/// El resumen llega completo o es un error; nunca se rellena con ceros.
+Map<String, dynamic> _checked(Object? raw, List<String> numbers, [List<String> lists = const []]) {
+  if (raw is Map && numbers.every((k) => raw[k] is num) && lists.every((k) => raw[k] is List)) {
+    return Map<String, dynamic>.from(raw);
+  }
+  throw StateError('El resumen llegó incompleto');
+}
 
 /// Reportes · Resultados. Con [zoneId] muestra esa ciudad; sin ella, cada una por separado.
 class AdminReportsPage extends StatefulWidget {
@@ -97,25 +105,31 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
   Object? error;
   int request = 0;
 
+  /// Ciudades sin hora conocida y con qué hora se cuentan los totales.
+  List<String> unknown = const [];
+  String? totalsNote;
+
   @override
   void initState() {
     super.initState();
     _load();
   }
 
-  /// Primer y último día (sin incluir) en el reloj de la ciudad [country].
-  (DateTime, DateTime) _range(String? country) {
-    final now = zoneNow(), today = DateTime(now.year, now.month, now.day);
-    final from = custom?.start ?? DateTime(today.year, today.month, today.day - switch (period) { 'Hoy' => 0, 'Mes' => 29, _ => 6 });
-    final end = custom?.end ?? today;
-    final to = DateTime(end.year, end.month, end.day + 1);
-    DateTime instant(DateTime wall) {
-      final offset = zoneOffset(wall, country);
-      return offset == null ? wall.toUtc() : DateTime.utc(wall.year, wall.month, wall.day).subtract(offset);
+  /// Primer y último día (sin incluir) con la hora de [country], que tiene que conocerse.
+  (DateTime, DateTime) _range(String country) {
+    final utc = DateTime.now().toUtc();
+    final now = utc.add(zoneOffset(utc, country)!);
+    final start = custom?.start ?? DateTime(now.year, now.month, now.day - switch (period) { 'Hoy' => 0, 'Mes' => 29, _ => 6 });
+    final end = custom?.end ?? DateTime(now.year, now.month, now.day);
+    DateTime instant(DateTime day, [int add = 0]) {
+      final wall = DateTime.utc(day.year, day.month, day.day + add);
+      return wall.subtract(zoneOffset(wall.subtract(zoneOffset(wall, country)!), country)!);
     }
 
-    return (instant(from), instant(to));
+    return (instant(start), instant(end, 1));
   }
+
+  static bool _known(Object? country) => zoneOffset(DateTime.now(), '$country') != null;
 
   Future<dynamic> _rpc(String name, Map<String, dynamic> params) async =>
       widget.rpc != null ? widget.rpc!(name, params) : supabase.rpc(name, params: params);
@@ -123,7 +137,7 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
   Future<void> _load() async {
     final ticket = ++request;
     try {
-      Map<String, String> params(String? country) {
+      Map<String, String> params(String country) {
         final (from, to) = _range(country);
         return {'p_channel': widget.channel, 'p_from': from.toIso8601String(), 'p_to': to.toIso8601String()};
       }
@@ -134,19 +148,33 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
               for (final z in await widget.cities())
                 if (widget.zoneId == null || '${z['id']}' == widget.zoneId) z,
             ];
+      final known = [for (final z in zones) if (_known(z['country_code'])) z];
+      final selected = widget.zoneId == null ? null : adminZoneCountry;
+      final country = known.isNotEmpty ? '${known.first['country_code']}' : selected;
       final results = await Future.wait<Object?>([
-        _rpc('admin_report_summary_v2', params(adminZoneCountry)),
-        for (final z in zones)
-          _rpc('admin_report_detail_v1', {...params(z['country_code']?.toString()), 'p_zone_id': z['id']}),
+        if (country != null && _known(country)) _rpc('admin_report_summary_v2', params(country)) else Future.value(null),
+        for (final z in known)
+          _rpc('admin_report_detail_v1', {...params('${z['country_code']}'), 'p_zone_id': z['id']}),
       ]);
       if (!mounted || ticket != request) return;
+      final summary = country != null && _known(country)
+          ? _checked(results.first, const ['trips_total', 'delivery_total'])
+          : const <String, dynamic>{};
+      final found = [
+        for (final (i, z) in known.indexed)
+          (
+            name: '${z['name'] ?? ''}',
+            data: _checked(results[i + 1], const ['total', 'completed', 'cancelled'], const ['by_day', 'by_service', 'why']),
+          ),
+      ];
       setState(() {
         error = null;
-        all = results.first is Map ? Map<String, dynamic>.from(results.first as Map) : const {};
-        cities = [
-          for (final (i, z) in zones.indexed)
-            (name: '${z['name'] ?? ''}', data: Map<String, dynamic>.from(results[i + 1] as Map)),
-        ];
+        all = summary;
+        cities = found;
+        unknown = [for (final z in zones) if (!_known(z['country_code'])) '${z['name'] ?? ''}'];
+        totalsNote = known.map((z) => z['country_code']).toSet().length > 1
+            ? 'Los días se cuentan con la hora de ${known.first['name']}.'
+            : null;
       });
     } catch (e) {
       if (mounted && ticket == request) setState(() => error = e);
@@ -210,9 +238,14 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
         ] else if (list == null)
           const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
         else ...[
+          for (final name in unknown)
+            SvNote('No se conoce la zona horaria de $name: no se muestran sus cifras.', svRed, Icons.schedule_rounded),
           for (final c in list) ..._city(c, title: list.length > 1),
-          AdminCard(title: 'En todas las ciudades', children: [
-            AdminInfoGrid([for (final (label, key) in _allCities) (label, '${all[key] ?? '—'}')]),
+          AdminCard(title: 'En todas las ciudades', subtitle: totalsNote ?? '', children: [
+            if (all.isEmpty)
+              const Text('No se conoce la zona horaria: elige una ciudad.', style: TextStyle(color: adminUiMuted))
+            else
+              AdminInfoGrid([for (final (label, key) in _allCities) (label, '${all[key] ?? '—'}')]),
           ]),
         ],
       ],
@@ -236,8 +269,12 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
       AdminFigures([
         ('Pedidos', '${_n(d['total'])}', null),
         ('Completados', reportCompletion(d), const Color(0xFF14804A)),
-        ('Clientes nuevos', '${_n(d['new_customers'])}', null),
-        ('Pagado por clientes', adminMoney(d['amount'] ?? 0, '${d['currency'] ?? ''}'), null),
+        ('Clientes nuevos', '${d['new_customers'] ?? '—'}', null),
+        (
+          'Pagado por clientes',
+          d['amount'] is num && '${d['currency'] ?? ''}'.isNotEmpty ? adminMoney(d['amount'], '${d['currency']}') : '—',
+          null
+        ),
       ]),
       LayoutBuilder(
         builder: (_, box) => box.maxWidth < 800

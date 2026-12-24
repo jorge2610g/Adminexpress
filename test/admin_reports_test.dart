@@ -1,4 +1,5 @@
 import 'package:adminexpress/admin_reports_audit.dart';
+import 'package:adminexpress/core/admin_zone_clock.dart';
 import 'package:adminexpress/admin_reports_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +23,7 @@ void main() {
         body: page((name, params) async {
           calls.add((name, params));
           return switch (name) {
-            'admin_report_summary_v2' => {'trips_total': 40, 'emergencies': 1},
+            'admin_report_summary_v2' => {'trips_total': 40, 'delivery_total': 3, 'emergencies': 1},
             'admin_report_detail_v1' => _detail(params!['p_zone_id'] == 'tr' ? 'BOB' : 'CLP'),
             'admin_audit_list_v2' => [
                 {'admin_user_id': 'op', 'admin_name': 'Operador Demo', 'action': 'x', 'created_at': '2026-12-01T10:00:00Z'},
@@ -68,8 +69,30 @@ void main() {
   });
 
   testWidgets('sin ser administrador central no pide el detalle por ciudad', (tester) async {
+    adminZoneCountry = 'CL';
+    addTearDown(() => adminZoneCountry = null);
     final calls = await pump(tester, (rpc) => AdminReportsPage(channel: 'production', zoneId: 'iq', cities: cities, detail: false, rpc: rpc));
     expect(calls.map((c) => c.$1), ['admin_report_summary_v2']);
+  });
+
+  testWidgets('los días son los de la ciudad y sin zona horaria se dice', (tester) async {
+    final calls = await pump(tester, (rpc) => AdminReportsPage(channel: 'preview', zoneId: null, cities: () async => [
+          {'id': 'tr', 'name': 'Trinidad', 'country_code': 'BO'},
+          {'id': 'x', 'name': 'Otra', 'country_code': 'ZZ'},
+        ], rpc: rpc));
+    expect(calls.map((c) => c.$1), ['admin_report_summary_v2', 'admin_report_detail_v1']);
+    // La medianoche de Bolivia son las 04:00 UTC.
+    expect(calls.last.$2!['p_from'], endsWith('T04:00:00.000Z'));
+    expect(find.textContaining('No se conoce la zona horaria de Otra'), findsOneWidget);
+  });
+
+  testWidgets('un resumen incompleto es un error, no ceros', (tester) async {
+    adminZoneCountry = 'CL';
+    addTearDown(() => adminZoneCountry = null);
+    await pump(tester, (_) => AdminReportsPage(
+        channel: 'preview', zoneId: 'iq', cities: cities, detail: false, rpc: (_, __) async => <String, dynamic>{}));
+    expect(find.text('Reintentar'), findsOneWidget);
+    expect(find.text('En todas las ciudades'), findsNothing);
   });
 
   test('la planilla separa las ciudades', () {

@@ -26,7 +26,7 @@ void main() {
   for (final width in [390.0, 1200.0]) {
     testWidgets('versiones: estado, pasos y aviso con destinatarios ($width)', (tester) async {
       final calls = <String>[];
-      await pump(tester, AdminSingleAppReleasePage(productionAccess: true, rpc: (n, p) {
+      await pump(tester, AdminSingleAppReleasePage(productionAccess: true, canNotify: true, rpc: (n, p) {
         calls.add(n);
         return release(n, p);
       }), width);
@@ -44,6 +44,17 @@ void main() {
       expect(calls, isNot(contains('admin_send_app_update_push_v1')));
     });
   }
+
+  testWidgets('versiones: sin permiso no se ofrece el aviso; con él, un solo diálogo', (tester) async {
+    await pump(tester, AdminSingleAppReleasePage(productionAccess: true, rpc: release), 1200);
+    expect(find.text('Enviar aviso'), findsNothing);
+    await pump(tester, AdminSingleAppReleasePage(key: UniqueKey(), productionAccess: true, canNotify: true, rpc: release), 1200);
+    final press = tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Enviar aviso')).onPressed!;
+    press();
+    press();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
 
   testWidgets('versiones: en solo lectura los botones no hacen nada', (tester) async {
     await pump(tester, AdminSingleAppReleasePage(productionAccess: true, canEdit: false, rpc: release), 1200);

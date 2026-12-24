@@ -25,21 +25,30 @@ Future<bool> confirmNoticePush(BuildContext context,
     required String? zoneId,
     required Object? partnerId,
     NoticeRpc? rpc}) async {
-  Map count = const {};
-  try {
-    final params = {'p_channel': channel, 'p_audience': audience, 'p_zone_id': zoneId, 'p_partner_id': partnerId};
-    final value = rpc != null
-        ? await rpc(AdminNotificationScheduleRpc.estimate, params)
-        : await supabase.rpc(AdminNotificationScheduleRpc.estimate, params: params);
-    if (value is Map) count = value;
-  } catch (_) {}
-  if (!context.mounted) return false;
+  final params = {'p_channel': channel, 'p_audience': audience, 'p_zone_id': zoneId, 'p_partner_id': partnerId};
+  Map? count;
+  while (count == null) {
+    try {
+      final value = rpc != null
+          ? await rpc(AdminNotificationScheduleRpc.estimate, params)
+          : await supabase.rpc(AdminNotificationScheduleRpc.estimate, params: params);
+      if (value is Map && value['recipients'] is num) count = value;
+    } catch (_) {}
+    if (!context.mounted) return false;
+    if (count == null &&
+        !await adminConfirm(context,
+            title: 'No se pudo contar a los destinatarios',
+            text: 'Sin saber a cuántos les llega no se envía.',
+            action: 'Reintentar')) {
+      return false;
+    }
+    if (!context.mounted) return false;
+  }
   return adminConfirm(
     context,
     title: channel == 'preview' ? 'Enviar push · Prueba' : 'Enviar push · Producción',
     text: '$text\n\n'
-        '${count.isEmpty ? 'No se pudo contar a los destinatarios.\n' : ''}'
-        'Destinatarios: ${count['recipients'] ?? '—'}\n'
+        'Destinatarios: ${count['recipients']}\n'
         'Con push activo: ${count['push_enabled'] ?? '—'}\n'
         'Android: ${count['native_enabled'] ?? '—'} · Web: ${count['web_enabled'] ?? '—'}',
     action: 'Enviar',
@@ -172,6 +181,7 @@ class AdminAvisoDialogState extends State<AdminAvisoDialog> {
   }
 
   Future<void> _save() async {
+    if (saving) return;
     final t = title.text.trim();
     final b = body.text.trim();
     if (t.isEmpty || b.isEmpty) {
@@ -182,6 +192,7 @@ class AdminAvisoDialogState extends State<AdminAvisoDialog> {
     final expires = d <= 0
         ? null
         : DateTime.now().toUtc().add(Duration(days: d)).toIso8601String();
+    setState(() => saving = true);
     if (sendPush && widget.aviso?['with_push'] != true) {
       final ok = await confirmNoticePush(context,
           channel: widget.channel,
@@ -189,9 +200,9 @@ class AdminAvisoDialogState extends State<AdminAvisoDialog> {
           audience: audience,
           zoneId: widget.zoneId,
           partnerId: audience == 'passengers' ? null : partnerId);
-      if (!ok || !mounted) return;
+      if (!mounted) return;
+      if (!ok) return setState(() => saving = false);
     }
-    setState(() => saving = true);
     try {
       if (pickedBytes != null) imageUrl = await _uploadImage();
       final result = await supabase.rpc(

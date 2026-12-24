@@ -15,7 +15,11 @@ class AdminLoadLabPage extends StatefulWidget {
 
   final bool canEdit;
 
+  /// Ciudad elegida arriba.
+  final String? zoneName;
+
   const AdminLoadLabPage({
+    this.zoneName,
     super.key,
     required this.channel,
     this.canEdit = false,
@@ -49,6 +53,9 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
   Map<String, dynamic> snapshot = const {};
   Map<String, dynamic>? result;
 
+  String? _cityKey(String? name) =>
+      cityLabels.keys.where((k) => k == name?.trim().toLowerCase()).firstOrNull;
+
   String _scopeFromChannel(String channel) =>
       channel == 'production' ? 'production' : 'sandbox';
 
@@ -56,13 +63,16 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
   void initState() {
     super.initState();
     targetScope = _scopeFromChannel(widget.channel);
+    selectedCity = _cityKey(widget.zoneName) ?? selectedCity;
     unawaited(_load());
   }
 
   @override
   void didUpdateWidget(covariant AdminLoadLabPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.channel == widget.channel) return;
+    final city = oldWidget.zoneName == widget.zoneName ? null : _cityKey(widget.zoneName);
+    if (oldWidget.channel == widget.channel && (city == null || city == selectedCity)) return;
+    selectedCity = city ?? selectedCity;
 
     final nextScope = _scopeFromChannel(widget.channel);
     setState(() {
@@ -350,6 +360,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
                 SizedBox(
                   width: 200,
                   child: AdminDropdownField<String>(
+                    key: ValueKey(selectedCity),
                     initialValue: selectedCity,
                     decoration: const InputDecoration(labelText: 'Ciudad de prueba'),
                     items: const [

@@ -63,8 +63,7 @@ AdminModuleTabs adminNoticeTabs({
   required String? countryCode,
   required String? zoneId,
   required bool operatorOnly,
-  required bool canSchedule,
-  required bool canWrite,
+  required bool canSend,
   required AdminNoticeDraft? draft,
   required ValueChanged<AdminNoticeDraft> onResend,
   required int selected,
@@ -77,23 +76,23 @@ AdminModuleTabs adminNoticeTabs({
       );
 
   return AdminModuleTabs(selected: selected, onSelected: onSelected, tabs: [
-    AdminModuleTab(
-        'Enviar',
-        Icons.send_rounded,
-        (_) => targets((t) => AdminNoticeSendPage(
-              key: ValueKey(draft),
-              channel: channel,
-              countryCode: countryCode,
-              zoneId: zoneId,
-              targets: t,
-              canSchedule: canSchedule,
-              canWrite: canWrite,
-              draft: draft,
-            ))),
+    // Sin permiso para enviar no hay formulario: solo las listas.
+    if (canSend)
+      AdminModuleTab(
+          'Enviar',
+          Icons.send_rounded,
+          (_) => targets((t) => AdminNoticeSendPage(
+                key: ValueKey(draft),
+                channel: channel,
+                countryCode: countryCode,
+                zoneId: zoneId,
+                targets: t,
+                draft: draft,
+              ))),
     AdminModuleTab(
         'Enviados',
         Icons.campaign_outlined,
-        (_) => targets((t) => AdminNoticesSentPage(channel: channel, zoneId: zoneId, targets: t, canWrite: canWrite, onResend: onResend))),
+        (_) => targets((t) => AdminNoticesSentPage(channel: channel, zoneId: zoneId, targets: t, canWrite: canSend, onResend: onResend))),
     AdminModuleTab(
         'Programados',
         Icons.schedule_rounded,
@@ -105,13 +104,13 @@ AdminModuleTabs adminNoticeTabs({
                 countryCode: countryCode,
                 partners: t.partners,
                 operatorOnly: operatorOnly,
-                canEdit: canSchedule,
+                canEdit: canSend,
               ),
             ]))),
     AdminModuleTab(
         'Reunión en vivo',
         Icons.sensors_rounded,
         (_) => targets((t) => AdminLiveMeetingTab(
-            channel: channel, zoneId: zoneId, zoneName: t.zoneName, operatorOnly: operatorOnly, canEdit: canWrite))),
+            channel: channel, zoneId: zoneId, zoneName: t.zoneName, operatorOnly: operatorOnly, canEdit: canSend))),
   ]);
 }

@@ -20,6 +20,7 @@ class AdminSingleAppReleasePage extends StatefulWidget {
     required this.productionAccess,
     this.zoneId,
     this.canEdit = true,
+    this.canNotify = false,
     this.rpc,
   });
   // Capability from server-side admin_access_context; never a Preview/Production UI mode.
@@ -28,6 +29,7 @@ class AdminSingleAppReleasePage extends StatefulWidget {
   // The release itself is always global, while notices may target one zone.
   final String? zoneId;
   final bool canEdit;
+  final bool canNotify;
   final AdminSettingsRpc? rpc;
 
   @override
@@ -669,10 +671,11 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
 
   Future<void> _announcePublishedRelease() async {
     final version = publishedRelease['version_name']?.toString();
-    if (!canManage || busy || version == null ||
+    if (!canManage || !widget.canNotify || busy || version == null ||
         publishedRelease['build_number'] == null) {
       return;
     }
+    setState(() => busy = true);
     var audience = 'all';
     var globalScope = true;
     final estimates = <String, Future<dynamic>>{};
@@ -740,6 +743,13 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
                       }
                       if (!snapshot.hasData) return const LinearProgressIndicator();
                       final raw = snapshot.data;
+                      if (raw is! Map || raw['will_receive'] is! num) {
+                        return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          const Text('No se pudo contar a los destinatarios.'),
+                          TextButton(
+                              onPressed: () => setDialog(estimates.clear), child: const Text('Reintentar')),
+                        ]);
+                      }
                       final estimate = raw is Map ? Map<String, dynamic>.from(raw)
                           : <String, dynamic>{};
                       return Padding(
@@ -769,7 +779,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
                 key: ValueKey('send-$audience-${scopedZone ?? 'global'}'),
                 future: estimateFor(audience, scopedZone),
                 builder: (context, snapshot) => FilledButton(
-                  onPressed: snapshot.data is Map
+                  onPressed: snapshot.data is Map && (snapshot.data as Map)['will_receive'] is num
                       ? () => Navigator.pop(dialogContext, {'audience': audience, 'zone_id': scopedZone})
                       : null,
                   child: const Text('Enviar aviso ahora'),
@@ -780,7 +790,10 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
         },
       ),
     );
-    if (selected == null) return;
+    if (!mounted) return;
+    // _call vuelve a marcarlo sin dejar hueco.
+    busy = false;
+    if (selected == null) return setState(() {});
     // Solo se envía a quienes necesitan actualizar (versión anterior o sin versión registrada).
     // Nada se envía hasta confirmar este diálogo.
     await _call('admin_send_app_update_push_v1', {
@@ -1058,7 +1071,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
           ]),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(
+            if (widget.canNotify) OutlinedButton.icon(
               onPressed: canManage && !busy && publishedRelease['build_number'] != null
                   ? _announcePublishedRelease
                   : null,

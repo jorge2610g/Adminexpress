@@ -1,3 +1,4 @@
+import 'package:adminexpress/admin_notices_page.dart';
 import 'package:adminexpress/admin_notices_send.dart';
 import 'package:adminexpress/admin_notices_sent.dart';
 import 'package:flutter/material.dart';
@@ -37,8 +38,7 @@ void main() {
   for (final width in [390.0, 1200.0]) {
     testWidgets('enviar pide confirmar con los destinatarios ($width)', (tester) async {
       final calls = await pump(tester, width: width, (rpc) => AdminNoticeSendPage(
-          channel: 'preview', countryCode: 'CL', zoneId: 'z', targets: targets, canSchedule: false, canWrite: true, rpc: rpc));
-      expect(find.text('Programar'), findsNothing);
+          channel: 'preview', countryCode: 'CL', zoneId: 'z', targets: targets, rpc: rpc));
       expect(find.textContaining('Lo reciben 71 de 78 conductores de Iquique'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextField, 'Título'), 'Hola');
       await tester.enterText(find.widgetWithText(TextField, 'Mensaje'), 'Premio');
@@ -53,15 +53,60 @@ void main() {
     });
   }
 
-  testWidgets('en solo lectura no se envía', (tester) async {
-    final calls = await pump(tester, (rpc) => AdminNoticeSendPage(
-        channel: 'preview', countryCode: 'CL', zoneId: 'z', targets: targets, canSchedule: false, rpc: rpc));
+  test('sin permiso de envío no hay formulario', () {
+    List<String> labels(bool canSend) => [
+          for (final t in adminNoticeTabs(
+                  channel: 'preview', countryCode: 'CL', zoneId: 'z', operatorOnly: false, canSend: canSend,
+                  draft: null, onResend: (_) {}, selected: 0, onSelected: (_) {})
+              .tabs)
+            t.label,
+        ];
+    expect(labels(true).first, 'Enviar');
+    expect(labels(false), ['Enviados', 'Programados', 'Reunión en vivo']);
+  });
+
+  Future<void> write(WidgetTester tester) async {
     await tester.enterText(find.widgetWithText(TextField, 'Título'), 'Hola');
     await tester.enterText(find.widgetWithText(TextField, 'Mensaje'), 'Premio');
     await tester.pump();
+  }
+
+  testWidgets('dos toques seguidos abren un solo envío y cancelar lo libera', (tester) async {
+    final calls = await pump(tester, (rpc) => AdminNoticeSendPage(
+        channel: 'preview', countryCode: 'CL', zoneId: 'z', targets: targets, rpc: rpc));
+    await write(tester);
+    calls.clear();
+    final button = find.widgetWithText(FilledButton, 'Enviar ahora');
+    final press = tester.widget<FilledButton>(button).onPressed!;
+    press();
+    press();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(calls, ['admin_push_audience_estimate_v2']);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+  });
+
+  testWidgets('si no se puede contar no se envía', (tester) async {
+    final calls = <String>[];
+    await pump(tester, (_) => AdminNoticeSendPage(
+        channel: 'preview', countryCode: 'CL', zoneId: 'z', targets: targets,
+        rpc: (name, _) async {
+          calls.add(name);
+          throw StateError('x');
+        }));
+    await write(tester);
     await tester.tap(find.text('Enviar ahora'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('No se pudo contar a los destinatarios'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Enviar'), findsNothing);
+    calls.clear();
+    await tester.tap(find.widgetWithText(FilledButton, 'Reintentar'));
+    await tester.pumpAndSettle();
+    expect(calls, ['admin_push_audience_estimate_v2']);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
     expect(calls, isNot(contains('admin_send_push_v1')));
   });
 
