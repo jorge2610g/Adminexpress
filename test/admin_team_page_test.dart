@@ -24,6 +24,7 @@ void main() {
                 ],
               'admin_country_list_scoped' => [{'country_code': 'CL'}],
               'admin_zone_list_for_country' => [{'id': 'z', 'name': 'Iquique'}],
+              'admin_user_list_v4' => [{'user_id': 'u1', 'full_name': 'Ana Demo'}],
               _ => {'modules': ['users']},
             };
           },
@@ -85,5 +86,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('La cuenta se creó, pero quedó pudiendo ver Clientes. Ábrela y guarda sus permisos.'), findsOneWidget);
     expect(find.text('Puede entrar al panel'), findsNothing);
+  });
+
+  Future<void> addExisting(WidgetTester tester) async {
+    await tester.tap(find.text('Agregar persona'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Elige una ciudad'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Iquique').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Correo o nombre de su cuenta Express'), 'ana');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Ana Demo').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Agregar'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('agregar a un operador apagado no lo enciende hasta «Guardar»', (tester) async {
+    final calls = <String>[];
+    await pump(tester, calls: calls, active: false);
+    await addExisting(tester);
+    expect(calls, isEmpty);
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+    expect(find.text('Clientes'), findsOneWidget);
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(calls, ['permisos', 'acceso true']);
+  });
+
+  testWidgets('agregar a un operador encendido abre su ventana sin cambiar nada', (tester) async {
+    final calls = <String>[];
+    await pump(tester, calls: calls);
+    await addExisting(tester);
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
   });
 }

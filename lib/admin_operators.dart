@@ -209,18 +209,23 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
   }
 
   Future<void> _addPerson() async {
-    final added = await showDialog<(String, String?)>(
+    final added = await showDialog<_Added>(
         context: context,
         builder: (_) => _AddPersonDialog(accesses: accesses, rpc: rpc, create: widget.create ?? _serverCreate));
     if (added == null || !mounted) return;
-    final (userId, warning) = added;
+    final (userId, warning, zone) = added;
     setState(() => notice = null);
     await _loadAll();
     if (!mounted) return;
     // Con un aviso no se abre nada encima: primero tiene que leerse.
     if (warning != null) return _say(warning);
     final row = accesses.where((r) => r['user_id']?.toString() == userId && r['access_role'] == 'operator');
-    if (row.isNotEmpty) await _openEditor(row.first);
+    if (row.isEmpty) return;
+    // A quien ya era operador no se le cambia nada hasta «Guardar»; ahí vale la ciudad elegida.
+    await _openEditor({
+      ...row.first,
+      if (zone != null) ...{'zone_id': zone['id'], 'zone_name': zone['name'] ?? '', 'country': zone['country'] ?? ''},
+    });
   }
 
   @override
@@ -289,8 +294,10 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
   }
 }
 
+/// A quién se agregó, un aviso si algo quedó a medias y, si ya era operador, la ciudad elegida.
+typedef _Added = (String, String?, Map<String, dynamic>?);
+
 /// «Agregar persona»: una cuenta que ya existe en la ciudad, o una nueva.
-/// Devuelve el id de quien quedó como operador.
 class _AddPersonDialog extends StatefulWidget {
   const _AddPersonDialog({required this.accesses, required this.rpc, required this.create});
 
@@ -381,7 +388,10 @@ class _AddPersonDialogState extends State<_AddPersonDialog> {
     if (current.any((r) => r['access_role'] != 'operator')) {
       return _fail('Esta cuenta ya tiene otro rol en el panel. No se puede convertir en operador.');
     }
-    final city = _zoneLabel(zones.firstWhere((z) => z['id']?.toString() == zone, orElse: () => const {}));
+    final picked = zones.firstWhere((z) => z['id']?.toString() == zone, orElse: () => const {});
+    // Ya es operador: se abre su ventana sin tocar el servidor, para no encenderlo con permisos viejos.
+    if (current.isNotEmpty) return Navigator.pop<_Added>(context, (userId, null, picked));
+    final city = _zoneLabel(picked);
     final ok = await adminConfirm(context,
         title: 'Dar acceso de operador',
         text: 'Vas a dar acceso a ${_userLabel(chosen)} en $city. Solo verá esa ciudad y lo que marques. ¿Continuar?',
@@ -392,19 +402,16 @@ class _AddPersonDialogState extends State<_AddPersonDialog> {
       error = null;
     });
     try {
-      // Si ya era operador, cambia de ciudad y conserva sus permisos.
       await widget.rpc('admin_set_panel_access_v2', {
         'p_user_id': userId,
         'p_access_role': 'operator',
         'p_zone_id': zone,
         'p_active': true,
         'p_environment': 'production',
-        'p_allowed_modules': current.isEmpty ? const <String>[] : _modulesOf(current.first),
+        'p_allowed_modules': const <String>[],
       });
-      if (current.isEmpty) {
-        await widget.rpc('admin_set_operator_permissions_v1', {'p_user_id': userId, 'p_permissions': const <String>[]});
-      }
-      if (mounted) Navigator.pop<(String, String?)>(context, (userId, null));
+      await widget.rpc('admin_set_operator_permissions_v1', {'p_user_id': userId, 'p_permissions': const <String>[]});
+      if (mounted) Navigator.pop<_Added>(context, (userId, null, null));
     } catch (e) {
       _fail(friendlyError(e));
     }
@@ -440,7 +447,7 @@ class _AddPersonDialogState extends State<_AddPersonDialog> {
       } catch (_) {
         warning = 'La cuenta se creó, pero quedó pudiendo ver Clientes. Ábrela y guarda sus permisos.';
       }
-      if (mounted) Navigator.pop<(String, String?)>(context, (userId, warning));
+      if (mounted) Navigator.pop<_Added>(context, (userId, warning, null));
     } catch (e) {
       _fail(_friendlyCreate(e));
     }
@@ -627,9 +634,10 @@ class _OperatorEditDialogState extends State<OperatorEditDialog> {
                 value: active,
                 onChanged: (value) => setState(() => active = value),
               ),
-              if (active && widget.catalog.isEmpty)
+              // Quien está apagado muestra lo que tiene, para revisarlo antes de encenderlo.
+              if ((active || !widget.initialActive) && widget.catalog.isEmpty)
                 const SvNote('No se pudieron leer los permisos. Cierra y vuelve a intentar.', svAmber, Icons.cloud_off_rounded),
-              if (active && rows.isNotEmpty) ...[
+              if ((active || !widget.initialActive) && rows.isNotEmpty) ...[
                 Row(children: [
                   const Expanded(child: Text('Qué puede hacer', style: TextStyle(fontWeight: FontWeight.w900, color: adminUiInk))),
                   TextButton(onPressed: () => _all(rows, OperatorLevel.all), child: const Text('Todo')),
