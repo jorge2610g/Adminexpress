@@ -212,7 +212,7 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
         else ...[
           for (final c in list) ..._city(c, title: list.length > 1),
           AdminCard(title: 'En todas las ciudades', children: [
-            AdminInfoGrid([for (final (label, key) in _allCities) (label, '${all[key] ?? 0}')]),
+            AdminInfoGrid([for (final (label, key) in _allCities) (label, '${all[key] ?? '—'}')]),
           ]),
         ],
       ],

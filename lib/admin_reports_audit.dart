@@ -20,7 +20,8 @@ class AdminAuditTrailPage extends StatefulWidget {
 
 class _AdminAuditTrailPageState extends State<AdminAuditTrailPage> {
   List<Map<String, dynamic>>? rows;
-  Set<String> operators = const {};
+  /// `null`: no se pudo saber quién es operador.
+  Set<String>? operators;
   Object? error;
 
   @override
@@ -47,8 +48,8 @@ class _AdminAuditTrailPageState extends State<AdminAuditTrailPage> {
       }
       DateTime at(Map<String, dynamic> r) => DateTime.tryParse('${r['created_at']}') ?? DateTime(0);
       found.sort((a, b) => at(b).compareTo(at(a)));
-      // Solo sirve para separar las pestañas; si falla, todo queda en «Todo».
-      var ops = <String>{};
+      // Solo sirve para separar las pestañas; si falla, no se muestran.
+      Set<String>? ops;
       try {
         final access = await _rpc('admin_panel_access_list');
         ops = {
@@ -70,7 +71,7 @@ class _AdminAuditTrailPageState extends State<AdminAuditTrailPage> {
   static bool _automatic(Map<String, dynamic> r) =>
       '${r['admin_name'] ?? ''}'.trim().isEmpty && r['details'] is Map && (r['details'] as Map)['source'] == 'auto_approval';
 
-  bool _operator(Map<String, dynamic> r) => operators.contains('${r['admin_user_id']}');
+  bool _operator(Map<String, dynamic> r) => operators?.contains('${r['admin_user_id']}') == true;
 
   String _who(Map<String, dynamic> r) {
     final name = '${r['admin_name'] ?? ''}'.trim();
@@ -94,6 +95,8 @@ class _AdminAuditTrailPageState extends State<AdminAuditTrailPage> {
   Widget build(BuildContext context) => AdminModulePage(
         onRefresh: _load,
         children: [
+          if (error != null)
+            Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _load, child: const Text('Reintentar'))),
           AdminBoard<Map<String, dynamic>>(
             rows: rows,
             error: error,
@@ -101,8 +104,10 @@ class _AdminAuditTrailPageState extends State<AdminAuditTrailPage> {
             searchText: (r) => '${_who(r)} ${_title(r)}',
             tabs: [
               AdminBoardTab('todo', 'Todo', (_) => true),
-              AdminBoardTab('admin', 'Administrador', (r) => !_automatic(r) && !_operator(r)),
-              AdminBoardTab('oper', 'Operadores', _operator),
+              if (operators != null) ...[
+                AdminBoardTab('admin', 'Administrador', (r) => !_automatic(r) && !_operator(r)),
+                AdminBoardTab('oper', 'Operadores', _operator),
+              ],
               AdminBoardTab('auto', 'Sistema', _automatic),
             ],
             empty: 'Sin acciones.',
