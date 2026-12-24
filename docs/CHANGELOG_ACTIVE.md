@@ -1,3 +1,12 @@
+## 2026-12-24 · Rediseño del panel, parte 1: menú, selector e Inicio (#382)
+
+- El menú pasa de 30 entradas a 18 módulos (`lib/admin_shell.dart`). Ninguna pantalla se quitó: las que comparten módulo son pestañas en una sola fila, con sus reglas al lado.
+- Un solo botón arriba para elegir ciudad y Producción o Prueba, para todo el panel. Dice «Producción y Prueba» cuando la pantalla no se separa por entorno. Lo que se fija con «Abrir siempre en …» sigue guardado en la cuenta.
+- Números en Pedidos, Alertas, Soporte, Solicitudes y Dinero. En el teléfono, barra inferior con Inicio, Pedidos, En vivo, Conductores y Más.
+- Inicio nuevo (`lib/admin_home.dart`): lo que espera respuesta, lo que pasa ahora y el día por hora y por servicio.
+- «Restaurantes y Súper» no aparece si la ciudad no tiene ninguno activo ni en «Muy pronto».
+- Las ventanas del panel ya usan su mismo diseño.
+
 ## 2026-12-24 · Campeonatos y retos con la hora de la ciudad (#381)
 
 - Los campeonatos nuevos van de medianoche a medianoche de la ciudad (antes, de 00:00 a 00:00 UTC: en Trinidad cerraban a las 20:00). Al editar uno antiguo se conserva su día.

@@ -7,7 +7,7 @@ void main() {
     expect(panel, contains("adminAccess['role'] != 'super_admin'"));
     expect(panel, contains("32: 'operators'"));
     expect(panel, contains('return const AdminOperatorsPage();'));
-    expect(panel, contains("if (_zoneScoped)"));
+    expect(panel, contains('onTap: _zoneScoped ? null : _openScope'));
     expect(panel, contains('section = available.first;'));
     expect(panel, contains("index == 23 && adminAccess['role'] == 'operator'"));
     expect(panel, contains("trailing: !canResolve"));
