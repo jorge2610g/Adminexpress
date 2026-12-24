@@ -177,7 +177,7 @@ class _SuspectTripsState extends _AlertsTabState<AdminSuspectTripsTab, _Suspects
     final redo = confirm && flag['review_status'] == 'cleared';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => _Owns([controller], AlertDialog(
         title: Text(confirm
             ? (redo ? 'Volver a confirmar la irregularidad' : 'Confirmar irregularidad')
             : undo
@@ -211,14 +211,16 @@ class _SuspectTripsState extends _AlertsTabState<AdminSuspectTripsTab, _Suspects
               onPressed: () => Navigator.pop(dialogContext, true),
               child: Text(confirm ? (redo ? 'Sí, confirmar' : 'Confirmar') : undo ? 'Sí, descartar' : 'Descartar')),
         ],
-      ),
+      )),
     );
+    // El diálogo libera el control al cerrarse: se lee ahora.
+    final note = controller.text.trim();
     if (ok != true || !mounted) return;
     try {
       final result = await supabase.rpc('admin_trip_integrity_review', params: {
         'p_flag_id': flag['id'],
         'p_decision': decision,
-        'p_note': controller.text.trim(),
+        'p_note': note,
       });
       if (!mounted) return;
       reload();
@@ -445,7 +447,7 @@ class _SanctionedState extends _AlertsTabState<AdminSanctionedTab, List<Map<Stri
     };
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => _Owns([controller, days], AlertDialog(
         title: Text('$title · ${d['driver_name']}'),
         content: SizedBox(
           width: 420,
@@ -474,8 +476,9 @@ class _SanctionedState extends _AlertsTabState<AdminSanctionedTab, List<Map<Stri
             child: Text(action == 'disable' ? 'Inhabilitar' : 'Confirmar'),
           ),
         ],
-      ),
+      )),
     );
+    final note = controller.text.trim(), length = days.text.trim();
     if (ok != true || !mounted) return;
     try {
       if (action == 'disable') {
@@ -488,8 +491,8 @@ class _SanctionedState extends _AlertsTabState<AdminSanctionedTab, List<Map<Stri
         await supabase.rpc('admin_driver_integrity_action', params: {
           'p_driver_id': d['driver_id'],
           'p_action': action,
-          'p_days': action == 'suspend_days' ? int.tryParse(days.text.trim()) : null,
-          'p_note': controller.text.trim(),
+          'p_days': action == 'suspend_days' ? int.tryParse(length) : null,
+          'p_note': note,
         });
       }
       if (!mounted) return;
@@ -824,4 +827,28 @@ class _TrailMap extends StatelessWidget {
           style: TextStyle(fontSize: 11, color: Color(0xFF667085))),
     ]);
   }
+}
+
+/// Libera los campos de un diálogo cuando este desaparece (no antes: la salida
+/// animada todavía los usa).
+class _Owns extends StatefulWidget {
+  final List<TextEditingController> controllers;
+  final Widget child;
+  const _Owns(this.controllers, this.child);
+
+  @override
+  State<_Owns> createState() => _OwnsState();
+}
+
+class _OwnsState extends State<_Owns> {
+  @override
+  void dispose() {
+    for (final c in widget.controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

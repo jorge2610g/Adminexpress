@@ -29,10 +29,10 @@ class StoreDetailData {
   String orders = '—';
   String sales = '—';
 
-  /// Lo que va sumando para el corte del lunes: (monto, moneda).
-  (Object?, String)? week;
+  /// Quién le debe a quién para el corte; `null` si no se pudo cargar.
+  List<(String, String)>? cut;
   String? error;
-  StoreDetailData(this.merchant, {this.products, this.today, this.commission, this.week, this.error});
+  StoreDetailData(this.merchant, {this.products, this.today, this.commission, this.cut, this.error});
 }
 
 Future<StoreDetailData> loadStoreDetail(Map<String, dynamic> merchant, String channel, String? zoneId) async {
@@ -65,14 +65,40 @@ Future<StoreDetailData> loadStoreDetail(Map<String, dynamic> merchant, String ch
     if (c is Map) out.commission = num.tryParse('${c['commission_percent']}');
   } catch (_) {}
   try {
-    final s = await supabase.rpc('admin_marketplace_settlements_v1', params: {'p_channel': channel, 'p_zone_id': zoneId});
-    if (s is Map) {
-      final rows = _maps(s['mode'] == 'express_pays' ? s['open'] : s['open_week']);
-      final mine = rows.where((r) => r['merchant_name'] == merchant['name']);
-      out.week = (mine.isEmpty ? 0 : mine.first['amount'], '${s['currency'] ?? ''}');
-    }
+    out.cut = await loadStoreCut(
+        (rpc) => supabase.rpc(rpc, params: {'p_zone_id': zoneId, 'p_channel': channel}), merchant['id']);
   } catch (_) {}
   return out;
+}
+
+/// En Bolivia (`express_pays`) Express le paga al local y lo dice
+/// `admin_express_payouts_v1`; en el resto, `open_week` es lo que el local le debe
+/// a Express y `payable` lo que Express le debe al local.
+Future<List<(String, String)>?> loadStoreCut(Future<dynamic> Function(String rpc) call, Object? merchantId) async {
+  final payouts = await call('admin_express_payouts_v1');
+  if (payouts is! Map) return null;
+  if (payouts['mode'] == 'express_pays') return storeCut(payouts, merchantId);
+  final settlements = await call('admin_marketplace_settlements_v1');
+  return settlements is Map ? storeCut(settlements, merchantId) : null;
+}
+
+/// Las cifras del corte de un local, buscado por su id.
+List<(String, String)> storeCut(Map data, Object? merchantId) {
+  final currency = '${data['currency'] ?? ''}';
+  Iterable<Map<String, dynamic>> mine(String key) => _maps(data[key]).where((r) => r['merchant_id'] == merchantId);
+  num sum(Iterable<Map<String, dynamic>> rows) => rows.fold<num>(0, (a, r) => a + (num.tryParse('${r['amount']}') ?? 0));
+  if (data['mode'] == 'express_pays') {
+    final open = sum(mine('open'));
+    return [
+      (open < 0 ? 'El local le debe a Express (va sumando)' : 'Express le paga al local (va sumando)',
+          adminMoney(open.abs(), currency)),
+      ('Express le debe al local (por pagar)', adminMoney(sum(mine('payouts').where((r) => r['status'] == 'pending')), currency)),
+    ];
+  }
+  return [
+    ('El local le debe a Express (corte del lunes)', adminMoney(sum(mine('open_week')), currency)),
+    ('Express le debe al local', adminMoney(sum(mine('payable')), currency)),
+  ];
 }
 
 /// El lunes siguiente, cuando se cierran los cortes.
@@ -87,7 +113,7 @@ class AdminStoreDetail extends StatefulWidget {
   final String channel;
   final bool readOnly;
   final Future<StoreDetailData> Function() loader;
-  final VoidCallback onEnter, onEdit, onServices, onAccess, onBanner;
+  final VoidCallback onEnter, onEdit, onServices, onAccess, onBanner, onPreview;
   final void Function(String orderId)? onOpenOrder;
 
   const AdminStoreDetail({
@@ -101,6 +127,7 @@ class AdminStoreDetail extends StatefulWidget {
     required this.onServices,
     required this.onAccess,
     required this.onBanner,
+    required this.onPreview,
     this.onOpenOrder,
   });
 
@@ -207,14 +234,11 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
     ]);
   }
 
-  Widget _money() {
-    final week = data!.week;
-    return AdminInfoGrid([
-      ('Comisión', data!.commission == null ? '—' : '${data!.commission} %'),
-      ('Próximo corte', nextCutDay(zoneNow())),
-      ('Va sumando', week == null ? '—' : adminMoney(week.$1, week.$2)),
-    ]);
-  }
+  Widget _money() => AdminInfoGrid([
+        ('Comisión', data!.commission == null ? '—' : '${data!.commission} %'),
+        ('Próximo corte', nextCutDay(zoneNow())),
+        ...data!.cut ?? const [('Corte del lunes', '—')],
+      ]);
 
   Widget _hours() {
     final hours = parseBusinessHours(m['business_hours']);
@@ -255,6 +279,7 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
             Text(storeKind(m), style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
           ]),
         ),
+        AdminRowMenu([PeopleAction(Icons.visibility_outlined, 'Vista del local (como la ve el cliente)', widget.onPreview)]),
       ]),
       content: SizedBox(
         width: 820,
@@ -297,15 +322,16 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
             if (widget.readOnly)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text('Solo lectura: no puedes cambiar los destacados.', style: TextStyle(fontSize: 12.5)),
+                child: Text('Solo lectura: no puedes entrar al panel ni cambiar destacados o banners.', style: TextStyle(fontSize: 12.5)),
               ),
           ]),
         ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar')),
+        const Text('Acceso temporal de 30 min · queda registrado', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
         FilledButton.icon(
-          onPressed: widget.onEnter,
+          onPressed: widget.readOnly ? null : widget.onEnter,
           icon: const Icon(Icons.open_in_new_rounded, size: 17),
           label: const Text('Entrar a su panel'),
         ),

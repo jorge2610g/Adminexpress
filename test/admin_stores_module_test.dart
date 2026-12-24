@@ -31,6 +31,7 @@ void main() {
           onNew: () {},
           onOpen: (m) => opened = m,
           onEnter: (_) {},
+          onPreview: (_) {},
           onEdit: (_) {},
           onServices: (_) {},
           onAccess: (_) {},
@@ -44,7 +45,7 @@ void main() {
     }
     await tester.tap(find.byTooltip('Acciones').first);
     await tester.pumpAndSettle();
-    for (final t in ['Entrar a su panel', 'Editar local', 'Qué usa y tarifas', 'Correo y contraseña']) {
+    for (final t in ['Entrar a su panel', 'Editar local', 'Qué usa y tarifas', 'Correo y contraseña', 'Vista del local (como la ve el cliente)']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
     await tester.tapAt(const Offset(5, 5));

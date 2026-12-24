@@ -10,6 +10,7 @@ import 'admin_restaurant_editor.dart';
 import 'admin_stores_detail.dart';
 import 'admin_stores_home.dart';
 import 'admin_stores_list.dart';
+import 'admin_stores_preview.dart';
 import 'admin_service_home.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'core/admin_zone_clock.dart';
@@ -1572,10 +1573,15 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         onServices: () => close(() => _editCourier(row)),
         onAccess: () => close(() => _editMerchant(row, categories, access: true)),
         onBanner: () => close(() => _editBanner(null, merchant: row)),
+        onPreview: () => close(() => _previewStore(row)),
         onOpenOrder: widget.onOpenOrder == null ? null : (id) => close(() => widget.onOpenOrder!(id)),
       ),
     ).then((_) => _refresh());
   }
+
+  void _previewStore(Map<String, dynamic> row) => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => AdminStorePreview(merchant: row, channel: widget.channel, readOnly: widget.readOnly),
+      ));
 
   @override
   Widget build(BuildContext context) {
@@ -1612,7 +1618,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
             onRefresh: () async => _refresh(),
             onNew: () => _editMerchant(null, categories),
             onOpen: (row) => _openStore(row, categories),
-            onEnter: _openProducts,
+            onEnter: widget.readOnly ? null : _openProducts,
+            onPreview: _previewStore,
             onEdit: (row) => _editMerchant(row, categories),
             onServices: _editCourier,
             onAccess: (row) => _editMerchant(row, categories, access: true),

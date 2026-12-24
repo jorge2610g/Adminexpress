@@ -91,8 +91,40 @@ class AdminEmergenciesTab extends StatefulWidget {
 }
 
 class _AdminEmergenciesTabState extends State<AdminEmergenciesTab> {
-  final _details = <String, Future<Map<String, dynamic>>>{};
+  final _details = <String, Map<String, dynamic>>{};
+  final _errors = <String>{};
+  final _asked = <String, int>{};
   final _resolving = <String>{};
+  List<Map<String, dynamic>>? _rows;
+
+  /// Al abrir y con cada refresco de la lista se vuelve a pedir cada detalle.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final rows = AdminAlertsFeed.of(context).rows;
+    if (identical(rows, _rows)) return;
+    _rows = rows;
+    final ids = {for (final row in rows ?? const <Map<String, dynamic>>[]) svText(row['id'])};
+    _details.removeWhere((id, _) => !ids.contains(id));
+    _errors.removeWhere((id) => !ids.contains(id));
+    ids.forEach(_load);
+  }
+
+  /// Lo anterior se sigue viendo mientras llega lo nuevo; una respuesta vieja se descarta.
+  Future<void> _load(String id) async {
+    final ask = _asked[id] = (_asked[id] ?? 0) + 1;
+    try {
+      final detail = await widget.loadDetail(id);
+      if (!mounted || _asked[id] != ask) return;
+      setState(() {
+        _details[id] = detail;
+        _errors.remove(id);
+      });
+    } catch (_) {
+      if (!mounted || _asked[id] != ask) return;
+      setState(() => _errors.add(id));
+    }
+  }
 
   Future<void> _resolve(String id) async {
     setState(() => _resolving.add(id));
@@ -121,11 +153,11 @@ class _AdminEmergenciesTabState extends State<AdminEmergenciesTab> {
 
   Widget _card(Map<String, dynamic> row) {
     final id = svText(row['id']);
-    return FutureBuilder<Map<String, dynamic>>(
+    return Builder(
       key: ValueKey('sos-$id'),
-      future: _details.putIfAbsent(id, () => widget.loadDetail(id)),
-      builder: (context, snap) {
-        final detail = snap.data ?? const <String, dynamic>{};
+      builder: (context) {
+        final detail = _details[id] ?? const <String, dynamic>{};
+        final failed = !_details.containsKey(id) && _errors.contains(id);
         final passenger = _map(detail['passenger']), driver = _map(detail['driver']);
         final trip = _map(detail['trip']), delivery = _map(detail['delivery']);
         final ride = trip.isNotEmpty ? trip : delivery;
@@ -151,10 +183,15 @@ class _AdminEmergenciesTabState extends State<AdminEmergenciesTab> {
                 icon: const Icon(Icons.support_agent_rounded, size: 20, color: svBlue)),
         ];
         final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (snap.hasError) ...[
+          if (failed) ...[
             const Text('No se pudo cargar el detalle de la alerta.', style: TextStyle(fontWeight: FontWeight.w800)),
-            TextButton(onPressed: () => setState(() => _details.remove(id)), child: const Text('Reintentar')),
-          ] else if (snap.connectionState != ConnectionState.done)
+            TextButton(
+                onPressed: () {
+                  setState(() => _errors.remove(id));
+                  _load(id);
+                },
+                child: const Text('Reintentar')),
+          ] else if (!_details.containsKey(id))
             const LinearProgressIndicator()
           else
             AdminInfoGrid([

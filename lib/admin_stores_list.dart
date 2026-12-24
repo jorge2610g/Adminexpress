@@ -57,7 +57,10 @@ class AdminStoresList extends StatefulWidget {
   final List<Map<String, dynamic>> merchants;
   final Future<void> Function() onRefresh;
   final VoidCallback onNew;
-  final void Function(Map<String, dynamic>) onOpen, onEnter, onEdit, onServices, onAccess;
+  final void Function(Map<String, dynamic>) onOpen, onEdit, onServices, onAccess, onPreview;
+
+  /// `null` en solo lectura: no se entra al panel del local.
+  final void Function(Map<String, dynamic>)? onEnter;
   final VoidCallback? onSummary;
 
   /// Solicitudes de alta pendientes (solo cuando las hay).
@@ -75,6 +78,7 @@ class AdminStoresList extends StatefulWidget {
     required this.onNew,
     required this.onOpen,
     required this.onEnter,
+    required this.onPreview,
     required this.onEdit,
     required this.onServices,
     required this.onAccess,
@@ -109,10 +113,11 @@ class _AdminStoresListState extends State<AdminStoresList> {
   Map get _orders => today?['orders'] is Map ? today!['orders'] as Map : const {};
 
   List<PeopleAction> _actions(Map<String, dynamic> m) => [
-        PeopleAction(Icons.open_in_new_rounded, 'Entrar a su panel', () => widget.onEnter(m)),
+        if (widget.onEnter != null) PeopleAction(Icons.open_in_new_rounded, 'Entrar a su panel', () => widget.onEnter!(m)),
         PeopleAction(Icons.edit_outlined, 'Editar local', () => widget.onEdit(m)),
         PeopleAction(Icons.tune_rounded, 'Qué usa y tarifas', () => widget.onServices(m)),
         PeopleAction(Icons.key_outlined, 'Correo y contraseña', () => widget.onAccess(m)),
+        PeopleAction(Icons.visibility_outlined, 'Vista del local (como la ve el cliente)', () => widget.onPreview(m)),
       ];
 
   Widget _cells(Widget name, List<Widget> cells, Widget menu) => Row(children: [

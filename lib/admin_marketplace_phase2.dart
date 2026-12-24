@@ -1674,8 +1674,7 @@ class _AdminMarketplacePhase2PageState
           }
 
           final zone = zones.isEmpty ? null : zones.first;
-          final plan = plans.isEmpty ? null : plans.first;
-          final currency = (zone ?? plan)?['currency_code']?.toString() ?? '';
+          final currency = (zone ?? (plans.isEmpty ? null : plans.first))?['currency_code']?.toString() ?? '';
           String m(Object? v) => _money(v, currency);
           Widget edit(VoidCallback? onTap) => OutlinedButton.icon(
               onPressed: onTap, icon: const Icon(Icons.edit_outlined, size: 17), label: const Text('Editar'));
@@ -1697,22 +1696,26 @@ class _AdminMarketplacePhase2PageState
                 ]),
             ],
           );
-          final plus = AdminCard(
-            title: 'Express Plus',
-            subtitle: 'Plan mensual del cliente',
-            trailing: edit(plan == null ? null : () => _editPlan(plan)),
-            children: [
-              if (plan == null)
-                const Text('Todavía no hay planes configurados.')
-              else
-                AdminInfoGrid([
-                  ('Precio', m(plan['monthly_price'])),
-                  ('Envío gratis', plan['free_delivery'] == true ? 'Sí' : 'No'),
-                  ('Descuento', '${plan['default_discount_percent'] ?? 0} %'),
-                  ('Plan', plan['active'] == true ? 'Activo' : 'Apagado'),
-                ]),
-            ],
-          );
+          // Hoy hay un plan por ciudad; si llegaran más se ven todos.
+          Widget plusCard(Map<String, dynamic>? plan) => AdminCard(
+                title: plans.length > 1 ? '${plan?['name'] ?? 'Express Plus'}' : 'Express Plus',
+                subtitle: 'Plan mensual del cliente',
+                trailing: edit(plan == null ? null : () => _editPlan(plan)),
+                children: [
+                  if (plan == null)
+                    const Text('Todavía no hay planes configurados.')
+                  else
+                    AdminInfoGrid([
+                      ('Precio', _money(plan['monthly_price'], plan['currency_code']?.toString() ?? currency)),
+                      ('Envío gratis', plan['free_delivery'] == true ? 'Sí' : 'No'),
+                      ('Descuento', '${plan['default_discount_percent'] ?? 0} %'),
+                      ('Plan', plan['active'] == true ? 'Activo' : 'Apagado'),
+                    ]),
+                ],
+              );
+          final plus = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (plans.isEmpty) plusCard(null) else for (final p in plans) plusCard(p),
+          ]);
           return AdminModulePage(
             onRefresh: () async => _refresh(),
             children: [

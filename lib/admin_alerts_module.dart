@@ -37,6 +37,9 @@ class AdminAlertsFrame extends StatefulWidget {
   final ValueChanged<int>? onCount;
   final Widget child;
 
+  /// `false` si la cuenta no tiene Emergencias: no se consulta nada.
+  final bool watch;
+
   const AdminAlertsFrame({
     super.key,
     required this.revision,
@@ -44,6 +47,7 @@ class AdminAlertsFrame extends StatefulWidget {
     required this.onOpenAlert,
     this.onCount,
     required this.child,
+    this.watch = true,
   });
 
   @override
@@ -55,7 +59,8 @@ class _AdminAlertsFrameState extends State<AdminAlertsFrame> {
   static const String _alertAsset = 'sounds/alerta_sos.wav';
 
   AudioPlayer? _audio;
-  AudioPlayer get _player => _audio ??= AudioPlayer();
+  /// Tras `dispose` no se crea otro.
+  AudioPlayer? get _player => mounted ? _audio ??= AudioPlayer() : null;
   Timer? _timer;
   bool _polling = false;
   bool _baselineReady = false;
@@ -68,6 +73,7 @@ class _AdminAlertsFrameState extends State<AdminAlertsFrame> {
   @override
   void initState() {
     super.initState();
+    if (!widget.watch) return;
     unawaited(_poll());
     _timer = Timer.periodic(_pollEvery, (_) => unawaited(_poll()));
   }
@@ -86,6 +92,7 @@ class _AdminAlertsFrameState extends State<AdminAlertsFrame> {
   }
 
   Future<void> _poll() async {
+    if (!widget.watch) return;
     if (_polling || !mounted || !adminPageIsVisible()) return;
     _polling = true;
     try {
@@ -118,8 +125,8 @@ class _AdminAlertsFrameState extends State<AdminAlertsFrame> {
   Future<void> _playAlert() async {
     if (!_alertSoundUnlocked || _alertSoundMuted) return;
     try {
-      await _player.stop();
-      await _player.play(AssetSource(_alertAsset));
+      await _player?.stop();
+      await _player?.play(AssetSource(_alertAsset));
     } catch (_) {
       // Si el navegador bloquea el audio, el banner visual sigue visible.
     }
@@ -131,7 +138,7 @@ class _AdminAlertsFrameState extends State<AdminAlertsFrame> {
       return;
     }
     try {
-      await _player.play(AssetSource(_alertAsset), volume: 1);
+      await _player?.play(AssetSource(_alertAsset), volume: 1);
       _alertSoundUnlocked = true;
       _alertSoundMuted = false;
     } catch (_) {
@@ -208,7 +215,7 @@ class _AdminAlertsFrameState extends State<AdminAlertsFrame> {
       error: _error,
       retry: () => unawaited(_poll()),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _header(side),
+        if (widget.watch) _header(side),
         if (_newAlert != null) _banner(side),
         if (_error != null && _rows != null)
           Padding(
@@ -220,4 +227,60 @@ class _AdminAlertsFrameState extends State<AdminAlertsFrame> {
       ]),
     );
   }
+}
+
+/// Sabe si la ciudad tiene viajes (de eso depende «Sombrillas»). Mientras no se
+/// sabe dice que no. Vuelve a preguntar al cambiar de ciudad o entorno y, si la
+/// consulta falló, en el siguiente refresco.
+class AdminZoneRides extends StatefulWidget {
+  final String channel, zoneId;
+  final int revision;
+  final Future<Set<String>> Function(String channel, String zoneId) load;
+  final Widget Function(BuildContext context, bool rides) builder;
+  const AdminZoneRides({
+    super.key,
+    required this.channel,
+    required this.zoneId,
+    required this.revision,
+    required this.load,
+    required this.builder,
+  });
+
+  @override
+  State<AdminZoneRides> createState() => _AdminZoneRidesState();
+}
+
+class _AdminZoneRidesState extends State<AdminZoneRides> {
+  Set<String>? _services;
+  int _asked = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminZoneRides old) {
+    super.didUpdateWidget(old);
+    if (old.channel != widget.channel || old.zoneId != widget.zoneId) {
+      _services = null;
+      unawaited(_load());
+    } else if (old.revision != widget.revision) {
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _load() async {
+    final ask = ++_asked;
+    try {
+      final services = await widget.load(widget.channel, widget.zoneId);
+      if (mounted && ask == _asked) setState(() => _services = services);
+    } catch (_) {
+      // Sin respuesta no se guarda nada: se reintenta en el siguiente refresco.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _services?.contains('viaje') ?? false);
 }

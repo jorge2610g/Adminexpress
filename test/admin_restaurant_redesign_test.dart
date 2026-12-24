@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:adminexpress/admin_marketplace_requirements.dart';
 import 'package:adminexpress/admin_restaurant_editor.dart';
 import 'package:adminexpress/admin_stores_detail.dart';
+import 'package:adminexpress/admin_stores_preview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,6 +98,17 @@ Widget _editor({Map<String, dynamic>? commission}) => AdminRestaurantEditorPage(
       preloadedUsers: _users,
     );
 
+Widget _local() => Scaffold(
+      appBar: AppBar(title: const Text('Vista administrativa del local')),
+      body: MerchantLocalView(
+        merchant: _merchant,
+        products: _products,
+        channel: 'production',
+        onOpenPanel: () {},
+        onOpenPortal: () {},
+      ),
+    );
+
 Widget _quick() => Scaffold(
       body: AdminStoreDetail(
         merchant: _merchant,
@@ -107,6 +119,7 @@ Widget _quick() => Scaffold(
         onServices: () {},
         onAccess: () {},
         onBanner: () {},
+        onPreview: () {},
       ),
     );
 
@@ -144,6 +157,7 @@ void main() {
   final screens = <String, Widget Function()>{
     'editor': _editor,
     'ficha del local': _quick,
+    'vista del local': _local,
     'requisitos': _requirementsView,
   };
 
@@ -253,6 +267,7 @@ void main() {
     for (final e in {
       'admin_restaurante_editar_datos': _editor,
       'admin_restaurante_ficha_rapida': _quick,
+      'admin_restaurante_vista_local': _local,
       'admin_restaurante_requisitos': _requirementsView,
     }.entries) {
       testWidgets('golden ${e.key}', (tester) async {

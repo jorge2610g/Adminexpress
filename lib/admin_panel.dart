@@ -2908,12 +2908,15 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       loadAlerts: _emergenciesList,
       onOpenAlert: (row) => _openEmergencyDetail(row['id'].toString()),
       onCount: (n) => adminPending.value = {...adminPending.value, 6: n},
-      child: FutureBuilder<List<dynamic>>(
-        future: _zoneServices(zone),
-        builder: (context, services) => ValueListenableBuilder<Map<int, int>>(
+      watch: _sectionAllowed(6),
+      child: AdminZoneRides(
+        channel: channel,
+        zoneId: zone,
+        revision: revision,
+        load: loadZoneServices,
+        builder: (context, umbrellas) => ValueListenableBuilder<Map<int, int>>(
           valueListenable: adminPending,
           builder: (context, pending, _) {
-            final umbrellas = services.data?.contains('viaje') ?? true;
             final tabs = [
               if (_sectionAllowed(6))
                 AdminModuleTab('Emergencias', Icons.sos_rounded, count: pending[6] ?? 0, (_) => AdminEmergenciesTab(
@@ -2941,34 +2944,22 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
               ],
             ];
             final first = _sectionAllowed(6) ? 1 : 0;
+            // Se guarda cuál es la pestaña, no su posición: «Sombrillas» puede aparecer o no.
+            final ids = [if (suspects) ...[0, 1, if (umbrellas) 2, 3]];
+            final at = ids.indexOf(_moduleTabs[39] ?? 0);
             return AdminModuleTabs(
               tabs: tabs,
-              selected: value == 6 ? 0 : first + (_moduleTabs[39] ?? 0),
+              selected: value == 6 ? 0 : first + (at < 0 ? 0 : at),
               onSelected: (tab) {
                 final next = tab < first ? 6 : 39;
                 if (next != section) _goTo(next);
-                setState(() => _moduleTabs[next] = tab - (next == 6 ? 0 : first));
+                setState(() => _moduleTabs[next] = next == 6 ? 0 : ids[tab - first]);
               },
             );
           },
         ),
       ),
     );
-  }
-
-  String _zoneServicesOf = '';
-  Future<List<dynamic>>? _zoneServicesFuture;
-
-  /// Servicios activos en la ciudad: sin viajes no hay pestaña «Sombrillas».
-  Future<List<dynamic>> _zoneServices(String zone) {
-    if (zone != _zoneServicesOf) {
-      _zoneServicesOf = zone;
-      _zoneServicesFuture = () async {
-        final raw = await supabase.rpc('admin_zone_services_v1', params: {'p_zone_id': zone});
-        return raw is List ? raw : const [];
-      }();
-    }
-    return _zoneServicesFuture!;
   }
 
   Future<Map<String, dynamic>> _emergencyDetail(String emergencyId) async => _map(await supabase.rpc(
