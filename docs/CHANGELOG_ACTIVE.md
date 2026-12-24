@@ -1,3 +1,9 @@
+## 2026-12-24 · El operador de ciudad puede usar lo que tiene marcado (#377)
+
+- «Por revisar» aparece para el operador con «Revisar documentos», solo con los de su ciudad y sin las herramientas generales. Cada caso dice de qué conductor es.
+- Con las migraciones `20261225163000` y `20261225164000` de Expressdelivery (aplicadas) también sube fotos y documentos, guarda la ficha, cambia tamaños de paquete, ve los datos leídos y resuelve SOS.
+- «Cambiar correo» queda solo para administradores centrales. En Operadores, los módulos sin preparar dicen que marcarlos no da acceso.
+
 ## 2026-12-24 · Maqueta: rediseño completo del panel (#376)
 
 - Grupo R de la maqueta (R1 a R34): menú de 18 entradas, Conductores, Solicitudes, Clientes, Servicios y precios y el resto de los módulos con el estilo de «Pedidos y viajes».

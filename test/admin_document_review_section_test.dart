@@ -128,6 +128,16 @@ void main() {
     expect(opened, ['d1']);
   });
 
+  testWidgets('el operador de ciudad resuelve, sin las herramientas de todas las ciudades', (tester) async {
+    await tester.pumpWidget(_host(AdminDocumentReviewSection(
+      showTools: false,
+      loader: (status) async => {'cases': [_case('c1')]},
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('document-review-approve-c1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('document-review-more')), findsNothing);
+  });
+
   testWidgets('relleno y búsqueda muestran el resultado', (tester) async {
     await tester.pumpWidget(_host(AdminDocumentReviewSection(
       loader: (status) async => {'shadow_enabled': true, 'cases': <dynamic>[]},
