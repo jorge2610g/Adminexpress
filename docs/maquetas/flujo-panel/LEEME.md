@@ -40,6 +40,8 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 - R5 a R10 ya son iguales a lo publicado: suspender o rechazar a un conductor confirma sin motivo, no hay «Local nuevo» (los comercios se crean en el panel) y las altas respondidas quedan en Conductores.
 - La pestaña Documentos de la ficha (R7) es una simplificación: el panel conserva su visor de hoy, con cada foto, vista previa y datos leídos.
 
+- **R35, «Servicios y precios › Adicionales» (PROPUESTA, 2026-12-24; falta la aprobación del propietario, no existe en el panel):** monto extra por zona y horario, pintado sobre un panal, con tope por día y máximo por conductor. Lo paga Express y va a la billetera del conductor sin poder retirarse. Lo que ve el conductor es la pantalla 12 de la maqueta del conductor.
+
 ## La propuesta: un solo lugar para los cuatro servicios
 
 Hasta la 1.1.0 (pantallas A a J), viajes, despacho manual, pedidos de restaurante y envíos directos estaban en cuatro lugares, y los envíos no se podían abrir.
