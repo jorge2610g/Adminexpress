@@ -85,4 +85,4 @@ En resumen: una sola implementación compartida, más una rama temporal `preview
 
 ## Flujo de agentes (2026-12-12)
 
-Opus piensa y coordina; `programador` (Sonnet, `.claude/agents/programador.md`) escribe el código; `explorador` (Haiku, `.claude/agents/explorador.md`) lee el código antes de cambiar y revisa el diff después. El coordinador abre el PR, espera CI y publica según las reglas de arriba.
+Opus piensa y coordina; `programador` (Sonnet 5.6, `.claude/agents/programador.md`) escribe el código; `explorador` (Haiku, `.claude/agents/explorador.md`) lee el código antes de cambiar y revisa el diff después. El coordinador abre el PR, espera CI y publica según las reglas de arriba.
