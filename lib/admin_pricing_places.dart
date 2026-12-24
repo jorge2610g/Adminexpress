@@ -19,21 +19,33 @@ const _placeTypes = {'airport': 'Aeropuerto', 'terminal': 'Terminal', 'custom': 
 
 /// Lugares y horarios con precio propio y, donde se mide el clima, la lluvia.
 class AdminPricingPlacesTab extends StatelessWidget {
-  const AdminPricingPlacesTab({super.key, required this.data, required this.rules, required this.canEditRules});
+  const AdminPricingPlacesTab(
+      {super.key, required this.data, required this.rules, required this.canEditRules, this.allowPreview = true});
 
   final PricingData data;
   final AdminRulesController rules;
   final bool canEditRules;
+  final bool allowPreview;
+
+  /// El mismo círculo que usa el servidor para cobrar: 40 km alrededor de Trinidad.
+  bool get _measuresRain {
+    final lat = numOf(data.zone['center_latitude']), lng = numOf(data.zone['center_longitude']);
+    return lat != null &&
+        lng != null &&
+        const Distance().as(LengthUnit.Meter, LatLng(lat, lng), const LatLng(-14.8333, -64.9)) <= 40000;
+  }
 
   @override
   Widget build(BuildContext context) => AdminModulePage(children: [
         _Places(key: ValueKey('places-${data.zoneId}'), data: data),
         AdminTimeFaresEditor(
             key: ValueKey('time-fares-${data.zoneId}'), channel: 'production', zone: data.zone, services: data.services),
-        // El clima solo se mide en Trinidad.
-        if ('${data.zoneName} ${data.zone['city']}'.contains('Trinidad')) ...[
+        if (_measuresRain) ...[
+          const AdminRuleNote('Por ahora solo mide el clima de Trinidad.', icon: Icons.beach_access_outlined),
           const Padding(padding: EdgeInsets.only(bottom: 14), child: AdminRainStatusCard()),
           AdminRulesPage(
+            allowPreview: allowPreview,
+            pickEnvironment: true,
             embedded: true,
             title: 'Adicional por lluvia',
             subtitle: '',
@@ -42,7 +54,7 @@ class AdminPricingPlacesTab extends StatelessWidget {
             canEdit: canEditRules,
             controller: rules,
             groups: const [
-              AdminRuleGroup('Lluvia', ['rain_surcharge_enabled']),
+              AdminRuleGroup('Cobro', ['rain_surcharge_enabled']),
             ],
           ),
         ],

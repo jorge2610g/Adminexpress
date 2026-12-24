@@ -17,7 +17,7 @@ import 'core/supabase_client.dart';
 
 /// Lo que comparten las pestañas de «Servicios y precios» de la ciudad elegida.
 class PricingData {
-  const PricingData({required this.zone, required this.services, this.fares = const [], this.increment, this.steps = const {}});
+  const PricingData({required this.zone, required this.services, this.fares = const [], this.increment, this.previewIncrement, this.steps = const {}});
 
   final Json zone;
   final List<Json> services;
@@ -25,6 +25,16 @@ class PricingData {
 
   /// Redondeo de la moneda; `null` si no se pudo leer (la calculadora no muestra precio).
   final double? increment;
+
+  /// Redondeo de las cuentas de Prueba; solo se lee con ese entorno elegido.
+  final double? previewIncrement;
+
+  /// Las tarifas y tramos no tienen entorno; el redondeo sí.
+  String get previewNote => increment != null && previewIncrement == increment
+      ? 'Las cuentas de Prueba cobran las mismas tarifas que Producción.'
+      : previewIncrement == null || increment == null
+          ? 'Aquí ves los precios de Producción.'
+          : 'Aquí ves los precios de Producción. Las cuentas de Prueba redondean distinto.';
 
   /// Tramos por distancia de cada servicio; falta la clave si no se pudieron leer.
   final Map<String, List<Json>> steps;
@@ -76,6 +86,14 @@ Future<PricingData?> loadPricing(
         params: {'p_currency': '${zone['currency_code'] ?? 'BOB'}'.toUpperCase(), 'p_channel': 'production'});
     increment = numOf((raw as Map)['increment']);
   } catch (_) {}
+  double? previewIncrement;
+  if (channel == 'preview') {
+    try {
+      final raw = await supabase.rpc('admin_fare_rounding_get',
+          params: {'p_currency': '${zone['currency_code'] ?? 'BOB'}'.toUpperCase(), 'p_channel': 'preview'});
+      previewIncrement = numOf((raw as Map)['increment']);
+    } catch (_) {}
+  }
   final steps = <String, List<Json>>{};
   await Future.wait([
     for (final s in services)
@@ -88,7 +106,13 @@ Future<PricingData?> loadPricing(
         } catch (_) {}
       }(),
   ]);
-  return PricingData(zone: zone, services: services, fares: fares, increment: increment, steps: steps);
+  return PricingData(
+      zone: zone,
+      services: services,
+      fares: fares,
+      increment: increment,
+      previewIncrement: previewIncrement,
+      steps: steps);
 }
 
 /// Módulo «Servicios y precios». El panel decide qué pestañas puede abrir la cuenta.
@@ -199,7 +223,8 @@ class _AdminPricingPageState extends State<AdminPricingPage> {
               localName: widget.localName,
             )),
         'places' => _withData((d) =>
-            AdminPricingPlacesTab(data: d, rules: rules, canEditRules: widget.canEditRules)),
+            AdminPricingPlacesTab(
+            allowPreview: widget.allowPreview,data: d, rules: rules, canEditRules: widget.canEditRules)),
         'fares' => AdminOperatorFaresPage(zoneId: widget.zoneId ?? '', zoneName: widget.operatorZone ?? 'Mi zona'),
         'demand' => AdminPricingDemandTab(zoneId: widget.zoneId, showSummary: widget.demandSummary),
         'charges' => _withData((d) => AdminPricingChargesTab(data: d)),

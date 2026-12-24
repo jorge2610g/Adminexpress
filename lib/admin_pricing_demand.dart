@@ -32,6 +32,8 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
   Object? error;
   Object? summaryError;
   bool saving = false;
+  // Cada carga lleva su número: lo que llega tarde de otra ciudad se descarta.
+  int _settingsLoad = 0, _summaryLoad = 0;
 
   @override
   void initState() {
@@ -43,13 +45,16 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
   @override
   void didUpdateWidget(covariant AdminPricingDemandTab old) {
     super.didUpdateWidget(old);
-    if (old.zoneId != widget.zoneId) {
+    if (old.zoneId != widget.zoneId || old.showSummary != widget.showSummary) {
+      settings = null;
+      error = null;
       _load();
       _loadSummary();
     }
   }
 
   Future<void> _loadSummary() async {
+    final load = ++_summaryLoad;
     if (!widget.showSummary) return;
     setState(() {
       summary = null;
@@ -58,9 +63,10 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
     try {
       final raw = await supabase
           .rpc('admin_demand_summary_v1', params: {'p_channel': _channel, 'p_zone_id': widget.zoneId, 'p_days': 30});
-      if (mounted) setState(() => summary = Map<String, dynamic>.from(raw as Map));
+      final found = Map<String, dynamic>.from(raw as Map);
+      if (mounted && load == _summaryLoad) setState(() => summary = found);
     } catch (e) {
-      if (mounted) setState(() => summaryError = e);
+      if (mounted && load == _summaryLoad) setState(() => summaryError = e);
     }
   }
 
@@ -80,18 +86,31 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
       ]);
 
   Future<void> _load() async {
+    final load = ++_settingsLoad;
+    if (error != null) setState(() => error = null);
     try {
       final raw = await supabase.rpc('admin_dynamic_pricing_qa_state_scoped',
           params: {'p_zone_id': widget.zoneId, 'p_channel': _channel});
-      final found = raw is Map && raw['settings'] is Map ? Map<String, dynamic>.from(raw['settings'] as Map) : <String, dynamic>{};
-      if (mounted) {
+      final found = raw is Map && raw['settings'] is Map ? Map<String, dynamic>.from(raw['settings'] as Map) : null;
+      // Sin todos los ajustes del servidor no se muestra ni se guarda nada.
+      if (found == null ||
+          found['enabled'] is! bool ||
+          _demandFields.any((g) => g.$2.any((f) => numOf(found[f.$1]) == null))) {
+        throw 'El servidor no envió los ajustes de demanda.';
+      }
+      if (mounted && load == _settingsLoad) {
         setState(() {
           settings = found;
           error = null;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = e);
+      if (mounted && load == _settingsLoad) {
+        setState(() {
+          settings = null;
+          error = e;
+        });
+      }
     }
   }
 
@@ -132,18 +151,15 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
       : '${numText(ratio).replaceAll('.', ',')} por conductor';
 
   Widget _levels(Json s) {
-    final max = numOf(s['max_multiplier']);
-    double real(Object? m) {
-      final v = numOf(m) ?? 1;
-      return max != null && v > max ? max : v;
-    }
+    final max = numOf(s['max_multiplier'])!;
+    double real(Object? m) => numOf(m)! > max ? max : numOf(m)!;
 
     final levels = [
       ('Normal', 1.0, const Color(0xFFE2E8F0)),
       ('Elevada', real(s['elevated_multiplier']), const Color(0xFFFDE68A)),
       ('Media', real(s['high_multiplier']), const Color(0xFFFDBA74)),
       ('Alta', real(s['critical_multiplier']), const Color(0xFFFB923C)),
-      ('Crítica', max ?? 1.0, const Color(0xFFEF4444)),
+      ('Crítica', max, const Color(0xFFEF4444)),
     ];
     return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       for (final (name, multiplier, color) in levels)
@@ -172,7 +188,10 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
     final radius = numOf(s?['radius_km']);
     return AdminModulePage(onRefresh: () => Future.wait([_load(), _loadSummary()]), children: [
       if (error != null)
-        SvNote(friendlyError(error), svRed, Icons.cloud_off_rounded)
+        ...[
+          SvNote(error is String ? '$error' : friendlyError(error), svRed, Icons.cloud_off_rounded),
+          Center(child: TextButton(onPressed: _load, child: const Text('Reintentar'))),
+        ]
       else if (s == null)
         const Center(child: CircularProgressIndicator())
       else ...[
@@ -233,29 +252,39 @@ class _DemandDialog extends StatefulWidget {
   State<_DemandDialog> createState() => _DemandDialogState();
 }
 
-// Campo guardado, etiqueta, valor si falta y si se escribe como porcentaje.
+// Campo guardado, etiqueta y si se escribe como porcentaje.
 const _demandFields = [
   ('Cuándo sube', [
-    ('min_requests', 'Pedidos juntos', 3, false),
-    ('radius_km', 'A la redonda · km', .75, false),
-    ('window_minutes', 'Ventana · minutos', 5, false),
-    ('elevated_ratio', 'Media: pedidos por conductor', 1.2, false),
-    ('high_ratio', 'Alta: pedidos por conductor', 2, false),
-    ('critical_ratio', 'Crítica: pedidos por conductor', 3, false),
+    ('min_requests', 'Pedidos juntos', false),
+    ('radius_km', 'A la redonda · km', false),
+    ('window_minutes', 'Ventana · minutos', false),
+    ('elevated_ratio', 'Media: pedidos por conductor', false),
+    ('high_ratio', 'Alta: pedidos por conductor', false),
+    ('critical_ratio', 'Crítica: pedidos por conductor', false),
   ]),
   ('Cuánto sube', [
-    ('elevated_multiplier', 'Elevada · %', 1.1, true),
-    ('high_multiplier', 'Media · %', 1.2, true),
-    ('critical_multiplier', 'Alta · %', 1.35, true),
-    ('max_multiplier', 'Crítica y tope · %', 1.5, true),
+    ('elevated_multiplier', 'Elevada · %', true),
+    ('high_multiplier', 'Media · %', true),
+    ('critical_multiplier', 'Alta · %', true),
+    ('max_multiplier', 'Crítica y tope · %', true),
   ]),
   ('Cuándo baja', [
-    ('low_min_drivers', 'Conductores libres', 2, false),
-    ('low_ratio', 'Pedidos por conductor, como mucho', .5, false),
-    ('low_multiplier', 'Baja · %', .9, true),
+    ('low_min_drivers', 'Conductores libres', false),
+    ('low_ratio', 'Pedidos por conductor, como mucho', false),
+    ('low_multiplier', 'Baja · %', true),
   ]),
 ];
 const _integerFields = {'min_requests', 'window_minutes', 'low_min_drivers'};
+
+// Límites que admite la base de datos, en el valor que se guarda.
+const _limits = {
+  'min_requests': (1.0, 100.0),
+  'radius_km': (.25, 5.0),
+  'window_minutes': (1.0, 30.0),
+  'low_min_drivers': (1.0, 1000.0),
+  'low_ratio': (0.0, 1.0),
+  'low_multiplier': (.5, 1.0),
+};
 
 class _DemandDialogState extends State<_DemandDialog> {
   final fields = <String, TextEditingController>{};
@@ -266,8 +295,8 @@ class _DemandDialogState extends State<_DemandDialog> {
   void initState() {
     super.initState();
     for (final (_, group) in _demandFields) {
-      for (final (key, _, fallback, percent) in group) {
-        final stored = widget.settings[key] ?? fallback;
+      for (final (key, _, percent) in group) {
+        final stored = widget.settings[key];
         // «Baja» se escribe como lo que baja: 0,9 es un 10 %.
         final shown = percent ? percentOf(stored)! * (key == 'low_multiplier' ? -1 : 1) : stored;
         start[key] = numText(shown);
@@ -287,15 +316,22 @@ class _DemandDialogState extends State<_DemandDialog> {
   void _save() {
     final params = <String, dynamic>{'p_enabled': widget.settings['enabled'] == true};
     for (final (_, group) in _demandFields) {
-      for (final (key, label, fallback, percent) in group) {
-        final text = fields[key]!.text;
+      for (final (key, label, percent) in group) {
+        final text = fields[key]!.text.trim();
         num? value;
         if (text == start[key]) {
-          value = numOf(widget.settings[key]) ?? fallback;
+          value = numOf(widget.settings[key]);
         } else {
-          final typed = numOf(text);
+          // La baja se puede escribir como se muestra, «-10», o solo «10».
+          var typed = numOf(text);
+          if (key == 'low_multiplier') typed = typed?.abs();
           if (typed != null && typed >= 0) {
             value = !percent ? typed : (100 + (key == 'low_multiplier' ? -typed : typed)) / 100;
+          }
+          final limit = _limits[key];
+          if (value != null && limit != null && (value < limit.$1 || value > limit.$2)) {
+            final (min, max) = key == 'low_multiplier' ? (0, 50) : (numText(limit.$1), numText(limit.$2));
+            return setState(() => error = '«$label» va de $min a $max.');
           }
         }
         if (value == null || (_integerFields.contains(key) && value != value.roundToDouble())) {
@@ -322,13 +358,13 @@ class _DemandDialogState extends State<_DemandDialog> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
                 ),
-                for (final (key, label, _, _) in group)
+                for (final (key, label, _) in group)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: TextField(
                       key: ValueKey('demand-$key'),
                       controller: fields[key],
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
                       decoration: InputDecoration(labelText: label),
                     ),
                   ),

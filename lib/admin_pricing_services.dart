@@ -60,7 +60,7 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
 
   Future<void> _edit(Json row) async {
     if (await showServiceEditor(context, d, row: row, channel: widget.channel, canFares: widget.canFares)) {
-      widget.onChanged();
+      if (mounted) widget.onChanged();
     }
   }
 
@@ -78,7 +78,7 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
     }
     try {
       await saveServiceState(row, state, channel: widget.channel, zoneId: d.zoneId);
-      widget.onChanged();
+      if (mounted) widget.onChanged();
     } catch (e) {
       if (mounted) showPricingError(context, e);
     }
@@ -189,11 +189,10 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
   Widget build(BuildContext context) => AdminModulePage(
         onRefresh: () async => widget.onChanged(),
         children: [
-          if (widget.channel == 'preview')
-            const Padding(
-              padding: EdgeInsets.only(bottom: 14),
-              child: SvNote('Las cuentas de Prueba cobran las mismas tarifas que Producción.', svAmber,
-                  Icons.info_outline_rounded),
+          if (widget.channel == 'preview' && widget.canFares)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: SvNote(d.previewNote, svAmber, Icons.info_outline_rounded),
             ),
           if (widget.canFares)
             AdminCard(children: [
@@ -252,7 +251,7 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
             _link(Icons.layers_outlined, 'Tarifas de respaldo',
                 'Por servicio o generales: se usan si la ciudad no tiene tarifa propia.', () async {
               await showBackupFares(context, d);
-              widget.onChanged();
+              if (mounted) widget.onChanged();
             }),
         ],
       );

@@ -100,10 +100,13 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
     return (countries: countries, zones: zones, safety: safety);
   }
 
+  int _loads = 0;
+
   Future<void> _load() async {
+    final load = ++_loads;
     try {
       final next = await _fetch();
-      if (mounted) {
+      if (mounted && load == _loads) {
         setState(() {
           data = next;
           error = null;
@@ -111,12 +114,18 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = e);
+      if (mounted && load == _loads) setState(() => error = e);
     }
   }
 
-  _CityFlows _flows(BuildContext context) => _CityFlows(context,
-      channel: widget.channel, servicesChannel: widget.servicesChannel, countryCode: widget.countryCode);
+  _CityFlows _flows(BuildContext context) {
+    final zone = widget.zoneId, channel = widget.channel, services = widget.servicesChannel;
+    return _CityFlows(context,
+        channel: channel,
+        servicesChannel: services,
+        countryCode: widget.countryCode,
+        current: () => widget.zoneId == zone && widget.channel == channel && widget.servicesChannel == services);
+  }
 
   Future<void> _run(Future<void> Function(_CityFlows flows) action) async {
     final flows = _flows(context);

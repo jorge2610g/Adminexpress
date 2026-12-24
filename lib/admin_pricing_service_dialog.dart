@@ -100,7 +100,8 @@ class _FareBox {
   final fields = <String, TextEditingController>{};
   late final String _start;
 
-  String get _snapshot => [for (final f in fields.values) f.text, '$active'].join('|');
+  // Se comparan los números: reescribir «1000» como «1000.0» no es un cambio.
+  String get _snapshot => [for (final f in fields.values) numOf(f.text) ?? f.text, '$active'].join('|');
   bool get changed => _snapshot != _start;
   bool get valid => fields.values.every((c) => (numOf(c.text) ?? -1) >= 0);
   double value(String key) => numOf(fields[key]!.text) ?? 0;
@@ -180,21 +181,6 @@ class _ServiceDialogState extends State<_ServiceDialog> {
         'sort_order': int.tryParse(order.text.trim()) ?? 100,
       };
 
-  bool get _serviceChanged {
-    const keys = [
-      'name', 'description', 'vehicle_type', 'sort_order', 'enabled', 'passenger_visible', 'driver_visible',
-      'allow_bidding', 'scheduled_enabled', 'coming_soon',
-    ];
-    final next = _next;
-    final before = {
-      ...initial,
-      'name': '${initial['name'] ?? ''}',
-      'description': '${initial['description'] ?? ''}',
-      'sort_order': int.tryParse('${initial['sort_order'] ?? ''}') ?? 100,
-    };
-    return keys.any((k) => '${next[k]}' != '${before[k]}');
-  }
-
   Future<void> _save() async {
     final next = _next;
     if ('${next['service_key']}'.isEmpty || '${next['name']}'.isEmpty) {
@@ -210,7 +196,8 @@ class _ServiceDialogState extends State<_ServiceDialog> {
       error = null;
     });
     try {
-      if (!vehicleKey && (isNew || _serviceChanged)) {
+      // Siempre se guarda el servicio completo; las tarifas, solo las que cambiaron.
+      if (!vehicleKey) {
         // El nombre y la descripción son del catálogo; en Prueba solo se crean si es nuevo.
         if (!catalogLocked) {
           await supabase.rpc('admin_upsert_service', params: {
@@ -339,6 +326,11 @@ class _ServiceDialogState extends State<_ServiceDialog> {
               padding: EdgeInsets.only(bottom: 10),
               child: SvNote('Este servicio cobra por tramos de distancia: reemplazan la base, el km y el mínimo.',
                   svAmber, Icons.stacked_line_chart_rounded),
+            ),
+          if (widget.channel == 'preview')
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SvNote(d.previewNote, svAmber, Icons.info_outline_rounded),
             ),
           LayoutBuilder(builder: (_, c) {
             final all = shownBoxes;

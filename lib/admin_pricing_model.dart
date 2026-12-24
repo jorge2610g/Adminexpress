@@ -76,16 +76,23 @@ double? fareAmount(Json? rule, List<Json>? steps, double km, double? increment) 
   if (steps == null || increment == null || km < 0) return null;
   double amount;
   if (steps.isNotEmpty) {
-    final i = steps.indexWhere((s) => numOf(s['up_to_km'])! >= km);
+    final tiers = <(double, double)>[];
+    for (final s in steps) {
+      final upTo = numOf(s['up_to_km']), fare = numOf(s['fare']);
+      // Un tramo incompleto no permite saber el precio.
+      if (upTo == null || fare == null) return null;
+      tiers.add((upTo, fare));
+    }
+    final i = tiers.indexWhere((t) => t.$1 >= km);
     if (i >= 0) {
-      amount = numOf(steps[i]['fare'])!;
+      amount = tiers[i].$2;
     } else {
-      final lastKm = numOf(steps.last['up_to_km'])!, last = numOf(steps.last['fare'])!;
+      final (lastKm, last) = tiers.last;
       var slope = 0.0;
-      if (steps.length > 1) {
-        final prev = steps[steps.length - 2];
-        slope = (last - numOf(prev['fare'])!) / (lastKm - numOf(prev['up_to_km'])!);
-        if (slope < 0) slope = 0;
+      if (tiers.length > 1) {
+        final (prevKm, prev) = tiers[tiers.length - 2];
+        slope = (last - prev) / (lastKm - prevKm);
+        if (slope.isNaN || slope.isInfinite || slope < 0) slope = 0;
       }
       amount = last + (km - lastKm).ceil() * slope;
     }

@@ -2,7 +2,8 @@ part of 'admin_cities_page.dart';
 
 /// Ventanas de «Ciudades»: editor, aliados y sectores de riesgo.
 class _CityFlows {
-  _CityFlows(this.context, {this.channel = 'production', this.servicesChannel = 'production', this.countryCode});
+  _CityFlows(this.context,
+      {this.channel = 'production', this.servicesChannel = 'production', this.countryCode, this.current});
 
   final BuildContext context;
   final String channel;
@@ -12,7 +13,10 @@ class _CityFlows {
   final String? countryCode;
   bool saved = false;
 
-  bool get mounted => context.mounted;
+  /// Sigue siendo la misma ciudad y el mismo entorno con los que se abrió.
+  final bool Function()? current;
+
+  bool get mounted => context.mounted && (current?.call() ?? true);
 
   AdminEnvironmentStore get _environment => AdminEnvironmentStore(channel);
 
@@ -226,7 +230,7 @@ class _CityFlows {
     );
 
     var saved = false;
-    if (save == true) {
+    if (save == true && mounted) {
       try {
         if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(brandColor.text.trim())) {
           throw const FormatException('El color debe tener formato #RRGGBB.');
@@ -293,7 +297,7 @@ class _CityFlows {
         }
         saved = true;
       } catch (e) {
-        if (mounted) _snack(context, e);
+        if (context.mounted) _snack(context, e);
       }
     }
 
@@ -408,7 +412,7 @@ class _CityFlows {
         ),
       );
 
-      if (save == true && email.text.trim().isNotEmpty) {
+      if (save == true && mounted && email.text.trim().isNotEmpty) {
         try {
           if (_environment.isPreview) {
             final key = _environment.createRecordKey('partner-member');
@@ -446,7 +450,7 @@ class _CityFlows {
             );
           }
         } catch (e) {
-          if (mounted) _snack(context, e);
+          if (context.mounted) _snack(context, e);
         }
       }
       email.dispose();
@@ -674,7 +678,7 @@ class _CityFlows {
           );
         }
       } catch (e) {
-        if (mounted) _snack(context, e);
+        if (context.mounted) _snack(context, e);
       }
     }
 
@@ -722,7 +726,7 @@ class _CityFlows {
           ],
         ),
       );
-      if (confirmed != true) {
+      if (confirmed != true || !mounted) {
         reference.dispose();
         notes.dispose();
         return;
@@ -757,7 +761,7 @@ class _CityFlows {
           );
         }
       } catch (e) {
-        if (mounted) _snack(context, e);
+        if (context.mounted) _snack(context, e);
       } finally {
         reference.dispose();
         notes.dispose();
@@ -1765,7 +1769,7 @@ class _CityFlows {
                                           );
                                         }
                                       } catch (e) {
-                                        if (mounted) _snack(context, e);
+                                        if (context.mounted) _snack(context, e);
                                       } finally {
                                         setLocal(() => barOrderSaving = false);
                                       }
@@ -2023,8 +2027,9 @@ class _CityFlows {
           );
         }
 
-        if (mounted) {
-          saved = true;
+        // Ya se guardó: se avisa aunque entretanto se haya cambiado de ciudad.
+        saved = true;
+        if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
                 content: Text(
@@ -2033,7 +2038,7 @@ class _CityFlows {
           );
         }
       } catch (e) {
-        if (mounted) _snack(context, e);
+        if (context.mounted) _snack(context, e);
       }
     }
 
@@ -2219,7 +2224,7 @@ class _CityFlows {
       ),
     );
 
-    if (save == true) {
+    if (save == true && mounted) {
       try {
         await _saveSafety(row, <String, dynamic>{
           'name': name.text.trim(),
@@ -2234,7 +2239,7 @@ class _CityFlows {
         });
         saved = true;
       } catch (e) {
-        if (mounted) _snack(context, e);
+        if (context.mounted) _snack(context, e);
       }
     }
 
@@ -2263,7 +2268,7 @@ class _CityFlows {
       });
       saved = true;
     } catch (e) {
-      if (mounted) _snack(context, e);
+      if (context.mounted) _snack(context, e);
     }
   }
 }
