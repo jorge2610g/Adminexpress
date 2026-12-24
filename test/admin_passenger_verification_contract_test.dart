@@ -39,7 +39,7 @@ void main() {
       panel,
       contains(
         "if (adminAccess['role'] == 'super_admin')\n"
-        "                    const Card(",
+        "                      const AdminPassengerVerificationSettings(),",
       ),
     );
     expect(panel, contains("import 'admin_passenger_verification.dart';"));

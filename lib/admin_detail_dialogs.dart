@@ -11,6 +11,9 @@ import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
 import 'admin_auto_approval_section.dart';
+import 'admin_customers_board.dart';
+import 'admin_module_ui.dart';
+import 'admin_passenger_identity.dart';
 import 'admin_drivers_board.dart';
 import 'admin_people_board.dart';
 import 'admin_person_money.dart';
@@ -146,6 +149,9 @@ Future<bool> showAdminUserEditor(
   BuildContext context,
   String userId, {
   required String channel,
+  bool central = true,
+  bool Function(String permission)? can,
+  Future<dynamic> Function(String name, Map<String, dynamic> params)? rpc,
 }) async {
   return await showDialog<bool>(
         context: context,
@@ -153,6 +159,9 @@ Future<bool> showAdminUserEditor(
         builder: (_) => _UserEditorDialog(
           userId: userId,
           channel: channel,
+          central: central,
+          can: can ?? (_) => true,
+          rpc: rpc,
         ),
       ) ??
       false;
@@ -406,19 +415,6 @@ class _InitialsAvatar extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-String _accountLabel(String status) {
-  switch (status) {
-    case 'active':
-      return 'Activa';
-    case 'suspended':
-      return 'Suspendida';
-    case 'blocked':
-      return 'Bloqueada';
-    default:
-      return status;
   }
 }
 
@@ -2740,9 +2736,17 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
 class _UserEditorDialog extends StatefulWidget {
   final String userId;
   final String channel;
+
+  /// Administrador central: escribe por Soporte y ajusta el saldo.
+  final bool central;
+  final bool Function(String permission) can;
+  final Future<dynamic> Function(String name, Map<String, dynamic> params)? rpc;
   const _UserEditorDialog({
     required this.userId,
     required this.channel,
+    required this.central,
+    required this.can,
+    this.rpc,
   });
 
   @override
@@ -2752,9 +2756,14 @@ class _UserEditorDialog extends StatefulWidget {
 class _UserEditorDialogState extends State<_UserEditorDialog> {
   bool loading = true;
   bool saving = false;
+  bool changed = false;
   String? error;
   Map<String, dynamic> detail = const {};
+
+  /// Pedidos, dinero y avisos. Vacío si no se pudo leer.
+  Map<String, dynamic> summary = const {};
   List<Map<String, dynamic>> zones = const [];
+  String _tab = 'Resumen';
 
   final fullName = TextEditingController();
   final phone = TextEditingController();
@@ -2775,29 +2784,46 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
     super.dispose();
   }
 
+  Future<dynamic> _rpc(String name, Map<String, dynamic> params) =>
+      widget.rpc?.call(name, params) ?? supabase.rpc(name, params: params);
+
   Future<void> _load() async {
+    // Al releer (cambio de estado, saldo o pedido) no se pisa lo escrito sin guardar.
+    final first = detail.isEmpty;
     try {
-      final detailValue = await supabase.rpc(
+      final detailValue = await _rpc(
         'admin_user_detail_v2',
-        params: {
+        {
           'p_user_id': widget.userId,
           'p_channel': widget.channel,
         },
       );
-      final loadedZones = await _zones(widget.channel);
+      final loadedZones = widget.rpc == null
+          ? await _zones(widget.channel)
+          : _maps(await _rpc('admin_zone_list_scoped', const {}));
+      Map<String, dynamic> loadedSummary = summary;
+      try {
+        loadedSummary = _map(await _rpc('admin_customer_summary_v1',
+            {'p_user_id': widget.userId, 'p_channel': widget.channel}));
+      } catch (_) {}
       final loaded = _map(detailValue);
       final user = _map(loaded['user']);
-      fullName.text = _text(user['full_name'], '');
-      phone.text = _text(user['phone'], '');
+      if (first) {
+        fullName.text = _text(user['full_name'], '');
+        phone.text = _text(user['phone'], '');
+      }
 
       if (!mounted) return;
       setState(() {
         detail = loaded;
+        summary = loadedSummary;
         zones = loadedZones;
-        activeMode = _text(user['active_mode'], 'passenger');
         accountStatus = _text(user['account_status'], 'active');
-        zoneId = user['last_zone_id']?.toString() ??
-            _map(loaded['zone'])['id']?.toString();
+        if (first) {
+          activeMode = _text(user['active_mode'], 'passenger');
+          zoneId = user['last_zone_id']?.toString() ??
+              _map(loaded['zone'])['id']?.toString();
+        }
         loading = false;
       });
     } catch (e) {
@@ -2816,9 +2842,9 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
       error = null;
     });
     try {
-      await supabase.rpc(
+      await _rpc(
         'admin_update_user_profile_v2',
-        params: {
+        {
           'p_user_id': widget.userId,
           'p_full_name': fullName.text.trim(),
           'p_phone': phone.text.trim(),
@@ -2839,40 +2865,227 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
     }
   }
 
+  Future<void> _setStatus(String status) async {
+    if (saving) return;
+    setState(() { saving = true; error = null; });
+    try {
+      await _rpc('admin_set_account_status_v2',
+          {'p_user_id': widget.userId, 'p_status': status, 'p_channel': widget.channel});
+      changed = true;
+      await _load();
+    } catch (e) {
+      if (mounted) setState(() => error = friendlyError(e));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  String get _name => _text(_map(detail['user'])['full_name'], _text(_map(detail['user'])['email'], 'Cliente'));
+  bool get _money => summary['money'] == true;
+  String get _currency => _text(summary['currency_code'], '');
+
+  List<Widget> _head() {
+    final user = _map(detail['user']), rating = _map(detail['rating_summary']);
+    final (label, color) = customerStatus(accountStatus);
+    final phoneText = _text(user['phone'], ''), hasPhone = personPhoneDigits(phoneText).isNotEmpty;
+    final balance = num.tryParse('${summary['balance']}') ?? 0;
+    final done = _map(summary['by_service']).values.fold<num>(0, (a, b) => a + (num.tryParse('$b') ?? 0));
+    Widget act(String text, IconData icon, String to, {bool main = false, bool danger = false}) {
+      void run() => to == 'active' ? _setStatus(to) : confirmCustomerStatus(context, _name, to, () => _setStatus(to));
+      return main
+          ? FilledButton.icon(onPressed: saving ? null : run, icon: Icon(icon, size: 18), label: Text(text))
+          : OutlinedButton.icon(
+              style: danger ? OutlinedButton.styleFrom(foregroundColor: svRed) : null,
+              onPressed: saving ? null : run, icon: Icon(icon, size: 18), label: Text(text));
+    }
+
+    return [
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        SvChip(label, color),
+        if (summary['push_active'] == false) const SvChip('Sin avisos', svAmber),
+        if (_money && balance < 0) SvChip('Debe ${adminMoney(-balance, _currency)}', svRed),
+      ]),
+      const SizedBox(height: 8),
+      Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text(phoneText.isEmpty ? 'Sin teléfono' : phoneText,
+            style: const TextStyle(fontSize: 12.5, color: _detailMuted, fontWeight: FontWeight.w600)),
+        if (hasPhone) ...[
+          IconButton(tooltip: 'Llamar', onPressed: () => callPerson(phoneText), icon: const Icon(Icons.call_outlined, size: 20, color: svBlue)),
+          IconButton(tooltip: 'WhatsApp', onPressed: () => openPersonWhatsApp(phoneText), icon: const Icon(Icons.chat_outlined, size: 20, color: svGreen)),
+        ],
+        if (widget.central)
+          IconButton(
+            tooltip: 'Escribir por Soporte',
+            onPressed: () => showPersonSupportChat(context, channel: widget.channel, userId: widget.userId, name: _name),
+            icon: const Icon(Icons.support_agent_rounded, size: 20, color: svBlue),
+          ),
+      ]),
+      const SizedBox(height: 6),
+      if (widget.can('users.suspend')) Wrap(spacing: 8, runSpacing: 8, children: [
+        if (accountStatus != 'active') act('Activar cuenta', Icons.check_rounded, 'active', main: true),
+        if (accountStatus == 'active') act('Suspender', Icons.schedule_rounded, 'suspended'),
+        if (accountStatus != 'blocked') act('Bloquear', Icons.block_rounded, 'blocked', danger: true),
+      ]),
+      const SizedBox(height: 12),
+      PersonFigures([
+        ('Pedidos', PersonFigures.text(summary.isEmpty ? '—' : '$done')),
+        ('Nota', RatingText(rating['average'], none: (num.tryParse(_text(rating['count'], '0')) ?? 0) == 0)),
+        if (_money) ('Saldo', PersonFigures.text(adminMoney(balance, _currency), balance < 0 ? svRed : svInk)),
+        ('Último', PersonFigures.text(summary.isEmpty ? '—' : customerLastOrder(summary['last_at']))),
+      ]),
+      const SizedBox(height: 8),
+      CountTabs(
+        tabs: [
+          for (final t in ['Resumen', 'Pedidos', if (_money) 'Dinero', 'Identidad', 'Datos']) (t, t, null),
+        ],
+        value: _tab,
+        onChanged: (v) => setState(() => _tab = v),
+      ),
+      const SizedBox(height: 14),
+    ];
+  }
+
+  static const _noSummary = SvNote('No se pudo leer el resumen. Cierra la ficha y vuelve a abrirla.', svAmber, Icons.info_outline_rounded);
+
+  List<Widget> _summaryTab() {
+    final user = _map(detail['user']), rating = _map(detail['rating_summary']), qa = _map(detail['qa']);
+    final counts = _map(summary['by_service']);
+    final keys = [for (final k in serviceKinds.keys) if (counts[k] != null) k]
+      ..sort((a, b) => (counts[b] as num).compareTo(counts[a] as num));
+    final top = keys.isEmpty ? 1 : counts[keys.first] as num;
+    final most = _Section(
+      title: 'Lo que más pide',
+      icon: Icons.apps_rounded,
+      child: keys.isEmpty
+          ? const Text('Todavía no pidió nada.', style: TextStyle(fontSize: 12.5, color: _detailMuted))
+          : Column(children: [
+              for (final k in keys) PersonBar(serviceKinds[k]!.name, '${counts[k]}', (counts[k] as num) / top),
+            ]),
+    );
+    final account = _Section(
+      title: 'Cuenta',
+      icon: Icons.person_outline_rounded,
+      child: AdminInfoGrid([
+        ('Desde', _date(user['created_at']).split(' ').first),
+        ('Último pedido', customerLastOrder(summary['last_at'])),
+        ('Avisos', summary['push_active'] == true ? 'Le llegan' : 'No le llegan'),
+        ('Correo', _text(user['email'])),
+        ('Evaluaciones', _text(rating['count'], '0')),
+        ('Tipo de cuenta', qa.isEmpty ? 'Cuenta real' : '${_text(qa['group_name'])} · ${_text(qa['role'])}'),
+      ]),
+    );
+    return [
+      if (summary.isEmpty) _noSummary,
+      LayoutBuilder(builder: (_, box) => box.maxWidth < 680
+          ? Column(children: [if (summary.isNotEmpty) most, account])
+          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (summary.isNotEmpty) ...[Expanded(child: most), const SizedBox(width: 12)],
+              Expanded(child: account),
+            ])),
+    ];
+  }
+
+  List<Widget> _ordersTab() {
+    if (summary.isEmpty) return const [_noSummary];
+    final rows = _maps(summary['services']);
+    if (rows.isEmpty) return const [PeopleEmpty('Todavía no pidió nada.')];
+    return [
+      for (final r in rows)
+        PersonServiceTile(r, onOpen: !widget.can('trips.view') ? null : () => showServiceDialog(context,
+            channel: widget.channel, id: _text(r['id']), superAdmin: widget.central, onChanged: _load)),
+      if (rows.length >= 30)
+        const Padding(padding: EdgeInsets.only(top: 10), child: Text('Se muestran los 30 más recientes.', style: TextStyle(fontSize: 12, color: _detailMuted))),
+    ];
+  }
+
+  List<Widget> _moneyTab() {
+    final movements = _maps(summary['movements']), zone = _map(detail['user'])['last_zone_id']?.toString() ?? _map(detail['zone'])['id']?.toString();
+    return [
+      PersonFigures([
+        ('Billetera', PersonFigures.text(adminMoney(summary['balance'], _currency), (num.tryParse('${summary['balance']}') ?? 0) < 0 ? svRed : svInk)),
+        ('Gastado este mes', PersonFigures.text(adminMoney(summary['spent_month'], _currency))),
+        ('Cupones usados', PersonFigures.text('${summary['coupons_used'] ?? 0}')),
+      ]),
+      const SizedBox(height: 12),
+      _Section(
+        title: 'Movimientos',
+        icon: Icons.receipt_long_rounded,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (movements.isEmpty) const Text('Sin movimientos.', style: TextStyle(fontSize: 12.5, color: _detailMuted)),
+          for (final m in movements) PersonMovementTile(m, adminMoney(m['amount'], _currency)),
+        ]),
+      ),
+      if (widget.central && zone != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              if (await adjustPersonWallet(context, zoneId: zone, userId: widget.userId, name: _name, balance: summary['balance'] ?? 0, currency: _currency)) {
+                changed = true;
+                await _load();
+              }
+            },
+            icon: const Icon(Icons.tune_rounded, size: 18), label: const Text('Ajustar saldo')),
+        ),
+    ];
+  }
+
+  Widget _field(String label, Widget child) => AdminFormField(label: label, child: child);
+
+  List<Widget> _dataTab() => [
+        LayoutBuilder(builder: (_, c) {
+          final columns = c.maxWidth < 480 ? 1 : c.maxWidth < 680 ? 2 : 3;
+          final w = (c.maxWidth - 14.0 * (columns - 1)) / columns;
+          return Wrap(spacing: 14, runSpacing: 12, children: [
+            for (final field in [
+              _field('Nombre completo', TextField(controller: fullName, decoration: const InputDecoration(isDense: true))),
+              _field('Teléfono', TextField(controller: phone, decoration: const InputDecoration(isDense: true))),
+              _field('Correo (solo lectura)', TextFormField(
+                  initialValue: _text(_map(detail['user'])['email'], ''), readOnly: true, decoration: const InputDecoration(isDense: true))),
+              _field('Usa la app como', AdminDropdownField<String>(
+                initialValue: activeMode,
+                decoration: const InputDecoration(isDense: true),
+                items: const [
+                  DropdownMenuItem(value: 'passenger', child: Text('Pasajero')),
+                  DropdownMenuItem(value: 'driver', child: Text('Conductor')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => activeMode = value);
+                },
+              )),
+              _field('Ciudad', AdminDropdownField<String?>(
+                initialValue: zones.any((z) => z['id']?.toString() == zoneId) ? zoneId : null,
+                decoration: const InputDecoration(isDense: true),
+                items: [
+                  const DropdownMenuItem<String?>(value: null, child: Text('Sin ciudad')),
+                  for (final z in zones) DropdownMenuItem<String?>(value: z['id']?.toString(), child: Text(_text(z['name']))),
+                ],
+                onChanged: (value) => setState(() => zoneId = value),
+              )),
+            ])
+              SizedBox(width: w, child: field),
+          ]);
+        }),
+      ];
+
   @override
   Widget build(BuildContext context) {
-    final user = _map(detail['user']);
-    final wallet = _map(detail['wallet']);
-    final rating = _map(detail['rating_summary']);
-    final qa = _map(detail['qa']);
-    final recentTrips = _maps(detail['recent_trips']);
-
-    final displayName = fullName.text.trim().isNotEmpty
-        ? fullName.text.trim()
-        : _text(user['full_name'], _text(user['email'], '?'));
     return _DialogFrame(
-      title: 'Ficha del usuario',
-      subtitle: loading ? 'Cargando perfil...' : _text(user['email'], widget.userId),
-      leading: _InitialsAvatar(displayName),
-      trailing: AdminStatusPill(
-        label: _accountLabel(accountStatus),
-        color: adminStatusColor(accountStatus),
-      ),
+      title: loading ? 'Cliente' : _name,
+      subtitle: loading ? 'Cargando…' : 'Cliente',
+      leading: _InitialsAvatar(loading ? '' : _name),
+      fill: true,
       actions: [
         TextButton(
-          onPressed: saving ? null : () => Navigator.pop(context, false),
+          onPressed: saving ? null : () => Navigator.pop(context, changed),
           child: const Text('Cerrar'),
         ),
-        FilledButton.icon(
-          onPressed: loading || saving ? null : _save,
-          icon: saving
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.save_rounded, size: 17),
-          label: const Text('Guardar cambios'),
-        ),
+        if (_tab == 'Datos' && widget.can('users.edit'))
+          FilledButton.icon(
+            onPressed: loading || saving ? null : _save,
+            icon: const Icon(Icons.save_rounded, size: 17),
+            label: const Text('Guardar cambios'),
+          ),
       ],
       child: loading
           ? const Center(child: CircularProgressIndicator())
@@ -2880,217 +3093,15 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
               ? Center(child: Text(error!, style: const TextStyle(color: Colors.red)))
               : SingleChildScrollView(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (error != null)
-                        Container(
-                          width: double.infinity,
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(10),
-                          color: const Color(0xFFFFF1F1),
-                          child: Text(error!, style: const TextStyle(color: Color(0xFFB42318))),
-                        ),
-                      _Section(
-                        title: 'Perfil y cuenta',
-                        icon: Icons.person_rounded,
-                        child: LayoutBuilder(
-                          builder: (_, c) {
-                            // Tres columnas en diálogos anchos, como en la referencia; una en pantallas angostas.
-                            final columns = c.maxWidth < 480
-                                ? 1
-                                : c.maxWidth < 680
-                                    ? 2
-                                    : 3;
-                            final w = (c.maxWidth - 14.0 * (columns - 1)) / columns;
-                            return Wrap(
-                              spacing: 14,
-                              runSpacing: 12,
-                              children: [
-                                SizedBox(
-                                  width: w,
-                                  child: AdminFormField(
-                                    label: 'Nombre completo',
-                                    child: TextField(
-                                      controller: fullName,
-                                      decoration: const InputDecoration(isDense: true),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: w,
-                                  child: AdminFormField(
-                                    label: 'Teléfono',
-                                    child: TextField(
-                                      controller: phone,
-                                      decoration: const InputDecoration(isDense: true),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: w,
-                                  child: AdminFormField(
-                                    label: 'Correo (solo lectura)',
-                                    child: TextFormField(
-                                      initialValue: _text(user['email'], ''),
-                                      readOnly: true,
-                                      decoration: const InputDecoration(isDense: true),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: w,
-                                  child: AdminFormField(
-                                    label: 'Modo activo',
-                                    child: AdminDropdownField<String>(
-                                      initialValue: activeMode,
-                                      decoration: const InputDecoration(isDense: true),
-                                      items: const [
-                                        DropdownMenuItem(value: 'passenger', child: Text('Pasajero')),
-                                        DropdownMenuItem(value: 'driver', child: Text('Conductor')),
-                                      ],
-                                      onChanged: (value) {
-                                        if (value != null) setState(() => activeMode = value);
-                                      },
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: w,
-                                  child: AdminFormField(
-                                    label: 'Estado',
-                                    child: AdminDropdownField<String>(
-                                      initialValue: accountStatus,
-                                      decoration: const InputDecoration(isDense: true),
-                                      items: const [
-                                        DropdownMenuItem(value: 'active', child: Text('Activa')),
-                                        DropdownMenuItem(value: 'suspended', child: Text('Suspendida')),
-                                        DropdownMenuItem(value: 'blocked', child: Text('Bloqueada')),
-                                      ],
-                                      onChanged: (value) {
-                                        if (value != null) setState(() => accountStatus = value);
-                                      },
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: w,
-                                  child: AdminFormField(
-                                    label: 'Zona',
-                                    child: AdminDropdownField<String?>(
-                                      initialValue: zoneId,
-                                      decoration: const InputDecoration(isDense: true),
-                                      items: [
-                                        const DropdownMenuItem<String?>(
-                                          value: null,
-                                          child: Text('Sin zona asignada'),
-                                        ),
-                                        ...zones.map(
-                                          (z) => DropdownMenuItem<String?>(
-                                            value: z['id']?.toString(),
-                                            child: Text(_text(z['name'])),
-                                          ),
-                                        ),
-                                      ],
-                                      onChanged: (value) => setState(() => zoneId = value),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                      _Section(
-                        title: 'Resumen',
-                        icon: Icons.analytics_outlined,
-                        child: _InfoGrid([
-                          ('Billetera', wallet.isEmpty ? 'Sin billetera' : _money(wallet['balance'], _text(wallet['currency'], ''))),
-                          ('Calificación', '${_text(rating['average'], '0')} / 5 · ${_text(rating['count'], '0')} evaluaciones'),
-                          ('Cuenta', qa.isEmpty ? 'Cuenta real' : '${_text(qa['group_name'])} · ${_text(qa['role'])}'),
-                          ('Alta', _date(user['created_at'])),
-                        ]),
-                      ),
-                      _Section(
-                        title: 'Viajes recientes',
-                        icon: Icons.local_taxi_outlined,
-                        child: recentTrips.isEmpty
-                            ? const Text(
-                                'No hay viajes recientes.',
-                                style: TextStyle(color: _detailMuted),
-                              )
-                            : Column(
-                                children: recentTrips.take(10).map(
-                                  (trip) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: Row(
-                                      children: [
-                                        const AdminIconTile(icon: Icons.route_rounded),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                _text(trip['pickup_address'], 'Origen') +
-                                                    ' → ' +
-                                                    _text(trip['destination_address'], 'Destino'),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  color: _detailDark,
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                _money(trip['final_fare']) +
-                                                    ' · ' +
-                                                    _date(trip['created_at']),
-                                                style: const TextStyle(
-                                                  color: _detailMuted,
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                              if (_text(trip['counterpart_name'], '').isNotEmpty) ...[
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  (trip['role'] == 'driver'
-                                                          ? 'Pasajero: '
-                                                          : 'Conductor: ') +
-                                                      _text(trip['counterpart_name']) +
-                                                      (trip['role'] == 'driver'
-                                                          ? ''
-                                                          : [
-                                                              _text(trip['driver_vehicle'], ''),
-                                                              _text(trip['driver_plate'], ''),
-                                                            ]
-                                                              .where((part) => part.isNotEmpty)
-                                                              .map((part) => ' · ' + part)
-                                                              .join()),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    color: _detailDark,
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        AdminStatusPill(
-                                          label: friendlyStatus(_text(trip['status'], '—')),
-                                          color: adminStatusColor(_text(trip['status'], '')),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ).toList(),
-                              ),
-                      ),
+                      if (error != null) SvNote(error!, svRed, Icons.error_outline_rounded),
+                      ..._head(),
+                      if (_tab == 'Resumen') ..._summaryTab(),
+                      if (_tab == 'Pedidos') ..._ordersTab(),
+                      if (_tab == 'Dinero') ..._moneyTab(),
+                      if (_tab == 'Identidad') AdminPassengerIdentity(userId: widget.userId),
+                      if (_tab == 'Datos') ..._dataTab(),
                     ],
                   ),
                 ),

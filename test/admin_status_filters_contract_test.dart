@@ -19,16 +19,18 @@ void main() {
     }
   });
 
-  test('usuarios muestra todos por defecto y ofrece rechazados y bloqueados', () {
-    expect(panel, contains('String? userStatus;'));
-    expect(panel, contains("'admin_customer_list_v1',"));
-    expect(panel, contains("'p_status': userStatus,"));
-    expect(panel, contains("label: 'Rechazados'"));
-    expect(panel, contains("label: 'Bloqueados'"));
+  test('clientes usa la lista nueva y conserva sus estados', () {
+    final board = File('lib/admin_customers_board.dart').readAsStringSync();
+    expect(panel, contains('AdminCustomersBoard('));
+    expect(board, contains("'admin_customers_board_v1'"));
+    for (final tab in ['Todos', 'Frecuentes', 'Nuevos', 'Sin pedir', 'Sin avisos', 'Con deuda', 'Por activar', 'Suspendidos', 'Bloqueados']) {
+      expect(board, contains("'$tab'"), reason: tab);
+    }
+    expect(panel, contains("'admin_set_account_status_v2'"));
   });
 
-  test('cambiar de filtro reinicia la lista con una clave nueva', () {
+  test('cambiar de ciudad o entorno reinicia la lista con una clave nueva', () {
     expect(panel, contains(r"ValueKey('drivers-${_sectionChannel(4)}-$adminZoneId-$_driversTab')"));
-    expect(panel, contains("ValueKey('users-' + revision.toString() + (userStatus ?? 'all'))"));
+    expect(panel, contains(r"ValueKey('customers-${_sectionChannel(5)}-$adminZoneId')"));
   });
 }

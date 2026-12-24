@@ -175,8 +175,12 @@ class PeopleHeader extends StatelessWidget {
     final narrow = MediaQuery.sizeOf(context).width < 700;
     return Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 10, children: [
       Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(title, style: TextStyle(fontSize: narrow ? 18 : 22, fontWeight: FontWeight.w900, color: svInk)),
-        Text(subtitle, style: const TextStyle(fontSize: 12.5, color: svGray)),
+        if (title.isEmpty)
+          Text(subtitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569)))
+        else ...[
+          Text(title, style: TextStyle(fontSize: narrow ? 18 : 22, fontWeight: FontWeight.w900, color: svInk)),
+          Text(subtitle, style: const TextStyle(fontSize: 12.5, color: svGray)),
+        ],
       ]),
       if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
     ]);

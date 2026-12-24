@@ -23,7 +23,6 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show ResizeMode, TransformOptions;
 
 import 'core/supabase_client.dart';
-import 'admin_passenger_identity.dart';
 import 'admin_passenger_verification.dart';
 import 'admin_csv_download.dart';
 import 'admin_trip_ranking_export.dart';
@@ -45,6 +44,8 @@ import 'admin_default_zone.dart';
 import 'admin_driver_levels.dart';
 import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
+import 'admin_customers_board.dart';
+import 'admin_support_board.dart';
 import 'admin_drivers_board.dart';
 import 'admin_landing_banners.dart';
 import 'admin_debt_management.dart';
@@ -299,9 +300,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   // Estado de los viajes en la lista y en la exportación: null = todos.
   /// Lista con la que abre Conductores cuando se llega desde un aviso.
   String _driversTab = 'todos';
-
-  // Estado de clientes (null = todos).
-  String? userStatus;
 
   String? usersZoneId;
   String? usersCity;
@@ -1071,53 +1069,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     return zones;
   }
 
-  Future<List<Map<String, dynamic>>> _usersPage(
-    int offset,
-    String search,
-  ) async {
-    if (!_scopeReady) return const [];
-    final value = await supabase.rpc(
-      'admin_customer_list_v1',
-      params: {
-        'p_channel': _sectionChannel(5),
-        'p_zone_id': adminZoneId,
-        'p_search': search.trim().isEmpty ? null : search.trim(),
-        'p_limit': 50,
-        'p_offset': offset,
-        'p_status': userStatus,
-      },
-    );
-    return value is Map ? _list(value['rows']) : const [];
-  }
-
-  Future<int> _usersCount(String search) async {
-    if (!_scopeReady) return 0;
-    final value = await supabase.rpc(
-      'admin_customer_list_v1',
-      params: {
-        'p_channel': _sectionChannel(5),
-        'p_zone_id': adminZoneId,
-        'p_search': search.trim().isEmpty ? null : search.trim(),
-        'p_limit': 1,
-        'p_offset': 0,
-        'p_status': userStatus,
-      },
-    );
-    return value is Map ? (value['total'] as num?)?.toInt() ?? 0 : 0;
-  }
-
-  Future<Map<String, dynamic>> _customerDashboard() async {
-    if (!_scopeReady) return const {};
-    final value = await supabase.rpc(
-      'admin_customer_dashboard_v1',
-      params: {
-        'p_channel': _sectionChannel(5),
-        'p_zone_id': adminZoneId,
-      },
-    );
-    return value is Map ? Map<String, dynamic>.from(value) : const {};
-  }
-
   /// Pide todas las páginas (500 por vez, hasta 20 000 filas) de una lista del servidor.
   Future<List<Map<String, dynamic>>> _fetchAllPages(
     String rpc,
@@ -1224,65 +1175,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         ),
       );
     }
-  }
-
-  /// Filtros de clientes respaldados por la consulta de la pantalla.
-  Widget _userStatusFilter() {
-    void select(String? value) {
-      setState(() {
-        userStatus = value;
-        revision++;
-      });
-    }
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        AdminPillChoice(
-          label: 'Todos',
-          selected: userStatus == null,
-          showCheck: true,
-          onSelected: (_) => select(null),
-        ),
-        AdminPillChoice(
-          label: 'Pendientes',
-          selected: userStatus == 'pending',
-          showCheck: true,
-          onSelected: (_) => select('pending'),
-        ),
-        AdminPillChoice(
-          label: 'Activos',
-          selected: userStatus == 'active',
-          showCheck: true,
-          onSelected: (_) => select('active'),
-        ),
-        AdminPillChoice(
-          label: 'Rechazados',
-          selected: userStatus == 'rejected',
-          showCheck: true,
-          onSelected: (_) => select('rejected'),
-        ),
-        AdminPillChoice(
-          label: 'Bloqueados',
-          selected: userStatus == 'blocked',
-          showCheck: true,
-          onSelected: (_) => select('blocked'),
-        ),
-        AdminPillChoice(
-          label: 'Suspendidos',
-          selected: userStatus == 'suspended',
-          showCheck: true,
-          onSelected: (_) => select('suspended'),
-        ),
-        AdminPillChoice(
-          label: 'Sin push',
-          selected: userStatus == 'push_disabled',
-          showCheck: true,
-          onSelected: (_) => select('push_disabled'),
-        ),
-      ],
-    );
   }
 
   /// Países y sus ciudades, para el selector.
@@ -1715,7 +1607,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       );
 
   // Pantallas que ya traen sus reglas en pestañas.
-  static const _withRules = {4, 5, 8, 20, 23, 35, 38, 40, 42, 44, 45};
+  static const _withRules = {4, 8, 20, 23, 35, 38, 40, 42, 44, 45};
 
   /// Todas las pestañas del módulo en una sola fila: sus pantallas y las reglas de cada una.
   Widget _module(int value) {
@@ -1766,19 +1658,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       case 4:
         return _driverList();
       case 5:
-        return _moduleWithRules(5, 'Clientes', Icons.people_rounded, _userList, [
-          AdminModuleTab('Registro y verificación', Icons.verified_user_outlined, (_) => AdminRulesPage(
-            icon: Icons.verified_user_outlined,
-            title: 'Registro y verificación',
-            subtitle: 'Qué se le pide a quien usa la app.',
-            channel: _sectionChannel(5), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            groups: const [
-              AdminRuleGroup('Teléfono', ['whatsapp_verification_enabled', 'whatsapp_verification_critical_enabled'],
-                  subtitle: 'Vale para pasajeros y conductores.'),
-              AdminRuleGroup('Identidad del pasajero', ['passenger_identity_verification_enabled']),
-            ],
-          )),
-        ]);
+        return _userList();
       case 6:
         return _security();
       case 7:
@@ -1913,9 +1793,15 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           )),
         ]);
       case 41:
-        return AdminSupportTicketsTab(
+        return AdminSupportBoard(
           channel: _sectionChannel(41),
           zoneId: adminZoneId,
+          canWrite: _can('notifications.support'),
+          canSeeTrips: _can('trips.view'),
+          superAdmin: _centralAdmin,
+          onOpenPerson: _readOnly
+              ? null
+              : (id, driver) => driver ? _openDriverRecord(id, 41) : _openCustomerRecord(id, 41),
         );
       case 16:
         return AdminServicesPage(
@@ -2428,51 +2314,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     );
   }
 
-  Widget _sectionMetric(String title, String value, IconData icon,
-      {Color color = adminBlue}) =>
-      Container(
-        height: 76,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFE7ECF3)),
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10, color: adminMuted)),
-                  const SizedBox(height: 3),
-                  Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: color)),
-                ],
-              ),
-            ),
-            Icon(icon, color: color, size: 19),
-          ],
-        ),
-      );
-
-  Widget _sectionMetrics(List<Widget> metrics) => LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 820 ? 4 : 2;
-          const gap = 10.0;
-          final width =
-              (constraints.maxWidth - gap * (columns - 1)) / columns;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final metric in metrics)
-                SizedBox(width: width, child: metric),
-            ],
-          );
-        },
-      );
-
   Widget _driverList() => AdminDriversBoard(
         key: ValueKey('drivers-${_sectionChannel(4)}-$adminZoneId-$_driversTab'),
         initialTab: _driversTab,
@@ -2522,244 +2363,60 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         ),
       );
 
-  Widget _customerPageHeader() => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 10,
-            children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Clientes', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: adminDark)),
-                  Text('Gestiona los clientes de Express Delivery', style: TextStyle(color: adminMuted, fontSize: 12)),
-                ],
-              ),
-              if (!_readOnly && adminAccess['role'] == 'super_admin')
-                FilledButton.icon(
-                  onPressed: _createAppUser,
-                  icon: const Icon(Icons.person_add_alt_1),
-                  label: const Text('Nuevo Cliente'),
+  Widget _userList() => !_scopeReady ? _ScopeSelectionRequired(onPick: _openScope) : AdminCustomersBoard(
+        key: ValueKey('customers-${_sectionChannel(5)}-$adminZoneId'),
+        channel: _sectionChannel(5),
+        zoneId: adminZoneId ?? '',
+        zoneName: _zoneLabel ?? 'esta ciudad',
+        revision: revision,
+        showMoney: _centralAdmin,
+        onOpen: _readOnly ? null : _openCustomerRecord,
+        onStatus: _can('users.suspend') ? _accountStatus : null,
+        onExport: _exportUsers,
+        onSettings: _centralAdmin ? _openCustomerSettings : null,
+        onCreate: _superAdminEdits ? _createAppUser : null,
+      );
+
+  Future<void> _openCustomerRecord(String id, [int from = 5]) async {
+    final changed = await showAdminUserEditor(context, id,
+        channel: _sectionChannel(from), central: _centralAdmin, can: _can);
+    if (changed && mounted) _refresh();
+  }
+
+  Future<void> _openCustomerSettings() => showDialog<void>(
+        context: context,
+        builder: (context) => Dialog(
+          insetPadding: const EdgeInsets.all(14),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            width: 640,
+            height: 760,
+            child: Column(children: [
+              Expanded(
+                child: AdminRulesPage(
+                  icon: Icons.verified_user_outlined,
+                  title: 'Ajustes de clientes',
+                  subtitle: 'Qué se le pide a quien usa la app.',
+                  channel: _sectionChannel(5), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
+                  groups: const [
+                    AdminRuleGroup('Teléfono', ['whatsapp_verification_enabled', 'whatsapp_verification_critical_enabled'],
+                        subtitle: 'Vale para pasajeros y conductores.'),
+                    AdminRuleGroup('Identidad del pasajero', ['passenger_identity_verification_enabled']),
+                  ],
+                  after: (_, __, ___) => [
+                    if (adminAccess['role'] == 'super_admin')
+                      const AdminPassengerVerificationSettings(),
+                  ],
                 ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          FutureBuilder<Map<String, dynamic>>(
-            future: _customerDashboard(),
-            builder: (context, snapshot) {
-              final data = snapshot.data ?? const <String, dynamic>{};
-              final noPushCount = (data['without_push'] as num?)?.toInt() ?? 0;
-              final noPushWithTrips =
-                  (data['without_push_with_trips'] as num?)?.toInt() ?? 0;
-              String metric(String key) => data[key]?.toString() ?? '…';
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionMetrics([
-                    _sectionMetric('Total Clientes', metric('total'), Icons.people_outline_rounded),
-                    _sectionMetric('Pendientes', metric('pending'), Icons.schedule_rounded, color: const Color(0xFFD97706)),
-                    _sectionMetric('Con Viajes', metric('with_trips'), Icons.location_on_outlined, color: const Color(0xFF15803D)),
-                    _sectionMetric('Nuevos (30 días)', metric('new_30_days'), Icons.star_border_rounded),
-                  ]),
-                  const SizedBox(height: 12),
-                  if (noPushCount > 0)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.notifications_off_outlined, color: Color(0xFFB45309)),
-                          const SizedBox(width: 10),
-                          Expanded(child: Text('$noPushCount clientes no pueden recibir notificaciones. $noPushWithTrips ya realizaron viajes.', style: const TextStyle(fontSize: 12, color: adminDark))),
-                          TextButton(onPressed: () { userStatus = 'push_disabled'; setState(() => revision++); }, child: const Text('Ver lista')),
-                        ],
-                      ),
-                    ),
-                  if (adminAccess['role'] == 'super_admin')
-                    const Card(
-                      margin: EdgeInsets.only(top: 10),
-                      child: ExpansionTile(
-                        leading: Icon(Icons.verified_user_outlined),
-                        title: Text('Configuración de verificación'),
-                        children: [Padding(padding: EdgeInsets.fromLTRB(12, 0, 12, 12), child: AdminPassengerVerificationSettings())],
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
-      );
-
-  Widget _tableHeader(List<(double, String)> columns) => Container(
-        margin: const EdgeInsets.only(top: 12, bottom: 5),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          border: Border.all(color: const Color(0xFFE7ECF3)),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(children: [
-          for (var i = 0; i < columns.length; i++)
-            columns[i].$1 == 0
-                ? Expanded(child: Text(columns[i].$2, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: adminMuted)))
-                : SizedBox(width: columns[i].$1, child: Text(columns[i].$2, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: adminMuted))),
-        ]),
-      );
-
-  Widget _customerTableHeader() => LayoutBuilder(
-        builder: (context, constraints) => constraints.maxWidth < 1100
-            ? const SizedBox.shrink()
-            : _tableHeader([
-                (250.0, 'Cliente'),
-                (120.0, 'Teléfono'),
-                (75.0, 'Viajes'),
-                (80.0, 'Rating'),
-                (110.0, 'Saldo'),
-                (85.0, 'Push'),
-                (115.0, 'Cuenta'),
-                (110.0, 'Registro'),
-                (42.0, 'Acciones'),
-              ]),
-      );
-
-  Widget _customerRow(Map<String, dynamic> row) {
-    final userId = row['user_id']?.toString() ?? '';
-    final name = row['full_name']?.toString().trim();
-    final displayName = name == null || name.isEmpty
-        ? row['email']?.toString() ?? 'Cliente'
-        : name;
-    final currency = row['currency_code']?.toString() ?? '';
-    final balance = '$currency ${row['balance'] ?? 0}'.trim();
-    final status = friendlyStatus((row['account_status'] ?? 'active').toString());
-    final actions = _readOnly
-        ? const SizedBox.shrink()
-        : PopupMenuButton<String>(
-            onSelected: (value) async {
-              if (value == 'documents') {
-                await showAdminPassengerIdentity(
-                  context,
-                  userId: userId,
-                  name: displayName,
-                );
-                return;
-              }
-              if (value == 'edit') {
-                final changed = await showAdminUserEditor(
-                  context,
-                  userId,
-                  channel: _sectionChannel(5),
-                );
-                if (changed && mounted) _refresh();
-                return;
-              }
-              await _accountStatus(userId, value);
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Ver / editar perfil')),
-              PopupMenuItem(value: 'documents', child: Text('Documentos')),
-              PopupMenuDivider(),
-              PopupMenuItem(value: 'active', child: Text('Activar')),
-              PopupMenuItem(value: 'suspended', child: Text('Suspender')),
-              PopupMenuItem(value: 'blocked', child: Text('Bloquear')),
-            ],
-          );
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 7),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE7ECF3)),
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: LayoutBuilder(builder: (context, constraints) {
-        if (constraints.maxWidth < 1100) {
-          return ListTile(
-            dense: true,
-            isThreeLine: true,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            leading: const CircleAvatar(
-              radius: 18,
-              backgroundColor: Color(0xFFEAF2FF),
-              child: Icon(Icons.person_rounded, size: 18, color: adminBlue),
-            ),
-            title: Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              '${row['phone'] ?? 'Sin teléfono'} · ${row['completed_trips'] ?? 0} viajes · ★ ${row['rating'] ?? '0'} · $balance\n${row['email'] ?? ''} · ${_sectionChannel(5) == 'preview' ? 'Prueba' : 'Producción'} · Push ${row['push_active'] == true ? 'activo' : 'inactivo'}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: actions,
-          );
-        }
-
-        Widget cell(String text, double width, {bool bold = false}) => SizedBox(
-              width: width,
-              child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10, fontWeight: bold ? FontWeight.w800 : FontWeight.w500, color: adminDark)),
-            );
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          child: Row(children: [
-            SizedBox(width: 250, child: Row(children: [
-              const CircleAvatar(radius: 16, backgroundColor: Color(0xFFEAF2FF), child: Icon(Icons.person_rounded, size: 16, color: adminBlue)),
-              const SizedBox(width: 9),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                Text(row['email']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: adminMuted)),
-              ])),
-            ])),
-            cell(row['phone']?.toString() ?? '—', 120),
-            cell(row['completed_trips']?.toString() ?? '0', 75),
-            cell('★ ${row['rating'] ?? 0} (${row['rating_count'] ?? 0})', 80),
-            cell(balance, 110),
-            cell(row['push_active'] == true ? 'Activo' : 'Inactivo', 85),
-            cell('$status · ${_sectionChannel(5) == 'preview' ? 'Prueba' : 'Producción'}', 115),
-            cell(_formatDate(row['created_at']), 110),
-            SizedBox(width: 42, child: actions),
-          ]),
-        );
-      }),
-    );
-  }
-
-  Widget _userList() {
-    // Los usuarios se piden al servidor de a 50, del más reciente al más
-    // antiguo; no se descarga la lista completa.
-    return Builder(
-      key: ValueKey('users-' + revision.toString() + (userStatus ?? 'all')),
-      builder: (context) {
-        return Column(
-          children: [
-            Expanded(
-              child: _Records(
-                title: 'Clientes',
-                subtitle: 'Clientes de Express Delivery.',
-                pageHeader: _customerPageHeader(),
-                listHeader: _customerTableHeader(),
-                empty: 'Todavía no hay clientes registrados.',
-                rows: const [],
-                pageLoader: _usersPage,
-                countLoader: _usersCount,
-                serverFilters: _userStatusFilter(),
-                showQaFilter: false,
-                onExport: _exportUsers,
-                item: _customerRow,
               ),
-            ),
-          ],
-        );
-      },
-    );
-  }
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Listo'))),
+              ),
+            ]),
+          ),
+        ),
+      );
 
   Future<void> _createAppUser({String initialType = 'passenger'}) async {
     if (!_scopeReady || adminZoneId == null || adminZoneId!.isEmpty) {

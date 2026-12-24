@@ -12,9 +12,10 @@ void main() {
     expect(switches, contains('Nunca lo bloquea'));
   });
 
-  test('la ficha del cliente abre Documentos con solo estos datos y acciones', () {
-    expect(panel, contains("value: 'documents', child: Text('Documentos')"));
-    expect(panel, contains('showAdminPassengerIdentity('));
+  test('la ficha del cliente abre Identidad con solo estos datos y acciones', () {
+    final record = File('lib/admin_detail_dialogs.dart').readAsStringSync();
+    expect(record, contains("if (_tab == 'Identidad') AdminPassengerIdentity(userId: widget.userId)"));
+    expect(panel, contains('showAdminUserEditor('));
     for (final label in ['Nombre en el carnet', 'Vencimiento', 'Carnet, frente', 'Carnet, reverso', 'Selfie comparada', 'Foto verificada de referencia']) {
       expect(screen, contains(label));
     }
