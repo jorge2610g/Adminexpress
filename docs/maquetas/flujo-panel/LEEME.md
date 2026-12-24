@@ -7,7 +7,7 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 
 - Las pantallas con etiqueta **«Como está hoy»** (grupos A a J) copian los textos, botones y ventanas del código actual de `lib/`.
 - Los grupos **P y Q** («Propuesta») se diseñaron aquí primero; **ya están en el panel**.
-- El grupo **R** («Propuesta») es el rediseño completo del panel. **Aprobado por el propietario** (2026-12-24); se pasó al panel por partes. **Los 12 módulos ya están en el panel (R1 a R32)** y no queda ninguno pendiente. La historia del proceso está en `docs/REDISENO_PANEL_PENDIENTE.md`.
+- El grupo **R** («Propuesta») es el rediseño completo del panel. **Aprobado por el propietario** (2026-12-24); se pasó al panel por partes. **Los 12 módulos ya están en el panel (R1 a R32)** y no queda ninguno pendiente. La historia del proceso está en `docs/historico/REDISENO_PANEL_2026-12-24.md`.
 - «Servicios activos en la zona» quita de la propuesta los servicios apagados. «Listas: Vacías» enseña los textos sin datos.
 - El botón del administrador permite ver el panel como administrador, operador de zona o aliado.
 
