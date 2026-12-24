@@ -14,6 +14,7 @@ import 'admin_stores_preview.dart';
 import 'admin_service_home.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'core/admin_zone_clock.dart';
+import 'core/admin_controls.dart';
 
 const _blue = Color(0xFF2563EB);
 const _ink = Color(0xFF0F172A);
@@ -901,13 +902,13 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(labelText: 'Orden'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: active,
                     onChanged: (value) => setLocal(() => active = value),
                     title: const Text('Categoría activa'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: visible,
                     onChanged: (value) => setLocal(() => visible = value),
@@ -1088,13 +1089,13 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(labelText: 'Orden'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: active,
                     onChanged: (value) => setLocal(() => active = value),
                     title: const Text('Banner activo'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: visible,
                     onChanged: (value) => setLocal(() => visible = value),
@@ -1251,13 +1252,13 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       labelText: 'Orden (menor sale primero)',
                     ),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: active,
                     onChanged: (value) => setLocal(() => active = value),
                     title: const Text('Sección activa'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: visible,
                     onChanged: (value) => setLocal(() => visible = value),

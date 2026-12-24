@@ -10,10 +10,12 @@ import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
+import 'admin_b_ui.dart';
 import 'admin_module_ui.dart';
 import 'admin_money_common.dart' show MoneyRpc, moneyError, moneyNum, moneyRpc;
 import 'admin_people_board.dart';
 import 'admin_services_model.dart';
+import 'core/admin_ui.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
 
@@ -562,6 +564,12 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
             () => launchUrl(Uri.parse(_advisorPanelUrl), mode: LaunchMode.externalApplication)),
       ];
 
+  /// «2026-12-23» se muestra «23/12».
+  static String _day(Object? value) {
+    final d = DateTime.tryParse('$value');
+    return d == null ? '$value' : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+  }
+
   static String _role(Object? role) => role == 'driver' ? 'Conductor' : 'Pasajero';
 
   /// Fotos por revisar, registros marcados y pagos pendientes, en una sola tarjeta.
@@ -571,24 +579,27 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
     Widget? button(String label, VoidCallback onPressed, {bool filled = false}) {
       if (!widget.canEdit) return null;
       final action = _busy ? null : onPressed;
-      return filled ? FilledButton(onPressed: action, child: Text(label)) : OutlinedButton(onPressed: action, child: Text(label));
+      return filled
+          ? FilledButton(style: adminSmallButton(context), onPressed: action, child: Text(label))
+          : OutlinedButton(style: adminSmallButton(context), onPressed: action, child: Text(label));
     }
 
-    Widget row(IconData icon, Color color, String title, String subtitle, Widget? action) =>
-        AdminRow(icon: icon, color: color, title: title, subtitle: subtitle, buttons: [if (action != null) action], last: ++i == count);
+    // El botón va como «value» para que en el teléfono también quede a la derecha.
+    Widget row(IconData icon, String title, String subtitle, Widget? action) =>
+        AdminRow(icon: icon, title: title, subtitle: subtitle, value: action, last: ++i == count);
 
     return [
       for (final e in evidence)
-        row(Icons.photo_camera_rounded, svAmber, 'Foto de ${e['first_name'] ?? 'registro'}',
+        row(Icons.photo_camera_rounded, 'Foto de ${e['first_name'] ?? 'registro'}',
             '${_role(e['role'])} · lo trajo ${e['advisor']}', button('Revisar', () => _reviewEvidence(e), filled: true)),
       for (final f in flagged)
-        row(Icons.report_gmailerrorred_rounded, svRed, '${f['first_name'] ?? 'Registro'} · ${f['reason'] ?? 'En revisión'}',
+        row(Icons.report_gmailerrorred_rounded, '${f['first_name'] ?? 'Registro'} · ${f['reason'] ?? 'En revisión'}',
             'Lo trajo ${f['advisor']}', button('Aceptar igual', () => _run(
                   () async => supabase.rpc('admin_sales_clear_flag', params: {'p_attribution_id': f['attribution_id']}),
                   'Registro liberado.',
                 ))),
       for (final p in payouts)
-        row(Icons.payments_rounded, svGreen, 'Pagar ${_money(p['amount'])} a ${p['advisor']}',
+        row(Icons.payments_rounded, 'Pagar ${_money(p['amount'])} a ${p['advisor']}',
             'Trajo un ${_role(p['role']).toLowerCase()}', button('Marcar pagado', () => _markPaid(p))),
     ];
   }
@@ -632,15 +643,24 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
               ('Por revisar', '${evidence.length + flagged.length}', svAmber),
               ('Por pagar', _money(sum('to_pay')), null),
             ]),
-            AdminCard(title: 'Por atender', children: pending.isEmpty ? const [PeopleEmpty('Nada pendiente.', icon: Icons.task_alt_rounded)] : pending),
+            AdminCard(title: 'Por atender', children: [
+              const Divider(height: 1),
+              if (pending.isEmpty) const PeopleEmpty('Nada pendiente.', icon: Icons.task_alt_rounded) else ...pending,
+            ]),
             AdminCard(
               title: 'Equipo',
               subtitle: 'Pasajero: Bs 1 · Conductor aprobado: Bs 2. Se paga solo con registro terminado y foto aprobada.',
               children: [
+                const Divider(height: 1),
                 if (advisors.isEmpty) const PeopleEmpty('Todavía no hay asesores.'),
                 for (final (i, a) in advisors.indexed)
                   AdminRow(
-                    leading: PersonAvatar('${a['name']}'),
+                    leading: CircleAvatar(
+                      radius: 19,
+                      backgroundColor: adminUiBlueSoft,
+                      child: Text(personInitials('${a['name']}'),
+                          style: const TextStyle(color: adminUiBlue, fontSize: 13, fontWeight: FontWeight.w800)),
+                    ),
                     title: '${a['name']} · ${a['code']}'
                         '${a['active'] == true ? '' : ' · Inactivo'}'
                         '${a['has_account'] == true ? '' : ' · Sin cuenta'}',
@@ -650,15 +670,16 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
                     last: i == advisors.length - 1,
                   ),
                 const SizedBox(height: 8),
-                const Text('Cada asesor ve su QR y sus registros en $_publicBase/asesor',
-                    style: TextStyle(color: svGray, fontSize: 12)),
+                Text('Cada asesor ve su QR y sus registros en ${_publicBase.replaceFirst('https://', '')}/asesor',
+                    style: const TextStyle(color: svGray, fontSize: 12)),
               ],
             ),
             AdminCard(title: 'Registros por día (últimos 30 días)', children: [
+              const Divider(height: 1),
               if (byDay.isEmpty) const Text('Todavía no hay registros.', style: TextStyle(color: svGray)),
               for (final (i, d) in byDay.indexed)
                 AdminRow(
-                  title: '${d['day']} · ${d['advisor']}',
+                  title: '${_day(d['day'])} · ${d['advisor']}',
                   subtitle: 'Registrados ${d['attributed']} · Completados ${d['registered']}',
                   last: i == byDay.length - 1,
                 ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'admin_controls.dart';
 
 /// Piezas visuales compartidas del rediseño de las pantallas de restaurantes del panel
 /// (editor, ficha rápida, vista del local y requisitos). Solo presentación.
@@ -263,7 +264,7 @@ class RestSwitchRow extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: 12),
-        Switch(value: value, onChanged: onChanged, activeThumbColor: RestUi.navy),
+        AdminSwitch(value: value, onChanged: onChanged),
       ]),
     );
   }

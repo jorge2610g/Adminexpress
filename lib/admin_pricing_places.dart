@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'admin_b_ui.dart';
 import 'admin_module_ui.dart';
-import 'admin_people_board.dart';
 import 'admin_polygon_editor.dart';
 import 'admin_pricing_model.dart';
 import 'admin_pricing_page.dart';
@@ -143,11 +143,13 @@ class _PlacesState extends State<_Places> {
         title: 'Lugares con precio propio',
         subtitle: 'Si el viaje sale o llega ahí, manda este precio.',
         trailing: OutlinedButton.icon(
+          style: adminSmallButton(context),
           onPressed: d.services.isEmpty ? null : () => _edit(),
           icon: const Icon(Icons.add_location_alt_outlined, size: 18),
           label: const Text('Agregar lugar'),
         ),
         children: [
+          const Divider(height: 1),
           if (error != null)
             Text(friendlyError(error))
           else if (rows == null)
@@ -163,14 +165,20 @@ class _PlacesState extends State<_Places> {
               },
               title: '${row['name'] ?? 'Lugar'}',
               subtitle: _subtitle(row),
-              chips: [
+              // Interruptor y lápiz siempre a la derecha, como en la maqueta.
+              value: Row(mainAxisSize: MainAxisSize.min, children: [
                 Semantics(
                   label: 'Activa',
                   child: Switch(
                       value: row['active'] != false, onChanged: (v) => _save(_params({...row, 'active': v}))),
                 ),
-              ],
-              actions: [PeopleAction(Icons.edit_outlined, 'Editar', () => _edit(row))],
+                const SizedBox(width: 6),
+                IconButton(
+                    tooltip: 'Editar',
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    onPressed: () => _edit(row)),
+              ]),
+              last: true,
               onTap: () => _edit(row),
             ),
         ],

@@ -893,7 +893,7 @@ class _AdminDebtLimitsCardState extends State<AdminDebtLimitsCard> {
           if (widget.canEdit) ...[
             const SizedBox(height: 10),
             Align(
-              alignment: Alignment.centerRight,
+              alignment: Alignment.centerLeft,
               child: FilledButton.icon(
                 onPressed: loading || savingDebtLimits || error != null ? null : _saveDebtLimits,
                 icon: const Icon(Icons.save_outlined),

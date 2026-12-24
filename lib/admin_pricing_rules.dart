@@ -41,6 +41,7 @@ class _AdminPricingTripRulesTabState extends State<AdminPricingTripRulesTab> {
       ...adminScheduledForm(canEdit: widget.canEdit),
       AdminRulesPage(
         embedded: true,
+        showPlaceNote: false,
         title: 'Viajes programados',
         subtitle: '',
         channel: widget.channel,

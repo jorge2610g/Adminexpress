@@ -160,7 +160,7 @@ class AdminHomePage extends StatelessWidget {
               const SizedBox(width: 13),
               Expanded(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: adminUiInk)),
+                  Text(t.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: adminUiInk)),
                   Text(t.help, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: adminUiMuted)),
                 ]),
               ),
@@ -217,7 +217,6 @@ class AdminHomePage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: const BoxDecoration(border: Border(top: BorderSide(color: adminUiLine))),
         child: LayoutBuilder(builder: (context, box) {
-          final narrow = box.maxWidth < 420;
           return Row(children: [
             Container(
               width: 38,
@@ -228,17 +227,15 @@ class AdminHomePage extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (narrow) ...[pill, const SizedBox(height: 4)],
                 Text('${serviceFrom(p)} → ${serviceTo(p)}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
                 Text(driver.isEmpty ? 'Sin ${serviceWho(p)}' : driver,
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: adminUiMuted)),
               ]),
             ),
-            if (!narrow) ...[
-              const SizedBox(width: 8),
-              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 190), child: pill),
-            ],
+            const SizedBox(width: 12),
+            // El estado va a la derecha de la fila, también en el teléfono.
+            ConstrainedBox(constraints: BoxConstraints(maxWidth: math.min(190, box.maxWidth * .45)), child: pill),
           ]);
         }),
       ),

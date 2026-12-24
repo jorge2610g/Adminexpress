@@ -9,6 +9,7 @@ import 'admin_notification_schedules.dart' show AdminNotificationScheduleRpc, sh
 import 'admin_services_board.dart' show SvPills;
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_ui.dart';
+import 'core/admin_zone_clock.dart';
 import 'core/supabase_client.dart';
 
 /// Avisos · Enviar: notificación al teléfono y, si se quiere, guardada en la app.
@@ -159,30 +160,31 @@ class _AdminNoticeSendPageState extends State<AdminNoticeSendPage> {
   Widget build(BuildContext context) {
     final ready = title.text.trim().isNotEmpty && body.text.trim().isNotEmpty;
     final form = AdminCard(title: 'Nuevo aviso', children: [
-      const Text('A quién', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: adminUiMuted)),
+      const Text('A quién', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: adminUiInk)),
       const SizedBox(height: 6),
       SvPills(
         options: const [('drivers', 'Conductores', null), ('passengers', 'Pasajeros', null), ('all', 'Todos', null)],
         value: audience,
         onChanged: (v) => _choose(() => audience = v),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
       TextField(
         controller: title,
         maxLength: 90,
         onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(labelText: 'Título', hintText: 'Ej.: Hoy hay premio'),
+        decoration: const InputDecoration(labelText: 'Título', hintText: 'Ej.: Hoy hay premio', counterText: ''),
       ),
+      const SizedBox(height: 14),
       TextField(
         controller: body,
         maxLength: 1000,
         minLines: 3,
         maxLines: 8,
         onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(labelText: 'Mensaje', alignLabelWithHint: true),
+        decoration: const InputDecoration(labelText: 'Mensaje', alignLabelWithHint: true, counterText: ''),
       ),
       if (audience == 'drivers' && _partners.isNotEmpty) ...[
-        const SizedBox(height: 4),
+        const SizedBox(height: 14),
         AdminDropdownField<String?>(
           initialValue: _partner,
           decoration: const InputDecoration(labelText: 'Solo de una organización (opcional)'),
@@ -215,29 +217,49 @@ class _AdminNoticeSendPageState extends State<AdminNoticeSendPage> {
           ),
       ]),
     ]);
-    final preview = AdminCard(title: 'Así se verá', children: [
+    final now = zoneNow();
+    final preview = AdminCard(children: [
+      const Text('Así se verá', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: adminUiInk)),
+      const SizedBox(height: 8),
+      // Como la pantalla de bloqueo del teléfono.
       Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 46),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF0B1220), Color(0xFF1E3A8A)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          gradient: const LinearGradient(
+              colors: [Color(0xFF1E3A8A), Color(0xFF0F172A)], begin: Alignment(-.35, -1), end: Alignment(.35, 1)),
           borderRadius: BorderRadius.circular(18),
         ),
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const AdminIconTile(icon: Icons.bolt_rounded, color: Colors.white, background: adminUiBlue, size: 32),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title.text.trim().isEmpty ? 'Título' : title.text.trim(),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: adminUiInk)),
-                Text(body.text.trim().isEmpty ? 'Aquí va tu mensaje.' : body.text.trim(),
-                    maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: adminUiInk)),
-              ]),
-            ),
-          ]),
-        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                      colors: [Color(0xFF2563EB), Color(0xFF22D3EE)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(Icons.bolt_rounded, size: 18, color: Colors.white),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title.text.trim().isEmpty ? 'Título' : title.text.trim(),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: adminUiInk)),
+                  Text(body.text.trim().isEmpty ? 'Aquí va tu mensaje.' : body.text.trim(),
+                      maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: adminUiInk)),
+                ]),
+              ),
+            ]),
+          ),
+        ]),
       ),
       const SizedBox(height: 12),
       FutureBuilder<Map<String, dynamic>>(

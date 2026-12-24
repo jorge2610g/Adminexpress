@@ -446,6 +446,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
           SvNote('${serviceIsRide(p) ? 'El pasajero' : 'El cliente'} ve «Buscando otro ${serviceWho(p)}» y conserva su precio y su pago.',
               svBlue, Icons.visibility_outlined),
           CheckboxListTile(
+            checkboxScaleFactor: 20 / 18,
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             title: Text('No volver a ofrecérselo a $driver', style: const TextStyle(fontSize: 13.5)),

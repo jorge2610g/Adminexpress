@@ -10,6 +10,7 @@ import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'admin_push_target.dart';
 import 'core/admin_page_visibility.dart';
+import 'core/admin_controls.dart';
 import 'core/admin_ui.dart';
 import 'core/admin_zone_clock.dart';
 
@@ -48,6 +49,7 @@ import 'admin_driver_requests.dart';
 import 'admin_customers_board.dart';
 import 'admin_support_board.dart';
 import 'admin_drivers_board.dart';
+import 'admin_people_board.dart';
 import 'admin_operators.dart';
 import 'admin_money_page.dart';
 import 'admin_promos_page.dart';
@@ -1320,19 +1322,37 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 1180;
 
-              return Scaffold(
+              final theme = Theme.of(context);
+              // Avisos inferiores de 520 como máximo.
+              return Theme(
+                data: theme.copyWith(
+                    snackBarTheme: theme.snackBarTheme.copyWith(width: constraints.maxWidth > 552 ? 520 : null)),
+                child: Scaffold(
                 backgroundColor: adminBg,
                 appBar: compact
                     ? AppBar(
-                        titleSpacing: 0,
+                        // Barra del teléfono (.supt): 58 de alto, iconos chicos y título junto al menú.
+                        leadingWidth: 46,
+                        titleSpacing: 2,
+                        shape: const Border(bottom: BorderSide(color: adminUiLine)),
+                        leading: Builder(
+                          builder: (context) => Center(
+                            child: IconButton(
+                              tooltip: 'Menú',
+                              onPressed: () => Scaffold.of(context).openDrawer(),
+                              icon: const Icon(Icons.menu_rounded, size: 20),
+                            ),
+                          ),
+                        ),
                         title: Text(adminMenuItemOf(section)?.label ?? sections[section].$1,
                             maxLines: 1, overflow: TextOverflow.ellipsis),
                         actions: [
                           ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: math.min(230, constraints.maxWidth * .42)),
+                            constraints: BoxConstraints(maxWidth: math.min(230, constraints.maxWidth * .36)),
                             child: Center(child: _scopePill()),
                           ),
                           _accountMenu(compact: true),
+                          const SizedBox(width: 6),
                         ],
                       )
                     : null,
@@ -1391,7 +1411,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                     ),
                   ],
                 ),
-              );
+              ));
             },
           );
       },
@@ -1415,7 +1435,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           if (compact) const PopupMenuItem(value: 'refresh', child: Text('Actualizar')),
           const PopupMenuItem(value: 'logout', child: Text('Cerrar sesión')),
         ],
-        icon: const Icon(Icons.account_circle_outlined),
+        icon: const Icon(Icons.account_circle_outlined, size: 20),
       );
 
   // Pantallas que ya traen sus reglas en pestañas.
@@ -1854,6 +1874,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   }
 
   String _liveKind = '';
+  bool _liveDrivers = false;
 
   Widget _dashboard() {
     return FutureBuilder<Map<String, dynamic>>(
@@ -1958,86 +1979,82 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           }
         }
 
-        return Padding(
-          padding: MediaQuery.sizeOf(context).width < 700
-              ? const EdgeInsets.fromLTRB(12, 10, 12, 12)
-              : const EdgeInsets.fromLTRB(22, 10, 22, 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (kinds.length > 1)
-                serviceKindPills(
-                  kinds,
-                  _liveKind,
-                  (value) => setState(() {
-                    _liveKind = value;
-                    selectedLiveTripId = null;
-                  }),
-                ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final side = _LiveSidePanel(
-                      trips: trips,
-                      services: liveServices,
-                      onOpen: _readOnly ? null : (id) => _openServiceCard(id, 1),
-                      queuedTrips: queuedTrips,
-                      drivers: drivers,
-                      selectedTripId: selectedLiveTripId,
-                      onTripSelected: (value) {
-                        setState(() {
-                          selectedLiveTripId =
-                              value == selectedLiveTripId ? null : value;
-                        });
-                      },
-                      onShowDrivers: () {
-                        if (selectedLiveTripId == null) return;
-                        setState(() => selectedLiveTripId = null);
-                      },
-                    );
-                    final map = _OperationsMap(
-                      key: ValueKey(
-                        'live-map-' +
-                            (liveZoneId ?? 'all') +
-                            '-' +
-                            (selectedLiveTripId ?? 'overview'),
-                      ),
-                      drivers: drivers,
-                      trips: trips,
-                      services: liveServices,
-                      onService: (id) => setState(() => selectedLiveTripId = id),
-                      queuedTrips: queuedTrips,
-                      deliveries: deliveries,
-                      emergencies: emergencies,
-                      selectedZone: selectedZone,
-                      selectedTrip: selectedTrip,
-                      fullScreen: true,
-                    );
-
-                    if (constraints.maxWidth < 980) {
-                      return ListView(
-                        children: [
-                          SizedBox(height: constraints.maxWidth < 700 ? 340 : 480, child: map),
-                          const SizedBox(height: 12),
-                          SizedBox(height: 470, child: side),
-                        ],
-                      );
-                    }
-
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: map),
-                        const SizedBox(width: 12),
-                        SizedBox(width: constraints.maxWidth < 1150 ? 340 : 405, child: side),
-                      ],
-                    );
-                  },
-                ),
+        final phone = MediaQuery.sizeOf(context).width < 700;
+        // `.vivo`: mapa a toda la altura y panel de 340; en pantallas angostas, uno debajo del otro.
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final stacked = constraints.maxWidth < 760;
+            final side = _LiveSidePanel(
+              fill: !stacked,
+              showDrivers: _liveDrivers,
+              onTab: (drivers) {
+                setState(() {
+                  _liveDrivers = drivers;
+                  if (drivers) selectedLiveTripId = null;
+                });
+              },
+              pills: kinds.length > 1
+                  ? serviceKindPills(
+                      kinds,
+                      _liveKind,
+                      (value) => setState(() {
+                        _liveKind = value;
+                        selectedLiveTripId = null;
+                      }),
+                    )
+                  : null,
+              services: liveServices,
+              onOpen: _readOnly ? null : (id) => _openServiceCard(id, 1),
+              trips: trips,
+              queuedTrips: queuedTrips,
+              drivers: drivers,
+              selectedTripId: selectedLiveTripId,
+              onTripSelected: (value) {
+                setState(() {
+                  selectedLiveTripId = value == selectedLiveTripId ? null : value;
+                });
+              },
+            );
+            final map = _OperationsMap(
+              key: ValueKey(
+                'live-map-' + (liveZoneId ?? 'all') + '-' + (selectedLiveTripId ?? 'overview'),
               ),
-            ],
-          ),
+              drivers: drivers,
+              trips: trips,
+              services: liveServices,
+              onService: (id) => setState(() => selectedLiveTripId = id),
+              queuedTrips: queuedTrips,
+              deliveries: deliveries,
+              emergencies: emergencies,
+              selectedZone: selectedZone,
+              selectedTrip: selectedTrip,
+              fullScreen: true,
+              driversLegend: _liveDrivers,
+              kinds: kinds,
+            );
+            final pad = phone ? 12.0 : 22.0;
+            if (stacked) {
+              return ListView(
+                padding: EdgeInsets.fromLTRB(pad, phone ? 12 : 20, pad, phone ? 36 : 44),
+                children: [
+                  SizedBox(height: phone ? 340 : 480, child: map),
+                  const SizedBox(height: 14),
+                  side,
+                ],
+              );
+            }
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: map),
+                  const SizedBox(width: 14),
+                  SizedBox(width: 340, child: side),
+                ],
+              ),
+            );
+          },
         );
       },
     );
@@ -2836,7 +2853,7 @@ class _Header extends StatelessWidget {
 }
 
 
-class _LiveSidePanel extends StatefulWidget {
+class _LiveSidePanel extends StatelessWidget {
   final List<Map<String, dynamic>> trips;
   final List<Map<String, dynamic>> services;
   final ValueChanged<String>? onOpen;
@@ -2844,7 +2861,12 @@ class _LiveSidePanel extends StatefulWidget {
   final List<Map<String, dynamic>> drivers;
   final String? selectedTripId;
   final ValueChanged<String?> onTripSelected;
-  final VoidCallback onShowDrivers;
+  final bool showDrivers;
+  final ValueChanged<bool> onTab;
+  final Widget? pills;
+
+  /// Con alto fijo la lista se desliza dentro; si no, el panel crece con ella.
+  final bool fill;
 
   const _LiveSidePanel({
     required this.trips,
@@ -2854,273 +2876,70 @@ class _LiveSidePanel extends StatefulWidget {
     required this.drivers,
     required this.selectedTripId,
     required this.onTripSelected,
-    required this.onShowDrivers,
+    required this.showDrivers,
+    required this.onTab,
+    this.pills,
+    required this.fill,
   });
 
   @override
-  State<_LiveSidePanel> createState() => _LiveSidePanelState();
-}
-
-class _LiveSidePanelState extends State<_LiveSidePanel> {
-  bool showDrivers = false;
-
-  @override
   Widget build(BuildContext context) {
-    final online = widget.drivers.where((row) {
-      final status = _driverLiveStatus(row, widget.trips);
-      return status != 'offline';
-    }).length;
-
+    final list = showDrivers
+        ? _LiveDriverList(drivers: drivers, trips: trips, fill: fill)
+        : _LiveServiceList(
+            fill: fill,
+            queuedTrips: queuedTrips,
+            services: services,
+            selectedTripId: selectedTripId,
+            onSelected: onTripSelected,
+            onOpen: onOpen,
+          );
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE4EAF2)),
       ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _LiveMetricCard(
-                    label: 'En curso',
-                    value: widget.services.length,
-                    icon: Icons.route_rounded,
-                    soft: const Color(0xFFE5F8F1),
-                    accent: const Color(0xFF12A66A),
-                    note: 'En tiempo real',
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _LiveMetricCard(
-                    label: 'Conductores',
-                    value: online,
-                    icon: Icons.groups_2_outlined,
-                    soft: const Color(0xFFF0E8FF),
-                    accent: const Color(0xFF7A2CF3),
-                    note: 'Conectados ahora',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            height: 45,
-            decoration: const BoxDecoration(
-              border: Border(
-                top: BorderSide(color: Color(0xFFEEF1F5)),
-                bottom: BorderSide(color: Color(0xFFEEF1F5)),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: CountTabs(
+                tabs: [('pedidos', 'Pedidos', services.length), ('conductores', 'Conductores', drivers.length)],
+                value: showDrivers ? 'conductores' : 'pedidos',
+                onChanged: (v) => onTab(v == 'conductores'),
               ),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _LiveTab(
-                    label: 'En curso (' + widget.services.length.toString() + ')',
-                    selected: !showDrivers,
-                    onTap: () {
-                      if (showDrivers) setState(() => showDrivers = false);
-                    },
-                  ),
-                ),
-                Expanded(
-                  child: _LiveTab(
-                    label: 'Conductores (' +
-                        widget.drivers.length.toString() +
-                        ')',
-                    selected: showDrivers,
-                    onTap: () {
-                      if (!showDrivers) {
-                        setState(() => showDrivers = true);
-                        widget.onShowDrivers();
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (!showDrivers && widget.selectedTripId != null)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
-              color: const Color(0xFFEFF6FF),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.filter_center_focus_rounded,
-                    size: 16,
-                    color: adminBlue,
-                  ),
-                  const SizedBox(width: 7),
-                  const Expanded(
-                    child: Text(
-                      'Vista enfocada en un solo servicio',
-                      style: TextStyle(
-                        color: adminBlue,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                      ),
+            if (!showDrivers && pills != null)
+              Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: pills),
+            if (!showDrivers && selectedTripId != null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AdminSmallButtons(
+                    child: TextButton.icon(
+                      onPressed: () => onTripSelected(null),
+                      icon: const Icon(Icons.close_rounded, size: 16),
+                      label: const Text('Ver todos en el mapa'),
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: () => widget.onTripSelected(null),
-                    icon: const Icon(Icons.close_rounded, size: 15),
-                    label: const Text('Mostrar todo'),
-                    style: TextButton.styleFrom(foregroundColor: adminBlue),
-                  ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: showDrivers
-                ? _LiveDriverList(drivers: widget.drivers, trips: widget.trips)
-                : Column(
-                    children: [
-                      // Solo al seleccionar un viaje: se muestra el que espera a
-                      // que ese termine. Sin selección no se agrega nada a la lista.
-                      if (widget.selectedTripId != null)
-                        _LiveQueuedSection(
-                          title: 'En espera después de este viaje',
-                          emptyText: 'Este viaje no tiene un viaje en espera.',
-                          queuedTrips: widget.queuedTrips
-                              .where((q) =>
-                                  (q['current_trip_id'] ?? '').toString() ==
-                                  widget.selectedTripId)
-                              .toList(),
-                        ),
-                      Expanded(
-                        child: _LiveServiceList(
-                          queuedTrips: widget.queuedTrips,
-                          services: widget.services,
-                          selectedTripId: widget.selectedTripId,
-                          onSelected: widget.onTripSelected,
-                          onOpen: widget.onOpen,
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LiveMetricCard extends StatelessWidget {
-  final String label;
-  final int value;
-  final IconData icon;
-  final Color soft;
-  final Color accent;
-  final String note;
-
-  const _LiveMetricCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.soft,
-    required this.accent,
-    required this.note,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 104),
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFDFEFF),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE9EDF3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: soft,
-                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, size: 18, color: accent),
               ),
-              const Spacer(),
-              Text(
-                value.toString(),
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: adminDark,
-                ),
+              // Solo al seleccionar un viaje: se muestra el que espera a que ese termine.
+              _LiveQueuedSection(
+                title: 'En espera después de este viaje',
+                emptyText: 'Este viaje no tiene un viaje en espera.',
+                queuedTrips: queuedTrips.where((q) => (q['current_trip_id'] ?? '').toString() == selectedTripId).toList(),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: adminDark,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            note,
-            style: TextStyle(
-              color: accent,
-              fontSize: 8,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LiveTab extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _LiveTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Stack(
-        alignment: Alignment.bottomCenter,
-        children: [
-          Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? adminBlue : adminMuted,
-                fontSize: 10,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
-              ),
-            ),
-          ),
-          if (selected)
-            Container(
-              height: 2,
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              color: adminBlue,
-            ),
-        ],
+            if (fill) Expanded(child: list) else list,
+          ],
+        ),
       ),
     );
   }
@@ -3132,6 +2951,7 @@ class _LiveServiceList extends StatelessWidget {
   final String? selectedTripId;
   final ValueChanged<String?> onSelected;
   final ValueChanged<String>? onOpen;
+  final bool fill;
 
   const _LiveServiceList({
     required this.services,
@@ -3139,57 +2959,68 @@ class _LiveServiceList extends StatelessWidget {
     required this.selectedTripId,
     required this.onSelected,
     this.onOpen,
+    required this.fill,
   });
 
   @override
   Widget build(BuildContext context) {
     if (services.isEmpty) {
-      return const Center(
+      return const Padding(
+        padding: EdgeInsets.all(20),
         child: Text(
-          'No hay servicios en curso.',
-          style: TextStyle(color: adminMuted, fontSize: 12.5),
+          'No hay nada en curso.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: adminUiMuted, fontSize: 12.5),
         ),
       );
     }
     return ListView.separated(
-      padding: const EdgeInsets.all(10),
+      shrinkWrap: !fill,
+      physics: fill ? null : const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       itemCount: services.length,
-      separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFEDF1F6)),
+      separatorBuilder: (_, __) => const Divider(height: 1, color: adminUiLine),
       itemBuilder: (context, index) {
         final p = services[index];
         final id = p['live_id'].toString();
+        final selected = id == selectedTripId;
         final (label, color) = serviceState(p);
         final waiting = queuedTrips.where((q) => (q['current_trip_id'] ?? '').toString() == id).length;
         final driver = svText(p['driver_name']);
+        final kind = serviceKindOf(p);
         return Material(
-          color: id == selectedTripId ? const Color(0xFFEFF6FF) : Colors.transparent,
+          color: selected ? const Color(0xFFEFF6FF) : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
             onTap: () => onSelected(id),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              padding: EdgeInsets.symmetric(horizontal: selected ? 8 : 0, vertical: 11),
               child: Row(children: [
-                ServiceIcon(serviceKindOf(p)),
-                const SizedBox(width: 10),
+                AdminIconTile(icon: kind.icon, color: kind.color, background: kind.color.withValues(alpha: .1), size: 38),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Wrap(spacing: 6, runSpacing: 3, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      Text('#${p['ref']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
                       SvChip(label, color),
                       if (waiting > 0) const SvChip('1 en espera', svAmber),
                     ]),
                     const SizedBox(height: 3),
-                    Text('${serviceFrom(p)} → ${serviceTo(p)}', maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF334155))),
-                    Text(driver.isEmpty ? 'Sin ${serviceWho(p)}' : driver, style: const TextStyle(fontSize: 12, color: adminMuted)),
+                    Text('${serviceFrom(p)} → ${serviceTo(p)}',
+                        maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: adminUiInk)),
+                    Text(
+                        [driver.isEmpty ? 'Sin ${serviceWho(p)}' : driver, serviceWhen(p), '#${p['ref']}']
+                            .where((t) => t.isNotEmpty)
+                            .join(' · '),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: adminUiMuted)),
                   ]),
                 ),
                 if (onOpen != null)
                   IconButton(
                     tooltip: 'Abrir ficha',
                     onPressed: () => onOpen!('${p['id']}'),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 19, color: adminBlue),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 20, color: adminUiBlue),
                   ),
               ]),
             ),
@@ -3203,75 +3034,64 @@ class _LiveServiceList extends StatelessWidget {
 class _LiveDriverList extends StatelessWidget {
   final List<Map<String, dynamic>> drivers;
   final List<Map<String, dynamic>> trips;
+  final bool fill;
 
-  const _LiveDriverList({required this.drivers, required this.trips});
+  const _LiveDriverList({required this.drivers, required this.trips, required this.fill});
 
   @override
   Widget build(BuildContext context) {
     if (drivers.isEmpty) {
-      return const Center(
+      return const Padding(
+        padding: EdgeInsets.all(20),
         child: Text(
           'No hay conductores para mostrar.',
-          style: TextStyle(color: adminMuted, fontSize: 10),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: adminUiMuted, fontSize: 12.5),
         ),
       );
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(12),
+      shrinkWrap: !fill,
+      physics: fill ? null : const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       itemCount: drivers.length,
-      separatorBuilder: (_, __) =>
-          const Divider(height: 1, color: Color(0xFFEEF1F5)),
+      separatorBuilder: (_, __) => const Divider(height: 1, color: adminUiLine),
       itemBuilder: (context, index) {
         final row = drivers[index];
         final status = _driverLiveStatus(row, trips);
-        final name = (row['name'] ??
-                row['full_name'] ??
-                row['driver_name'] ??
-                'Conductor')
-            .toString();
+        final name = (row['name'] ?? row['full_name'] ?? row['driver_name'] ?? 'Conductor').toString();
+        final color = _driverStatusColor(status);
+        final photo = row['map_photo_url']?.toString().trim() ?? '';
+        final vehicle = [
+          if (svText(row['vehicle_type']).isNotEmpty) driverVehicleName(row['vehicle_type']),
+          svText(row['plate'] ?? row['vehicle_plate']),
+        ].where((t) => t.isNotEmpty).join(' · ');
 
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 11),
           child: Row(
             children: [
-              _DriverAvatar(
-                photoUrl: row['map_photo_url']?.toString(),
-                fallbackPhotoUrl: row['map_photo_original_url']?.toString(),
-                color: _driverStatusColor(status),
-                size: 30,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: adminDark,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
+              if (photo.isEmpty)
+                PersonAvatar(name, dot: color)
+              else
+                _DriverAvatar(
+                  photoUrl: photo,
+                  fallbackPhotoUrl: row['map_photo_original_url']?.toString(),
+                  color: color,
+                  size: 40,
                 ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: adminUiInk, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                  if (vehicle.isNotEmpty)
+                    Text(vehicle, style: const TextStyle(color: adminUiMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+                ]),
               ),
               const SizedBox(width: 8),
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: _driverStatusColor(status),
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 5),
-              Text(
-                _driverStatusLabel(status),
-                style: const TextStyle(
-                  color: adminMuted,
-                  fontSize: 8,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              SvChip(_driverStatusLabel(status), color),
             ],
           ),
         );
@@ -3292,12 +3112,18 @@ class _OperationsMap extends StatefulWidget {
   final Map<String, dynamic>? selectedTrip;
   final bool fullScreen;
 
+  /// Leyenda de conductores (pestaña «Conductores») o de servicios.
+  final bool driversLegend;
+  final List<String> kinds;
+
   const _OperationsMap({
     super.key,
     required this.drivers,
     required this.trips,
     this.services = const [],
     this.onService,
+    this.driversLegend = false,
+    this.kinds = const [],
     this.queuedTrips = const [],
     required this.deliveries,
     required this.emergencies,
@@ -3810,9 +3636,7 @@ class _OperationsMapState extends State<_OperationsMap> {
           ),
         if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
         if (markers.isNotEmpty) MarkerLayer(markers: markers),
-        const RichAttributionWidget(
-          attributions: [TextSourceAttribution('OpenStreetMap contributors')],
-        ),
+        const AdminMapAttribution(),
       ],
     );
 
@@ -3821,6 +3645,7 @@ class _OperationsMapState extends State<_OperationsMap> {
       elevation: 0,
       surfaceTintColor: Colors.white,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Column(
         children: [
           if (!widget.fullScreen) ...[
@@ -3849,36 +3674,6 @@ class _OperationsMapState extends State<_OperationsMap> {
                     left: 12,
                     right: selectedDriver == null ? 12 : 320,
                     child: _FocusedTripMapBanner(trip: focusedTrip),
-                  )
-                else if (widget.selectedZone != null)
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(.94),
-                        borderRadius: BorderRadius.circular(9),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x1A101828),
-                            blurRadius: 10,
-                            offset: Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Text(
-                        (widget.selectedZone?['name'] ?? 'Zona').toString(),
-                        style: const TextStyle(
-                          color: adminDark,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
                   ),
                 if (selectedDriver != null)
                   Positioned(
@@ -3891,16 +3686,25 @@ class _OperationsMapState extends State<_OperationsMap> {
                     ),
                   ),
                 Positioned(
-                  left: 12,
-                  bottom: 12,
-                  child: focused
-                      ? const _FocusedTripLegend()
-                      : _MapStatusLegend(
-                          available: available,
-                          noSignal: noSignal,
-                          inTrip: inTrip,
-                          offline: offline,
-                        ),
+                  left: 10,
+                  bottom: 10,
+                  right: 10,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: focused
+                        ? const _FocusedTripLegend()
+                        : _MapLegend(widget.driversLegend
+                            ? [
+                                ('Disponibles · $available', _driverStatusColor('available')),
+                                ('En línea, sin señal · $noSignal', _driverStatusColor('signal')),
+                                ('En viaje · $inTrip', _driverStatusColor('trip')),
+                                ('Desconectados · $offline', _driverStatusColor('offline')),
+                              ]
+                            : [
+                                for (final k in widget.kinds)
+                                  if (serviceKinds[k] != null) (serviceKinds[k]!.name, serviceKinds[k]!.color),
+                              ]),
+                  ),
                 ),
               ],
             ),
@@ -4363,90 +4167,31 @@ class _FocusedTripLegend extends StatelessWidget {
   }
 }
 
-class _MapStatusLegend extends StatelessWidget {
-  final int available;
-  final int noSignal;
-  final int inTrip;
-  final int offline;
+/// Leyenda en una tira horizontal (.ley).
+class _MapLegend extends StatelessWidget {
+  final List<(String, Color)> items;
 
-  const _MapStatusLegend({
-    required this.available,
-    required this.noSignal,
-    required this.inTrip,
-    required this.offline,
-  });
+  const _MapLegend(this.items);
 
   @override
-  Widget build(BuildContext context) {
-    final rows = [
-      ('Disponibles', available, const Color(0xFF12B76A)),
-      ('En línea, sin señal', noSignal, const Color(0xFF246BFD)),
-      ('En viaje', inTrip, const Color(0xFFF79009)),
-      ('Desconectados', offline, const Color(0xFFE5484D)),
-    ];
-
-    return Container(
-      width: 190,
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(.95),
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: const Color(0xFFE4EAF2)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A101828),
-            blurRadius: 12,
-            offset: Offset(0, 4),
+  Widget build(BuildContext context) => items.isEmpty
+      ? const SizedBox.shrink()
+      : Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: const [BoxShadow(color: Color(0x2E0F172A), blurRadius: 8, offset: Offset(0, 2))],
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Conductores',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: adminDark,
-            ),
-          ),
-          const SizedBox(height: 7),
-          for (final row in rows)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: row.$3,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      row.$1,
-                      style: const TextStyle(color: adminMuted, fontSize: 8),
-                    ),
-                  ),
-                  Text(
-                    row.$2.toString(),
-                    style: const TextStyle(
-                      color: adminDark,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+          child: Wrap(spacing: 12, runSpacing: 4, children: [
+            for (final (label, color) in items)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 9, height: 9, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                const SizedBox(width: 5),
+                Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: adminUiInk)),
+              ]),
+          ]),
+        );
 }
 
 // Avatar de conductor para listas y fichas: foto de perfil con fondo del color de su

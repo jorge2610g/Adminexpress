@@ -8,6 +8,7 @@ import 'core/admin_ui.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
+import 'admin_b_ui.dart';
 import 'admin_environment_store.dart';
 import 'admin_driver_document_requirements.dart';
 
@@ -1423,83 +1424,30 @@ class _SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 700;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(narrow ? 13 : 16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D101828),
-            blurRadius: 20,
-            offset: Offset(0, 8),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(narrow ? 16 : 18),
+        border: Border.all(color: const Color(0xFFDDE6F0)),
       ),
       child: Material(type: MaterialType.transparency, child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEAF2FF),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(_settingsIcon(title), color: _blue, size: 20),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: _dark,
-                      ),
-                    ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle!,
-                        style: const TextStyle(
-                          color: _muted,
-                          fontSize: 10,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const Divider(height: 1, color: Color(0xFFEEF1F5)),
-          const SizedBox(height: 8),
+          Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: _dark)),
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(subtitle!, style: const TextStyle(color: _muted, fontSize: 12.5, height: 1.35)),
+            ),
+          const Divider(height: 20),
           ...children,
         ],
       )),
     );
   }
-}
-
-IconData _settingsIcon(String title) {
-  final value = title.toLowerCase();
-  if (value.contains('pago')) return Icons.account_balance_wallet_outlined;
-  if (value.contains('servicio') || value.contains('módulo')) return Icons.apps_rounded;
-  if (value.contains('operación') || value.contains('dispatch')) return Icons.alt_route_rounded;
-  if (value.contains('tarifa') || value.contains('alcance')) return Icons.payments_outlined;
-  if (value.contains('soporte') || value.contains('localización')) return Icons.support_agent_rounded;
-  return Icons.tune_rounded;
 }
 
 class _ReadOnlyRow extends StatelessWidget {
@@ -1946,6 +1894,7 @@ class _AdminSocialLinksSettingsCardState
           ),
           const SizedBox(width: 8),
           FilledButton(
+            style: adminSmallButton(context),
             onPressed: !widget.canEdit || saving
                 ? null
                 : () => _saveField(audience, network),

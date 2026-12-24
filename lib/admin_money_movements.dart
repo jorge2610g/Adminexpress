@@ -282,6 +282,12 @@ class _MoneyMovementsTabState extends State<MoneyMovementsTab> {
                     ? '${range.start.day}/${range.start.month} – ${range.end.day}/${range.end.month}'
                     : 'Fecha'),
               ),
+            ]),
+          ),
+        if (!widget.operator)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
               pill('Esta ciudad', !allZones, () { allZones = false; _load(); }),
               pill('Todas las zonas', allZones, () { allZones = true; _load(); }),
             ]),

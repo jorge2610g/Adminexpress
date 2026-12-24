@@ -116,22 +116,15 @@ class AdminCustomersBoard extends StatelessWidget {
     return SvChip(label, color);
   }
 
-  Widget _narrow(ServiceRow r, Map<String, dynamic> data) {
-    Widget pair(String label, Widget value) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('$label ', style: const TextStyle(fontSize: 12, color: svGray)),
-          value,
-        ]);
-    return _person(r, [
-      const SizedBox(height: 6),
-      Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        pair('Pedidos', _bold('${r['orders'] ?? 0}')),
-        pair('Nota', _rating(r)),
-        if (data['money'] == true) pair('Saldo', _balance(r, data)),
-        pair('Último', _bold(customerLastOrder(r['last_order_at']))),
-        _status(r),
-      ]),
-    ]);
-  }
+  Widget _narrow(ServiceRow r, Map<String, dynamic> data) => _person(r, [
+        Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          PeoplePair('Pedidos', _bold('${r['orders'] ?? 0}')),
+          PeoplePair('Nota', _rating(r)),
+          if (data['money'] == true) PeoplePair('Saldo', _balance(r, data)),
+          PeoplePair('Último', _bold(customerLastOrder(r['last_order_at']))),
+          _status(r),
+        ]),
+      ]);
 
   List<PeopleAction> _actions(BuildContext context, ServiceRow r) {
     final id = svText(r['user_id']), status = svText(r['account_status']);
@@ -168,11 +161,11 @@ class AdminCustomersBoard extends StatelessWidget {
         narrowRow: _narrow,
         columns: [
           PeopleColumn('Cliente', 0, (r, _) => _person(r)),
-          PeopleColumn('Pedidos', 86, (r, _) => _bold('${r['orders'] ?? 0}')),
-          PeopleColumn('Nota', 76, (r, _) => _rating(r)),
-          if (showMoney) PeopleColumn('Saldo', 110, _balance),
-          PeopleColumn('Último', 100, (r, _) => Text(customerLastOrder(r['last_order_at']), style: const TextStyle(fontSize: 13, color: svInk))),
-          PeopleColumn('Cuenta', 110, (r, _) => _status(r)),
+          PeopleColumn('Pedidos', 98, (r, _) => _bold('${r['orders'] ?? 0}')),
+          PeopleColumn('Nota', 88, (r, _) => _rating(r)),
+          if (showMoney) PeopleColumn('Saldo', 122, _balance),
+          PeopleColumn('Último', 112, (r, _) => Text(customerLastOrder(r['last_order_at']), style: const TextStyle(fontSize: 13, color: svInk))),
+          PeopleColumn('Cuenta', 122, (r, _) => _status(r)),
         ],
       );
 }

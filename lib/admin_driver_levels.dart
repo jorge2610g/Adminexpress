@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'admin_b_ui.dart';
 import 'admin_module_ui.dart';
+import 'admin_people_board.dart' show PersonAvatar;
 import 'admin_money_common.dart' show MoneyRpc, moneyError, moneyRpc;
 import 'admin_services_dialogs.dart' show SvChip;
 import 'core/admin_friendly_error.dart';
@@ -316,6 +318,7 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
                 subtitle: 'Quién recibe primero los pedidos de precio fijo.',
                 trailing: widget.canEditSettings && loadedSettings != null
                     ? OutlinedButton.icon(
+                        style: adminSmallButton(context),
                         onPressed: _showRules,
                         icon: const Icon(Icons.tune_rounded, size: 18),
                         label: const Text('Cambiar reglas'),
@@ -330,8 +333,6 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
                       _LevelBox('Inicio', 'Todos los demás', count('inicio'), _muted, width),
                     ]);
                   }),
-                  const SizedBox(height: 10),
-                  Text('${drivers.length} conductores aprobados', style: const TextStyle(color: _muted, fontSize: 12)),
                   if (widget.onOpenPriority != null)
                     Align(
                       alignment: Alignment.centerLeft,
@@ -366,18 +367,20 @@ class _LevelBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         width: width,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: _line)),
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: color, width: 4))),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
-            if (rule != null) Text(rule!, style: const TextStyle(color: _muted, fontSize: 12)),
-            const SizedBox(height: 6),
-            Text('$count', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          ]),
-        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(height: 4, color: color),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 13),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+              if (rule != null) Text(rule!, style: const TextStyle(color: _muted, fontSize: 12.5)),
+              const SizedBox(height: 6),
+              Text('$count', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ]),
       );
 }
 
@@ -395,19 +398,41 @@ class _DriverLevelCard extends StatelessWidget {
         : <String, dynamic>{};
     final missing = AdminDriverLevelsRpc.missing(driver);
     final color = AdminDriverLevelsRpc.color(level);
+    final name = driver['name']?.toString() ?? 'Conductor';
+    final cancel = num.tryParse('${m['cancel_rate'] ?? 0}') ?? 0;
+    final flags = num.tryParse('${m['integrity_flags'] ?? 0}') ?? 0;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: _line))),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 26, child: Text('$position', style: const TextStyle(fontWeight: FontWeight.w800))),
+      child: Row(children: [
+        SizedBox(width: 22, child: Text('$position', style: const TextStyle(fontWeight: FontWeight.w800))),
+        const SizedBox(width: 10),
+        PersonAvatar(name,
+            size: 40,
+            dot: switch (driver['online']?.toString()) {
+              null => null,
+              'online' => const Color(0xFF14804A),
+              'busy' => _blue,
+              _ => const Color(0xFFCBD5E1),
+            }),
+        const SizedBox(width: 11),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(driver['name']?.toString() ?? 'Conductor', style: const TextStyle(fontWeight: FontWeight.w800)),
-            Text(
-              '${m['trips'] ?? 0} viajes · ★ ${m['rating'] ?? '—'} (${m['rating_count'] ?? 0}) · '
-              'responde ${m['response_rate'] == null ? '—' : '${m['response_rate']} %'} de ${m['notified'] ?? 0} avisos · '
-              'cancela ${m['cancel_rate'] ?? 0} % · sospechosos abiertos ${m['integrity_flags'] ?? 0}',
-              style: const TextStyle(fontSize: 12, color: _muted),
+            Text(name, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+            // La nota y los avisos completos quedan al mantener pulsado.
+            Tooltip(
+              message: '${m['rating_count'] ?? 0} calificaciones · ${m['notified'] ?? 0} avisos · '
+                  'cancela ${m['cancel_rate'] ?? 0} %',
+              child: Text(
+                [
+                  '${m['trips'] ?? 0} viajes',
+                  '★ ${'${m['rating'] ?? '—'}'.replaceAll('.', ',')}',
+                  'responde ${m['response_rate'] == null ? '—' : '${m['response_rate']} %'}',
+                  if (cancel > 0) 'cancela $cancel %',
+                  if (flags > 0) 'sospechosos abiertos $flags',
+                ].join(' · '),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _muted),
+              ),
             ),
             if (missing.isNotEmpty)
               Text(

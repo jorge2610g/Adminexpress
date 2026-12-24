@@ -9,6 +9,7 @@ import 'core/admin_friendly_labels.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 const _blue = Color(0xFF2563EB);
 const _ink = Color(0xFF0F172A);
@@ -388,23 +389,23 @@ class _AdminMarketplacePhase2PageState
                     ],
                   ),
                   const SizedBox(height: 12),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     value: priority,
                     onChanged: (v) => setLocal(() => priority = v),
                     title: const Text('Habilitar Envío Plus prioritario'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     value: tips,
                     onChanged: (v) => setLocal(() => tips = v),
                     title: const Text('Permitir propinas'),
                   ),
                   const Divider(),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     value: cash,
                     onChanged: (v) => setLocal(() => cash = v),
                     title: const Text('Efectivo'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     value: transfer,
                     onChanged: (v) => setLocal(() => transfer = v),
                     title: const Text('Transferencia al comercio'),
@@ -412,18 +413,18 @@ class _AdminMarketplacePhase2PageState
                       'Requiere comprobante y aprobación del comercio.',
                     ),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     value: online,
                     onChanged: (v) => setLocal(() => online = v),
                     title: const Text('Tarjeta / Mercado Pago'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     value: plus,
                     onChanged: (v) => setLocal(() => plus = v),
                     title: const Text('Suscripción Express Plus clientes'),
                   ),
                   const Divider(),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     value: available,
                     onChanged: (v) => setLocal(() => available = v),
                     title: const Text('Delivery Fase 2 disponible'),
@@ -580,17 +581,17 @@ class _AdminMarketplacePhase2PageState
                     maxLines: 3,
                     decoration: const InputDecoration(labelText: 'Descripción'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     value: freeDelivery,
                     onChanged: (v) => setLocal(() => freeDelivery = v),
                     title: const Text('Envío gratis'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     value: active,
                     onChanged: (v) => setLocal(() => active = v),
                     title: const Text('Plan activo'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     value: visible,
                     onChanged: (v) => setLocal(() => visible = v),
                     title: const Text('Disponible para todos los usuarios'),
@@ -695,12 +696,12 @@ class _AdminMarketplacePhase2PageState
                     labelText: 'Descuento exclusivo %',
                   ),
                 ),
-                SwitchListTile.adaptive(
+                AdminSwitchTile(
                   value: freeDelivery,
                   onChanged: (v) => setLocal(() => freeDelivery = v),
                   title: const Text('Envío gratis para Plus'),
                 ),
-                SwitchListTile.adaptive(
+                AdminSwitchTile(
                   value: exclusive,
                   onChanged: (v) => setLocal(() => exclusive = v),
                   title: const Text('Promoción exclusiva Plus'),
@@ -721,7 +722,7 @@ class _AdminMarketplacePhase2PageState
                     if (v != null) setLocal(() => fundedBy = v);
                   },
                 ),
-                SwitchListTile.adaptive(
+                AdminSwitchTile(
                   value: enabled,
                   onChanged: (v) => setLocal(() => enabled = v),
                   title: const Text('Beneficio activo'),
@@ -959,7 +960,7 @@ class _AdminMarketplacePhase2PageState
                       )
                     else
                       ...users.map(
-                        (row) => SwitchListTile.adaptive(
+                        (row) => AdminSwitchTile(
                           value: row['active'] == true,
                           onChanged: (value) => toggle(row, value),
                           secondary: IconButton(
@@ -1025,7 +1026,7 @@ class _AdminMarketplacePhase2PageState
                   ),
                 ),
                 const SizedBox(height: 8),
-                SwitchListTile.adaptive(
+                AdminSwitchTile(
                   contentPadding: EdgeInsets.zero,
                   value: generatePassword,
                   onChanged: (value) =>

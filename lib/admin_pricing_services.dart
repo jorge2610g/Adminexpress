@@ -103,7 +103,8 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
 
   Widget _two((String, String) v) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(v.$1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: adminUiInk)),
-        if (v.$2.isNotEmpty) Text(v.$2, style: const TextStyle(fontSize: 11.5, color: adminUiMuted)),
+        if (v.$2.isNotEmpty)
+          Text(v.$2, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: adminUiMuted)),
       ]);
 
   Widget _menu(Json row) {
@@ -158,10 +159,12 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
         ]),
       );
     }
-    Widget pair(String label, String value, {Color color = adminUiInk}) => Text.rich(TextSpan(children: [
-          TextSpan(text: '$label ', style: const TextStyle(color: adminUiMuted, fontWeight: FontWeight.w500)),
+    Widget pair(String label, String value, {String extra = '', Color color = adminUiInk}) => Text.rich(TextSpan(children: [
+          TextSpan(text: '$label ', style: const TextStyle(color: adminUiMuted, fontWeight: FontWeight.w500, fontSize: 11)),
           TextSpan(text: value, style: TextStyle(color: color, fontWeight: FontWeight.w800)),
-        ]), style: const TextStyle(fontSize: 12));
+          if (extra.isNotEmpty)
+            TextSpan(text: ' $extra', style: const TextStyle(color: adminUiMuted, fontWeight: FontWeight.w500, fontSize: 11)),
+        ]), style: const TextStyle(fontSize: 12.5));
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: line,
@@ -172,8 +175,8 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
           child: Wrap(spacing: 10, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center, children: [
             chip,
             if (widget.canFares) ...[
-              pair('Ofertas', '${offer.$1} ${offer.$2}'.trim()),
-              pair('Fijo', '${fixed.$1} ${fixed.$2}'.trim()),
+              pair('Ofertas', offer.$1, extra: offer.$2),
+              pair('Fijo', fixed.$1, extra: fixed.$2),
               pair('${km.text} km', _cost(row), color: adminUiBlue),
             ],
           ]),
@@ -199,21 +202,19 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
               Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 10, runSpacing: 8, children: [
                 const Icon(Icons.route_rounded, size: 20, color: adminUiBlue),
                 const Text('¿Cuánto cuesta un viaje de', style: TextStyle(fontWeight: FontWeight.w800)),
-                // Juntos para que «km?» no quede solo en otra línea en el teléfono.
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  SizedBox(
-                    width: 90,
-                    child: TextField(
-                      key: const ValueKey('pricing-km'),
-                      controller: km,
-                      onChanged: (_) => setState(() {}),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'Kilómetros', isDense: true),
-                    ),
+                SizedBox(
+                  width: 92,
+                  child: TextField(
+                    key: const ValueKey('pricing-km'),
+                    controller: km,
+                    onChanged: (_) => setState(() {}),
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    // Menos relleno: con 12 la etiqueta «Kilómetros» sale cortada.
+                    decoration: const InputDecoration(
+                        labelText: 'Kilómetros', contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12.5)),
                   ),
-                  const SizedBox(width: 8),
-                  const Text('km?', style: TextStyle(fontWeight: FontWeight.w800)),
-                ]),
+                ),
+                const Text('km?', style: TextStyle(fontWeight: FontWeight.w800)),
               ]),
               const SizedBox(height: 6),
               const Text('Sin contar lugares u horarios con precio propio, demanda ni lluvia.',
@@ -239,6 +240,7 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
                     ],
                     const SizedBox(width: 42),
                   ]),
+                if (wide) const SizedBox(height: 14),
                 if (d.shown.isEmpty) const Text('No hay servicios.'),
                 for (final row in d.shown) _row(row, wide),
               ]);
@@ -248,7 +250,7 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
             _link(Icons.delivery_dining_rounded, 'Envío de pedidos de locales', 'Se cambia en ${widget.localName}',
                 widget.onOpenLocalDelivery!),
           if (widget.canFares)
-            _link(Icons.layers_outlined, 'Tarifas de respaldo',
+            _link(Icons.sell_outlined, 'Tarifas de respaldo',
                 'Por servicio o generales: se usan si la ciudad no tiene tarifa propia.', () async {
               await showBackupFares(context, d);
               if (mounted) widget.onChanged();

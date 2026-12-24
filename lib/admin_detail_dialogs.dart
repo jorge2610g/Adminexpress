@@ -24,6 +24,7 @@ import 'admin_document_read_info.dart';
 import 'admin_driver_document_viewer.dart';
 import 'admin_environment_store.dart';
 import 'core/driver_license_review_state.dart';
+import 'core/admin_controls.dart';
 
 const Color _detailBlue = Color(0xFF2563EB);
 const Color _detailDark = Color(0xFF0F172A);
@@ -693,7 +694,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         ),
         Semantics(
           label: name,
-          child: Switch(
+          child: AdminSwitch(
             value: on,
             onChanged: workPermissionSaving || workPermissionsError != null || !widget.can('drivers.work_permissions')
                 ? null

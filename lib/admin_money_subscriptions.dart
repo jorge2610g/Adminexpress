@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'admin_b_ui.dart';
 import 'admin_module_ui.dart';
 import 'admin_money_common.dart';
 import 'admin_people_board.dart';
@@ -242,18 +243,8 @@ class _AdminDriverSubscriptionsPageState
   }
 
   String _money(Object? raw, [String? currency]) {
-    final value = raw is num
-        ? raw.toDouble()
-        : double.tryParse(raw?.toString() ?? '') ?? 0;
-    final code =
-        (currency ?? settings['currency_code']?.toString() ?? 'BOB')
-            .toUpperCase();
-    final prefix = code == 'BOB' ? 'Bs' : code;
-    return prefix +
-        ' ' +
-        (value == value.roundToDouble()
-            ? value.toStringAsFixed(0)
-            : value.toStringAsFixed(2));
+    final value = raw is num ? raw : num.tryParse(raw?.toString() ?? '') ?? 0;
+    return adminMoney(value, currency ?? settings['currency_code']?.toString() ?? 'BOB');
   }
 
   String _remaining(Object? raw) {
@@ -667,6 +658,7 @@ class _AdminDriverSubscriptionsPageState
       buttons: [
         if (widget.canEdit)
           OutlinedButton(
+              style: adminSmallButton(context),
               onPressed: () => _assignPlan(driver), child: Text(driver['plan_id'] == null ? 'Asignar' : 'Cambiar')),
       ],
       actions: [
@@ -768,6 +760,7 @@ class _AdminDriverSubscriptionsPageState
             padding: const EdgeInsets.only(bottom: 14),
             child: Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton.icon(
+                style: adminSmallButton(context),
                 onPressed: selectedZoneKey == null ? null : () => _editPlan(),
                 icon: const Icon(Icons.add_rounded),
                 label: const Text('Nuevo plan'),
@@ -794,18 +787,24 @@ class _AdminDriverSubscriptionsPageState
                 : 'Configurando $zoneName. Métodos de suscripción: '
                     '${methods.map((m) => m['display_name'] ?? m['provider_key'] ?? 'Método').join(', ')}.',
                 style: const TextStyle(fontSize: 12.5, color: svGray)),
-            if (widget.canEdit)
-              TextButton.icon(
-                onPressed: selectedZone == null
-                    ? null
-                    : () async {
-                        final changed = await showAdminZonePaymentMethodsEditor(context, selectedZone!);
-                        if (changed && mounted) await _load();
-                      },
-                icon: const Icon(Icons.tune_rounded, size: 18),
-                label: const Text('Editar métodos de suscripción'),
-              ),
           ],
+          editMethods: !widget.canEdit
+              ? null
+              : TextButton.icon(
+                  onPressed: selectedZone == null
+                      ? null
+                      : () async {
+                          final changed = await showAdminZonePaymentMethodsEditor(context, selectedZone!);
+                          if (changed && mounted) await _load();
+                        },
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: const Text('Editar métodos de suscripción'),
+                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text('Conductores de $channelLabel · $withPlan con plan',
+              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: svInk)),
         ),
         AdminBoard<Map<String, dynamic>>(
           rows: drivers,
@@ -818,11 +817,6 @@ class _AdminDriverSubscriptionsPageState
             AdminBoardTab('with', 'Con regalo', (d) => gifts.containsKey('${d['driver_id']}')),
             AdminBoardTab('without', 'Sin regalo', (d) => !gifts.containsKey('${d['driver_id']}')),
           ],
-          header: Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text('Conductores de $channelLabel · $withPlan con plan',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: svInk)),
-          ),
           row: (_, d) => _driverRow(d),
         ),
       ],
@@ -843,6 +837,9 @@ class _SettingsCard extends StatefulWidget {
   /// Solo el grupo general regala días.
   final TextEditingController? trialDays;
   final List<Widget> footer;
+
+  /// Va junto a «Guardar».
+  final Widget? editMethods;
   final Future<void> Function({
     required bool enabled,
     required bool enforce,
@@ -863,6 +860,7 @@ class _SettingsCard extends StatefulWidget {
     required this.canEdit,
     required this.trialDays,
     required this.footer,
+    this.editMethods,
     required this.onSave,
   });
 
@@ -952,9 +950,9 @@ class _SettingsCardState extends State<_SettingsCard> {
         ...widget.footer,
         if (widget.canEdit) ...[
           const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.icon(
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (widget.editMethods != null) widget.editMethods!,
+            FilledButton.icon(
               onPressed: widget.saving
                   ? null
                   : () => widget.onSave(
@@ -967,7 +965,7 @@ class _SettingsCardState extends State<_SettingsCard> {
               icon: const Icon(Icons.save_rounded),
               label: const Text('Guardar'),
             ),
-          ),
+          ]),
         ],
       ]);
 }

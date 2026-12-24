@@ -4,6 +4,7 @@ import 'admin_people_board.dart' show CountTabs;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_ui.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 /// Nombre y explicación de cada función que se enciende por ciudad o para Prueba.
 /// Cada una se muestra en el módulo al que pertenece.
@@ -190,11 +191,11 @@ class AdminRuleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 13 : 16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: adminUiLine),
+          borderRadius: BorderRadius.circular(MediaQuery.sizeOf(context).width < 700 ? 16 : 18),
+          border: Border.all(color: const Color(0xFFDDE6F0)),
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -202,7 +203,7 @@ class AdminRuleCard extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Text(title,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: adminUiInk)),
+                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: adminUiInk)),
               ),
               if (trailing != null) trailing!,
             ]),
@@ -287,7 +288,7 @@ class AdminRuleSwitchRow extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 10),
-          Semantics(label: title, child: Switch(value: value, onChanged: onChanged)),
+          Semantics(label: title, child: AdminSwitch(value: value, onChanged: onChanged)),
         ]),
       );
 }
@@ -323,7 +324,11 @@ class AdminRulesPage extends StatefulWidget {
     this.allowPreview = true,
     this.controller,
     this.embedded = false,
+    this.showPlaceNote = true,
   });
+
+  /// La maqueta no lleva la nota de «cambian solo…» en algunas pantallas.
+  final bool showPlaceNote;
 
   /// Dentro de otra pantalla: sin título ni desplazamiento propio.
   final bool embedded;
@@ -492,7 +497,7 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
                   ),
                 ])
               else ...[
-                if (!all) AdminRuleNote('Los interruptores cambian solo $_place.'),
+                if (!all && widget.showPlaceNote) AdminRuleNote('Los interruptores cambian solo $_place.'),
                 if (!widget.canEdit)
                   const AdminRuleNote('Solo el administrador central puede cambiarlos.', icon: Icons.lock_outline_rounded),
                 ...?widget.before?.call(context, rules, environment),

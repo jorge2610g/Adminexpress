@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'admin_services_dialogs.dart';
 import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
+import 'core/admin_controls.dart';
 import 'core/admin_page_visibility.dart';
 import 'core/admin_ui.dart';
 
@@ -47,7 +48,7 @@ class PersonAvatar extends StatelessWidget {
   final String name;
   final Color? dot;
   final double size;
-  const PersonAvatar(this.name, {super.key, this.dot, this.size = 38});
+  const PersonAvatar(this.name, {super.key, this.dot, this.size = 40});
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -140,6 +141,7 @@ class CountTabs extends StatelessWidget {
                   selected: key == value,
                   child: InkWell(
                     onTap: () => onChanged(key),
+                    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
                     child: Container(
                       height: 44,
                       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -153,7 +155,17 @@ class CountTabs extends StatelessWidget {
                                 color: key == value ? svBlue : svGray)),
                         if (count != null) ...[
                           const SizedBox(width: 7),
-                          SvChip('$count', key == value ? svBlue : const Color(0xFF475467)),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                            decoration: BoxDecoration(
+                                color: key == value ? adminUiBlueSoft : const Color(0xFFF2F4F7),
+                                borderRadius: BorderRadius.circular(999)),
+                            child: Text('$count',
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: key == value ? svBlue : const Color(0xFF475467))),
+                          ),
                         ],
                       ]),
                     ),
@@ -175,17 +187,23 @@ class PeopleHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 700;
-    return Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 10, children: [
-      Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        if (title.isEmpty)
-          Text(subtitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569)))
-        else ...[
-          Text(title, style: TextStyle(fontSize: narrow ? 19 : 23, fontWeight: FontWeight.w800, letterSpacing: -.3, color: svInk)),
-          Text(subtitle, style: const TextStyle(fontSize: 12.5, color: svGray)),
-        ],
-      ]),
-      if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
-    ]);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 42),
+      alignment: Alignment.centerLeft,
+      child: AdminHeaderRow(
+        basis: narrow ? 150 : 260,
+        gap: narrow ? 6 : 10,
+        text: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          if (title.isEmpty)
+            Text(subtitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569)))
+          else ...[
+            Text(title, style: TextStyle(fontSize: narrow ? 19 : 23, fontWeight: FontWeight.w800, letterSpacing: -.3, color: svInk)),
+            Text(subtitle, style: const TextStyle(fontSize: 12.5, color: svGray)),
+          ],
+        ]),
+        actions: actions,
+      ),
+    );
   }
 }
 
@@ -329,25 +347,30 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
             : IconButton(tooltip: 'Borrar', icon: const Icon(Icons.close_rounded, size: 18), onPressed: () { search.clear(); _typed(''); }),
       ),
     );
+    final phone = MediaQuery.sizeOf(context).width < 700;
+    Future<void> run() async {
+      setState(() => exporting = true);
+      await widget.onExport!();
+      if (mounted) setState(() => exporting = false);
+    }
+
     final export = widget.onExport == null
         ? null
-        : OutlinedButton.icon(
-            onPressed: exporting ? null : () async {
-              setState(() => exporting = true);
-              await widget.onExport!();
-              if (mounted) setState(() => exporting = false);
-            },
-            icon: const Icon(Icons.download_rounded, size: 18),
-            label: Text(exporting ? 'Exportando…' : 'Exportar'),
-          );
+        : phone
+            ? IconButton(
+                tooltip: exporting ? 'Exportando…' : 'Exportar',
+                onPressed: exporting ? null : run,
+                icon: const Icon(Icons.download_rounded, size: 20),
+              )
+            : OutlinedButton.icon(
+                onPressed: exporting ? null : run,
+                icon: const Icon(Icons.download_rounded, size: 18),
+                label: Text(exporting ? 'Exportando…' : 'Exportar'),
+              );
     final total = _count(tab) ?? rows.length, note = widget.tabNotes[tab];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (narrow) ...[
-        field,
-        if (export != null) Padding(padding: const EdgeInsets.only(top: 8), child: Align(alignment: Alignment.centerLeft, child: export)),
-      ] else
-        Row(children: [Expanded(child: field), if (export != null) ...[const SizedBox(width: 8), export]]),
-      const SizedBox(height: 8),
+      Row(children: [Expanded(child: field), if (export != null) ...[const SizedBox(width: 8), export]]),
+      const SizedBox(height: 14),
       CountTabs(
         tabs: [
           for (final (key, label) in widget.tabs)
@@ -365,7 +388,7 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
         PeopleEmpty(search.text.trim().isNotEmpty ? 'No hay resultados para tu búsqueda.' : widget.empty, icon: widget.emptyIcon)
       else ...[
         if (!narrow && rows.isNotEmpty) _titles(),
-        for (final r in rows) _row(r, narrow),
+        for (final (i, r) in rows.indexed) _row(r, narrow, first: i == 0),
         if (total > rows.length)
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -383,55 +406,69 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
       : SizedBox(width: c.width, child: child);
 
   Widget _titles() => Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 6),
+        padding: const EdgeInsets.only(top: 14, bottom: 6),
         child: Row(children: [
           for (final c in widget.columns)
             _sized(c, Text(c.title, style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w700))),
-          if (widget.actions != null) const SizedBox(width: 44),
+          if (widget.actions != null) const SizedBox(width: 42),
         ]),
       );
 
-  Widget _row(ServiceRow r, bool narrow) {
+  Widget _row(ServiceRow r, bool narrow, {bool first = false}) {
     final actions = widget.actions?.call(r) ?? const <PeopleAction>[];
+    final menu = actions.isEmpty
+        ? null
+        : PopupMenuButton<int>(
+            tooltip: 'Acciones',
+            icon: const Icon(Icons.more_vert_rounded, size: 20),
+            onSelected: (i) => actions[i].onTap(),
+            itemBuilder: (_) => [
+              for (final (i, a) in actions.indexed)
+                PopupMenuItem(
+                  value: i,
+                  child: Row(children: [
+                    Icon(a.icon, size: 19, color: a.danger ? svRed : svInk),
+                    const SizedBox(width: 10),
+                    Text(a.label, style: TextStyle(color: a.danger ? svRed : svInk, fontSize: 13.5)),
+                  ]),
+                ),
+            ],
+          );
     return InkWell(
       onTap: widget.onOpen == null ? null : () => widget.onOpen!(r),
       child: Container(
-        // Filas de 62 con la línea entre ellas.
-        constraints: BoxConstraints(minHeight: narrow ? 0 : 62),
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: adminUiLine))),
-        child: Row(crossAxisAlignment: narrow ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
-          if (narrow)
-            Expanded(child: widget.narrowRow(r, data!))
-          else
-            for (final c in widget.columns)
-              _sized(c, Padding(padding: const EdgeInsets.only(right: 10), child: Align(alignment: Alignment.centerLeft, child: c.cell(r, data!)))),
-          if (widget.actions != null)
-            SizedBox(
-              width: 44,
-              child: actions.isEmpty
-                  ? null
-                  : PopupMenuButton<int>(
-                      tooltip: 'Acciones',
-                      icon: const Icon(Icons.more_vert_rounded, size: 20),
-                      onSelected: (i) => actions[i].onTap(),
-                      itemBuilder: (_) => [
-                        for (final (i, a) in actions.indexed)
-                          PopupMenuItem(
-                            value: i,
-                            child: Row(children: [
-                              Icon(a.icon, size: 19, color: a.danger ? svRed : svInk),
-                              const SizedBox(width: 10),
-                              Text(a.label, style: TextStyle(color: a.danger ? svRed : svInk, fontSize: 13.5)),
-                            ]),
-                          ),
-                      ],
-                    ),
-            ),
-        ]),
+        // Filas de 58 con la línea entre ellas; la primera no la lleva.
+        constraints: BoxConstraints(minHeight: narrow ? 0 : 58),
+        padding: EdgeInsets.symmetric(vertical: narrow ? 11 : 9),
+        decoration: BoxDecoration(border: first ? null : const Border(top: BorderSide(color: adminUiLine))),
+        child: narrow
+            // En el teléfono el menú va arriba a la derecha y los datos usan todo el ancho.
+            ? Stack(children: [
+                SizedBox(width: double.infinity, child: widget.narrowRow(r, data!)),
+                if (menu != null) Positioned(right: -8, top: -2, child: menu),
+              ])
+            : Row(children: [
+                for (final c in widget.columns)
+                  _sized(c, Padding(padding: const EdgeInsets.only(right: 12), child: Align(alignment: Alignment.centerLeft, child: c.cell(r, data!)))),
+                if (widget.actions != null) SizedBox(width: 42, child: menu),
+              ]),
       ),
     );
   }
+}
+
+/// Dato del teléfono en una línea: «Etiqueta valor».
+class PeoplePair extends StatelessWidget {
+  final String label;
+  final Widget value;
+  const PeoplePair(this.label, this.value, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(label, style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w600)),
+        const SizedBox(width: 5),
+        value,
+      ]);
 }
 
 class PersonName extends StatelessWidget {
@@ -443,21 +480,31 @@ class PersonName extends StatelessWidget {
   const PersonName({super.key, required this.name, required this.detail, this.dot, this.badge, this.below = const []});
 
   @override
-  Widget build(BuildContext context) => Row(crossAxisAlignment: below.isEmpty ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
-        PersonAvatar(name, dot: dot),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: svInk))),
-              if (badge != null) ...[const SizedBox(width: 6), badge!],
-            ]),
-            if (detail.isNotEmpty) Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: svGray)),
-            ...below,
+  Widget build(BuildContext context) {
+    final head = Row(children: [
+      PersonAvatar(name, dot: dot),
+      const SizedBox(width: 11),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: svInk))),
+            if (badge != null) ...[const SizedBox(width: 6), badge!],
           ]),
-        ),
-      ]);
+          if (detail.isNotEmpty) Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: svGray)),
+        ]),
+      ),
+      if (below.isNotEmpty) const SizedBox(width: 36),
+    ]);
+    if (below.isEmpty) return head;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      head,
+      Padding(
+        padding: const EdgeInsets.only(left: 51, top: 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: below),
+      ),
+    ]);
+  }
 }
 
 class PeopleEmpty extends StatelessWidget {

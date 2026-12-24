@@ -24,18 +24,14 @@ class _MiniStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = warning
-        ? const Color(0xFFFEF0C7)
-        : positive
-            ? const Color(0xFFE8F8EF)
-            : const Color(0xFFF2F4F7);
     final fg = warning
         ? const Color(0xFFB54708)
         : positive
             ? const Color(0xFF14804A)
             : const Color(0xFF667085);
+    final bg = fg.withValues(alpha: .1);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(20),

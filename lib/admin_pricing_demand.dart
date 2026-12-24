@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'admin_b_ui.dart';
 import 'admin_module_ui.dart';
 import 'admin_pricing_model.dart';
 import 'admin_services_dialogs.dart' show SvNote;
@@ -135,11 +136,11 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
 
   Widget _rule(String value, String label) => Expanded(
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
           decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
           child: Column(children: [
-            Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: adminUiInk)),
+            Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: adminUiInk)),
             Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: adminUiMuted)),
           ]),
         ),
@@ -165,16 +166,17 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
       for (final (name, multiplier, color) in levels)
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Column(children: [
               Container(
                 height: 26 + (percentOf(multiplier)! * 1.5).clamp(0, 90),
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+                decoration:
+                    BoxDecoration(color: color, borderRadius: const BorderRadius.vertical(top: Radius.circular(8))),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 7),
               Text(multiplier == 1 && name == 'Normal' ? name : demandPercent(multiplier),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: adminUiInk)),
-              Text(name == 'Normal' ? '0 %' : name, style: const TextStyle(fontSize: 11, color: adminUiMuted)),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: adminUiInk)),
+              Text(name == 'Normal' ? '0 %' : name, style: const TextStyle(fontSize: 11.5, color: adminUiMuted)),
             ]),
           ),
         ),
@@ -196,21 +198,32 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
         const Center(child: CircularProgressIndicator())
       else ...[
         AdminCard(children: [
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            value: on,
-            onChanged: saving
-                ? null
-                : (v) => _save({'p_enabled': v}, v ? 'Precio por demanda encendido.' : 'Precio por demanda apagado.'),
-            title: const Text('Subir el precio cuando hay mucha demanda',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            subtitle: Text(on ? 'Encendido' : 'Apagado: siempre se cobra el precio normal'),
-          ),
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Subir el precio cuando hay mucha demanda',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: adminUiInk)),
+                Text(on ? 'Encendido' : 'Apagado: siempre se cobra el precio normal',
+                    style: const TextStyle(fontSize: 12, color: adminUiMuted)),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Semantics(
+              label: 'Precio por demanda',
+              child: Switch(
+                value: on,
+                onChanged: saving
+                    ? null
+                    : (v) => _save({'p_enabled': v}, v ? 'Precio por demanda encendido.' : 'Precio por demanda apagado.'),
+              ),
+            ),
+          ]),
         ]),
         AdminCard(
           title: 'Cuándo sube',
           subtitle: 'Cuenta los pedidos que buscan conductor cerca de un mismo punto.',
           trailing: OutlinedButton.icon(
+            style: adminSmallButton(context),
             onPressed: saving ? null : _change,
             icon: const Icon(Icons.edit_outlined, size: 18),
             label: const Text('Cambiar'),

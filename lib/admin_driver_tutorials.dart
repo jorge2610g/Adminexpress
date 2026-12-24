@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'admin_b_ui.dart';
 import 'admin_module_ui.dart';
 import 'admin_people_board.dart' show PeopleAction;
 import 'core/admin_friendly_error.dart';
@@ -202,6 +203,7 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
         subtitle: 'Cada conductor ve los de su zona en la app.',
         trailing: OutlinedButton.icon(
           key: const ValueKey('tutorial-new'),
+          style: adminSmallButton(context),
           onPressed: _loading || _error != null ? null : () => _edit(),
           icon: const Icon(Icons.upload_rounded, size: 18),
           label: const Text('Subir video'),

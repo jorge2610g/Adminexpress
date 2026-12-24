@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'admin_people_board.dart';
 import 'admin_services_dialogs.dart' show SvNote;
 import 'admin_services_model.dart';
+import 'core/admin_controls.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_ui.dart';
 
@@ -32,26 +33,30 @@ class AdminModulePage extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 42),
             margin: const EdgeInsets.only(bottom: 14),
             alignment: Alignment.centerLeft,
-            child: SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: narrow ? 6 : 10,
-                runSpacing: 10,
-                children: [
-                  if (summary.isNotEmpty)
-                    Text(summary,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
-                  if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
-                ],
-              ),
-            ),
+            child: AdminModuleHeader(summary: summary, actions: actions),
           ),
         ...children,
       ],
     );
     return onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list);
+  }
+}
+
+/// Texto y botones de la cabecera (.cr): los botones van a la derecha mientras quepan.
+class AdminModuleHeader extends StatelessWidget {
+  final String summary;
+  final List<Widget> actions;
+  const AdminModuleHeader({super.key, required this.summary, this.actions = const []});
+
+  @override
+  Widget build(BuildContext context) {
+    final narrow = adminNarrow(context);
+    return AdminHeaderRow(
+      basis: summary.isEmpty ? 0 : narrow ? 150 : 260,
+      gap: narrow ? 6 : 10,
+      text: Text(summary, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+      actions: actions,
+    );
   }
 }
 
@@ -92,10 +97,11 @@ class AdminCard extends StatelessWidget {
                         ),
                     ]),
                   ),
-                  if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+                  if (trailing != null) ...[const SizedBox(width: 10), AdminSmallButtons(child: trailing!)],
                 ]),
               ),
-            ...children,
+            for (final (i, child) in children.indexed)
+              i == children.length - 1 && child is AdminRow ? child._asLast() : child,
           ]),
         ),
       );
@@ -241,10 +247,15 @@ class AdminRow extends StatelessWidget {
     this.last = false,
   });
 
+  AdminRow _asLast() => AdminRow(
+        key: key, icon: icon, color: color, leading: leading, title: title, subtitle: subtitle, badge: badge,
+        chips: chips, buttons: buttons, value: value, actions: actions, onTap: onTap, last: true,
+      );
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
         final narrow = box.maxWidth < 560;
-        final extra = <Widget>[...chips, ...buttons];
+        final extra = <Widget>[...chips, for (final b in buttons) AdminSmallButtons(child: b)];
         return InkWell(
           onTap: onTap,
           child: Container(

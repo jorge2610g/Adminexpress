@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'admin_b_ui.dart';
 import 'admin_module_ui.dart';
 import 'admin_operator_permissions.dart';
 import 'admin_people_board.dart';
@@ -267,13 +268,7 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
     final selected = _permissionsOf(row, catalog);
     final count = rows.where((r) => operatorLevel(selected, r) != OperatorLevel.none).length;
     final open = busy || !operator ? null : () => _openEditor(row);
-    return AdminRow(
-      leading: PersonAvatar(_userName(row)),
-      title: _userName(row),
-      subtitle: [_zoneLabel(row), (row['email'] ?? '').toString()].where((v) => v.isNotEmpty).join(' · '),
-      last: last,
-      onTap: open,
-      chips: [
+    final chips = <Widget>[
         if (!operator)
           SvChip(_roleLabel((row['access_role'] ?? '').toString()), svBlue)
         else if (!active || (catalog.isNotEmpty && count == 0))
@@ -281,16 +276,37 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
         else if (catalog.isNotEmpty)
           SvChip(count == 1 ? '1 módulo' : '$count módulos', svBlue),
         SvChip(active ? 'Activo' : 'Apagado', active ? svGreen : adminUiMuted),
-      ],
-      buttons: [
-        if (operator)
-          OutlinedButton.icon(
-            onPressed: open,
-            icon: const Icon(Icons.edit_outlined, size: 16),
-            label: const Text('Permisos'),
-          ),
-      ],
-    );
+    ];
+    final buttons = <Widget>[
+      if (operator)
+        OutlinedButton.icon(
+          style: adminSmallButton(context),
+          onPressed: open,
+          icon: const Icon(Icons.edit_outlined, size: 16),
+          label: const Text('Permisos'),
+        ),
+    ];
+    Widget line({required bool wide, required bool last}) => AdminRow(
+          leading: PersonAvatar(_userName(row)),
+          title: _userName(row),
+          subtitle: [_zoneLabel(row), (row['email'] ?? '').toString()].where((v) => v.isNotEmpty).join(' · '),
+          last: last,
+          onTap: open,
+          chips: wide ? chips : const [],
+          buttons: wide ? buttons : const [],
+        );
+    // En el teléfono las etiquetas y el botón empiezan en el borde de la tarjeta.
+    return LayoutBuilder(builder: (_, box) {
+      if (box.maxWidth >= 560) return line(wide: true, last: last);
+      return Container(
+        padding: const EdgeInsets.only(bottom: 11),
+        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: adminUiLine))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          line(wide: false, last: true),
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [...chips, ...buttons]),
+        ]),
+      );
+    });
   }
 }
 

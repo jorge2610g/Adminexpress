@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'admin_b_ui.dart';
 import 'admin_module_ui.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
@@ -401,6 +402,7 @@ class _AdminNotificationSchedulesSectionState
       subtitle: 'A la hora indicada, hora local de la zona.',
       trailing: widget.canEdit
           ? OutlinedButton.icon(
+              style: adminSmallButton(context),
               onPressed: () => _edit(),
               icon: const Icon(Icons.add_alarm_rounded, size: 18),
               label: const Text('Agregar'),
@@ -459,7 +461,7 @@ class _AdminNotificationSchedulesSectionState
       icon: Icons.schedule_rounded,
       color: active ? _blue : _muted,
       title: label.isNotEmpty ? label : title,
-      subtitle: lines.join('\n'),
+      subtitle: lines.join(' · '),
       last: last,
       buttons: [
         if (widget.canEdit)

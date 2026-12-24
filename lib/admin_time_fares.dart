@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'admin_b_ui.dart';
 import 'admin_module_ui.dart';
-import 'admin_people_board.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
@@ -380,6 +380,17 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
             ),
           ),
           actions: [
+            if (row != null)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: const Color(0xFFD92D20)),
+                onPressed: saving
+                    ? null
+                    : () {
+                        Navigator.pop(dialogContext, false);
+                        _delete(row);
+                      },
+                child: const Text('Borrar'),
+              ),
             TextButton(
               onPressed: saving ? null : () => Navigator.pop(dialogContext, false),
               child: const Text('Cancelar'),
@@ -501,15 +512,16 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
   Widget build(BuildContext context) {
     return AdminCard(
       title: 'Horarios con precio propio',
-      subtitle: 'Dentro de su horario reemplazan a la tarifa normal de la zona.',
       trailing: _isPreview || _services.isEmpty
           ? null
           : OutlinedButton.icon(
+              style: adminSmallButton(context),
               onPressed: () => _edit(),
               icon: const Icon(Icons.add_alarm_rounded, size: 18),
               label: const Text('Agregar horario'),
             ),
       children: [
+        const Divider(height: 1),
         if (_isPreview)
           const Text('Las tarifas por horario se administran con una cuenta de Producción.')
         else if (_loading)
@@ -525,16 +537,19 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
                 '${rule['start_time']} a ${rule['end_time']} · '
                 '${adminMoney(rule['base_fare'], _currency)} + ${adminMoney(rule['per_km'], _currency)} por km'
                 '${rule['price_mode'] == 'fixed' ? ' · solo precio fijo' : rule['price_mode'] == 'offer' ? ' · solo ofertas' : ''}',
-            chips: [
+            // Borrar está dentro de «Editar».
+            value: Row(mainAxisSize: MainAxisSize.min, children: [
               Semantics(
                 label: 'Activa',
                 child: Switch(value: rule['active'] != false, onChanged: (v) => _toggle(rule, v)),
               ),
-            ],
-            actions: [
-              PeopleAction(Icons.edit_outlined, 'Editar', () => _edit(rule)),
-              PeopleAction(Icons.delete_outline_rounded, 'Borrar', () => _delete(rule), danger: true),
-            ],
+              const SizedBox(width: 6),
+              IconButton(
+                  tooltip: 'Editar',
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  onPressed: () => _edit(rule)),
+            ]),
+            last: true,
           ),
         if (_error != null) ...[
           const SizedBox(height: 12),

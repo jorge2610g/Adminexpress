@@ -557,7 +557,9 @@ class _AdminDriverChampionshipPageState
     final left=days(to),wait=days(from);
     final note=row['finalized_at']!=null?'':wait>0?' · empieza en $wait ${wait==1?'día':'días'}'
       :left<0?' · terminó':left==0?' · termina hoy':' · termina en $left ${left==1?'día':'días'}';
-    return '${_format(from)} al ${_format(to)}$note';
+    final range=from.year==to.year&&from.month==to.month
+      ?'${from.day} al ${to.day} de ${_months[to.month-1]}':'${_format(from)} al ${_format(to)}';
+    return '$range$note';
   }
 
   String _nextLabel(Map<String,dynamic> row){
@@ -633,10 +635,11 @@ class _AdminDriverChampionshipPageState
   Widget _rankRow(Map<String,dynamic> r,int goal){
     final position=(r['position'] as num?)?.toInt()??0;
     final rides=(r['rides'] as num?)?.toInt()??0;
-    final medal=switch(position){1=>const Color(0xFFF2C14E),2=>const Color(0xFFCBD5E1),
-      3=>const Color(0xFFE7A978),_=>const Color(0xFFF1F5F9)};
-    return InkWell(onTap:()=>_showDriverTrips(r),child:Padding(
-      padding:const EdgeInsets.symmetric(vertical:8),
+    final medal=switch(position){1=>const Color(0xFFFDE68A),2=>const Color(0xFFE2E8F0),
+      3=>const Color(0xFFFED7AA),_=>const Color(0xFFEEF2F7)};
+    return InkWell(onTap:()=>_showDriverTrips(r),child:Container(
+      padding:const EdgeInsets.symmetric(vertical:11),
+      decoration:const BoxDecoration(border:Border(top:BorderSide(color:Color(0xFFE7ECF3)))),
       child:Row(children:[
         CircleAvatar(radius:14,backgroundColor:medal,child:Text('$position',
           style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800,color:Color(0xFF101828)))),
@@ -645,7 +648,7 @@ class _AdminDriverChampionshipPageState
           Text(r['name']?.toString()??'Conductor',style:const TextStyle(fontWeight:FontWeight.w700)),
           const SizedBox(height:4),
           LinearProgressIndicator(value:goal>0?(rides/goal).clamp(0,1).toDouble():0,
-            minHeight:6,borderRadius:BorderRadius.circular(6)),
+            minHeight:7,borderRadius:BorderRadius.circular(7),backgroundColor:const Color(0xFFEEF2F7)),
         ])),
         const SizedBox(width:12),
         Text('$rides',style:const TextStyle(fontWeight:FontWeight.w800)),

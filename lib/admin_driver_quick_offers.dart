@@ -27,7 +27,6 @@ class AdminDriverQuickOffersEditor extends StatefulWidget {
 class _AdminDriverQuickOffersEditorState
     extends State<AdminDriverQuickOffersEditor> {
   String _service = '*';
-  String _currency = 'BOB';
   bool _configured = false;
   bool _loading = true;
   bool _saving = false;
@@ -111,7 +110,6 @@ class _AdminDriverQuickOffersEditorState
         _first.text = _formatted(steps[0]);
         _second.text = _formatted(steps[1]);
         _third.text = _formatted(steps[2]);
-        _currency = raw['currency']?.toString() ?? 'BOB';
         _configured = raw['configured'] == true;
         _loading = false;
       });
@@ -172,10 +170,7 @@ class _AdminDriverQuickOffersEditorState
       TextField(
         controller: controller,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: InputDecoration(
-          labelText: label, prefixText: '+ ',
-          suffixText: _currency,
-        ),
+        decoration: InputDecoration(labelText: label),
       );
 
   @override
@@ -191,53 +186,49 @@ class _AdminDriverQuickOffersEditorState
             Text(
               'Lo que el conductor suma de un toque en $zoneName. '
               'El servicio específico tiene prioridad.',
-              style: const TextStyle(fontSize: 12),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 14),
-            AdminDropdownField<String>(
-              key: ValueKey('quick-offer-$_zoneId-$_service-${widget.channel}'),
-              isExpanded: true,
-              initialValue: _service,
-              decoration: const InputDecoration(labelText: 'Aplicar a'),
-              items: _serviceOptions,
-              onChanged: _saving ? null : (value) {
-                if (value == null || value == _service) return;
-                _service = value;
-                _load();
-              },
-            ),
-            const SizedBox(height: 12),
+            LayoutBuilder(builder: (context, constraints) {
+              final service = AdminDropdownField<String>(
+                key: ValueKey('quick-offer-$_zoneId-$_service-${widget.channel}'),
+                isExpanded: true,
+                initialValue: _service,
+                decoration: const InputDecoration(labelText: 'Aplicar a'),
+                items: _serviceOptions,
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value == null || value == _service) return;
+                        _service = value;
+                        _load();
+                      },
+              );
+              final fields = _loading
+                  ? <Widget>[]
+                  : [_field(_first, 'Botón 1'), _field(_second, 'Botón 2'), _field(_third, 'Botón 3')];
+              // En computadora, todo en una fila.
+              if (constraints.maxWidth < 580 || _loading) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  service,
+                  for (final field in fields) ...[const SizedBox(height: 14), field],
+                ]);
+              }
+              return Row(children: [
+                Expanded(child: service),
+                for (final field in fields) ...[const SizedBox(width: 12), Expanded(child: field)],
+              ]);
+            }),
+            const SizedBox(height: 10),
             if (_loading)
               const LinearProgressIndicator()
             else ...[
-              LayoutBuilder(builder: (context, constraints) {
-                final fields = [
-                  _field(_first, 'Botón 1'),
-                  _field(_second, 'Botón 2'),
-                  _field(_third, 'Botón 3'),
-                ];
-                if (constraints.maxWidth < 580) {
-                  return Column(children: [
-                    for (final field in fields) ...[
-                      field, const SizedBox(height: 9),
-                    ],
-                  ]);
-                }
-                return Row(children: [
-                  for (var i = 0; i < fields.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 9),
-                    Expanded(child: fields[i]),
-                  ],
-                ]);
-              }),
-              const SizedBox(height: 9),
-              Text(
-                _configured
-                    ? 'Configuración guardada para esta selección.'
-                    : 'Valores heredados. Guárdalos para definirlos expresamente.',
-                style: const TextStyle(fontSize: 11),
-              ),
-              const SizedBox(height: 8),
+              if (!_configured)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text('Valores heredados. Guárdalos para definirlos expresamente.',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),),
+                ),
               FilledButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: const Icon(Icons.save_outlined),

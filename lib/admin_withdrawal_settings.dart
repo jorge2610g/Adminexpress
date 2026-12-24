@@ -41,6 +41,7 @@ class _AdminWithdrawalSettingsCardState
   bool _feeEnabled = false;
   String _feeType = 'fixed';
   String _currency = '';
+  bool _open = false;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -170,6 +171,9 @@ class _AdminWithdrawalSettingsCardState
       key: const ValueKey('withdrawal-settings-card'),
       child: ExpansionTile(
         initiallyExpanded: false,
+        onExpansionChanged: (v) => setState(() => _open = v),
+        trailing: Icon(_open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
+            size: 20, color: const Color(0xFF64748B)),
         title: const Text('Reglas de retiro de los conductores',
             style: TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(_loading

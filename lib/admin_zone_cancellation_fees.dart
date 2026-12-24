@@ -163,7 +163,7 @@ class _AdminZoneCancellationFeesEditorState
         controller: controller,
         enabled: !_loading && !_saving && !_loadFailed,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: InputDecoration(labelText: label, suffixText: _currency),
+        decoration: InputDecoration(labelText: label),
         onChanged: (_) {
           if (_error != null) setState(() => _error = null);
         },
@@ -182,6 +182,7 @@ class _AdminZoneCancellationFeesEditorState
             Text(
               '$zone · ${widget.channel == 'preview' ? 'Prueba' : 'Producción'}. '
               'El cobro se aplica solo al cancelar un viaje aceptado dentro del plazo de espera.',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),
             ),
             if (_loading)
               const Padding(
@@ -214,6 +215,7 @@ class _AdminZoneCancellationFeesEditorState
               const Text(
                 'Pasajero: se cobra si cancela antes de que el conductor llegue dentro de 5 minutos. '
                 'Conductor: se cobra si cancela antes de esperar 5 minutos desde “Ya llegué”.',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
@@ -228,8 +230,9 @@ class _AdminZoneCancellationFeesEditorState
                   icon: const Icon(Icons.refresh),
                   label: const Text('Reintentar carga'),
                 ),
+              const SizedBox(height: 10),
               Align(
-                alignment: Alignment.centerRight,
+                alignment: Alignment.centerLeft,
                 child: FilledButton.icon(
                   onPressed: _saving || _loading || _loadFailed ? null : _save,
                   icon: _saving

@@ -1,5 +1,24 @@
 part of 'admin_cities_page.dart';
 
+IconData _riskIcon(Object? type) =>
+    type == 'safe' ? Icons.verified_user_outlined : Icons.warning_amber_rounded;
+
+String _currencyName(Object? code) => switch ('${code ?? ''}') {
+      'CLP' => 'pesos',
+      'BOB' => 'bolivianos',
+      '' => '—',
+      final other => other,
+    };
+
+String _coverageText(Map<String, dynamic> zone) {
+  final radius = zone['radius_km'];
+  return switch (zone['coverage_mode']) {
+    'polygon' => 'Zona dibujada',
+    'radius' when radius is num => 'Radio de ${radius == radius.roundToDouble() ? radius.round() : radius} km',
+    _ => adminZoneCoverageSummary(zone),
+  };
+}
+
 LatLng? _point(Object? lat, Object? lng) {
   final y = _double(lat), x = _double(lng);
   return y == null || x == null ? null : LatLng(y, x);
@@ -13,12 +32,15 @@ List<LatLng> _polygonOf(Object? raw) => [
 
 /// Mapa fijo, sin gestos: solo para reconocer el sector.
 class _MiniMap extends StatelessWidget {
-  const _MiniMap({required this.height, this.center, this.radiusKm, this.polygons = const []});
+  const _MiniMap({required this.height, this.center, this.radiusKm, this.polygons = const [], this.marks = const []});
 
   final double height;
   final LatLng? center;
   final double? radiusKm;
   final List<(List<LatLng>, Color)> polygons;
+
+  /// Ícono en el centro de cada zona de riesgo.
+  final List<(List<LatLng>, IconData, Color)> marks;
 
   CameraFit? _fit(LatLng at, List<(List<LatLng>, Color)> shapes) {
     const distance = Distance();
@@ -73,6 +95,24 @@ class _MiniMap extends StatelessWidget {
                       Polygon(
                           points: s.$1, color: s.$2.withValues(alpha: .15), borderColor: s.$2, borderStrokeWidth: 2),
                   ]),
+                  if (marks.isNotEmpty)
+                    MarkerLayer(markers: [
+                      for (final m in marks)
+                        if (m.$1.length >= 3)
+                          Marker(
+                            point: LatLng(
+                              m.$1.fold(0.0, (sum, p) => sum + p.latitude) / m.$1.length,
+                              m.$1.fold(0.0, (sum, p) => sum + p.longitude) / m.$1.length,
+                            ),
+                            width: 32,
+                            height: 32,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                  color: m.$3, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                              child: Icon(m.$2, size: 17, color: Colors.white),
+                            ),
+                          ),
+                    ]),
                 ],
               ),
       ),
@@ -248,11 +288,11 @@ class _CityCardState extends State<_CityCard> {
     final open = zone['active'] != false && zone['country_active'] != false;
     final byRadius = zone['coverage_mode'] == 'radius';
     return AdminCard(children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${zone['name'] ?? 'Ciudad'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            Text('${zone['country'] ?? '—'} · ${zone['currency_code'] ?? '—'}',
+            Text('${zone['country'] ?? '—'} · ${_currencyName(zone['currency_code'])}',
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _muted)),
           ]),
         ),
@@ -287,7 +327,7 @@ class _CityCardState extends State<_CityCard> {
           ]),
         ),
       AdminInfoGrid([
-        ('Cobertura', adminZoneCoverageSummary(zone)),
+        ('Cobertura', _coverageText(zone)),
         ('Pagos', payments ?? '—'),
         ('Conductores nuevos', zone['driver_registration_enabled'] == false ? 'Pausado' : 'Aceptando'),
         ('Aliados', partners?.toString() ?? '—'),
@@ -319,24 +359,28 @@ class _RiskTab extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 14),
       child: _MiniMap(height: 320, polygons: [
         for (final r in rows)
-          if (r['active'] == true) (_polygonOf(r['polygon']), _securityTone(r['zone_type']?.toString())),
+          if (r['active'] == true) (_polygonOf(r['polygon']), _blue),
+      ], marks: [
+        for (final r in rows)
+          if (r['active'] == true)
+            (_polygonOf(r['polygon']), _riskIcon(r['zone_type']), _securityTone(r['zone_type']?.toString())),
       ]),
     );
     final list = AdminCard(children: [
       if (rows.isEmpty) const _Empty(text: 'Todavía no hay zonas de riesgo.'),
       for (final r in rows)
         AdminRow(
-          icon: r['zone_type'] == 'safe' ? Icons.verified_user_outlined : Icons.warning_amber_rounded,
-          color: _securityTone(r['zone_type']?.toString()),
+          icon: _riskIcon(r['zone_type']),
           title: '${r['name'] ?? 'Zona de seguridad'}',
           subtitle: '${_securityLabel(r['zone_type']?.toString())} · nivel ${r['severity'] ?? 3}',
-          chips: [
+          value: Row(mainAxisSize: MainAxisSize.min, children: [
             Semantics(
               label: 'Activa',
               child: Switch(value: r['active'] == true, onChanged: (v) => onToggle(r, v)),
             ),
-          ],
-          actions: [PeopleAction(Icons.edit_outlined, 'Editar', () => onEdit(r))],
+            IconButton(
+                tooltip: 'Editar', onPressed: () => onEdit(r), icon: const Icon(Icons.edit_outlined, size: 20)),
+          ]),
           onTap: () => onEdit(r),
         ),
     ]);

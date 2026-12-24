@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'admin_b_ui.dart';
 import 'admin_services_dialogs.dart';
 import 'admin_services_model.dart';
 import 'core/admin_money.dart';
@@ -29,8 +30,10 @@ String moneyByCurrency(Map<String, num> totals) =>
     totals.entries.map((e) => adminMoney(e.value, e.key)).join(' · ');
 
 /// Botón de una fila; en rojo lo que rechaza.
-Widget moneyReject(String label, VoidCallback? onPressed) => OutlinedButton(
-      style: OutlinedButton.styleFrom(foregroundColor: svRed, side: const BorderSide(color: Color(0xFFFECDCA))),
+Widget moneyReject(String label, VoidCallback? onPressed, [BuildContext? small]) => OutlinedButton(
+      style: small != null
+          ? adminSmallButton(small, foreground: svRed, border: const Color(0xFFFECDCA))
+          : OutlinedButton.styleFrom(foregroundColor: svRed, side: const BorderSide(color: Color(0xFFFECDCA))),
       onPressed: onPressed,
       child: Text(label),
     );

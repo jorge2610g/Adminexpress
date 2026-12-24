@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'admin_b_ui.dart';
 import 'admin_csv_download.dart';
 import 'admin_debt_management.dart';
 import 'admin_money_common.dart';
@@ -191,13 +192,14 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
         name: _name(r),
         detail: [
           r['role'] == 'driver' ? 'Conductor' : 'Cliente',
-          svText(r['phone']).isNotEmpty ? svText(r['phone']) : svText(r['email']),
           if (moneyNum(r['pending_withdrawals']) > 0) 'Retiros pendientes: ${r['pending_withdrawals']}',
         ].where((e) => e.isNotEmpty).join(' · '),
       );
 
   Widget _balance(ServiceRow r) => moneyAmount(
       adminMoney(r['balance'], svText(r['currency_code'])), moneyNum(r['balance']) < 0 ? svRed : svInk);
+
+  Widget _balanceCell(ServiceRow r) => Align(alignment: Alignment.centerRight, child: _balance(r));
 
   List<PeopleAction> _actions(ServiceRow r) {
     final id = svText(r['user_id']);
@@ -224,7 +226,13 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
         title: '',
         subtitle: _summary,
         headerActions: [
-          OutlinedButton.icon(onPressed: _openDebts, icon: const Icon(Icons.receipt_long_outlined, size: 18), label: const Text('Deudas y ajustes')),
+          Builder(
+            builder: (context) => OutlinedButton.icon(
+                style: adminSmallButton(context),
+                onPressed: _openDebts,
+                icon: const Icon(Icons.account_balance_outlined, size: 17),
+                label: const Text('Deudas y ajustes')),
+          ),
         ],
         searchHint: 'Buscar persona',
         tabs: moneyBalanceTabs,
@@ -236,8 +244,8 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
         actions: _actions,
         narrowRow: (r, _) => Row(children: [Expanded(child: _person(r)), const SizedBox(width: 8), _balance(r)]),
         columns: [
-          PeopleColumn('Persona', 0, (r, _) => _person(r)),
-          PeopleColumn('Saldo', 150, (r, _) => _balance(r)),
+          PeopleColumn('', 0, (r, _) => _person(r)),
+          PeopleColumn('', 150, (r, _) => _balanceCell(r)),
         ],
       );
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'admin_b_ui.dart';
 import 'admin_control_sections.dart' show showAdminZonePaymentMethodsEditor;
 import 'admin_debt_management.dart';
 import 'admin_environment_store.dart';
@@ -579,6 +580,7 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
         trailing: !widget.canEdit
             ? null
             : OutlinedButton.icon(
+                style: adminSmallButton(context),
                 onPressed: () async {
                   final changed = await showAdminZonePaymentMethodsEditor(context, found, channel: widget.channel);
                   if (changed && mounted) _reload();
@@ -608,8 +610,8 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
               ready: mpReady,
               buttons: [
                 if (mercadoPago['credentials_configured'] == true)
-                  TextButton(onPressed: busy ? null : () => _verifyMercadoPago(found), child: const Text('Comprobar')),
-                OutlinedButton(onPressed: busy ? null : () => _configureMercadoPago(found, mercadoPago), child: const Text('Credenciales')),
+                  TextButton(style: adminSmallButton(context), onPressed: busy ? null : () => _verifyMercadoPago(found), child: const Text('Comprobar')),
+                OutlinedButton(style: adminSmallButton(context), onPressed: busy ? null : () => _configureMercadoPago(found, mercadoPago), child: const Text('Credenciales')),
               ],
             ),
           if (_has('veripagos_qr'))
@@ -622,8 +624,8 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
                       : 'VeriPagos · faltan las credenciales.',
               ready: qrReady,
               buttons: [
-                if (qrStored) TextButton(onPressed: busy ? null : _verifyProvider, child: const Text('Comprobar')),
-                OutlinedButton(onPressed: busy ? null : _configureProvider, child: const Text('Credenciales')),
+                if (qrStored) TextButton(style: adminSmallButton(context), onPressed: busy ? null : _verifyProvider, child: const Text('Comprobar')),
+                OutlinedButton(style: adminSmallButton(context), onPressed: busy ? null : _configureProvider, child: const Text('Credenciales')),
               ],
             ),
         ]),

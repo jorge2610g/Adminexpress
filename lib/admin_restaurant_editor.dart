@@ -15,6 +15,7 @@ import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/admin_restaurant_ui.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 /// Cuerpo de la Edge Function `admin-create-app-user` para crear la cuenta de acceso
 /// de un comercio (la misma función que usa el panel en Cuentas).
@@ -666,7 +667,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                     const InputDecoration(labelText: 'Correo de acceso'),
               ),
               const SizedBox(height: 8),
-              SwitchListTile.adaptive(
+              AdminSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 value: generate,
                 onChanged: (v) => setLocal(() => generate = v),
@@ -812,7 +813,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                     child: Text(businessHourDayNames[day]!,
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                   )),
-              Switch(
+              AdminSwitch(
                 value: _hours[day]!.isNotEmpty,
                 onChanged: (on) => setState(() => _hours[day] = on
                     ? [(from: '09:00', to: '22:00')]
@@ -951,7 +952,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
             'Todavía no hay cuentas vinculadas. La persona debe tener una cuenta Express con ese correo.',
             style: TextStyle(color: Color(0xFF667085))),
       for (final u in _users)
-        SwitchListTile.adaptive(
+        AdminSwitchTile(
           contentPadding: EdgeInsets.zero,
           value: u['active'] == true,
           onChanged: (v) => _toggleUser(u, v),

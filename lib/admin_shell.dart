@@ -122,7 +122,7 @@ class AdminScopePill extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: Container(
             constraints: const BoxConstraints(minHeight: 42),
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+            padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 700 ? 8 : 11, vertical: 3),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.location_on_rounded, size: 17, color: preview ? const Color(0xFFB54708) : adminUiBlue),
               const SizedBox(width: 7),
@@ -131,7 +131,7 @@ class AdminScopePill extends StatelessWidget {
                   Text(city,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, height: 1.15, fontWeight: FontWeight.w800, color: adminUiInk)),
+                      style: TextStyle(fontSize: MediaQuery.sizeOf(context).width < 700 ? 12 : 13, height: 1.15, fontWeight: FontWeight.w800, color: adminUiInk)),
                   Text(detail,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -250,6 +250,7 @@ class AdminBottomBar extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Container(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
             decoration: const BoxDecoration(border: Border(top: BorderSide(color: adminUiLine))),
             child: ListenableBuilder(
               listenable: Listenable.merge([adminPending, adminServicesAttention]),
@@ -279,18 +280,18 @@ class AdminBottomBar extends StatelessWidget {
     final color = on ? adminUiBlue : adminUiMuted;
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 50),
+        child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
           Stack(clipBehavior: Clip.none, children: [
             Icon(icon, size: 22, color: color),
-            if (count > 0) Positioned(left: 13, top: -6, child: AdminCountBadge(count)),
+            if (count > 0) Positioned(left: 16, top: -6, child: AdminCountBadge(count)),
           ]),
-          const SizedBox(height: 3),
+          const SizedBox(height: 2),
           Text(label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10.5, color: color, fontWeight: on ? FontWeight.w800 : FontWeight.w700)),
+              style: TextStyle(fontSize: 11, height: 1.3, color: color, fontWeight: on ? FontWeight.w800 : FontWeight.w700)),
         ]),
       ),
     );

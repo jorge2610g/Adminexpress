@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'admin_comm_support_avisos.dart' show AdminCommRpc;
 import 'admin_config_pages.dart' show AdminSettingsRpc;
+import 'admin_b_ui.dart';
 import 'admin_module_ui.dart';
 import 'admin_notices_editor.dart';
 import 'admin_notices_page.dart';
@@ -242,7 +243,7 @@ class _AdminNoticesSentPageState extends State<AdminNoticesSentPage> {
         ].join(' · '),
     ];
     return AdminRow(
-      icon: a == null ? Icons.notifications_active_outlined : Icons.campaign_outlined,
+      icon: Icons.campaign_outlined,
       title: '${source['title'] ?? 'Aviso'}',
       subtitle: lines.join('\n'),
       value: p == null
@@ -268,6 +269,21 @@ class _AdminNoticesSentPageState extends State<AdminNoticesSentPage> {
 
     return AdminModulePage(onRefresh: _load, children: [
       if (pushError != null) SvNote('No se pudieron cargar las cifras: ${friendlyError(pushError)}', svRed, Icons.cloud_off_rounded),
+      // El tipo se elige encima de la lista.
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: SvPills(
+          options: const [
+            ('all', 'Todas', null),
+            ('aviso', 'Avisos', null),
+            ('evento', 'Eventos', null),
+            ('importante', 'Importantes', null),
+            ('novedad', 'Novedades', null),
+          ],
+          value: category,
+          onChanged: (v) => setState(() => category = v),
+        ),
+      ),
       AdminBoard<_Sent>(
         rows: list,
         error: error,
@@ -278,23 +294,10 @@ class _AdminNoticesSentPageState extends State<AdminNoticesSentPage> {
           AdminBoardTab('passengers', 'Pasajeros', (s) => audience(s, 'passengers')),
           AdminBoardTab('drivers', 'Conductores', (s) => audience(s, 'drivers')),
         ],
-        header: Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: SvPills(
-            options: const [
-              ('all', 'Todas', null),
-              ('aviso', 'Avisos', null),
-              ('evento', 'Eventos', null),
-              ('importante', 'Importantes', null),
-              ('novedad', 'Novedades', null),
-            ],
-            value: category,
-            onChanged: (v) => setState(() => category = v),
-          ),
-        ),
         trailing: [
           if (error != null) TextButton(onPressed: _load, child: const Text('Reintentar')),
-          if (widget.canWrite) OutlinedButton.icon(
+          if (widget.canWrite) FilledButton.icon(
+            style: adminSmallButton(context),
             onPressed: () => _edit(null),
             icon: const Icon(Icons.add_rounded, size: 18),
             label: const Text('Nuevo aviso'),

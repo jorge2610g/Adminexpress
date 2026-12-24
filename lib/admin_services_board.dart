@@ -178,7 +178,7 @@ class _AdminServicesBoardState extends State<AdminServicesBoard> {
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 700;
     final header = Padding(
-      padding: EdgeInsets.fromLTRB(narrow ? 12 : 22, narrow ? 12 : 18, narrow ? 12 : 22, 10),
+      padding: EdgeInsets.fromLTRB(narrow ? 12 : 22, narrow ? 12 : 20, narrow ? 12 : 22, view == 'Pedidos' ? 14 : 2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (widget.showDispatch) ...[
           SvPills(
@@ -361,6 +361,8 @@ class ServiceRowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = row, refund = serviceRefund(p), alert = svText(p['alert']), when = serviceWhen(p);
     final (label, color) = serviceState(p);
+    // El aviso dice desde cuándo («Sin repartidor hace 6 min»).
+    final notice = when.startsWith('hace') && !alert.contains('hace') ? '$alert $when' : alert;
     const small = TextStyle(fontSize: 12, color: svGray);
     final driver = svText(p['driver_name']), customer = svText(p['customer_name']);
     final people = [if (customer.isNotEmpty) customer, if (driver.isNotEmpty) '${serviceWhoTitle(p)}: $driver'].join(' · ');
@@ -378,7 +380,7 @@ class ServiceRowTile extends StatelessWidget {
                 Text('#${p['ref']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                 SvChip(label, color),
                 if (refund != null) SvChip(refund.$1, refund.$2)
-                else if (alert.isNotEmpty) SvChip(alert, svRed, icon: Icons.warning_amber_rounded),
+                else if (alert.isNotEmpty) SvChip(notice, svRed, icon: Icons.warning_amber_rounded),
               ]),
               const SizedBox(height: 3),
               Text('${serviceFrom(p)} → ${serviceTo(p)}', maxLines: 2, overflow: TextOverflow.ellipsis,

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/supabase_client.dart';
+import 'admin_module_ui.dart';
 import 'admin_csv_download.dart';
 import 'admin_file_download.dart';
 import 'admin_qr_code.dart';
@@ -160,9 +161,8 @@ class _AdminAppDownloadLinksCardState
               ),
             ),
             const SizedBox(height: 12),
-            const SizedBox(height: 12),
             Align(
-              alignment: Alignment.centerRight,
+              alignment: Alignment.centerLeft,
               child: FilledButton.icon(
                 onPressed: widget.canEdit && _saving == null
                     ? () => _save(platform)
@@ -208,22 +208,11 @@ class _AdminAppDownloadLinksCardState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('QR inteligente de descarga',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        const Text(
-          'Modifica el destino de cada plataforma sin cambiar ni reimprimir '
-          'el QR de los chalecos, vehículos o anuncios.',
-          style: TextStyle(color: Color(0xFF64748B)),
-        ),
-        const SizedBox(height: 14),
-        Card(
-          color: const Color(0xFFEFF6FF),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        AdminCard(
+          title: 'QR inteligente de descarga',
+          subtitle: 'Modifica el destino de cada plataforma sin cambiar ni reimprimir '
+              'el QR de los chalecos, vehículos o anuncios.',
+          children: [
                 const Text('Enlace permanente del QR',
                     style: TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 5),
@@ -262,11 +251,8 @@ class _AdminAppDownloadLinksCardState
                       'Play (Android), a la App Store (iPhone) o a la web. Si cambias '
                       'un enlace de abajo, este QR no cambia ni hay que reimprimirlo.',
                 ),
-              ],
-            ),
-          ),
+          ],
         ),
-        const SizedBox(height: 14),
         for (final platform in platforms.keys) _platformCard(platform),
         if (!widget.canEdit)
           const Text(

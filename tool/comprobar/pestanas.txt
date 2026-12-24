@@ -1,0 +1,34 @@
+R3_1|Pedidos y viajes|Resumen
+R3_2|Pedidos y viajes|No concretadas
+R3_3|Pedidos y viajes|Por conductor
+R9_1|Solicitudes|Respondidas
+R9_2|Solicitudes|Aprobación automática
+R13_1|Alertas|Viajes sospechosos
+R13_2|Alertas|Conductores sancionados
+R13_3|Alertas|Sombrillas
+R13_4|Alertas|Avisos enviados
+R16_1|Restaurantes y Súper|Portada y categorías
+R16_2|Restaurantes y Súper|Envío y Plus
+R16_3|Restaurantes y Súper|Cortes
+R16_4|Restaurantes y Súper|Ajustes
+R18_1|Servicios y precios|Lugares y horarios
+R18_2|Servicios y precios|Demanda
+R18_3|Servicios y precios|Cobros
+R18_4|Servicios y precios|Reglas de viajes
+R21_1|Promociones|Niveles
+R21_2|Promociones|Campeonato
+R21_3|Promociones|Reglas
+R24_1|Dinero|Movimientos
+R24_2|Dinero|Saldos
+R24_3|Dinero|Suscripciones
+R24_4|Dinero|Formas de pago
+R26_1|Avisos y tutoriales|Enviados
+R26_2|Avisos y tutoriales|Programados
+R26_3|Avisos y tutoriales|Reunión en vivo
+R26_4|Avisos y tutoriales|Tutoriales
+R26_5|Avisos y tutoriales|Redes y descarga
+R30_1|Ciudades|Zonas de riesgo
+R31_1|Reportes|Quién hizo qué
+R32_1|App y pruebas|Mantenimiento
+R32_2|App y pruebas|Cuentas de prueba
+R32_3|App y pruebas|Prueba de carga
