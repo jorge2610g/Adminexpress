@@ -179,4 +179,14 @@ void main() {
     expect(zoneMarketReadiness(data, 'production'), (channelEnabled: false, hasVisibleMerchants: false));
     expect(zoneMarketReadiness(const [], 'production'), isNull);
   });
+
+  test('abierto exige el canal y la zona', () {
+    Map<String, Object> data(bool channel, bool zone) =>
+        {'channel_enabled': channel, 'zone_enabled': zone, 'has_rates': true, 'visible_merchants': 2};
+    expect(zoneMarketOpenReadiness(data(true, true)), (channelEnabled: true, hasVisibleMerchants: true));
+    for (final (channel, zone) in [(true, false), (false, true), (false, false)]) {
+      expect(zoneMarketOpenReadiness(data(channel, zone))!.channelEnabled, isFalse);
+    }
+    expect(zoneMarketOpenReadiness(const []), isNull);
+  });
 }

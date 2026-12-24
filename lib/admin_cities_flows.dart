@@ -1266,7 +1266,9 @@ class _CityFlows {
     var zoneServiceRows = <Map<String, dynamic>>[];
     var marketSettings = <String, dynamic>{};
     var marketHasVisibleMerchants = false;
+    // Canal del entorno y, con la RPC por zona, también el de la zona.
     var marketChannelEnabled = false;
+    var zoneMarketRpc = false;
     // Estado de Restaurante y Supermercado en esta zona, del entorno elegido.
     var marketModulesAvailable = false;
     var marketModuleStates = <String, String>{
@@ -1311,7 +1313,17 @@ class _CityFlows {
         nextSettings = Map<String, dynamic>.from(marketData['settings'] as Map);
       }
       // Cada entorno tiene su canal y su propia visibilidad del comercio.
-      final readiness = zoneMarketReadiness(marketData, channel);
+      // El canal global no basta: la zona también tiene que estar encendida.
+      ({bool channelEnabled, bool hasVisibleMerchants})? zoneReadiness;
+      try {
+        zoneReadiness = zoneMarketOpenReadiness(await supabase.rpc(
+          'admin_zone_market_open_v1',
+          params: {'p_zone_id': currentZoneId, 'p_channel': channel},
+        ));
+      } catch (_) {
+        // La función aún no existe en la base: se mira solo el canal.
+      }
+      final readiness = zoneReadiness ?? zoneMarketReadiness(marketData, channel);
       final nextChannelEnabled = readiness?.channelEnabled ?? false;
       final nextHasMerchants = readiness?.hasVisibleMerchants ?? false;
       try {
@@ -1350,6 +1362,7 @@ class _CityFlows {
       marketSettings = nextSettings;
       marketHasVisibleMerchants = nextHasMerchants;
       marketChannelEnabled = nextChannelEnabled;
+      zoneMarketRpc = zoneReadiness != null;
       marketModuleStates = zoneMarketShownStates(
         stored: marketModuleStored,
         orderHasMarket: landingOrderFor(channel).contains('market'),
@@ -1852,6 +1865,14 @@ class _CityFlows {
         return;
       }
       try {
+        // Se abre Market antes de escribir nada: si faltan las tarifas, no queda
+        // nada a medias. Los selectores solo existen en zonas ya guardadas.
+        if (zoneMarketRpc && showMarket() && !marketChannelEnabled) {
+          await supabase.rpc('admin_open_zone_market_v1', params: {
+            'p_zone_id': currentZoneId,
+            'p_channel': servicesChannel,
+          });
+        }
         Object? savedZoneId;
         final zoneRecordKey = row == null ? _environment.createRecordKey('zone') : AdminEnvironmentStore.recordKey(row);
         if (_environment.isPreview) {
@@ -1935,10 +1956,9 @@ class _CityFlows {
           }
         }
 
-        // Market has a separate global commercial readiness gate. Enable
-        // only the selected channel, when Restaurante or Supermercado is active;
+        // Base sin la apertura por zona: se enciende solo el canal del entorno;
         // never turn off another zone's business availability.
-        if (showMarket() && !marketChannelEnabled) {
+        if (!zoneMarketRpc && showMarket() && !marketChannelEnabled) {
           await supabase.rpc('admin_marketplace_update_settings', params: {
             'p_preview_enabled': servicesChannel == 'preview' || marketSettings['preview_enabled'] == true,
             'p_production_enabled': servicesChannel == 'production' || marketSettings['production_enabled'] == true,

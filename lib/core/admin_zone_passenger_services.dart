@@ -172,3 +172,14 @@ Map<String, String> zoneMarketModuleWrites({
       if (e.value != base[e.key]) e.key: e.value,
   };
 }
+
+/// Lo mismo según `admin_zone_market_open_v1`: abierto exige el canal del entorno
+/// y el de la zona. null si la respuesta no se entiende.
+({bool channelEnabled, bool hasVisibleMerchants})? zoneMarketOpenReadiness(Object? data) {
+  if (data is! Map || data['channel_enabled'] is! bool) return null;
+  final merchants = data['visible_merchants'];
+  return (
+    channelEnabled: data['channel_enabled'] == true && data['zone_enabled'] == true,
+    hasVisibleMerchants: merchants is num && merchants > 0,
+  );
+}
