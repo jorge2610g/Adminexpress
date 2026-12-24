@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:adminexpress/admin_auto_approval_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,7 +48,6 @@ void main() {
       },
     )));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Modo sombra'), findsWidgets);
     expect(find.textContaining('4 de 120'), findsOneWidget);
     expect(find.text('Habría aprobado: 1 (una persona coincidió 0, no coincidió 0, pendientes 0)'), findsOneWidget);
     expect(find.textContaining('Carné: vencido'), findsOneWidget);
@@ -58,14 +55,11 @@ void main() {
     expect(find.textContaining('91 %'), findsWidgets);
   });
 
-  testWidgets('apagado: el botón de evaluar queda desactivado', (tester) async {
+  testWidgets('sin decisiones lo dice', (tester) async {
     await tester.pumpWidget(_host(AdminAutoApprovalSection(
       loader: (mode) async => {'shadow_enabled': false, 'decisions': []},
     )));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Apagado'), findsOneWidget);
-    final b = tester.widget<OutlinedButton>(find.byKey(const ValueKey('auto-approval-evaluate')));
-    expect(b.onPressed, isNull);
     expect(find.byKey(const ValueKey('auto-approval-empty')), findsOneWidget);
   });
 
@@ -95,15 +89,5 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.textContaining('Licencia: vencido'), findsOneWidget);
-  });
-
-  test('los dos interruptores están en el panel con sus nombres', () {
-    final card = File('lib/admin_feature_switches_card.dart').readAsStringSync();
-    expect(card, contains("'auto_approval_shadow_enabled'"));
-    expect(card, contains("'auto_approval_real_enabled'"));
-    expect(card, contains('Aprobación automática de conductores (modo sombra)'));
-    expect(card, contains('Aprobación automática de conductores (modo real)'));
-    final sections = File('lib/admin_control_sections.dart').readAsStringSync();
-    expect(sections, contains('const AdminAutoApprovalSection()'));
   });
 }

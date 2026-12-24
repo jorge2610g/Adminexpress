@@ -70,14 +70,14 @@ void main() {
   });
 
   test('la comparación de fotos guardadas no crea interruptor nuevo', () {
-    final src = File('lib/admin_feature_switches_card.dart').readAsStringSync();
+    final src = File('lib/admin_rules.dart').readAsStringSync();
     expect(src, isNot(contains('luxand_stored')));
   });
 
   test('el interruptor aparece con nombre claro en el panel', () {
-    final src = File('lib/admin_feature_switches_card.dart').readAsStringSync();
+    final src = File('lib/admin_rules.dart').readAsStringSync();
     expect(src, contains("'luxand_face_pilot_enabled'"));
-    expect(src, contains('Piloto de verificación facial (Luxand)'));
+    expect(src, contains('Solo mide, no decide nada'));
   });
 
   test('avisa si el carnet se recortó o si no se encontró cara', () {

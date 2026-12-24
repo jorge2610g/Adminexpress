@@ -10,16 +10,6 @@ void main() {
     expect(rainStatusHeadline({}), 'Sin lluvia');
   });
 
-  test('etiqueta del interruptor', () {
-    final rules = [
-      {'key': 'rain_surcharge_enabled', 'environment': 'preview', 'country_code': null, 'zone_id': null, 'enabled': true},
-      {'key': 'rain_surcharge_enabled', 'environment': 'production', 'country_code': null, 'zone_id': null, 'enabled': false},
-    ];
-    expect(rainSwitchLabel(rules, 'rain_surcharge_enabled', 'preview'), 'Encendido');
-    expect(rainSwitchLabel(rules, 'rain_surcharge_enabled', 'production'), 'Apagado');
-    expect(rainSwitchLabel(rules, 'rain_simulation_iquique_enabled', 'preview'), 'Apagado');
-  });
-
   testWidgets('muestra lluvia y que no se cobra', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(

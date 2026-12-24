@@ -1,6 +1,6 @@
-// PROPUESTA: la Configuración ordenada. Cada función vive en su módulo y se quita lo que no hace nada.
+// Configuración ordenada (en el panel desde el 24/12/2026). Cada función vive en su módulo y se quita lo que no hace nada.
 // Los estados son los reales del 24/12/2026: [Iquique, Trinidad, Prueba].
-G('Q','Propuesta: Configuración ordenada',true);
+G('Q','Configuración ordenada',true);
 const FU={
 msj:['Mensajes automáticos del viaje','Avisos que el sistema escribe solo en el chat: «tu conductor va en camino», «llegó».',[1,1,1]],
 llI:['Llamada gratis por internet','Aparece en la ventana Llamar, en viajes y envíos.',[1,1,1]],
@@ -10,7 +10,7 @@ mult:['Varios mototaxis a la vez','Un pasajero con un viaje activo puede pedir o
 progF:['Programados con precio fijo','El viaje sale solo al conductor más cercano unos minutos antes. Apagado, va con ofertas.',[0,0,1]],
 flot:['Tarjeta flotante de ofertas','La oferta aparece sobre otras apps y con la pantalla bloqueada.',[1,1,1]],
 nav:['Navegación dentro de la app','Botón «Navegar» con voz y ruta. Apagado, solo queda Waze.',[1,1,1]],
-zona:['Desconectar fuera de la zona','El conductor que sale de la cobertura no puede quedar en línea.',[1,1,1]],
+zona:['Reglas de zona del conductor','Aplica las reglas de su zona, como no quedar en línea fuera de la cobertura.',[1,1,1]],
 tel:['Probar mi teléfono','Botón para que el conductor compruebe que le llega y le suena un aviso.',[0,0,1]],
 lee:['Leer carnés y licencias','El sistema lee la foto que sube el conductor y anota si algo no coincide.',[0,1,1]],
 dup:['Frenar carnés repetidos','Si el número ya está en otra cuenta, no puede conectarse hasta que lo resuelvas.',[0,0,0]],
@@ -50,9 +50,8 @@ const todas=nota('Estos números valen para todas las ciudades y para Prueba.','
 const conTab=(cod,ts,fs3)=>()=>{const t=gv('cfg',ts[0][0]),i=ts.findIndex(x=>x[0]===t),cab=tabs('cfg',ts);return i===0?PAN[cod].fn().replace('<div class="pag">',`<div class="pag">${cab}`):pag(cab,...fs3[i-1]())};
 const Q=(c,n,sc,cod,ts,fs3)=>P(c,n,sc,conTab(cod,ts,fs3),{pre:()=>{S.v[c+'·cfg']=ts[1][0]}});
 
-P('Q1','Configuración, ya ordenada','Configuración',()=>pag(ph('Configuración','Solo queda lo que afecta a toda la app. Lo demás está en su módulo.'),
+P('Q1','Configuración','Configuración',()=>pag(ph('Configuración','Solo queda lo que afecta a toda la app. Lo demás está en su módulo.'),
  card(tit('Modo mantenimiento','Bloquea la app a todos mientras arreglas algo.',chip(on('Modo mantenimiento')?'App bloqueada':'Operación normal',on('Modo mantenimiento')?RO:VE))+Tg('Modo mantenimiento','Úsalo solo en una emergencia.')+F('Mensaje que verán','Estamos actualizando Express. Vuelve en unos minutos.',{r:2})+GUA()),
- card(tit('¿Dónde está cada ajuste?','Toca uno para ir.')+g(2,[['tune_rounded|Reglas de viajes|Q2','Búsqueda, ofertas, programados, llamadas'],['how_to_reg_rounded|Solicitudes de conductores|Q4','Documentos por revisar y aprobación automática'],['drive_eta_rounded|Conductores|Q5','Tarjeta flotante, navegación, prueba de teléfono'],['people_rounded|Clientes|Q6','WhatsApp y selfie'],['storefront_rounded|Restaurantes y Delivery|Q7','Mapa en vivo, pago del local, entregar cerca'],['card_giftcard_outlined|Beneficios Express|Q8','Reglas de los cupones'],['account_balance_wallet_outlined|Billeteras|Q9','Saldo, pago mixto y retiros'],['payments_outlined|Tarifas|Q10','Adicional por lluvia'],['school_rounded|Tutoriales|Q11','Videos obligatorios'],['link_rounded|Enlaces y redes|Q12','TikTok, Facebook, Instagram y QR de descarga'],['science_rounded|Cuentas de prueba|Q13','Herramientas de prueba']].map(([x,s])=>{const[i,t,q]=x.split('|');return li(i,t,s,ic('chevron_right',20,GR),'salta:'+q)}))),
  card(tit('Últimos cambios','Quién encendió o apagó cada función.')+[['Videos obligatorios','Encendido · Trinidad','12/12 12:02'],['Retiro de saldo del conductor','Encendido · Trinidad','12/12 11:57'],['Aprobación automática','Encendido · Trinidad','08/12 10:12']].map(([t,s,f])=>li('history_rounded',t,s,`<small class="sub">${f}</small>`)).join(''))));
 
 const TR=[['Búsqueda y ofertas','radar_rounded'],['Programados','event_outlined'],['Durante el viaje','route_rounded']];
@@ -67,7 +66,7 @@ P('Q3','Reglas de viajes · durante el viaje','Reglas de viajes',null,{base:'Q2'
 
 const CAS=[['Marco Suárez','Cédula','El nombre leído no coincide con el de la cuenta','20/12 13:31'],['Rubén Melgar','Cédula','El nombre leído no coincide con el de la cuenta','19/12 15:33'],['Hugo Chávez','Licencia','El número leído no coincide con el escrito','19/12 11:53'],['Dayana Roca','Cédula','No se pudo leer la foto','18/12 20:15']];
 Q('Q4','Conductores · documentos y aprobación','Solicitudes de conductores','B21',[['Solicitudes','how_to_reg_rounded'],['Por revisar','fact_check_outlined'],['Aprobación automática','verified_user_outlined']],[
- ()=>[ph('Documentos por revisar','El sistema tuvo dudas. Lo demás ya se aprobó solo.'),card(pl('dr',['Pendientes','Aprobados','Rechazados'])+'<div style="height:10px"></div>'+lleno(CAS.map(([n,d,m,f])=>`<div class="sec" style="margin-top:10px"><b>${n}</b><p class="sub">${d} · ${f}<br>${m}</p><div style="height:10px"></div>${bs('f s|check_rounded|Está bien|dg:docA','o s|open_in_new|Ver ficha|ir:Conductores','ro s||Rechazar|dg:docR')}</div>`).join(''),'No hay documentos por revisar.')),nota('Mientras está aquí, el conductor puede seguir trabajando.','gr')],
+ ()=>[ph('Documentos por revisar','El sistema tuvo dudas. Lo demás ya se aprobó solo.'),card(pl('dr',['Pendientes','Rechazados','Aprobados','Misma persona','Todos'])+'<div style="height:10px"></div>'+lleno(CAS.map(([n,d,m,f])=>`<div class="sec" style="margin-top:10px"><b>${n}</b><p class="sub">${d} · ${f}<br>${m}</p><div style="height:10px"></div>${bs('f s|check_rounded|Está bien|dg:docA','o s|open_in_new|Ver ficha|ir:Conductores','ro s||Rechazar|dg:docR','o s||Es la misma persona|dg:docM')}</div>`).join(''),'No hay documentos por revisar.')),nota('Mientras está aquí, el conductor puede seguir trabajando.','gr')],
  ()=>[ph('Aprobación automática','Didit lee el carné y Luxand compara la cara.'),aqui(),
   card(Se('Qué hace el sistema con un conductor nuevo',['Lo aprueba si todo coincide','Solo anota lo que haría','Nada: lo aprueba una persona'],S.amb==='Prueba'||zAc()==='Trinidad'?0:'Nada: lo aprueba una persona',{h:'Con cualquier duda lo deja en «Por revisar». Nunca rechaza solo.'})+Fu('lee')+Se('Quién lee el carné',['Didit','Gemini'],0,{h:'Si Didit falla, lee Gemini.'})+Fu('dup')),
   g(4,[sm('Aprobados solos',10,'verified_rounded',VE),sm('Enviados a revisar',3,'fact_check_outlined',AM),sm('Se pidió otra foto',3,'photo_camera_rounded'),sm('Se pidió otro documento',3,'badge_outlined')],'f2'),
@@ -89,19 +88,3 @@ Q('Q11','Tutoriales · videos obligatorios','Tutoriales','G6',[['Tutoriales','sc
 P('Q12','Enlaces y redes','Enlaces y redes',()=>{const t=gv('t','Redes sociales');return pag(ph('Enlaces y redes','Los botones de redes del menú de la app y el QR de descarga.'),tabs('t',[['Redes sociales','share_outlined'],['QR de descarga','qr_code_2_rounded']]),CFG[t==='Redes sociales'?t:'Enlaces de descarga']())});
 Q('Q13','Cuentas de prueba · herramientas','Cuentas de prueba','I1',[['Cuentas','science_rounded'],['Herramientas','construction_rounded']],[
  ()=>[ph('Herramientas de prueba','Solo para probar. No deciden nada en los viajes reales.'),aqui(),gr('Simulaciones','','luz','sim','vec'),gr('Medir la verificación facial','Compara las fotos ya guardadas de un conductor de Prueba.','cara','<div style="height:10px"></div>'+Se('Conductor de Prueba',['Conductor Prueba 1','Conductor Prueba 2'])+'<div style="height:10px"></div>'+bs('o s|fact_check_outlined|Comparar fotos (1 llamada)|ok:Coincidencia: 96,4 %','o s|badge_outlined|Leer su carné (1 lectura)|ok:Carné leído: todo coincide.')+'<p class="sub" style="margin-top:10px">Última prueba: 06/12.</p>')]]);
-
-const FUN=chip('Funciona',VE),NO=chip('No hace nada',RO),AME=chip('A medias',AM),REP=chip('Repetido',AM);
-const REV=[['General',[['Taxi y Delivery habilitado',NO,'Se quita. Se enciende por ciudad en Servicios.'],['Resumen (empresa, país, moneda)','<span class="sub">Solo texto</span>','Se quita.']]],
-['Servicios',[['Taxi y Delivery habilitado',NO,'Se quita. Es el mismo de General.']]],
-['Pagos',[['Efectivo, Tarjeta, Billetera',NO,'Se quita. Mandan los métodos de cada ciudad, en Pagos / Billetera.']]],
-['Operación',[['Segundos de precio fijo',FUN,'Reglas de viajes'],['Duración de la oferta',FUN,'Reglas de viajes'],['Modo de despacho',AME,'Reglas de viajes. «Manual» hacía lo mismo que «Difusión»: se quita.'],['Radio inicial y aumento',AME,'Solo sirven en «Progresivo», que hoy no usas. Aparecen al elegirlo.'],['Interruptores de la app',FUN,'Cada uno a su módulo. Uno no hacía nada: «Nuevo inicio con barra de servicios».'],['Probar mi teléfono',REP,'Conductores. Estaba dos veces y solo cambiaba Prueba.'],['Varios mototaxis a la vez',REP,'Reglas de viajes. Estaba dos veces y solo cambiaba Prueba.'],['Estado de la lluvia',FUN,'Tarifas › Lluvia'],['Documentos por revisar',FUN,'Solicitudes de conductores.'],['Aprobación automática',FUN,'Solicitudes de conductores'],['Pilotos de cara y de carné',chip('Solo pruebas',MO),'Cuentas de prueba › Herramientas']]],
-['Tarifas',[['Mínimos y moneda',AME,'Se quitan. Solo actúan si un servicio no tiene tarifa; las reales están en Tarifas.'],['Comisión global',NO,'Se quita. En viajes y entregas la comisión es siempre 0.'],['Radio máximo',NO,'Se quita.']]],
-['Soporte',[['Zona horaria y país',NO,'Se quita. Cada ciudad ya tiene los suyos.'],['Teléfono y WhatsApp de soporte',NO,'Se quita. La app no los muestra en ningún lado.']]],
-['Seguridad',[['Verificación por SMS',NO,'Se quita. Nunca se conectó una empresa de SMS; hoy se verifica por WhatsApp.']]],
-['Admin',[['Publicidad de Google (AdMob)',NO,'Se quita. La app no trae anuncios de Google.']]],
-['Redes sociales',[['TikTok, Facebook, Instagram',FUN,'Enlaces y redes']]],
-['Asesores de ventas',[['Lista de asesores',REP,'Se quita de aquí. Ya está en Módulos.']]],
-['Enlaces de descarga',[['QR y enlaces',FUN,'Enlaces y redes']]],
-['Configuración avanzada',[['Búsqueda, ofertas y programados',FUN,'Reglas de viajes'],['Compartir viaje y calificaciones',FUN,'Reglas de viajes'],['SOS, Chat, Llamadas, Lugares guardados',NO,'Se quitan. El SOS y el chat siguen en la app.'],['Versión mínima',NO,'Se quita. La actualización obligatoria está en Builds.'],['Compatibilidad de pagos',NO,'Se quita.'],['Mantenimiento',FUN,'Configuración']]]];
-P('Q14','Qué funciona y qué se quita','Configuración',()=>pag(ph('Qué funciona y qué se quita','Revisión de hoy, opción por opción. Esta pantalla es solo para decidir; no va en el panel.'),nota('Con «Prueba» arriba, guardar en Configuración no cambiaba nada: se guardaba en una copia que nadie lee.','am','warning_amber_rounded'),
- REV.map(([t,xs])=>card(tit(t)+xs.map(([a,e,d])=>`<div class="li" style="align-items:flex-start"><span class="x"><span class="t" style="display:block">${h(a)}</span><span class="s">${h(d)}</span></span>${e}</div>`).join(''))).join('')),{});

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
+import 'admin_document_review_section.dart' show loadDriverReviewPeople;
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
 
@@ -79,13 +80,14 @@ String autoApprovalOutcomeText(String? outcome) {
   return 'Sin resultado todavía';
 }
 
-/// Decisiones de la aprobación automática de conductores. Solo muestra un código
-/// de cuenta, motivos legibles y porcentajes: nunca nombres, números ni fotos.
+/// Últimas decisiones de la aprobación automática, con sus motivos y porcentajes.
+/// Nunca muestra números de documento ni fotos.
 class AdminAutoApprovalSection extends StatefulWidget {
-  const AdminAutoApprovalSection({super.key, this.loader, this.evaluate});
+  const AdminAutoApprovalSection({super.key, this.loader, this.evaluate, this.onOpenDriver});
 
   final AutoApprovalLoader? loader;
   final AutoApprovalAction? evaluate;
+  final ValueChanged<String>? onOpenDriver;
 
   @override
   State<AdminAutoApprovalSection> createState() => _AdminAutoApprovalSectionState();
@@ -104,6 +106,7 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
   String? _message;
   String _mode = 'all';
   Map<String, dynamic> _data = const {};
+  Map<String, dynamic> _people = const {};
 
   @override
   void initState() {
@@ -124,6 +127,11 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
               params: {'p_mode': _mode, 'p_limit': 100})) as Map);
       if (!mounted) return;
       setState(() => _data = raw);
+      if (custom == null) {
+        final found = await loadDriverReviewPeople(
+            const [], [for (final d in (raw['decisions'] as List?) ?? const []) '${(d as Map)['id']}']);
+        if (mounted) setState(() => _people = found);
+      }
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     } finally {
@@ -177,8 +185,6 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
 
   @override
   Widget build(BuildContext context) {
-    final shadow = _data['shadow_enabled'] == true;
-    final real = _data['real_enabled'] == true;
     final m = Map<String, dynamic>.from((_data['metrics'] as Map?) ?? const {});
     int n(String k) => (m[k] as num?)?.toInt() ?? 0;
     final decisions = ((_data['decisions'] as List?) ?? const [])
@@ -197,7 +203,7 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
         children: [
           Row(children: [
             const Expanded(
-              child: Text('Aprobación automática',
+              child: Text('Últimas decisiones',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             ),
             IconButton(
@@ -206,9 +212,6 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
               icon: const Icon(Icons.refresh_rounded),
             ),
           ]),
-          const Text(
-              'Conductores de Prueba. El sistema aprueba solo si todo coincide; ante cualquier duda '
-              'lo manda a revisión manual y nunca rechaza. Aquí no se ven nombres, números ni fotos.'),
           const SizedBox(height: 8),
           if (_loading && _data.isEmpty)
             const Padding(
@@ -218,16 +221,6 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
           else if (_error != null)
             Text('No se pudo cargar: $_error')
           else ...[
-            Text(
-              !shadow
-                  ? 'Apagado: no se decide nada. Enciende «Aprobación automática de conductores (modo sombra)» en los interruptores.'
-                  : real
-                      ? 'Modo real: aprueba solo cuando todo coincide.'
-                      : 'Modo sombra: se anota lo que HABRÍA decidido; una persona sigue aprobando.',
-              key: const ValueKey('auto-approval-mode'),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
             Text(
               'Verificaciones faciales este mes: ${_data['luxand_calls_this_month'] ?? 0} de ${_data['luxand_monthly_cap'] ?? 120} llamadas'
               ' · Conductores sin decisión todavía: ${_data['waiting_for_data'] ?? 0}',
@@ -247,7 +240,7 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton.icon(
                 key: const ValueKey('auto-approval-evaluate'),
-                onPressed: _busy || !shadow ? null : _runEvaluate,
+                onPressed: _busy ? null : _runEvaluate,
                 icon: const Icon(Icons.fact_check_rounded),
                 label: const Text('Evaluar pendientes ahora'),
               ),
@@ -284,7 +277,7 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(
                       '${autoApprovalDecisionText(d['decision']?.toString(), d['mode']?.toString())}'
-                      ' · cuenta ${d['account_code'] ?? '—'} · ${_date(d['created_at']?.toString())}',
+                      ' · ${_people['${d['id']}']?['name'] ?? 'cuenta ${d['account_code'] ?? '—'}'} · ${_date(d['created_at']?.toString())}',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 2),
@@ -297,6 +290,12 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
                     ),
                     Text(autoApprovalOutcomeText(d['human_outcome']?.toString()),
                         style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                    if (widget.onOpenDriver != null && _people['${d['id']}']?['driver_id'] != null)
+                      TextButton.icon(
+                        onPressed: () => widget.onOpenDriver!('${_people['${d['id']}']['driver_id']}'),
+                        icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                        label: const Text('Ver ficha'),
+                      ),
                   ]),
                 ),
           ],

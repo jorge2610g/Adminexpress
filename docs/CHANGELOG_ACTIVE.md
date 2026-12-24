@@ -1,3 +1,12 @@
+## 2026-12-24 · Configuración ordenada por módulos (#375)
+
+- «Configuración» queda con el modo mantenimiento (pide confirmación) y los últimos cambios. «Configuración avanzada» desaparece.
+- Nuevos: «Reglas de viajes» (búsqueda y ofertas, programados, durante el viaje) y «Enlaces y redes». Pestañas de reglas en Solicitudes de conductores, Conductores, Clientes, Restaurantes y Delivery, Beneficios, Billeteras, Tarifas, Tutoriales y Cuentas de prueba.
+- Cada interruptor cambia solo la ciudad elegida; «Otras ciudades» muestra las demás y Prueba. Mismas claves y permisos de antes.
+- Al guardar un ajuste global solo se envía lo que cambió; lo demás conserva su valor del servidor.
+- Se quitan de la pantalla los controles que la app no lee. No se borra nada en la base de datos.
+- Android: espera el próximo APK del panel.
+
 ## 2026-12-24 · Maqueta: Configuración ordenada por módulos (#374)
 
 - Grupo Q de la maqueta del panel: cada ajuste de «Configuración» y «Configuración avanzada» en su módulo, y qué se quita porque no hace nada (Q14). Es una propuesta: el panel no cambia hasta que el propietario la apruebe.

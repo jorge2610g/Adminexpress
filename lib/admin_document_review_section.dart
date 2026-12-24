@@ -62,8 +62,22 @@ String documentReviewEffectText(Map<String, dynamic> c) {
   return 'No bloquea al conductor.';
 }
 
-/// Cola de revisión de carnets y licencias de conductores (Fase 2). No muestra
-/// nombres ni números completos: solo un código de cuenta y los últimos dígitos.
+typedef DriverReviewPeopleLoader = Future<Map<String, dynamic>> Function(List<String> cases, List<String> decisions);
+
+/// Nombre y cuenta de cada caso o decisión. Si no se puede consultar, la lista sigue
+/// funcionando con el código de cuenta.
+Future<Map<String, dynamic>> loadDriverReviewPeople(List<String> cases, List<String> decisions) async {
+  if (cases.isEmpty && decisions.isEmpty) return const {};
+  try {
+    return Map<String, dynamic>.from(await supabase.rpc('admin_driver_review_people_v1',
+        params: {'p_cases': cases, 'p_decisions': decisions}) as Map);
+  } catch (_) {
+    return const {};
+  }
+}
+
+/// Carnés y licencias que el sistema no pudo confirmar. Muestra de quién es cada uno para
+/// abrir su ficha; del número solo se ven los últimos dígitos.
 class AdminDocumentReviewSection extends StatefulWidget {
   const AdminDocumentReviewSection({
     super.key,
@@ -72,6 +86,9 @@ class AdminDocumentReviewSection extends StatefulWidget {
     this.drain,
     this.backfill,
     this.scanTyped,
+    this.people,
+    this.onOpenDriver,
+    this.canEdit = true,
   });
 
   final DocumentReviewLoader? loader;
@@ -79,6 +96,9 @@ class AdminDocumentReviewSection extends StatefulWidget {
   final DocumentReviewAction? drain;
   final DocumentReviewAction? backfill;
   final DocumentReviewAction? scanTyped;
+  final DriverReviewPeopleLoader? people;
+  final ValueChanged<String>? onOpenDriver;
+  final bool canEdit;
 
   @override
   State<AdminDocumentReviewSection> createState() => _AdminDocumentReviewSectionState();
@@ -99,6 +119,7 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
   String? _message;
   String _filter = 'pending';
   Map<String, dynamic> _data = const {};
+  Map<String, dynamic> _people = const {};
 
   @override
   void initState() {
@@ -119,6 +140,13 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
               params: {'p_status': _filter, 'p_limit': 100})) as Map);
       if (!mounted) return;
       setState(() => _data = raw);
+      final ids = [for (final c in (raw['cases'] as List?) ?? const []) '${(c as Map)['id']}'];
+      // En las pruebas con datos propios no se consulta el servidor.
+      final people = widget.people ?? (custom == null ? loadDriverReviewPeople : null);
+      if (people != null) {
+        final found = await people(ids, const []);
+        if (mounted) setState(() => _people = found);
+      }
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     } finally {
@@ -182,7 +210,7 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
       final r = await action();
       msg = r['ok'] == false
           ? (r['error'] == 'disabled'
-              ? 'Primero enciende «Leer carnets y licencias de conductores» en los interruptores.'
+              ? 'Primero enciende «Leer carnés y licencias» en Aprobación automática.'
               : 'No se pudo completar.')
           : text(r);
     } catch (e) {
@@ -222,6 +250,10 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
     return {'ok': true, 'processed': processed, 'read': read};
   }
 
+  Map? _person(Map<String, dynamic> c) => _people['${c['id']}'] as Map?;
+  String? _driver(Map<String, dynamic> c) => _person(c)?['driver_id']?.toString();
+  String _name(Map<String, dynamic> c) => _person(c)?['name']?.toString() ?? 'Cuenta ${c['account_code']}';
+
   String _date(String? iso) {
     final d = DateTime.tryParse(iso ?? '')?.toLocal();
     if (d == null) return '—';
@@ -235,8 +267,6 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
     final counts = Map<String, dynamic>.from((_data['counts'] as Map?) ?? const {});
-    final shadow = _data['shadow_enabled'] == true;
-    final enforce = _data['enforce_enabled'] == true;
     final cost = _data['cost_this_month_usd'];
     final pendingReads = (_data['pending_reads'] as num?)?.toInt() ?? 0;
     return Container(
@@ -261,9 +291,7 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
               icon: const Icon(Icons.refresh_rounded),
             ),
           ]),
-          const Text(
-              'Carnets y licencias de conductores de Prueba. Un duplicado nunca se bloquea solo: '
-              'lo decide una persona. Aquí no se ven nombres ni números completos.'),
+          const Text('El sistema tuvo dudas. Lo demás ya se aprobó solo.'),
           const SizedBox(height: 8),
           if (_loading && _data.isEmpty)
             const Padding(
@@ -273,55 +301,6 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
           else if (_error != null)
             Text('No se pudieron cargar los casos: $_error')
           else ...[
-            Text(
-              !shadow
-                  ? 'Apagado: no se lee ningún documento. Enciende «Leer carnets y licencias de conductores» en los interruptores.'
-                  : enforce
-                      ? 'Modo revisión: los casos se aplican (aviso al conductor y bloqueo solo por número repetido).'
-                      : 'Modo sombra: se lee y se anota lo que HABRÍA marcado, sin afectar a nadie.',
-              key: const ValueKey('document-review-mode'),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Lecturas este mes: ${_data['reads_this_month'] ?? 0} de ${_data['monthly_cap'] ?? 300}'
-              '${cost is num ? ' · gasto estimado US\$ ${cost.toStringAsFixed(4)}' : ''}'
-              ' · Lecturas en espera: $pendingReads'
-              ' · Casos: ${counts.values.fold<num>(0, (a, b) => a + (b is num ? b : 0)).toInt()}',
-              key: const ValueKey('document-review-usage'),
-            ),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              OutlinedButton.icon(
-                key: const ValueKey('document-review-drain'),
-                onPressed: _busy || !shadow ? null : () => _runAction('No se pudo leer', _drainPending,
-                    (r) => 'Se leyeron ${r['read']} de ${r['processed']} documentos en espera.'),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Leer pendientes ahora'),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('document-review-backfill'),
-                onPressed: _busy || !shadow ? null : () => _runAction('No se pudo preparar',
-                    widget.backfill ?? () => _rpcAction('admin_document_review_backfill_v1'),
-                    (r) => 'Quedaron ${r['queued']} documentos guardados de Prueba en espera de lectura.'),
-                icon: const Icon(Icons.history_rounded),
-                label: const Text('Preparar lectura de carnets ya guardados (Prueba)'),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('document-review-scan'),
-                onPressed: _busy || !shadow ? null : () => _runAction('No se pudo buscar',
-                    widget.scanTyped ?? () => _rpcAction('admin_document_review_scan_typed_v1'),
-                    (r) => 'Se crearon ${r['created']} casos por números ya tecleados repetidos.'),
-                icon: const Icon(Icons.manage_search_rounded),
-                label: const Text('Buscar números repetidos ya tecleados'),
-              ),
-            ]),
-            if (_message != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(_message!, key: const ValueKey('document-review-message')),
-              ),
-            const SizedBox(height: 8),
             Wrap(spacing: 8, children: [
               for (final f in _filters.entries)
                 ChoiceChip(
@@ -348,6 +327,7 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(_name(c), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
                     Text(
                       '${documentReviewKindText(c['kind']?.toString())}'
                       '${c['card_type'] == 'old' ? ' (carnet antiguo)' : c['card_type'] == 'new' ? ' (carnet nuevo)' : ''}'
@@ -357,7 +337,7 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
                     ),
                     Text(documentReviewReasonsText(c['reasons'])),
                     Text(
-                      'Cuenta ${c['account_code']} · ${_date(c['created_at']?.toString())}'
+                      '${_date(c['created_at']?.toString())}'
                       '${c['min_confidence'] is num ? ' · confianza mínima ${((c['min_confidence'] as num) * 100).round()} %' : ''}'
                       ' · vinculada: ${documentReviewLinkedText(c['linked'], c['linked_count'])}',
                       style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
@@ -365,11 +345,18 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
                     if (documentReviewEffectText(c).isNotEmpty)
                       Text(documentReviewEffectText(c),
                           style: const TextStyle(fontSize: 13, color: Color(0xFF475569))),
-                    if (c['status'] == 'pending' || c['status'] == 'rejected')
+                    if (c['status'] == 'pending' || c['status'] == 'rejected' || _driver(c) != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Wrap(spacing: 8, runSpacing: 6, children: [
-                          if (c['status'] == 'pending')
+                          if (_driver(c) != null && widget.onOpenDriver != null)
+                            OutlinedButton.icon(
+                              key: ValueKey('document-review-open-${c['id']}'),
+                              onPressed: () => widget.onOpenDriver!(_driver(c)!),
+                              icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                              label: const Text('Ver ficha'),
+                            ),
+                          if (widget.canEdit && c['status'] == 'pending')
                             OutlinedButton(
                               key: ValueKey('document-review-reject-${c['id']}'),
                               onPressed: _busy
@@ -378,13 +365,14 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
                                       '¿Rechazar este documento? Si el caso era por número repetido, el conductor sigue sin poder ponerse en línea.'),
                               child: const Text('Rechazar'),
                             ),
+                          if (widget.canEdit && (c['status'] == 'pending' || c['status'] == 'rejected')) ...[
                           FilledButton(
                             key: ValueKey('document-review-approve-${c['id']}'),
                             onPressed: _busy
                                 ? null
                                 : () => _resolve(c, 'approved',
                                     '¿Aprobar este documento? El conductor podrá ponerse en línea.'),
-                            child: const Text('Aprobar'),
+                            child: const Text('Está bien'),
                           ),
                           OutlinedButton(
                             key: ValueKey('document-review-same-${c['id']}'),
@@ -394,10 +382,59 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
                                     '¿Confirmas que es la misma persona con dos cuentas? El conductor podrá ponerse en línea.'),
                             child: const Text('Es la misma persona'),
                           ),
+                          ],
                         ]),
                       ),
                   ]),
                 ),
+            const SizedBox(height: 8),
+            Material(type: MaterialType.transparency, child: ExpansionTile(
+              key: const ValueKey('document-review-more'),
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Más opciones', style: TextStyle(fontWeight: FontWeight.w700)),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Lecturas este mes: ${_data['reads_this_month'] ?? 0} de ${_data['monthly_cap'] ?? 300}'
+                  '${cost is num ? ' · gasto estimado US\$ ${cost.toStringAsFixed(4)}' : ''}'
+                  ' · Lecturas en espera: $pendingReads'
+                  ' · Casos: ${counts.values.fold<num>(0, (a, b) => a + (b is num ? b : 0)).toInt()}',
+                  key: const ValueKey('document-review-usage'),
+                ),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  OutlinedButton.icon(
+                    key: const ValueKey('document-review-drain'),
+                    onPressed: _busy || !widget.canEdit ? null : () => _runAction('No se pudo leer', _drainPending,
+                        (r) => 'Se leyeron ${r['read']} de ${r['processed']} documentos en espera.'),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Leer pendientes ahora'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('document-review-backfill'),
+                    onPressed: _busy || !widget.canEdit ? null : () => _runAction('No se pudo preparar',
+                        widget.backfill ?? () => _rpcAction('admin_document_review_backfill_v1'),
+                        (r) => 'Quedaron ${r['queued']} documentos guardados en espera de lectura.'),
+                    icon: const Icon(Icons.history_rounded),
+                    label: const Text('Leer los carnés ya guardados'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('document-review-scan'),
+                    onPressed: _busy || !widget.canEdit ? null : () => _runAction('No se pudo buscar',
+                        widget.scanTyped ?? () => _rpcAction('admin_document_review_scan_typed_v1'),
+                        (r) => 'Se crearon ${r['created']} casos por números ya tecleados repetidos.'),
+                    icon: const Icon(Icons.manage_search_rounded),
+                    label: const Text('Buscar números repetidos ya tecleados'),
+                  ),
+                ]),
+                if (_message != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(_message!, key: const ValueKey('document-review-message')),
+                  ),
+                const SizedBox(height: 8),
+              ],
+            )),
           ],
         ],
       ),

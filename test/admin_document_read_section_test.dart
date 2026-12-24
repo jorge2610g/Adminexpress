@@ -78,9 +78,9 @@ void main() {
   });
 
   test('el panel muestra la sección junto a los resultados del piloto facial', () {
-    final src = File('lib/admin_control_sections.dart').readAsStringSync();
-    expect(src, contains('const AdminDocumentReadSection()'));
-    expect(src.indexOf('const AdminFacePilotResultsCard()'),
-        lessThan(src.indexOf('const AdminDocumentReadSection()')));
+    final src = File('lib/admin_panel.dart').readAsStringSync();
+    expect(src, contains('AdminDocumentReadSection()'));
+    expect(src.indexOf('AdminFacePilotResultsCard()'),
+        lessThan(src.indexOf('AdminDocumentReadSection()')));
   });
 }

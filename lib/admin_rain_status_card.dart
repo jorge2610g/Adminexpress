@@ -13,22 +13,6 @@ String rainStatusHeadline(Map<String, dynamic> weather) {
   return 'Sin lluvia';
 }
 
-/// Resumen del interruptor del adicional por lluvia en un entorno.
-String rainSwitchLabel(List<Map<String, dynamic>> rules, String key, String env) {
-  final base = rules.where((r) =>
-      r['key'] == key &&
-      r['environment'] == env &&
-      r['country_code'] == null &&
-      r['zone_id'] == null);
-  final narrow = rules.where((r) =>
-      r['key'] == key &&
-      r['environment'] == env &&
-      (r['country_code'] != null || r['zone_id'] != null));
-  final on = base.isNotEmpty && base.first['enabled'] == true;
-  final extra = narrow.isEmpty ? '' : ' (+${narrow.length} regla por país o zona)';
-  return '${on ? 'Encendido' : 'Apagado'}$extra';
-}
-
 /// Estado de la lluvia: lo último que sabe el clima (MET Norway, Trinidad) y si
 /// el adicional por lluvia está encendido. Solo informa; no cambia nada.
 class AdminRainStatusCard extends StatefulWidget {
@@ -87,9 +71,6 @@ class _AdminRainStatusCardState extends State<AdminRainStatusCard> {
   @override
   Widget build(BuildContext context) {
     final weather = Map<String, dynamic>.from((_data['weather'] as Map?) ?? {});
-    final rules = ((_data['rules'] as List?) ?? const [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
     final stale = weather['stale'] == true;
     final raining = weather['raining_now'] == true;
     final soon = weather['rain_soon'] == true;
@@ -156,14 +137,6 @@ class _AdminRainStatusCardState extends State<AdminRainStatusCard> {
               Text(
                 'Adicional por lluvia (Bs ${_data['surcharge_per_km'] ?? '-'} por km, tope Bs ${_data['surcharge_max'] ?? '-'})',
                 style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Prueba: ${rainSwitchLabel(rules, 'rain_surcharge_enabled', 'preview')}\n'
-                'Producción: ${rainSwitchLabel(rules, 'rain_surcharge_enabled', 'production')}\n'
-                'Lluvia simulada en Iquique: Prueba ${rainSwitchLabel(rules, 'rain_simulation_iquique_enabled', 'preview').toLowerCase()} · '
-                'Producción ${rainSwitchLabel(rules, 'rain_simulation_iquique_enabled', 'production').toLowerCase()}',
-                style: const TextStyle(fontSize: 13),
               ),
               const SizedBox(height: 6),
               Text(

@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
 
-/// Interruptor e historial del servicio «Probar mi teléfono» de los conductores.
-/// El interruptor es global (app_settings.driver_phone_test_enabled); el historial
-/// muestra cada prueba, quién la pidió, cómo se originó y qué respondió.
+/// Historial del servicio «Probar mi teléfono» de los conductores. El interruptor está en
+/// Conductores › App del conductor. Muestra cada prueba, quién la pidió, cómo se originó y qué respondió.
 class AdminDriverPhoneTestCard extends StatefulWidget {
   const AdminDriverPhoneTestCard({super.key, required this.channel});
 
@@ -17,8 +16,6 @@ class AdminDriverPhoneTestCard extends StatefulWidget {
 
 class _AdminDriverPhoneTestCardState extends State<AdminDriverPhoneTestCard> {
   bool _loading = true;
-  bool _saving = false;
-  bool _enabled = false;
   Map<String, dynamic> _summary = const {};
   List<Map<String, dynamic>> _rows = const [];
 
@@ -44,7 +41,6 @@ class _AdminDriverPhoneTestCardState extends State<AdminDriverPhoneTestCard> {
       final data = Map<String, dynamic>.from(raw as Map);
       if (!mounted) return;
       setState(() {
-        _enabled = data['enabled'] == true;
         _summary = Map<String, dynamic>.from((data['summary'] as Map?) ?? const {});
         _rows = ((data['rows'] as List?) ?? const [])
             .map((e) => Map<String, dynamic>.from(e as Map))
@@ -58,22 +54,6 @@ class _AdminDriverPhoneTestCardState extends State<AdminDriverPhoneTestCard> {
       }
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _toggle(bool value) async {
-    setState(() => _saving = true);
-    try {
-      await supabase.rpc('admin_driver_phone_test_set_v1', params: {'p_enabled': value});
-      if (mounted) setState(() => _enabled = value);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo guardar: ${friendlyError(e)}')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -110,19 +90,11 @@ class _AdminDriverPhoneTestCardState extends State<AdminDriverPhoneTestCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Probar mi teléfono (conductores)',
+          const Text('Últimas pruebas de teléfono',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           const Text(
-            'Muestra al conductor, en Permisos y servicios, un botón para mandarse un aviso de '
-            'prueba y confirmar si le llegó y sonó. Máximo 1 cada 30 segundos y 10 al día.',
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Servicio activado'),
-            subtitle: const Text('Vale para toda la plataforma. Apagado = el botón desaparece.'),
-            value: _enabled,
-            onChanged: _loading || _saving ? null : _toggle,
+            'Máximo 1 cada 30 segundos y 10 al día.',
           ),
           if (_loading)
             const Padding(

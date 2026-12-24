@@ -6,7 +6,7 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 ## Cómo se lee
 
 - Las pantallas con etiqueta **«Como está hoy»** (grupos A a J) copian los textos, botones y ventanas del código actual de `lib/`.
-- Las pantallas con etiqueta **«Propuesta»** (grupo P) **no existen todavía** en el panel ni en el servidor.
+- Las pantallas con etiqueta **«Propuesta»** (grupos P y Q) se diseñaron aquí primero; **ya están en el panel**.
 - «Servicios activos en la zona» quita de la propuesta los servicios apagados. «Listas: Vacías» enseña los textos sin datos.
 - El botón del administrador permite ver el panel como administrador, operador de zona o aliado.
 
@@ -15,13 +15,13 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 | Grupo | Contenido | Código (`lib/`) |
 |---|---|---|
 | P | Propuesta «Pedidos y viajes» | — |
-| Q | Propuesta: Configuración ordenada por módulos (sin construir) | — |
+| Q | Configuración ordenada: cada ajuste en su módulo | `admin_config_pages.dart`, `admin_rules.dart`, `admin_panel.dart` |
 | A, B | Entrada, Dashboard y Operaciones | `main.dart` y archivos `admin_*` de viajes, conductores, clientes y seguridad |
 | C | Restaurantes y Delivery | `admin_marketplace*.dart`, `admin_delivery_*.dart` |
 | D | Prioridad, Campeonato, Beneficios, Banners, Asesores | sus archivos `admin_*` |
 | E | Pagos, Billeteras, Tarifas, Suscripciones, Deudas | `admin_distance_fares`, `admin_fare_rounding`, `admin_time_fares`, `admin_zone_cancellation_fees`, `admin_driver_quick_offers`, `admin_operator_fares`, `admin_operator_payments` y otros |
 | F, G | Reportes, Auditoría, Soporte, Avisos, Tutoriales | sus archivos `admin_*` |
-| H | Servicios, Zonas, Configuración, Builds, Demanda, Operadores | `admin_zone_coverage_editor`, `admin_feature_switches_card` y otros |
+| H | Servicios, Zonas, Builds, Demanda, Operadores | `admin_zone_coverage_editor` y otros |
 | I | Cuentas de prueba y Prueba de carga | sus archivos `admin_*` |
 | J | Express Aliados | `partner_panel.dart` |
 
@@ -45,12 +45,12 @@ P20 es la actualización dentro de la app Android (1.1.2): ventana, franja sobre
 
 P21 es la zona predeterminada: en los filtros, «Fijar …» deja la zona con la que abre el panel. Se guarda en la cuenta y vale en la web y en el teléfono. El operador de una sola zona no la ve.
 
-### Configuración ordenada (Q): propuesta, falta que el propietario la apruebe
+### Configuración ordenada (Q): ya está en el panel
 
-Cada ajuste pasa a su módulo y se quita lo que no hace nada. Q14 enseña, opción por opción, qué funciona y adónde va.
-Se comprobó el 24/12/2026 contra la app, las funciones del servidor y la base de datos.
-Con «Prueba» arriba, «Guardar configuración» escribe en `admin_environment_config`, que la app no lee: hoy no cambia nada.
-Los interruptores conservan sus claves y su alcance (`feature_switch_scopes`); solo cambian de lugar.
+El propietario la aprobó el 24/12/2026, sin la lista de accesos «¿Dónde está cada ajuste?».
+Cada ajuste está en su módulo y se quitó lo que la app no lee: Taxi/Delivery globales, pagos globales, comisión y radio, zona horaria y soporte, SMS, AdMob, SOS/chat/llamadas/lugares globales y versión mínima. No se borró nada en la base de datos.
+Los interruptores conservan sus claves y su alcance (`feature_switch_scopes`). En Producción cambian solo la ciudad elegida; en Prueba, todas las cuentas de Prueba.
+Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciudades y para Prueba. Antes, con «Prueba» arriba, se guardaban en una copia que nadie lee.
 
 ### Reglas decididas por el propietario (P15)
 

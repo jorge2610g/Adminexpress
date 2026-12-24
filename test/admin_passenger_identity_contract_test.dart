@@ -5,11 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final screen = File('lib/admin_passenger_identity.dart').readAsStringSync();
   final panel = File('lib/admin_panel.dart').readAsStringSync();
-  final switches = File('lib/admin_feature_switches_card.dart').readAsStringSync();
+  final switches = File('lib/admin_rules.dart').readAsStringSync();
 
   test('el interruptor está en la lista del panel', () {
-    expect(switches, contains("'passenger_identity_verification_enabled',"));
-    expect(switches, contains('Nunca bloquea'));
+    expect(switches, contains("'passenger_identity_verification_enabled':"));
+    expect(switches, contains('Nunca lo bloquea'));
   });
 
   test('la ficha del cliente abre Documentos con solo estos datos y acciones', () {
