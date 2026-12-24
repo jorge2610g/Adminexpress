@@ -2,6 +2,8 @@
 
 Punto de partida para cualquier persona o IA que trabaje en el panel. Actualizado el 2026-12-24. Las reglas del propietario están en `CLAUDE.md` y mandan sobre este archivo. Todo se escribe en español.
 
+> **En curso:** el panel igual a su maqueta. Leer [`CONTINUAR_MAQUETA_PANEL.md`](CONTINUAR_MAQUETA_PANEL.md) antes de tocar pantallas.
+
 ## 1. Qué es
 
 Panel de administración de Express. Hay **una sola web**: `https://admin.expressviajes.online/` (`lib/main.dart`). La versión publicada se ve en `/version.json`.

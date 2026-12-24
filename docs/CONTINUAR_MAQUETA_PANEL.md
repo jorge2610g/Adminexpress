@@ -10,6 +10,7 @@ La parte del panel de restaurantes está en `Expressdelivery/docs/CONTINUAR_MAQU
 ## Desde dónde seguir
 
 - Rama `claude/upbeat-brahmagupta-bjo6oh`. **`main` y la web publicada NO tienen nada de esto.** Si trabajas en otra rama, créala desde ella: `git fetch origin claude/upbeat-brahmagupta-bjo6oh && git checkout -B <tu-rama> FETCH_HEAD`.
+- PR en borrador: #386 (y Expressdelivery #1173). Seguir en ellos o, con otra rama, abrir uno nuevo y cerrar el borrador al unir.
 - Leer antes `CLAUDE.md` y `AGENTS.md`. Hablar siempre en español.
 - Modelos (regla fija): Opus 5.6 coordina, `programador` (Sonnet 5.6) escribe, `explorador` (Haiku) lee y revisa el diff.
 
