@@ -1,3 +1,7 @@
+## 2026-12-24 · Maqueta: capturas de las 174 pantallas (#379)
+
+- Se suman las del rediseño (R) y de Configuración ordenada (Q), y se quitan 11 de pantallas que ya no existen. Solo documentación.
+
 ## 2026-12-24 · APK del panel 1.1.4 (#378)
 
 - Versión 1.1.4 (52) para Android, con todo lo que esperaba: Configuración ordenada por módulos (#375), operador de ciudad (#377) e «Ir al panel del restaurante» por entorno. Se ofrece dentro de la app.
