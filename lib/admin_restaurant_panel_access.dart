@@ -9,12 +9,19 @@ import 'restaurant_panel_screen_app.dart'
 
 const _restaurantPortalUrl = 'https://expressviajes.online/restaurantes/';
 
+/// Cuentas de Express del acceso temporal: no son del local y no se muestran entre las suyas.
+bool isTemporaryPanelAccess(Object? email) =>
+    email.toString().toLowerCase().endsWith('@panel.expressviajes.online');
+
 /// «Ir al panel del restaurante»: abre el portal real de restaurantes con un acceso
-/// temporal (30 minutos) como la cuenta dueña. Desde ahí se editan productos, horarios,
+/// temporal (30 minutos) de Express. Desde ahí se editan productos, horarios,
 /// perfil y todo lo demás, igual que lo ve el restaurante. Cada acceso queda registrado.
+/// [channel] es el entorno elegido en el panel y el que se ve dentro, aunque el local no tenga
+/// cuenta en ese entorno.
 /// En la app del teléfono se abre en una pantalla propia, sin salir al navegador.
 Future<void> goToRestaurantPanel(
-    BuildContext context, Map<String, dynamic> merchant) async {
+    BuildContext context, Map<String, dynamic> merchant,
+    {required String channel}) async {
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context, rootNavigator: true);
   // Se abre ya, durante el clic, para que el navegador no bloquee la ventana.
@@ -22,7 +29,11 @@ Future<void> goToRestaurantPanel(
   try {
     final result = await supabase.functions.invoke(
       'admin-restaurant-access',
-      body: {'action': 'enter_panel', 'merchant_id': merchant['id']},
+      body: {
+        'action': 'enter_panel',
+        'merchant_id': merchant['id'],
+        'channel': channel,
+      },
     );
     final data = result.data is Map
         ? Map<String, dynamic>.from(result.data as Map)
@@ -49,7 +60,7 @@ Future<void> goToRestaurantPanel(
     }
     messenger.showSnackBar(SnackBar(
         content: Text(
-            'Entrando al panel de ${merchant['name'] ?? 'el restaurante'} (acceso temporal de 30 minutos).')));
+            'Entrando al panel de ${merchant['name'] ?? 'el restaurante'} en ${channel == 'preview' ? 'Prueba' : 'Producción'} (acceso temporal de 30 minutos).')));
   } catch (error) {
     closeWindow(window);
     var message = error.toString().replaceFirst('Bad state: ', '');

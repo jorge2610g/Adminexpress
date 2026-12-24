@@ -1630,7 +1630,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   }
 
   Future<void> _openProducts(Map<String, dynamic> merchant) =>
-      goToRestaurantPanel(context, merchant);
+      goToRestaurantPanel(context, merchant, channel: widget.channel);
 
   Widget _tag(String label, bool active) {
     return Container(
