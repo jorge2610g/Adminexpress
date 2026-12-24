@@ -7,7 +7,7 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path');
  const n=t.replace('w:[1280,820,',`w:[1280,${alto},`).replace('t:[390,800,',`t:[390,${alto},`);if(n===t)console.log('AVISO: no se cambió el alto');fs.writeFileSync(f,n);
  const b=await chromium.launch();
  await Promise.all([0,1,2].map(async k=>{const p=await b.newPage({viewport:{width:1900,height:+alto+500}});
-  for(const c of cs.filter((_,i)=>i%3===k)){const[r,i]=c.split('_');await p.goto('about:blank');await p.goto('file://'+path.resolve(f)+'#'+r.toLowerCase());await p.waitForTimeout(500);
-   await p.getByText(new RegExp('^'+vista+'$')).first().click();await p.waitForTimeout(250);
+  for(const c of cs.filter((_,i)=>i%3===k)){const[r,i]=c.split('_');await p.goto('file://'+path.resolve(f));await p.waitForTimeout(400);
+   await p.getByText(new RegExp('^'+vista+'$')).first().click();await p.getByText(new RegExp('^'+r+'$')).first().click();await p.waitForTimeout(250);
    if(i){const ok=await p.evaluate(i=>{const x=document.querySelector('.m .pag .tabs, .m .pag .des')?.querySelectorAll('button')[i];x?.click();return !!x},+i);if(!ok)console.log('NO ESTÁ la pestaña',c);await p.waitForTimeout(250)}
    await(await p.$('.m')).screenshot({path:`${out}/m_${c}.png`})}}));await b.close()})()
