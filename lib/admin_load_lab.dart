@@ -7,13 +7,18 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'core/supabase_client.dart';
+import 'admin_module_ui.dart';
+import 'core/admin_ui.dart';
 
 class AdminLoadLabPage extends StatefulWidget {
   final String channel;
 
+  final bool canEdit;
+
   const AdminLoadLabPage({
     super.key,
     required this.channel,
+    this.canEdit = false,
   });
 
   @override
@@ -257,7 +262,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
         await _load();
       }
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = _friendlyError(e));
     }
   }
 
@@ -292,25 +297,21 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
 
     if (targetScope == 'production') return _productionBlocked();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 30),
+    // Sin datos leídos no se muestra un estado inventado.
+    final known = snapshot.isNotEmpty;
+    final locked = busy || !widget.canEdit;
+
+    return AdminModulePage(
+      onRefresh: _load,
       children: [
         const Text(
-          'Prueba de carga',
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w900,
-            color: Color(0xFF0F172A),
-          ),
+          'Genera conductores y solicitudes sintéticas en la ciudad de prueba que elijas y permite simular demanda '
+          'para la app de Prueba. No alteran la tarifa real de producción.',
+          style: TextStyle(fontSize: 12.5, color: adminUiMuted),
         ),
-        const SizedBox(height: 6),
-        const Text(
-          'Genera conductores y solicitudes sintéticas en la ciudad de prueba que elijas y permite simular demanda para la app de Prueba. La operación real sigue centrada en Trinidad; La prueba de carga y la demanda de prueba no alteran la tarifa real de producción.',
-          style: TextStyle(color: Color(0xFF64748B), height: 1.45),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         _scopeBanner(),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
@@ -445,7 +446,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
                   ),
                 ),
                 OutlinedButton.icon(
-                  onPressed: busy ? null : _applyDemand,
+                  onPressed: locked ? null : _applyDemand,
                   icon: const Icon(Icons.trending_up_rounded),
                   label: const Text('Aplicar demanda'),
                 ),
@@ -481,7 +482,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
                   ),
                 ),
                 FilledButton.icon(
-                  onPressed: busy ? null : () => _call('seed'),
+                  onPressed: locked ? null : () => _call('seed'),
                   icon: busy
                       ? const SizedBox(
                           width: 16,
@@ -494,7 +495,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
                   ),
                 ),
                 OutlinedButton.icon(
-                  onPressed: busy ? null : () => _call('cleanup'),
+                  onPressed: locked ? null : () => _call('cleanup'),
                   icon: const Icon(Icons.cleaning_services_rounded),
                   label: const Text('Limpiar prueba'),
                 ),
@@ -510,64 +511,32 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
         if (error != null) ...[
           const SizedBox(height: 12),
           _notice(error!, true),
+          Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _load, child: const Text('Reintentar'))),
         ],
         if (result != null) ...[
           const SizedBox(height: 12),
-          _notice(result.toString(), false),
+          _notice('Listo.', false),
         ],
-        const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final w = constraints.maxWidth < 760
-                ? constraints.maxWidth
-                : (constraints.maxWidth - 60) / 6;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                _metric(w, 'Estado', active ? 'ACTIVO' : 'LIMPIO',
-                    Icons.bolt_rounded),
-                _metric(
-                  w,
-                  'Entorno',
-                  ((metrics['scope_mode'] ?? 'sandbox').toString() == 'production')
-                      ? 'PRODUCCIÓN'
-                      : 'PRUEBA',
-                  Icons.layers_rounded,
-                ),
-                _metric(
-                  w,
-                  'Ciudad',
-                  (metrics['city'] ?? run['city'] ?? selectedCityLabel).toString(),
-                  Icons.location_city_rounded,
-                ),
-                _metric(
-                  w,
-                  'Demanda de prueba',
-                  selectedDemandCityState['active'] == true
-                      ? (selectedDemandCityState['multiplier']?.toString() ?? '1') + 'x'
-                      : 'AUTO',
-                  Icons.trending_up_rounded,
-                ),
-                _metric(w, 'Conductores', drivers.length.toString(),
-                    Icons.drive_eta_rounded),
-                _metric(w, 'Solicitudes', requests.length.toString(),
-                    Icons.local_taxi_rounded),
-                _metric(
-                  w,
-                  'Creación',
-                  metrics['seed_duration_ms'] == null
-                      ? '—'
-                      : metrics['seed_duration_ms'].toString() + ' ms',
-                  Icons.speed_rounded,
-                ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+        AdminFigures([
+          ('Estado', !known ? '—' : active ? 'ACTIVO' : 'LIMPIO', null),
+          ('Entorno', (metrics['scope_mode'] ?? 'sandbox').toString() == 'production' ? 'PRODUCCIÓN' : 'PRUEBA', null),
+          ('Ciudad', (metrics['city'] ?? run['city'] ?? selectedCityLabel).toString(), null),
+          (
+            'Demanda de prueba',
+            !known
+                ? '—'
+                : selectedDemandCityState['active'] == true
+                    ? '${selectedDemandCityState['multiplier'] ?? '1'}x'
+                    : 'AUTO',
+            null
+          ),
+          ('Conductores', known ? '${drivers.length}' : '—', null),
+          ('Solicitudes', known ? '${requests.length}' : '—', null),
+          ('Creación', metrics['seed_duration_ms'] == null ? '—' : '${metrics['seed_duration_ms']} ms', null),
+        ]),
         SizedBox(
-          height: 620,
+          height: MediaQuery.sizeOf(context).width < 600 ? 360 : 520,
           child: Card(
             clipBehavior: Clip.antiAlias,
             child: Stack(
@@ -703,53 +672,15 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
   }
 
   /// En Producción la prueba de carga no crea ni muestra datos: solo lo explica.
-  Widget _productionBlocked() {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 30),
-      children: [
-        const Text(
-          'Prueba de carga',
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w900,
-            color: Color(0xFF0F172A),
+  Widget _productionBlocked() => const AdminModulePage(children: [
+        AdminCard(title: 'La prueba de carga no se usa en Producción', children: [
+          Text(
+            'Para crear conductores y solicitudes de prueba, entra con una '
+            'cuenta de Prueba. Producción no carga ni modifica esos registros.',
+            style: TextStyle(color: adminUiMuted, height: 1.45),
           ),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: const [
-                Icon(
-                  Icons.science_outlined,
-                  size: 40,
-                  color: Color(0xFF64748B),
-                ),
-                SizedBox(height: 12),
-                Text(
-                  'La prueba de carga no se usa en Producción',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'Para crear conductores y solicitudes de prueba, entra con una '
-                  'cuenta de Prueba. Producción no carga ni modifica esos registros.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFF64748B), height: 1.45),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+        ]),
+      ]);
 
   Widget _scopeBanner() {
     final production = targetScope == 'production';
@@ -814,47 +745,6 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
             : (v) {
                 if (v != null) onChanged(v);
               },
-      ),
-    );
-  }
-
-  Widget _metric(double width, String label, String value, IconData icon) {
-    return SizedBox(
-      width: width,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(icon, color: const Color(0xFF2563EB)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        color: Color(0xFF64748B),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      value,
-                      style: const TextStyle(
-                        color: Color(0xFF0F172A),
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

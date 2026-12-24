@@ -41,3 +41,15 @@ return{admin_drivers_board_v1:b=>{const s=(b.p_search||'').toLowerCase(),x=all.f
  admin_live_meeting_get_v1:()=>({active:false}),
  admin_driver_tutorials_v1:()=>({zones:[{id:x.iq,name:'Iquique'}],tutorials:[{id:'t1',title:'Cómo recibir tu primer viaje',duration_seconds:160,views:41,completed:33,category:'primeros_pasos',sort_order:0,published:true,required:true,zone_ids:[]}]}),
  app_social_links_public_v1:()=>[],admin_app_social_links_list_v1:()=>[]});}
+
+// App y pruebas: datos inventados.
+{const antes=exports.base;exports.base=x=>({...antes(x),
+ admin_feature_switch_scopes_v1:()=>({zones:[{id:x.iq,name:'Iquique'}],rows:[],log:[]}),
+ admin_single_app_release_status:()=>({production_store_build:208,next_google_play_build:209,candidate:null,play_sync:{build_number:208,version_name:'1.6.19',available_to_all:true,observed_at:x.h(2)},production_verified_build_job_id:'b1'}),
+ admin_build_list:()=>[{id:'b1',platform:'android',status:'ready',signing_mode:'production',artifact_type:'single-app-candidate-apk+aab',version_name:'1.6.19',build_number:208,aab_url:'https://ejemplo.com/a.aab'}],
+ latest_app_release:()=>({version_name:'1.6.19',build_number:208}),
+ admin_android_update_distributions:()=>[{build_job_id:'b1',channel:'production',is_current:true,is_critical:true}],
+ admin_audit_sandbox_state:()=>({groups:[{id:'g1',name:'Prueba Iquique',active:true,members:[{user_id:'u1',role:'passenger',full_name:'Pasajero Demo',email:'pasajero@ejemplo.com',enabled:true},{user_id:'u2',role:'driver',full_name:'Conductor Demo',email:'conductor@ejemplo.com',enabled:true}]}],candidates:[]}),
+ admin_audit_load_snapshot_v2:()=>({run:{id:'r1',status:'active',city:'Iquique',center_latitude:-20.2307,center_longitude:-70.1357,metrics:{seed_duration_ms:412}},drivers:[{latitude:-20.231,longitude:-70.136}],requests:[{pickup_latitude:-20.229,pickup_longitude:-70.134}]}),
+ admin_dynamic_pricing_qa_state:()=>({cities:[]})});}
+{const antes=exports.base;exports.base=x=>({...antes(x),admin_settings_get:()=>({maintenance_mode:false,maintenance_message:'Estamos actualizando Express. Vuelve en unos minutos.'})});}

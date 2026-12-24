@@ -3,10 +3,11 @@ import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
+import 'admin_config_pages.dart' show AdminSettingsRpc;
+import 'admin_module_ui.dart';
+import 'core/admin_ui.dart';
 
-const Color _auditBlue = Color(0xFF2563EB);
 const Color _auditDark = Color(0xFF0F172A);
-const Color _auditMuted = Color(0xFF64748B);
 
 List<Map<String, dynamic>> _auditMaps(Object? value) {
   if (value is! List) return const <Map<String, dynamic>>[];
@@ -16,24 +17,32 @@ List<Map<String, dynamic>> _auditMaps(Object? value) {
       .toList();
 }
 
+/// Grupos de cuentas de prueba. Va dentro de la pantalla que la contiene.
 class AdminAuditSandboxPage extends StatefulWidget {
-  const AdminAuditSandboxPage({super.key});
+  const AdminAuditSandboxPage({super.key, this.canEdit = false, this.rpc});
+
+  final bool canEdit;
+  final AdminSettingsRpc? rpc;
 
   @override
   State<AdminAuditSandboxPage> createState() => _AdminAuditSandboxPageState();
 }
 
 class _AdminAuditSandboxPageState extends State<AdminAuditSandboxPage> {
-  int revision = 0;
+  late Future<Map<String, dynamic>> state = _load();
   bool saving = false;
 
   Future<Map<String, dynamic>> _load() async {
-    final value = await supabase.rpc('admin_audit_sandbox_state');
-    if (value is! Map) return const <String, dynamic>{};
+    final value = widget.rpc != null
+        ? await widget.rpc!('admin_audit_sandbox_state', null)
+        : await supabase.rpc('admin_audit_sandbox_state');
+    if (value is! Map) throw StateError('Respuesta vacía del servidor');
     return Map<String, dynamic>.from(value);
   }
 
-  void _refresh() => setState(() => revision++);
+  void _refresh() => setState(() {
+        state = _load();
+      });
 
   void _snack(String message, {bool error = false}) {
     if (!mounted) return;
@@ -275,714 +284,98 @@ class _AdminAuditSandboxPageState extends State<AdminAuditSandboxPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>>(
-      key: ValueKey(revision),
-      future: _load(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting &&
-            !snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (snapshot.hasError) {
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.error_outline_rounded,
-                        size: 36,
-                        color: Color(0xFFB42318),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'No se pudieron cargar las cuentas de prueba',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        friendlyError(snapshot.error),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: _auditMuted),
-                      ),
-                      const SizedBox(height: 14),
-                      FilledButton.icon(
-                        onPressed: _refresh,
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Reintentar'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-
-        final state = snapshot.data ?? const <String, dynamic>{};
-        final groups = _auditMaps(state['groups']);
-        final candidates = _auditMaps(state['candidates']);
-
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(22, 20, 22, 30),
-          children: [
-            _AuditHero(
-              groupCount: groups.length,
-              memberCount: groups.fold<int>(
-                0,
-                (total, group) =>
-                    total + _auditMaps(group['members']).length,
-              ),
-              onCreate: saving ? null : _createGroup,
-            ),
-            const SizedBox(height: 16),
-            const _IsolationNotice(),
-            const SizedBox(height: 16),
-            if (groups.isEmpty)
-              _EmptyAuditState(onCreate: saving ? null : _createGroup)
-            else
-              for (final group in groups) ...[
-                _AuditGroupCard(
-                  group: group,
-                  candidates: candidates,
-                  onToggle: (active) => _toggleGroup(group, active),
-                  onAddPassenger: () =>
-                      _addMember(group, candidates, 'passenger'),
-                  onAddDriver: () =>
-                      _addMember(group, candidates, 'driver'),
-                  onRemoveMember: _removeMember,
-                ),
-                const SizedBox(height: 14),
-              ],
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _AuditHero extends StatelessWidget {
-  final int groupCount;
-  final int memberCount;
-  final VoidCallback? onCreate;
-
-  const _AuditHero({
-    required this.groupCount,
-    required this.memberCount,
-    required this.onCreate,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF102A56), Color(0xFF174B91), Color(0xFF0D6B8D)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x2B174B91),
-            blurRadius: 24,
-            offset: Offset(0, 9),
-          ),
-        ],
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final summary = Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _HeroStat(label: 'ENTORNOS', value: groupCount.toString()),
-              const SizedBox(width: 10),
-              _HeroStat(label: 'CUENTAS DE PRUEBA', value: memberCount.toString()),
-            ],
-          );
-
-          final copy = const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Cuentas de prueba',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 23,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -.4,
-                ),
-              ),
-              SizedBox(height: 5),
-              Text(
-                'Asigna pasajeros y conductores de QA. Usan los mismos servicios, zonas y reglas; sus operaciones quedan aisladas de Producción.',
-                style: TextStyle(
-                  color: Color(0xFFD7E7FA),
-                  fontSize: 11,
-                  height: 1.4,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          );
-
-          if (constraints.maxWidth < 760) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const _AuditIcon(),
-                    const SizedBox(width: 13),
-                    Expanded(child: copy),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                summary,
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: onCreate,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Nuevo grupo'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: _auditBlue,
-                  ),
-                ),
-              ],
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+        future: state,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return AdminCard(
+              title: 'No se pudieron cargar las cuentas de prueba',
+              trailing: TextButton(onPressed: _refresh, child: const Text('Reintentar')),
+              children: [Text(friendlyError(snapshot.error), style: const TextStyle(color: adminUiMuted))],
             );
           }
-
-          return Row(
-            children: [
-              const _AuditIcon(),
-              const SizedBox(width: 13),
-              Expanded(child: copy),
-              summary,
-              const SizedBox(width: 14),
-              FilledButton.icon(
-                onPressed: onCreate,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Nuevo grupo'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: _auditBlue,
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _AuditIcon extends StatelessWidget {
-  const _AuditIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 46,
-      height: 46,
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(.12),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(.16)),
-      ),
-      child: const Icon(Icons.science_rounded, color: Colors.white, size: 23),
-    );
-  }
-}
-
-class _HeroStat extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _HeroStat({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minWidth: 82),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(.14)),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 17,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Color(0xFFC4D8F2),
-              fontSize: 7,
-              fontWeight: FontWeight.w900,
-              letterSpacing: .7,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _IsolationNotice extends StatelessWidget {
-  const _IsolationNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: const Color(0xFFECFDF3),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFABEFC6)),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.verified_user_rounded, color: Color(0xFF067647)),
-          SizedBox(width: 11),
-          Expanded(
-            child: Text(
-              'Aislamiento activo: viajes, ofertas, avisos y delivery solo se cruzan entre cuentas de prueba del mismo entorno. Las cuentas sin entorno continúan operando normalmente en producción.',
-              style: TextStyle(
-                color: Color(0xFF05603A),
-                fontSize: 11,
-                height: 1.45,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AuditGroupCard extends StatelessWidget {
-  final Map<String, dynamic> group;
-  final List<Map<String, dynamic>> candidates;
-  final ValueChanged<bool> onToggle;
-  final VoidCallback onAddPassenger;
-  final VoidCallback onAddDriver;
-  final ValueChanged<Map<String, dynamic>> onRemoveMember;
-
-  const _AuditGroupCard({
-    required this.group,
-    required this.candidates,
-    required this.onToggle,
-    required this.onAddPassenger,
-    required this.onAddDriver,
-    required this.onRemoveMember,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final active = group['active'] == true;
-    final members = _auditMaps(group['members']);
-    final passengers =
-        members.where((member) => member['role'] == 'passenger').toList();
-    final drivers =
-        members.where((member) => member['role'] == 'driver').toList();
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(
-          color: active
-              ? const Color(0xFFBFDBFE)
-              : const Color(0xFFDDE6F0),
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x120F172A),
-            blurRadius: 22,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final title = Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? const Color(0xFFDBEAFE)
-                          : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Icon(
-                      Icons.science_rounded,
-                      color: active ? _auditBlue : _auditMuted,
-                      size: 21,
-                    ),
-                  ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          (group['name'] ?? 'Entorno de prueba').toString(),
-                          style: const TextStyle(
-                            color: _auditDark,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-
-              final toggle = Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: active
-                          ? const Color(0xFFECFDF3)
-                          : const Color(0xFFF2F4F7),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      active ? 'Aislado · activo' : 'Pausado · aislado',
-                      style: TextStyle(
-                        color: active
-                            ? const Color(0xFF067647)
-                            : _auditMuted,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: .5,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Switch.adaptive(value: active, onChanged: onToggle),
-                ],
-              );
-
-              if (constraints.maxWidth < 620) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    title,
-                    const SizedBox(height: 10),
-                    toggle,
-                  ],
-                );
-              }
-
-              return Row(
-                children: [
-                  Expanded(child: title),
-                  toggle,
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 15),
-          const Divider(height: 1),
-          const SizedBox(height: 15),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final passengerColumn = _RoleColumn(
-                title: 'Pasajeros de prueba',
-                icon: Icons.person_outline_rounded,
-                roleTone: const Color(0xFF2563EB),
-                members: passengers,
-                emptyText: 'Sin pasajero asignado',
-                addLabel: 'Añadir pasajero',
-                onAdd: onAddPassenger,
-                onRemoveMember: onRemoveMember,
-              );
-              final driverColumn = _RoleColumn(
-                title: 'Conductores de prueba',
-                icon: Icons.drive_eta_rounded,
-                roleTone: const Color(0xFF0F9F68),
-                members: drivers,
-                emptyText: 'Sin conductor asignado',
-                addLabel: 'Añadir conductor',
-                onAdd: onAddDriver,
-                onRemoveMember: onRemoveMember,
-              );
-
-              if (constraints.maxWidth < 760) {
-                return Column(
-                  children: [
-                    passengerColumn,
-                    const SizedBox(height: 12),
-                    driverColumn,
-                  ],
-                );
-              }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: passengerColumn),
-                  const SizedBox(width: 12),
-                  Expanded(child: driverColumn),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RoleColumn extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final Color roleTone;
-  final List<Map<String, dynamic>> members;
-  final String emptyText;
-  final String addLabel;
-  final VoidCallback onAdd;
-  final ValueChanged<Map<String, dynamic>> onRemoveMember;
-
-  const _RoleColumn({
-    required this.title,
-    required this.icon,
-    required this.roleTone,
-    required this.members,
-    required this.emptyText,
-    required this.addLabel,
-    required this.onAdd,
-    required this.onRemoveMember,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: roleTone, size: 18),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: _auditDark,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Text(
-                  members.length.toString(),
-                  style: const TextStyle(
-                    color: _auditMuted,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (members.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text(
-                emptyText,
-                style: const TextStyle(
-                  color: _auditMuted,
-                  fontSize: 10,
-                ),
-              ),
-            )
-          else
-            for (final member in members)
-              _MemberTile(
-                member: member,
-                tone: roleTone,
-                onRemove: () => onRemoveMember(member),
-              ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
-            label: Text(addLabel),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MemberTile extends StatelessWidget {
-  final Map<String, dynamic> member;
-  final Color tone;
-  final VoidCallback onRemove;
-
-  const _MemberTile({
-    required this.member,
-    required this.tone,
-    required this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final name = member['full_name']?.toString().trim() ?? '';
-    final email = member['email']?.toString() ?? '';
-    final enabled = member['enabled'] != false;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(10, 9, 6, 9),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: tone.withOpacity(.12),
-            child: Icon(Icons.person_rounded, color: tone, size: 17),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          final groups = _auditMaps(snapshot.data?['groups']);
+          final candidates = _auditMaps(snapshot.data?['candidates']);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            AdminCard(
+              title: 'Cuentas de prueba',
+              subtitle: 'Sus viajes, ofertas, avisos y pedidos solo se cruzan entre cuentas de prueba del mismo grupo. '
+                  'Las demás siguen en producción.',
+              trailing: widget.canEdit
+                  ? OutlinedButton.icon(
+                      onPressed: saving ? null : _createGroup,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Nuevo grupo'),
+                    )
+                  : null,
               children: [
-                Text(
-                  name.isEmpty ? email : name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: _auditDark,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                if (name.isNotEmpty)
-                  Text(
-                    email,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _auditMuted,
-                      fontSize: 8,
-                    ),
-                  ),
+                if (groups.isEmpty)
+                  const Text('No hay grupos. Crea uno y asigna al menos un pasajero y un conductor.',
+                      style: TextStyle(fontSize: 12.5, color: adminUiMuted)),
               ],
             ),
+            for (final group in groups) _groupCard(group, candidates),
+          ]);
+        },
+      );
+
+  Widget _groupCard(Map<String, dynamic> group, List<Map<String, dynamic>> candidates) {
+    final active = group['active'] == true;
+    final members = _auditMaps(group['members']);
+    List<Widget> role(String key, String title, String empty, String add) {
+      final list = members.where((m) => m['role'] == key).toList();
+      return [
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text('$title · ${list.length}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+        ),
+        if (list.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(empty, style: const TextStyle(fontSize: 12.5, color: adminUiMuted)),
           ),
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              color: enabled
-                  ? const Color(0xFF12B76A)
-                  : const Color(0xFF98A2B3),
-              shape: BoxShape.circle,
+        for (final m in list) _member(m),
+        if (widget.canEdit)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _addMember(group, candidates, key),
+              icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
+              label: Text(add),
             ),
           ),
-          const SizedBox(width: 2),
-          IconButton(
-            tooltip: 'Quitar del entorno',
-            onPressed: onRemove,
-            icon: const Icon(Icons.close_rounded, size: 17),
-          ),
-        ],
-      ),
+      ];
+    }
+
+    return AdminCard(
+      title: (group['name'] ?? 'Entorno de prueba').toString(),
+      subtitle: active ? 'Aislado · activo' : 'Pausado · aislado',
+      trailing: Switch.adaptive(value: active, onChanged: widget.canEdit ? (v) => _toggleGroup(group, v) : null),
+      children: [
+        ...role('passenger', 'Pasajeros de prueba', 'Sin pasajero asignado', 'Añadir pasajero'),
+        ...role('driver', 'Conductores de prueba', 'Sin conductor asignado', 'Añadir conductor'),
+      ],
     );
   }
-}
 
-class _EmptyAuditState extends StatelessWidget {
-  final VoidCallback? onCreate;
-
-  const _EmptyAuditState({required this.onCreate});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(30),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: const Color(0xFFDDE6F0)),
-      ),
-      child: Column(
-        children: [
-          const Icon(Icons.science_outlined, size: 42, color: _auditMuted),
-          const SizedBox(height: 10),
-          const Text(
-            'No hay grupos de cuentas de prueba',
-            style: TextStyle(
-              color: _auditDark,
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 5),
-          const Text(
-            'Crea uno y asigna al menos un pasajero y un conductor.',
-            style: TextStyle(color: _auditMuted, fontSize: 11),
-          ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: onCreate,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Crear grupo'),
-          ),
-        ],
-      ),
+  Widget _member(Map<String, dynamic> member) {
+    final name = member['full_name']?.toString().trim() ?? '';
+    final email = member['email']?.toString() ?? '';
+    return AdminRow(
+      icon: Icons.person_rounded,
+      color: member['enabled'] != false ? adminUiBlue : adminUiMuted,
+      title: name.isEmpty ? email : name,
+      subtitle: name.isEmpty ? '' : email,
+      value: widget.canEdit
+          ? IconButton(
+              tooltip: 'Quitar del entorno',
+              onPressed: () => _removeMember(member),
+              icon: const Icon(Icons.close_rounded, size: 18),
+            )
+          : null,
     );
   }
 }

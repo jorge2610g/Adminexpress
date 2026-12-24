@@ -65,7 +65,7 @@ const adminTabLabels = <int, String>{
   10: 'Resultados',
   14: 'Quién hizo qué',
   12: 'Versiones',
-  11: 'Configuración',
+  11: 'Mantenimiento',
   20: 'Cuentas de prueba',
   21: 'Prueba de carga',
 };

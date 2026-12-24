@@ -1722,7 +1722,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       );
 
   // Pantallas que ya traen sus reglas en pestañas.
-  static const _withRules = {4, 5, 8, 15, 20, 23, 35, 38, 40, 44};
+  static const _withRules = {4, 5, 8, 15, 23, 35, 38, 40, 44};
 
   /// Todas las pestañas del módulo en una sola fila: sus pantallas y las reglas de cada una.
   Widget _module(int value) {
@@ -1882,6 +1882,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         return AdminSingleAppReleasePage(
           productionAccess: allowProduction,
           zoneId: adminZoneId,
+          canEdit: !_readOnly,
         );
       case 2 || 3 || 13 || 26 || 43:
         return AdminServicesBoard(
@@ -2010,29 +2011,28 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           canEdit: adminAccess['role'] == 'super_admin' && !_readOnly,
         );
       case 20:
-        return _moduleWithRules(20, 'Cuentas', Icons.science_rounded, () {
-          return const AdminAuditSandboxPage();
-        }, [
-          AdminModuleTab('Herramientas', Icons.construction_rounded, (_) => AdminRulesPage(
-            icon: Icons.construction_rounded,
-            title: 'Herramientas de prueba',
-            subtitle: 'Solo para probar. No deciden nada en los viajes reales.',
-            channel: 'preview', zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            after: (_, __, ___) => const [AdminFacePilotResultsCard(), AdminDocumentReadSection()],
-            groups: const [
-              AdminRuleGroup('Simulaciones', [
-                'rain_simulation_iquique_enabled',
-                'simulated_drivers_move_enabled',
-                'driver_vector_map_test_enabled',
-              ]),
-              AdminRuleGroup('Medir la verificación facial', [
-                'luxand_face_pilot_enabled',
-              ]),
-            ],
-          )),
-        ]);
+        return AdminRulesPage(
+          title: '',
+          subtitle: '',
+          channel: 'preview',
+          zoneId: adminZoneId,
+          canEdit: _superAdminEdits,
+          allowPreview: allowPreview,
+          lead: [AdminAuditSandboxPage(canEdit: !_readOnly)],
+          after: (_, __, ___) => const [AdminFacePilotResultsCard(), AdminDocumentReadSection()],
+          groups: const [
+            AdminRuleGroup('Simulaciones', [
+              'rain_simulation_iquique_enabled',
+              'simulated_drivers_move_enabled',
+              'driver_vector_map_test_enabled',
+            ], subtitle: 'Solo para probar. No deciden nada en los viajes reales.'),
+            AdminRuleGroup('Medir la verificación facial', [
+              'luxand_face_pilot_enabled',
+            ]),
+          ],
+        );
       case 21:
-        return AdminLoadLabPage(channel: _sectionChannel(21));
+        return AdminLoadLabPage(channel: _sectionChannel(21), canEdit: !_readOnly);
       case 22:
         if (adminAccess['role'] == 'operator') {
           return AdminOperatorSubscriptionsPage(

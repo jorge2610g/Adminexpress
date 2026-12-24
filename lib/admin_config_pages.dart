@@ -386,12 +386,6 @@ class _AdminConfigurationPageState extends State<AdminConfigurationPage> {
 
   @override
   Widget build(BuildContext context) => ListView(padding: _pagePadding(context), children: [
-        const AdminHero(
-          icon: Icons.settings_rounded,
-          title: 'Configuración',
-          subtitle: 'Solo lo que afecta a toda la app. Lo demás está en su módulo.',
-        ),
-        const SizedBox(height: 14),
         AdminSettingsForm(
           canEdit: widget.canEdit,
           settings: widget.settings,
@@ -422,9 +416,10 @@ class _AdminConfigurationPageState extends State<AdminConfigurationPage> {
               title: 'Últimos cambios',
               subtitle: 'Quién encendió o apagó cada función.',
               children: [
-                if (_rules.error != null)
-                  Text('No se pudo cargar: ${friendlyError(_rules.error)}')
-                else if (!_rules.loaded)
+                if (_rules.error != null) ...[
+                  Text('No se pudo cargar: ${friendlyError(_rules.error)}'),
+                  TextButton(onPressed: _rules.load, child: const Text('Reintentar')),
+                ] else if (!_rules.loaded)
                   const LinearProgressIndicator()
                 else if (_rules.log.isEmpty)
                   const Text('Todavía no hay cambios.')
