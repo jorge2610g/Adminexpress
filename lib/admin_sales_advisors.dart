@@ -10,6 +10,10 @@ import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
+import 'admin_module_ui.dart';
+import 'admin_money_common.dart' show MoneyRpc, moneyError, moneyNum, moneyRpc;
+import 'admin_people_board.dart';
+import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
 
@@ -19,9 +23,10 @@ const String _photoBucket = 'sales-advisor-photos';
 /// Asesores de ventas: alta de asesores, conteo por día, revisión de fotos
 /// y pagos por registro terminado.
 class AdminSalesAdvisorsPage extends StatefulWidget {
-  const AdminSalesAdvisorsPage({super.key, required this.canEdit});
+  const AdminSalesAdvisorsPage({super.key, required this.canEdit, this.rpc});
 
   final bool canEdit;
+  final MoneyRpc? rpc;
 
   @override
   State<AdminSalesAdvisorsPage> createState() => _AdminSalesAdvisorsPageState();
@@ -198,7 +203,7 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
   }
 
   Future<Map<String, dynamic>> _load() async {
-    final value = await supabase.rpc('admin_sales_overview');
+    final value = await (widget.rpc ?? moneyRpc)('admin_sales_overview', const {});
     return Map<String, dynamic>.from(value as Map);
   }
 
@@ -406,9 +411,6 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
     final fullName = name.text.trim();
     final existingCode = code.text.trim().toUpperCase();
     final emailText = email.text.trim();
-    name.dispose();
-    code.dispose();
-    email.dispose();
     if (save != true) return;
     if (fullName.length < 2) {
       _say('Escribe el nombre del asesor.');
@@ -499,7 +501,6 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
       ),
     );
     final noteText = note.text.trim();
-    note.dispose();
     if (approve == null) return;
     await _run(
       () async => supabase.rpc('admin_sales_review_evidence', params: {
@@ -537,7 +538,6 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
       ),
     );
     final text = reference.text.trim();
-    reference.dispose();
     if (ok != true) return;
     await _run(
       () async => supabase.rpc('admin_sales_mark_paid', params: {
@@ -548,65 +548,61 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
     );
   }
 
-  Widget _card(String title, List<Widget> children, {Widget? action}) =>
-      Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE7ECF3)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                if (action != null) action,
-              ],
-            ),
-            const SizedBox(height: 8),
-            ...children,
-          ],
-        ),
-      );
+  List<PeopleAction> _advisorActions(Map<String, dynamic> a) => [
+        if (widget.canEdit) ...[
+          PeopleAction(Icons.edit_outlined, 'Editar', () => _editAdvisor(a)),
+          PeopleAction(Icons.photo_camera_outlined, 'Subir foto', () => _uploadPhoto(a)),
+        ],
+        PeopleAction(Icons.link_rounded, 'Copiar su enlace', () async {
+          await Clipboard.setData(ClipboardData(text: '$_publicBase/r/${a['code']}'));
+          _say('Enlace copiado: $_publicBase/r/${a['code']}');
+        }),
+        PeopleAction(Icons.badge_outlined, 'Credencial con QR', () => _printCredential(a)),
+        PeopleAction(Icons.open_in_new_rounded, 'Abrir su página',
+            () => launchUrl(Uri.parse(_advisorPanelUrl), mode: LaunchMode.externalApplication)),
+      ];
 
-  Widget _empty(String text) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(text, style: const TextStyle(color: Color(0xFF6B7280))),
-      );
+  static String _role(Object? role) => role == 'driver' ? 'Conductor' : 'Pasajero';
+
+  /// Fotos por revisar, registros marcados y pagos pendientes, en una sola tarjeta.
+  List<Widget> _pending(List<Map<String, dynamic>> evidence, List<Map<String, dynamic>> flagged, List<Map<String, dynamic>> payouts) {
+    final count = evidence.length + flagged.length + payouts.length;
+    var i = 0;
+    Widget? button(String label, VoidCallback onPressed, {bool filled = false}) {
+      if (!widget.canEdit) return null;
+      final action = _busy ? null : onPressed;
+      return filled ? FilledButton(onPressed: action, child: Text(label)) : OutlinedButton(onPressed: action, child: Text(label));
+    }
+
+    Widget row(IconData icon, Color color, String title, String subtitle, Widget? action) =>
+        AdminRow(icon: icon, color: color, title: title, subtitle: subtitle, buttons: [if (action != null) action], last: ++i == count);
+
+    return [
+      for (final e in evidence)
+        row(Icons.photo_camera_rounded, svAmber, 'Foto de ${e['first_name'] ?? 'registro'}',
+            '${_role(e['role'])} · lo trajo ${e['advisor']}', button('Revisar', () => _reviewEvidence(e), filled: true)),
+      for (final f in flagged)
+        row(Icons.report_gmailerrorred_rounded, svRed, '${f['first_name'] ?? 'Registro'} · ${f['reason'] ?? 'En revisión'}',
+            'Lo trajo ${f['advisor']}', button('Aceptar igual', () => _run(
+                  () async => supabase.rpc('admin_sales_clear_flag', params: {'p_attribution_id': f['attribution_id']}),
+                  'Registro liberado.',
+                ))),
+      for (final p in payouts)
+        row(Icons.payments_rounded, svGreen, 'Pagar ${_money(p['amount'])} a ${p['advisor']}',
+            'Trajo un ${_role(p['role']).toLowerCase()}', button('Marcar pagado', () => _markPaid(p))),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<Map<String, dynamic>>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting &&
-            !snapshot.hasData) {
-          return const Padding(
-            padding: EdgeInsets.all(40),
-            child: Center(child: CircularProgressIndicator()),
-          );
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                Text(friendlyError(snapshot.error)),
-                TextButton(onPressed: _reload, child: const Text('Reintentar')),
-              ],
-            ),
-          );
+          return AdminModulePage(children: [moneyError(friendlyError(snapshot.error), _reload)]);
         }
         final data = snapshot.data ?? const {};
         final advisors = _rows(data['advisors']);
@@ -614,215 +610,57 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
         final flagged = _rows(data['flagged']);
         final evidence = _rows(data['evidence_pending']);
         final payouts = _rows(data['payouts_to_pay']);
-        final edit = widget.canEdit;
+        num sum(String key) => advisors.fold<num>(0, (total, a) => total + moneyNum(a[key]));
+        final pending = _pending(evidence, flagged, payouts);
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _card(
-              'Asesores de ventas',
-              [
-                const Text(
-                  'Pasajero: Bs 1 · Conductor aprobado: Bs 2. Se paga solo con '
-                  'registro terminado y foto aprobada.',
-                  style: TextStyle(color: Color(0xFF6B7280)),
-                ),
-                const SizedBox(height: 6),
-                if (advisors.isEmpty) _empty('Todavía no hay asesores.'),
-                for (final a in advisors)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2, right: 12),
-                              child: Icon(
-                                Icons.badge_rounded,
-                                color: a['active'] == true
-                                    ? const Color(0xFF0B57D0)
-                                    : const Color(0xFF9CA3AF),
-                              ),
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${a['name']} · ${a['code']}'
-                                    '${a['active'] == true ? '' : ' · Inactivo'}'
-                                    '${a['has_account'] == true ? '' : ' · Sin cuenta'}',
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    'Hoy: ${a['today']} · Registrados: ${a['attributed']} · '
-                                    'Completados: ${a['registered']} · '
-                                    'Por pagar: ${_money(a['to_pay'])} · Pagado: ${_money(a['paid'])}',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF6B7280),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Wrap(
-                      children: [
-                        IconButton(
-                          tooltip: 'Abrir página del asesor',
-                          icon: const Icon(Icons.open_in_new_rounded),
-                          onPressed: () => launchUrl(
-                            Uri.parse(_advisorPanelUrl),
-                            mode: LaunchMode.externalApplication,
-                          ),
-                        ),
-                        if (edit)
-                          IconButton(
-                            tooltip: 'Subir foto',
-                            icon: const Icon(Icons.photo_camera_rounded),
-                            onPressed: _busy ? null : () => _uploadPhoto(a),
-                          ),
-                        IconButton(
-                          tooltip: 'Generar QR e imprimir credencial',
-                          icon: const Icon(Icons.badge_outlined),
-                          onPressed: () => _printCredential(a),
-                        ),
-                        IconButton(
-                          tooltip: 'Copiar enlace del QR',
-                          icon: const Icon(Icons.link_rounded),
-                          onPressed: () async {
-                            await Clipboard.setData(ClipboardData(
-                              text: '$_publicBase/r/${a['code']}',
-                            ));
-                            _say('Enlace copiado: $_publicBase/r/${a['code']}');
-                          },
-                        ),
-                        if (edit)
-                          IconButton(
-                            tooltip: 'Editar',
-                            icon: const Icon(Icons.edit_rounded),
-                            onPressed: () => _editAdvisor(a),
-                          ),
-                      ],
-                    ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const Text(
-                  'Cada asesor ve su QR y sus registros en '
-                  '$_publicBase/asesor',
-                  style: TextStyle(color: Color(0xFF6B7280), fontSize: 12),
-                ),
-              ],
-              action: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Actualizar',
-                    onPressed: _reload,
-                    icon: const Icon(Icons.refresh_rounded),
-                  ),
-                  if (edit)
-                    FilledButton.icon(
-                      onPressed: _busy ? null : () => _editAdvisor(),
-                      icon: const Icon(Icons.person_add_alt_1, size: 18),
-                      label: const Text('Nuevo asesor'),
-                    ),
-                ],
+        return AdminModulePage(
+          onRefresh: () async => _reload(),
+          summary: 'Ganan por cada pasajero o conductor que completa su registro',
+          actions: [
+            IconButton(tooltip: 'Actualizar', onPressed: _reload, icon: const Icon(Icons.refresh_rounded)),
+            if (widget.canEdit)
+              FilledButton.icon(
+                onPressed: _busy ? null : () => _editAdvisor(),
+                icon: const Icon(Icons.person_add_alt_1, size: 18),
+                label: const Text('Nuevo asesor'),
               ),
+          ],
+          children: [
+            AdminFigures([
+              ('Registrados', '${sum('attributed')}', null),
+              ('Completados', '${sum('registered')}', svGreen),
+              ('Por revisar', '${evidence.length + flagged.length}', svAmber),
+              ('Por pagar', _money(sum('to_pay')), null),
+            ]),
+            AdminCard(title: 'Por atender', children: pending.isEmpty ? const [PeopleEmpty('Nada pendiente.', icon: Icons.task_alt_rounded)] : pending),
+            AdminCard(
+              title: 'Equipo',
+              subtitle: 'Pasajero: Bs 1 · Conductor aprobado: Bs 2. Se paga solo con registro terminado y foto aprobada.',
+              children: [
+                if (advisors.isEmpty) const PeopleEmpty('Todavía no hay asesores.'),
+                for (final (i, a) in advisors.indexed)
+                  AdminRow(
+                    leading: PersonAvatar('${a['name']}'),
+                    title: '${a['name']} · ${a['code']}'
+                        '${a['active'] == true ? '' : ' · Inactivo'}'
+                        '${a['has_account'] == true ? '' : ' · Sin cuenta'}',
+                    subtitle: 'Hoy: ${a['today']} · ${a['attributed']} registrados · ${a['registered']} completos · '
+                        'por pagar ${_money(a['to_pay'])} · pagado ${_money(a['paid'])}',
+                    actions: _advisorActions(a),
+                    last: i == advisors.length - 1,
+                  ),
+                const SizedBox(height: 8),
+                const Text('Cada asesor ve su QR y sus registros en $_publicBase/asesor',
+                    style: TextStyle(color: svGray, fontSize: 12)),
+              ],
             ),
-            _card('Fotos por revisar (${evidence.length})', [
-              if (evidence.isEmpty) _empty('No hay fotos pendientes.'),
-              for (final e in evidence)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.photo_camera_rounded),
-                  title: Text(
-                    '${e['first_name'] ?? 'Registro'} · '
-                    '${e['role'] == 'driver' ? 'Conductor' : 'Pasajero'}',
-                  ),
-                  subtitle: Text('Asesor: ${e['advisor']}'),
-                  trailing: edit
-                      ? FilledButton(
-                          onPressed: _busy ? null : () => _reviewEvidence(e),
-                          child: const Text('Revisar'),
-                        )
-                      : null,
-                ),
-            ]),
-            _card('Pagos por hacer (${payouts.length})', [
-              if (payouts.isEmpty) _empty('No hay pagos pendientes.'),
-              for (final p in payouts)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.payments_rounded),
-                  title: Text('${p['advisor']} · ${_money(p['amount'])}'),
-                  subtitle: Text(
-                    p['role'] == 'driver' ? 'Conductor' : 'Pasajero',
-                  ),
-                  trailing: edit
-                      ? OutlinedButton(
-                          onPressed: _busy ? null : () => _markPaid(p),
-                          child: const Text('Marcar pagado'),
-                        )
-                      : null,
-                ),
-            ]),
-            if (flagged.isNotEmpty)
-              _card('Registros en revisión (${flagged.length})', [
-                for (final f in flagged)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(
-                      Icons.report_gmailerrorred_rounded,
-                      color: Color(0xFFB3261E),
-                    ),
-                    title: Text('${f['first_name'] ?? 'Registro'} · ${f['advisor']}'),
-                    subtitle: Text(f['reason']?.toString() ?? ''),
-                    trailing: edit
-                        ? TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _run(
-                                      () async => supabase.rpc(
-                                        'admin_sales_clear_flag',
-                                        params: {
-                                          'p_attribution_id': f['attribution_id'],
-                                        },
-                                      ),
-                                      'Registro liberado.',
-                                    ),
-                            child: const Text('Liberar'),
-                          )
-                        : null,
-                  ),
-              ]),
-            _card('Registros por día (últimos 30 días)', [
-              if (byDay.isEmpty) _empty('Todavía no hay registros.'),
-              for (final d in byDay)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      SizedBox(width: 110, child: Text(d['day'].toString())),
-                      Expanded(child: Text(d['advisor'].toString())),
-                      Text(
-                        'Registrados ${d['attributed']} · Completados ${d['registered']}',
-                      ),
-                    ],
-                  ),
+            AdminCard(title: 'Registros por día (últimos 30 días)', children: [
+              if (byDay.isEmpty) const Text('Todavía no hay registros.', style: TextStyle(color: svGray)),
+              for (final (i, d) in byDay.indexed)
+                AdminRow(
+                  title: '${d['day']} · ${d['advisor']}',
+                  subtitle: 'Registrados ${d['attributed']} · Completados ${d['registered']}',
+                  last: i == byDay.length - 1,
                 ),
             ]),
           ],

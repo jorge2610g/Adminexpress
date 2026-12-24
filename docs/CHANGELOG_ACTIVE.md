@@ -1,3 +1,14 @@
+## 2026-12-24 · Rediseño del panel, partes 3 y 4: todos los módulos (#385)
+
+- Pantallas nuevas, con las mismas funciones: Clientes, Alertas, Soporte, Restaurantes y Súper, Servicios y precios, Promociones, Asesores de ventas, Dinero, Avisos y tutoriales, Equipo, Ciudades, Reportes, y App y pruebas.
+- Equipo: permisos «Nada», «Ver» o «Todo» por módulo. Los botones que piden un permiso ya no aparecen sin él.
+- Dinero: una sola bandeja «Por aprobar» con retiros, recargas y cortes de locales; confirmación con persona, monto y moneda.
+- Reportes: pedidos por día, por servicio y por qué no se concretan; «Quién hizo qué» solo para el administrador central.
+- Demanda: cuántas veces subió o bajó el precio en 30 días. Se quitaron la simulación por ciudad y los ajustes de Prueba, que no tenían efecto. No cambian precios ni reglas.
+- Arreglos: «15.000» en un ajuste de saldo se leía como 15; un aviso podía enviarse dos veces con dos toques; el contador de viajes sospechosos daba siempre 0; «Asesores de ventas» no salía en el menú.
+- Usa la migración `panel_demanda_reportes_y_permisos` (repositorio Expressdelivery), ya aplicada.
+- Regla fija de modelos para los agentes en `CLAUDE.md`.
+
 ## 2026-12-24 · Maqueta al día con Conductores y Solicitudes (#384)
 
 - R5 a R10 iguales a lo publicado y R34 con lo hecho, lo que falta y lo que necesita servidor. Capturas del grupo R rehechas. Solo documentación.

@@ -1,8 +1,9 @@
 import 'dart:io';
 
-import 'package:adminexpress/admin_delivery_unified.dart';
 import 'package:adminexpress/admin_marketplace_requirements.dart';
 import 'package:adminexpress/admin_restaurant_editor.dart';
+import 'package:adminexpress/admin_stores_detail.dart';
+import 'package:adminexpress/admin_stores_preview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,34 +98,6 @@ Widget _editor({Map<String, dynamic>? commission}) => AdminRestaurantEditorPage(
       preloadedUsers: _users,
     );
 
-Widget _quick() => Builder(
-      builder: (context) => Container(
-        color: const Color(0xFF6B7280),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 860, maxHeight: 760),
-          child: Material(
-            color: const Color(0xFFF4F6FB),
-            borderRadius: BorderRadius.circular(28),
-            clipBehavior: Clip.antiAlias,
-            child: MerchantQuickView(
-              row: _merchant,
-              products: _products,
-              channel: 'production',
-              readOnly: false,
-              busy: false,
-              onClose: () {},
-              onSponsored: (_) {},
-              onFeatured: (_, __) async {},
-              onOpenPanel: () {},
-              onBanner: () {},
-            ),
-          ),
-        ),
-      ),
-    );
-
 Widget _local() => Scaffold(
       appBar: AppBar(title: const Text('Vista administrativa del local')),
       body: MerchantLocalView(
@@ -133,6 +106,20 @@ Widget _local() => Scaffold(
         channel: 'production',
         onOpenPanel: () {},
         onOpenPortal: () {},
+      ),
+    );
+
+Widget _quick() => Scaffold(
+      body: AdminStoreDetail(
+        merchant: _merchant,
+        channel: 'production',
+        loader: () async => StoreDetailData(_merchant, products: _products, today: []),
+        onEnter: () {},
+        onEdit: () {},
+        onServices: () {},
+        onAccess: () {},
+        onBanner: () {},
+        onPreview: () {},
       ),
     );
 
@@ -169,7 +156,7 @@ void main() {
 
   final screens = <String, Widget Function()>{
     'editor': _editor,
-    'ficha rápida': _quick,
+    'ficha del local': _quick,
     'vista del local': _local,
     'requisitos': _requirementsView,
   };
@@ -245,11 +232,18 @@ void main() {
     expect(find.text('Comisión de Express'), findsNothing);
   });
 
-  testWidgets('la ficha rápida no inventa cifras', (tester) async {
+  testWidgets('la ficha del local tiene sus pestañas y acciones, sin inventar cifras', (tester) async {
     await _show(tester, _quick(), const Size(1440, 900));
-    expect(find.text('Ir al panel del restaurante'), findsOneWidget);
+    for (final t in ['Entrar a su panel', 'Editar local', 'Qué usa y tarifas', 'Correo y contraseña', 'Sin pedidos hoy.']) {
+      expect(find.text(t), findsOneWidget);
+    }
+    await tester.tap(find.text('Menú'));
+    await tester.pump();
     expect(find.text('Productos'), findsOneWidget);
-    expect(find.textContaining('Ventas'), findsNothing);
+    expect(find.text('El menú se cambia desde el panel del local.'), findsOneWidget);
+    await tester.tap(find.text('Dinero'));
+    await tester.pump();
+    expect(find.text('—'), findsWidgets);
     expect(find.textContaining('Deuda'), findsNothing);
   });
 

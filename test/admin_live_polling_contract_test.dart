@@ -19,7 +19,7 @@ void main() {
     );
     expect(live, contains('!adminPageIsVisible()'));
     expect(
-      panel,
+      File('lib/admin_alerts_module.dart').readAsStringSync(),
       contains('if (_polling || !mounted || !adminPageIsVisible()) return;'),
     );
   });

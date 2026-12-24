@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:adminexpress/admin_operator_permissions.dart';
 
@@ -43,36 +42,22 @@ void main() {
     expect(operatorPermissionsSetModule(on, _catalog, 'trips', false), isEmpty);
   });
 
-  testWidgets('el selector muestra contador, grupos y Seleccionar/Quitar todos',
-      (tester) async {
-    var selected = <String>{'trips.view'};
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: StatefulBuilder(
-            builder: (context, setState) => OperatorPermissionPicker(
-              catalog: _catalog,
-              selected: selected,
-              onChanged: (v) => setState(() => selected = v),
-            ),
-          ),
-        ),
-      ),
-    ));
-    expect(find.text('1 de 8 permisos seleccionados'), findsOneWidget);
-    expect(find.text('Viajes (1/2)'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('operator-permission-all')));
-    await tester.pump();
-    expect(find.text('8 de 8 permisos seleccionados'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('operator-permission-none')));
-    await tester.pump();
-    expect(find.text('0 de 8 permisos seleccionados'), findsOneWidget);
-    // Abrir un grupo y marcar una acción completa el Ver.
-    await tester.tap(find.text('Conductores (0/3)'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('operator-permission-drivers.approve')));
-    await tester.pump();
-    expect(selected, containsAll(['drivers.approve', 'drivers.view']));
+  test('Nada, Ver y Todo salen del catálogo y de los permisos', () {
+    final rows = operatorRows(_catalog);
+    final drivers = rows.firstWhere((r) => r.id == 'drivers');
+    expect(operatorLevel({}, drivers), OperatorLevel.none);
+    expect(operatorLevel({'drivers.view'}, drivers), OperatorLevel.view);
+    expect(operatorLevel({'drivers.view', 'drivers.approve'}, drivers), OperatorLevel.custom);
+    expect(operatorLevel({'drivers.view', 'drivers.approve', 'drivers.view_documents'}, drivers), OperatorLevel.all);
+    expect(operatorSetLevel({'trips.view'}, _catalog, drivers, OperatorLevel.all),
+        {'trips.view', 'drivers.view', 'drivers.approve', 'drivers.view_documents'});
+  });
+
+  test('Inicio y En vivo se dan juntos y añaden Conductores', () {
+    final home = operatorRows(_catalog).first;
+    expect(home.name, 'Inicio y En vivo');
+    expect(operatorSetLevel({}, _catalog, home, OperatorLevel.view),
+        {'dashboard.view', 'live_operations.view', 'drivers.view'});
   });
   permisosEtapa2();
 }
@@ -87,22 +72,12 @@ void permisosEtapa2() {
     expect(parsed[1].ready, isFalse);
   });
 
-  testWidgets('un permiso sin efecto todavía lo dice', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: OperatorPermissionPicker(
-            catalog: const [
-              OperatorPermission(key: 'zones.view', moduleKey: 'zones', group: 'Zonas', label: 'Ver zonas', ready: false),
-            ],
-            selected: const {},
-            onChanged: (_) {},
-          ),
-        ),
-      ),
-    ));
-    await tester.tap(find.text('Zonas (0/1)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Se guarda; funciona cuando la zona lo habilite'), findsOneWidget);
+  test('lo que aún no funciona o es solo del administrador central no se ofrece', () {
+    final rows = operatorRows(const [
+      OperatorPermission(key: 'zones.view', moduleKey: 'zones', group: 'Zonas', label: 'Ver zonas', ready: false),
+      OperatorPermission(key: 'audit.view', moduleKey: 'audit', group: 'Auditoría', label: 'Ver'),
+      OperatorPermission(key: 'delivery.view', moduleKey: 'delivery', group: 'Delivery', label: 'Ver entregas'),
+    ]);
+    expect(rows.map((r) => r.name), ['Delivery']);
   });
 }

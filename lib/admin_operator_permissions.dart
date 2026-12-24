@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'admin_services_dialogs.dart' show SvChip;
+import 'admin_services_model.dart';
+import 'core/admin_ui.dart';
+
 /// Permiso fino de un operador de zona (por ejemplo «Aprobar conductores»).
 /// El catálogo viene del servidor (`admin_permission_catalog_v1`) para que el
 /// panel y las reglas del servidor siempre coincidan.
@@ -41,10 +45,6 @@ List<OperatorPermission> parseOperatorPermissionCatalog(Object? raw) {
       .toList();
 }
 
-/// Módulos del menú que se manejan con permisos finos.
-Set<String> operatorPermissionModules(List<OperatorPermission> catalog) =>
-    catalog.map((p) => p.moduleKey).toSet();
-
 String _moduleOf(String key) => key.split('.').first;
 
 /// Un permiso sin el «Ver» de su módulo no tiene sentido: marcarlo completa el
@@ -55,14 +55,14 @@ Set<String> operatorPermissionsToggled(
   String key,
   bool enabled,
 ) {
-  final result = {...current};
+  var result = {...current};
   final module = _moduleOf(key);
   final viewKey = '$module.view';
   if (enabled) {
     result
       ..add(key)
       ..add(viewKey);
-    if (key == 'live_operations.view' || key == 'safety_sos.view') {
+    if (module == 'live_operations' || module == 'safety_sos') {
       result.addAll(const ['dashboard.view', 'drivers.view']);
     }
   } else {
@@ -71,13 +71,16 @@ Set<String> operatorPermissionsToggled(
       result.removeWhere((k) => _moduleOf(k) == module);
     }
     if (key == 'dashboard.view' || key == 'drivers.view') {
-      result
-        ..remove('live_operations.view')
-        ..remove('safety_sos.view');
+      result = _withoutDependents(result);
     }
   }
   return result;
 }
+
+/// En vivo y SOS no quedan sin Inicio y Conductores.
+Set<String> _withoutDependents(Set<String> current) => current
+    .where((k) => !const {'live_operations', 'safety_sos'}.contains(_moduleOf(k)))
+    .toSet();
 
 /// Marca o desmarca todos los permisos de un módulo.
 Set<String> operatorPermissionsSetModule(
@@ -95,9 +98,7 @@ Set<String> operatorPermissionsSetModule(
   } else {
     result.removeAll(keys);
     if (moduleKey == 'dashboard' || moduleKey == 'drivers') {
-      result
-        ..remove('live_operations.view')
-        ..remove('safety_sos.view');
+      result = _withoutDependents(result);
     }
   }
   return result;
@@ -116,153 +117,183 @@ Set<String> operatorViewPermissionsFor(
       .toSet();
 }
 
-const Color _dark = Color(0xFF0F172A);
-const Color _muted = Color(0xFF64748B);
-const Color _blue = Color(0xFF2563EB);
+/// Solo del administrador central: aunque el catálogo los trajera, no se ofrecen.
+const Set<String> operatorCentralOnlyModules = {
+  'operators',
+  'builds',
+  'settings',
+  'advanced_settings',
+  'audit',
+  'test_environments',
+  'qa_load',
+};
 
-/// Lista de permisos por grupo, con contador, «Seleccionar todos» y
-/// «Quitar todos».
-class OperatorPermissionPicker extends StatelessWidget {
-  const OperatorPermissionPicker({
-    super.key,
-    required this.catalog,
-    required this.selected,
-    required this.onChanged,
-    this.enabled = true,
-  });
+/// Fila de «Qué puede hacer». Junta los módulos del servidor que se dan a la vez.
+class OperatorRow {
+  const OperatorRow(this.id, this.name, this.description, this.icon, this.permissions, {this.viewOnly = false});
 
+  final String id;
+  final String name;
+  final String description;
+  final IconData icon;
+  final List<OperatorPermission> permissions;
+
+  /// Solo «Nada» o «Ver».
+  final bool viewOnly;
+
+  Set<String> get modules => permissions.map((p) => p.moduleKey).toSet();
+  Set<String> get keys => permissions.map((p) => p.key).toSet();
+}
+
+// id de la fila: (módulos, nombre, texto, ícono). Lo que no esté aquí usa el nombre del catálogo.
+const Map<String, (Set<String>, String, String, IconData)> _rowTexts = {
+  'home': ({'dashboard', 'live_operations'}, 'Inicio y En vivo', 'Ver el mapa y las cifras', Icons.map_rounded),
+  'trips': ({'trips'}, 'Pedidos y viajes', 'Asignar, reasignar, liberar, cancelar', Icons.receipt_long_rounded),
+  'drivers': ({'drivers'}, 'Conductores y solicitudes', 'Aprobar, suspender, documentos y servicios', Icons.drive_eta_rounded),
+  'users': ({'users'}, 'Clientes', 'Editar, suspender y bloquear', Icons.people_rounded),
+  'safety_sos': ({'safety_sos'}, 'Alertas y SOS', 'Resolver emergencias', Icons.shield_rounded),
+  'payments': ({'payments'}, 'Dinero', 'Ver pagos y ajustar saldos', Icons.account_balance_wallet_rounded),
+  'fares': ({'fares'}, 'Precios', 'Cambiar tarifas de su ciudad', Icons.sell_outlined),
+  'subscriptions': ({'subscriptions'}, 'Suscripciones', 'Crear planes', Icons.workspace_premium_outlined),
+  'notifications': ({'notifications'}, 'Avisos y soporte', 'Enviar avisos y responder a las personas', Icons.notifications_active_rounded),
+};
+
+/// Las filas salen del catálogo del servidor: solo lo que ya funciona (`ready`).
+List<OperatorRow> operatorRows(List<OperatorPermission> catalog) {
+  final usable = catalog.where((p) => p.ready && !operatorCentralOnlyModules.contains(p.moduleKey)).toList();
+  final rows = <OperatorRow>[];
+  for (final entry in _rowTexts.entries) {
+    final (modules, name, description, icon) = entry.value;
+    final permissions = usable.where((p) => modules.contains(p.moduleKey)).toList();
+    if (permissions.isEmpty) continue;
+    rows.add(OperatorRow(entry.key, name, description, icon, permissions, viewOnly: entry.key == 'home'));
+  }
+  final known = _rowTexts.values.expand((t) => t.$1).toSet();
+  for (final module in usable.map((p) => p.moduleKey).toSet()) {
+    if (known.contains(module)) continue;
+    final permissions = usable.where((p) => p.moduleKey == module).toList();
+    rows.add(OperatorRow(module, permissions.first.group, permissions.map((p) => p.label).join(', '),
+        Icons.widgets_outlined, permissions));
+  }
+  return rows;
+}
+
+enum OperatorLevel { none, view, all, custom }
+
+bool _isView(String key) => key == '${_moduleOf(key)}.view';
+
+/// Nada: sin «Ver». Ver: solo los «Ver». Todo: todos los permisos de la fila.
+OperatorLevel operatorLevel(Iterable<String> selected, OperatorRow row) {
+  final on = row.keys.intersection(selected.toSet());
+  if (!on.any(_isView)) return OperatorLevel.none;
+  final views = row.keys.where(_isView).toSet();
+  if (!row.viewOnly && row.keys.length > views.length && on.length == row.keys.length) return OperatorLevel.all;
+  return on.length == views.length && on.containsAll(views) ? OperatorLevel.view : OperatorLevel.custom;
+}
+
+/// Pone la fila en «Nada», «Ver» o «Todo», con las dependencias del servidor.
+Set<String> operatorSetLevel(Iterable<String> current, List<OperatorPermission> catalog, OperatorRow row, OperatorLevel level) {
+  var result = {...current};
+  for (final module in row.modules) {
+    result = operatorPermissionsSetModule(result, catalog, module, false);
+  }
+  if (level == OperatorLevel.view) {
+    for (final key in row.keys.where(_isView)) {
+      result = operatorPermissionsToggled(result, key, true);
+    }
+  } else if (level == OperatorLevel.all) {
+    for (final module in row.modules) {
+      result = operatorPermissionsSetModule(result, catalog, module, true);
+    }
+  }
+  return result;
+}
+
+/// Una fila con sus botones «Nada / Ver / Todo» y, plegados, los permisos uno a uno.
+class OperatorRowTile extends StatefulWidget {
+  const OperatorRowTile({super.key, required this.row, required this.catalog, required this.selected, required this.onChanged, this.last = false});
+
+  final OperatorRow row;
   final List<OperatorPermission> catalog;
   final Set<String> selected;
   final ValueChanged<Set<String>> onChanged;
-  final bool enabled;
+  final bool last;
+
+  @override
+  State<OperatorRowTile> createState() => _OperatorRowTileState();
+}
+
+class _OperatorRowTileState extends State<OperatorRowTile> {
+  bool open = false;
 
   @override
   Widget build(BuildContext context) {
-    final groups = <String, List<OperatorPermission>>{};
-    for (final p in catalog) {
-      groups.putIfAbsent(p.group, () => []).add(p);
-    }
-    final total = catalog.length;
-    final count = catalog.where((p) => selected.contains(p.key)).length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '$count de $total permisos seleccionados',
-                key: const ValueKey('operator-permission-count'),
-                style: const TextStyle(fontSize: 12, color: _muted),
-              ),
-            ),
-            TextButton.icon(
-              key: const ValueKey('operator-permission-all'),
-              onPressed: enabled
-                  ? () => onChanged({
-                        ...selected,
-                        ...catalog.map((p) => p.key),
-                      })
-                  : null,
-              icon: const Icon(Icons.done_all_rounded, size: 16),
-              label: const Text('Seleccionar todos'),
-            ),
-            TextButton.icon(
-              key: const ValueKey('operator-permission-none'),
-              onPressed: enabled
-                  ? () => onChanged(
-                        selected
-                            .where((k) => !catalog.any((p) => p.key == k))
-                            .toSet(),
-                      )
-                  : null,
-              icon: const Icon(Icons.close_rounded, size: 16),
-              label: const Text('Quitar todos'),
-            ),
-          ],
-        ),
-        for (final entry in groups.entries)
-          _group(entry.key, entry.value),
-      ],
-    );
-  }
-
-  Widget? _subtitle(OperatorPermission p) {
-    final notes = <String>[
-      if (p.key == 'users.view') 'Siempre incluido',
-      if (p.sensitive) 'Dato sensible',
-      if (!p.ready) 'Se guarda; funciona cuando la zona lo habilite',
+    final row = widget.row;
+    final level = operatorLevel(widget.selected, row);
+    final levels = [
+      (OperatorLevel.none, 'Nada'),
+      (OperatorLevel.view, 'Ver'),
+      if (!row.viewOnly && row.keys.any((k) => !_isView(k))) (OperatorLevel.all, 'Todo'),
     ];
-    if (notes.isEmpty) return null;
-    return Text(
-      notes.join(' · '),
-      style: TextStyle(
-        fontSize: 11,
-        color: p.sensitive ? const Color(0xFFB54708) : _muted,
+    final choice = Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      if (level == OperatorLevel.custom) const SvChip('A medida', svAmber),
+      SegmentedButton<OperatorLevel>(
+        key: ValueKey('operator-level-${row.id}'),
+        segments: [for (final (value, label) in levels) ButtonSegment(value: value, label: Text(label))],
+        selected: {if (level != OperatorLevel.custom) level},
+        emptySelectionAllowed: true,
+        showSelectedIcon: false,
+        style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        onSelectionChanged: (v) => widget.onChanged(
+            operatorSetLevel(widget.selected, widget.catalog, row, v.isEmpty ? level : v.first)),
+      ),
+    ]);
+    final text = InkWell(
+      key: ValueKey('operator-row-${row.id}'),
+      onTap: () => setState(() => open = !open),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          AdminIconTile(icon: row.icon, color: svBlue, background: svBlue.withValues(alpha: .1), size: 36),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(row.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: adminUiInk)),
+              Text(row.description, style: const TextStyle(fontSize: 12, color: adminUiMuted)),
+            ]),
+          ),
+          Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: adminUiMuted),
+        ]),
       ),
     );
-  }
-
-  Widget _group(String title, List<OperatorPermission> items) {
-    final moduleKey = items.first.moduleKey;
-    final on = items.where((p) => selected.contains(p.key)).length;
-    final all = on == items.length;
-    final none = on == 0;
     return Container(
-      margin: const EdgeInsets.only(top: 6),
-      decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Theme(
-        data: ThemeData(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          key: ValueKey('operator-permission-group-$moduleKey'),
-          tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-          childrenPadding: const EdgeInsets.fromLTRB(28, 0, 8, 6),
-          leading: Checkbox(
-            tristate: true,
-            value: all ? true : (none ? false : null),
-            onChanged: enabled
-                ? (_) => onChanged(
-                      operatorPermissionsSetModule(
-                        selected,
-                        catalog,
-                        moduleKey,
-                        !all,
-                      ),
-                    )
-                : null,
-          ),
-          title: Text(
-            '$title ($on/${items.length})',
-            style: const TextStyle(fontWeight: FontWeight.w800, color: _dark),
-          ),
-          children: [
-            for (final p in items)
-              CheckboxListTile(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(border: widget.last ? null : const Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        LayoutBuilder(
+          builder: (_, box) => box.maxWidth < 520
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  text,
+                  Padding(padding: const EdgeInsets.only(left: 47, top: 4), child: choice),
+                ])
+              : Row(children: [Expanded(child: text), const SizedBox(width: 10), choice]),
+        ),
+        if (open)
+          for (final p in row.permissions)
+            Padding(
+              padding: const EdgeInsets.only(left: 36),
+              child: CheckboxListTile(
                 key: ValueKey('operator-permission-${p.key}'),
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
-                activeColor: _blue,
-                value: selected.contains(p.key) ||
-                    (p.key == 'users.view' && moduleKey == 'users'),
-                title: Text(p.label),
-                subtitle: _subtitle(p),
-                onChanged: !enabled || p.key == 'users.view'
-                    ? null
-                    : (value) => onChanged(
-                          operatorPermissionsToggled(
-                            selected,
-                            p.key,
-                            value == true,
-                          ),
-                        ),
+                value: widget.selected.contains(p.key),
+                title: Text(p.key == 'dashboard.view' ? 'Ver Inicio' : p.label),
+                subtitle: p.sensitive ? const Text('Dato sensible', style: TextStyle(fontSize: 11, color: svAmber)) : null,
+                onChanged: (v) => widget.onChanged(operatorPermissionsToggled(widget.selected, p.key, v == true)),
               ),
-          ],
-        ),
-      ),
+            ),
+      ]),
     );
   }
 }

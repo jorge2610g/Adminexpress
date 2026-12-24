@@ -173,8 +173,10 @@ class AdminGiftCouponsPanel extends StatefulWidget {
     required this.zoneId,
     required this.currency,
     required this.zoneLabel,
+    this.canEdit = true,
   });
 
+  final bool canEdit;
   final String channel;
   final String? zoneId;
   final String currency;
@@ -570,7 +572,7 @@ class _AdminGiftCouponsPanelState extends State<AdminGiftCouponsPanel> {
           const SizedBox(height: 12),
           _field('Mensaje de la tarjeta', _message, maxLength: 120),
           const SizedBox(height: 14),
-          FilledButton.icon(
+          if (widget.canEdit) FilledButton.icon(
             onPressed: _busy ? null : _generate,
             icon: _busy
                 ? const SizedBox(

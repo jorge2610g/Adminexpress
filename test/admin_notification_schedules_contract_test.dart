@@ -196,12 +196,13 @@ void main() {
 
   test('la pestaña de avisos muestra «Programados» con el canal de la página',
       () {
-    final page = File('lib/admin_control_sections.dart').readAsStringSync();
+    final page = File('lib/admin_notices_page.dart').readAsStringSync();
     final section = File('lib/admin_notification_schedules.dart').readAsStringSync();
     expect(page, contains('AdminNotificationSchedulesSection('));
-    expect(page, contains('channel: widget.channel,'));
-    expect(page, contains('operatorOnly: widget.operatorOnly,'));
-    expect(section, contains("'Programados'"));
+    expect(page, contains('channel: channel,'));
+    expect(page, contains('operatorOnly: operatorOnly,'));
+    expect(page, contains('canEdit: canSend,'));
+    expect(page, contains("'Programados'"));
     expect(section, contains('StatefulBuilder('));
     expect(section, contains('AdminDropdownField<String>('));
     for (final preset in ["'Desayuno'", "'Almuerzo'", "'Cena'"]) {
@@ -226,15 +227,16 @@ void main() {
               countryCode: 'CL',
               partners: [],
               operatorOnly: false,
+              canEdit: true,
             ),
           ),
         ),
       ),
     );
     await tester.pump();
-    expect(find.text('Programados'), findsOneWidget);
+    expect(find.text('Se envían solos'), findsOneWidget);
 
-    await tester.tap(find.text('Nueva programación'));
+    await tester.tap(find.text('Agregar'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Prueba'), findsWidgets);
     expect(find.text('Chile (America/Santiago)'), findsOneWidget);

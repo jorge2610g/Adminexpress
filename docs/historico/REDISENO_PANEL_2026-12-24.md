@@ -1,4 +1,6 @@
-# Rediseño del panel: qué falta para terminarlo
+# Rediseño del panel (terminado el 2026-12-24)
+
+> **HISTÓRICO.** Las partes 1 a 4 están hechas; el estado vigente está en `docs/START_HERE_ADMINEXPRESS.md`. Este archivo conserva cómo se organizó el trabajo.
 
 Entrega del 2026-12-24 para la persona o IA que siga. Al terminar cada parte, actualiza este archivo; al terminar todas, muévelo a `docs/historico/`.
 

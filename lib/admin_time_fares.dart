@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart';
+import 'admin_people_board.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
+import 'core/admin_money.dart';
 import 'core/supabase_client.dart';
 
 const List<String> _kDayLabels = [
@@ -55,7 +58,6 @@ class AdminTimeFaresEditor extends StatefulWidget {
 
 class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
   final List<Map<String, dynamic>> _rules = <Map<String, dynamic>>[];
-  String? _service;
   String? _error;
   String _timezone = 'America/La_Paz';
   bool _loading = true;
@@ -72,10 +74,12 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
 
   String get _currency => (widget.zone['currency_code'] ?? 'BOB').toString();
 
+  String _serviceName(String key) =>
+      '${widget.services.where((s) => s['service_key'] == key).firstOrNull?['name'] ?? friendlyService(key)}';
+
   @override
   void initState() {
     super.initState();
-    _service = _services.isNotEmpty ? _services.first : null;
     _load();
   }
 
@@ -84,10 +88,6 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
     super.didUpdateWidget(oldWidget);
     if (widget.zone['id']?.toString() != oldWidget.zone['id']?.toString() ||
         widget.channel != oldWidget.channel) {
-      _service = _services.isNotEmpty ? _services.first : null;
-      _load();
-    } else if (!_services.contains(_service)) {
-      _service = _services.isNotEmpty ? _services.first : null;
       _load();
     }
   }
@@ -101,15 +101,12 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
   Future<void> _load() async {
     final revision = ++_revision;
     final zone = widget.zone['id']?.toString();
-    final service = _service;
-    if (_isPreview || zone == null || service == null) {
-      if (mounted) {
-        setState(() {
-          _rules.clear();
-          _loading = false;
-          _error = null;
-        });
-      }
+    if (_isPreview || zone == null) {
+      setState(() {
+        _rules.clear();
+        _loading = false;
+        _error = null;
+      });
       return;
     }
     setState(() {
@@ -117,21 +114,24 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
       _error = null;
     });
     try {
-      final raw = await supabase.rpc('admin_fare_time_rules_list', params: {
-        'p_zone_id': zone,
-        'p_service_key': service,
-        'p_channel': widget.channel,
-      });
+      final found = <Map<String, dynamic>>[];
+      for (final service in _services) {
+        final raw = await supabase.rpc('admin_fare_time_rules_list', params: {
+          'p_zone_id': zone,
+          'p_service_key': service,
+          'p_channel': widget.channel,
+        });
+        if (raw is! Map) throw StateError('Respuesta de tarifas no válida');
+        _timezone = (raw['timezone'] ?? _timezone).toString();
+        for (final rule in (raw['rules'] as List? ?? []).whereType<Map>()) {
+          found.add({...Map<String, dynamic>.from(rule), 'service_key': service});
+        }
+      }
       if (!mounted || revision != _revision) return;
-      if (raw is! Map) throw StateError('Respuesta de tarifas no válida');
-      final data = Map<String, dynamic>.from(raw);
       setState(() {
-        _timezone = (data['timezone'] ?? 'America/La_Paz').toString();
         _rules
           ..clear()
-          ..addAll((data['rules'] as List? ?? [])
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e)));
+          ..addAll(found);
         _loading = false;
       });
     } catch (error) {
@@ -142,6 +142,34 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
         });
       }
     }
+  }
+
+  Map<String, dynamic> _params(Map<String, dynamic> row, {required bool active}) => {
+        'p_id': row['id'],
+        'p_zone_id': widget.zone['id']?.toString(),
+        'p_service_key': row['service_key'],
+        'p_name': row['name'],
+        'p_start_time': row['start_time'],
+        'p_end_time': row['end_time'],
+        'p_days': row['days_of_week'],
+        'p_base_fare': row['base_fare'],
+        'p_per_km': row['per_km'],
+        'p_per_minute': row['per_minute'],
+        'p_minimum_fare': row['minimum_fare'],
+        'p_active': active,
+        'p_channel': widget.channel,
+        'p_price_mode': row['price_mode'] ?? 'both',
+      };
+
+  Future<void> _toggle(Map<String, dynamic> row, bool active) async {
+    try {
+      await supabase.rpc('admin_fare_time_rule_upsert', params: _params(row, active: active));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo guardar: ${friendlyError(error)}')));
+      }
+    }
+    await _load();
   }
 
   static String _fmt(num n) =>
@@ -163,8 +191,8 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
 
   Future<void> _edit([Map<String, dynamic>? row]) async {
     final zone = widget.zone['id']?.toString();
-    final service = _service;
-    if (zone == null || service == null) return;
+    if (zone == null || _services.isEmpty) return;
+    var service = row?['service_key']?.toString() ?? _services.first;
 
     final name = TextEditingController(text: row?['name']?.toString() ?? '');
     final base = TextEditingController(
@@ -219,9 +247,19 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Servicio: ${friendlyService(service)} · Zona horaria: $_timezone',
+                    'Hora local de la zona: $_timezone',
                     style: const TextStyle(
                         fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                  const SizedBox(height: 12),
+                  AdminDropdownField<String>(
+                    initialValue: service,
+                    decoration: const InputDecoration(labelText: 'Servicio', border: OutlineInputBorder()),
+                    items: [
+                      for (final key in _services) DropdownMenuItem(value: key, child: Text(_serviceName(key))),
+                    ],
+                    // La tarifa guardada es de su servicio: para otro se crea una nueva.
+                    onChanged: row != null || saving ? null : (v) => setLocal(() => service = v ?? service),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -461,151 +499,49 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.schedule_rounded, color: Color(0xFF2563EB)),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Tarifas por horario',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
-                  ),
-                ),
-              ],
+    return AdminCard(
+      title: 'Horarios con precio propio',
+      subtitle: 'Dentro de su horario reemplazan a la tarifa normal de la zona.',
+      trailing: _isPreview || _services.isEmpty
+          ? null
+          : OutlinedButton.icon(
+              onPressed: () => _edit(),
+              icon: const Icon(Icons.add_alarm_rounded, size: 18),
+              label: const Text('Agregar horario'),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Crea tarifas con nombre para ciertas horas (por ejemplo, '
-              'Tarifa nocturna o de madrugada). Dentro de su horario reemplazan '
-              'a la tarifa normal de la zona; fuera de todo horario se usa la '
-              'tarifa normal. La hora es la local de la zona.',
-              style: TextStyle(color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 12),
-            if (_isPreview)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF7E6),
-                  border: Border.all(color: const Color(0xFFF5D58A)),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  'Las tarifas por horario se administran con una cuenta de '
-                  'Producción. Preview no las modifica.',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                ),
-              )
-            else if (_services.isEmpty)
-              const Text('No hay servicios configurados en esta zona.')
-            else ...[
-              AdminDropdownField<String>(
-                key: ValueKey('time-fare-service-${widget.zone['id']}-$_service'),
-                initialValue: _services.contains(_service) ? _service : null,
-                decoration: const InputDecoration(
-                  labelText: 'Servicio',
-                  border: OutlineInputBorder(),
-                ),
-                items: _services
-                    .map((service) => DropdownMenuItem(
-                          value: service,
-                          child: Text(friendlyService(service)),
-                        ))
-                    .toList(),
-                onChanged: (service) {
-                  if (service == null) return;
-                  _service = service;
-                  _load();
-                },
+      children: [
+        if (_isPreview)
+          const Text('Las tarifas por horario se administran con una cuenta de Producción.')
+        else if (_loading)
+          const LinearProgressIndicator()
+        else if (_rules.isEmpty && _error == null)
+          const Text('No hay horarios.'),
+        for (final rule in _rules)
+          AdminRow(
+            icon: Icons.nightlight_round,
+            title: (rule['name'] ?? 'Tarifa por horario').toString(),
+            subtitle: '${_serviceName('${rule['service_key']}')} · '
+                '${timeFareDaysLabel(((rule['days_of_week'] as List?) ?? const []).map((e) => (e as num).toInt()).toList()).toLowerCase()} · '
+                '${rule['start_time']} a ${rule['end_time']} · '
+                '${adminMoney(rule['base_fare'], _currency)} + ${adminMoney(rule['per_km'], _currency)} por km'
+                '${rule['price_mode'] == 'fixed' ? ' · solo precio fijo' : rule['price_mode'] == 'offer' ? ' · solo ofertas' : ''}',
+            chips: [
+              Semantics(
+                label: 'Activa',
+                child: Switch(value: rule['active'] != false, onChanged: (v) => _toggle(rule, v)),
               ),
-              const SizedBox(height: 12),
-              if (_loading)
-                const LinearProgressIndicator()
-              else ...[
-                if (_rules.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 10),
-                    child: Text(
-                        'No hay tarifas por horario: siempre se usa la tarifa normal.'),
-                  ),
-                for (final rule in _rules)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      border: Border.all(color: const Color(0xFFE7ECF3)),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: ListTile(
-                      dense: true,
-                      leading: CircleAvatar(
-                        backgroundColor: rule['active'] == true
-                            ? const Color(0xFFEAF2FF)
-                            : const Color(0xFFF1F5F9),
-                        child: Icon(Icons.schedule_rounded,
-                            color: rule['active'] == true
-                                ? const Color(0xFF2563EB)
-                                : const Color(0xFF94A3B8)),
-                      ),
-                      title: Text(
-                        '${rule['name']}'
-                        '${rule['active'] == true ? '' : ' (inactiva)'}'
-                        '${rule['price_mode'] == 'fixed' ? ' · solo precio fijo' : rule['price_mode'] == 'offer' ? ' · solo ofertas' : ''}',
-                        style: const TextStyle(fontWeight: FontWeight.w900),
-                      ),
-                      subtitle: Text(
-                        '${rule['start_time']} a ${rule['end_time']} · '
-                        '${timeFareDaysLabel((rule['days_of_week'] as List? ?? const []).map((e) => (e as num).toInt()).toList())}\n'
-                        'Base ${_fmt(rule['base_fare'] as num)} · '
-                        'km ${_fmt(rule['per_km'] as num)} · '
-                        'min ${_fmt(rule['per_minute'] as num)} · '
-                        'mínimo ${_fmt(rule['minimum_fare'] as num)} $_currency',
-                      ),
-                      isThreeLine: true,
-                      trailing: Wrap(
-                        spacing: 0,
-                        children: [
-                          IconButton(
-                            tooltip: 'Editar',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _edit(rule),
-                          ),
-                          IconButton(
-                            tooltip: 'Borrar',
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                color: Colors.red),
-                            onPressed: () => _delete(rule),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.icon(
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Nueva tarifa por horario'),
-                    onPressed: _service == null ? null : () => _edit(),
-                  ),
-                ),
-              ],
             ],
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+            actions: [
+              PeopleAction(Icons.edit_outlined, 'Editar', () => _edit(rule)),
+              PeopleAction(Icons.delete_outline_rounded, 'Borrar', () => _delete(rule), danger: true),
             ],
-          ],
-        ),
-      ),
+          ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(_error!, style: const TextStyle(color: Colors.red)),
+          TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh_rounded), label: const Text('Reintentar')),
+        ],
+      ],
     );
   }
 }

@@ -45,6 +45,7 @@ class AdminRestaurantEditorPage extends StatefulWidget {
     this.onEditServices,
     this.channel = 'production',
     this.initialCategoryKey,
+    this.initialTab = 0,
     @visibleForTesting this.preloadedDetail,
     @visibleForTesting this.preloadedUsers,
     @visibleForTesting this.preloadedCommission,
@@ -58,6 +59,11 @@ class AdminRestaurantEditorPage extends StatefulWidget {
   /// si viene, no se consulta la red.
   final Map<String, dynamic>? preloadedDetail;
   final List<Map<String, dynamic>>? preloadedUsers;
+
+  /// Pestaña de correo, contraseña y cuentas del local.
+  static const accessTab = 5;
+
+  final int initialTab;
 
   /// Categoría preseleccionada al crear un comercio nuevo (p. ej. 'markets').
   final String? initialCategoryKey;
@@ -1417,6 +1423,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     ];
     return DefaultTabController(
       length: tabs.length,
+      initialIndex: widget.initialTab,
       child: Scaffold(
         backgroundColor: RestUi.bg,
         appBar: AppBar(

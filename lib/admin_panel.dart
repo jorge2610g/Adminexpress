@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
-import 'core/admin_money.dart';
 import 'admin_push_target.dart';
 import 'core/admin_page_visibility.dart';
 import 'core/admin_ui.dart';
@@ -17,24 +16,26 @@ import 'core/admin_zone_clock.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
-import 'package:audioplayers/audioplayers.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show ResizeMode, TransformOptions;
 
 import 'core/supabase_client.dart';
-import 'admin_passenger_identity.dart';
 import 'admin_passenger_verification.dart';
 import 'admin_csv_download.dart';
 import 'admin_trip_ranking_export.dart';
 import 'admin_runtime_scope.dart';
+import 'admin_cities_page.dart';
 import 'admin_control_sections.dart';
+import 'admin_alerts_emergencies.dart';
+import 'admin_alerts_integrity.dart';
+import 'admin_alerts_module.dart';
+import 'admin_pricing_page.dart';
 import 'admin_comm_support_avisos.dart';
+import 'admin_notices_page.dart';
 import 'core/admin_responsive.dart';
 import 'admin_services_board.dart';
 import 'admin_rules.dart';
 import 'admin_config_pages.dart';
-import 'admin_rain_status_card.dart';
 import 'admin_driver_phone_test_card.dart';
 import 'admin_face_pilot_results_card.dart';
 import 'admin_document_read_section.dart';
@@ -42,21 +43,17 @@ import 'admin_services_dialogs.dart';
 import 'admin_services_model.dart';
 import 'admin_app_update.dart';
 import 'admin_default_zone.dart';
-import 'admin_driver_levels.dart';
 import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
+import 'admin_customers_board.dart';
+import 'admin_support_board.dart';
 import 'admin_drivers_board.dart';
-import 'admin_landing_banners.dart';
-import 'admin_debt_management.dart';
-import 'admin_wallets.dart';
 import 'admin_operators.dart';
-import 'admin_operator_fares.dart';
-import 'admin_operator_payments.dart';
-import 'admin_operator_subscriptions.dart';
+import 'admin_money_page.dart';
+import 'admin_promos_page.dart';
 import 'admin_single_app_release.dart';
 import 'admin_audit_sandbox.dart';
 import 'admin_load_lab.dart';
-import 'admin_driver_subscriptions.dart';
 import 'admin_home.dart';
 import 'admin_shell.dart';
 import 'admin_marketplace.dart';
@@ -64,14 +61,9 @@ import 'admin_marketplace_requirements.dart';
 import 'admin_marketplace_phase2.dart';
 import 'admin_delivery_unified.dart';
 import 'admin_delivery_settlements.dart';
-import 'admin_driver_priority.dart';
-import 'admin_driver_championship.dart';
-import 'admin_trip_integrity.dart';
-import 'admin_benefits.dart';
-import 'admin_dynamic_pricing.dart';
 import 'admin_detail_dialogs.dart';
-import 'admin_environment_reports.dart';
-import 'admin_environment_audit.dart';
+import 'admin_reports_audit.dart';
+import 'admin_reports_page.dart';
 import 'admin_manual_identity.dart';
 
 const Color adminBlue = Color(0xFF2563EB);
@@ -300,9 +292,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   /// Lista con la que abre Conductores cuando se llega desde un aviso.
   String _driversTab = 'todos';
 
-  // Estado de clientes (null = todos).
-  String? userStatus;
-
   String? usersZoneId;
   String? usersCity;
   String? usersRegionDepartment;
@@ -311,7 +300,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   String? adminZoneId;
   Map<String, dynamic> adminAccess = const {};
   // Pestaña de Billeteras que pide un aviso del teléfono: 1 retiros, 2 recargas.
-  int _walletsTab = 0;
 
   /// Pestaña abierta en cada módulo; se conserva al cambiar de ciudad o de entorno.
   final Map<int, int> _moduleTabs = {};
@@ -338,8 +326,11 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     final raw = adminAccess['allowed_permissions'];
     return raw is List && raw.map((e) => e.toString()).contains(permission);
   }
+  /// Enviar cualquier aviso al teléfono. El monitor solo mira.
+  bool get _canSend => _can('notifications.send') && adminAccess['role'] != 'zone_monitor';
+
   static const Set<int> _environmentFilteredSections = <int>{
-    0, 1, 2, 3, 4, 5, 6, 7, 9, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 29, 30,
+    0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 29, 30,
     31, 33, 34, 35, 36, 39, 40, 41, 43, 44,
   };
 
@@ -368,6 +359,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   }
 
   static const Map<int, String> _sectionModuleKeys = {
+    37: 'sales_advisors',
     0: 'dashboard',
     1: 'live_operations',
     2: 'trips',
@@ -435,6 +427,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     // Builds (Android) solo se usa en Producción; en Prueba no aparece en el menú.
     if (index == 12 && !allowProduction) return false;
     if (index == 32 && adminAccess['role'] != 'super_admin') return false;
+    // «Quién hizo qué» abarca todas las ciudades: solo el administrador central.
+    if (index == 14 && adminAccess['role'] != 'super_admin') return false;
     // El panel Delivery unificado requiere funciones centrales. Para operadores
     // se autoriza solo el listado de entregas (sección 3), restringido por zona.
     if (index == 23 && adminAccess['role'] == 'operator') return false;
@@ -706,7 +700,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     await Future.wait([
       count(6, () async => (await _emergenciesList()).length),
       count(39, () async =>
-          _list(await supabase.rpc('admin_trip_integrity_list', params: {...scope, 'p_status': 'pending'})).length),
+          _list(await supabase.rpc('admin_trip_integrity_list', params: {...scope, 'p_status': 'open'})).length),
       count(40, () async {
         var waiting = _list(await supabase
             .rpc(AdminDriverRequestsRpc.list, params: {...scope, 'p_status': 'pending'})).length;
@@ -730,7 +724,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         if (channel != adminChannel) return 0;
         final data = _map(await supabase.rpc('admin_wallets_overview_v1', params: {'p_zone_id': zone}));
         int of(String key) => (_map(data[key])['count'] as num?)?.toInt() ?? 0;
-        return of('pending_withdrawals') + of('pending_topups');
+        // Las recargas solo las aprueba el super administrador.
+        return of('pending_withdrawals') + (adminAccess['role'] == 'super_admin' ? of('pending_topups') : 0);
       }),
     ]);
     if (mounted && key == _scopeKey) adminPending.value = next;
@@ -1071,53 +1066,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     return zones;
   }
 
-  Future<List<Map<String, dynamic>>> _usersPage(
-    int offset,
-    String search,
-  ) async {
-    if (!_scopeReady) return const [];
-    final value = await supabase.rpc(
-      'admin_customer_list_v1',
-      params: {
-        'p_channel': _sectionChannel(5),
-        'p_zone_id': adminZoneId,
-        'p_search': search.trim().isEmpty ? null : search.trim(),
-        'p_limit': 50,
-        'p_offset': offset,
-        'p_status': userStatus,
-      },
-    );
-    return value is Map ? _list(value['rows']) : const [];
-  }
-
-  Future<int> _usersCount(String search) async {
-    if (!_scopeReady) return 0;
-    final value = await supabase.rpc(
-      'admin_customer_list_v1',
-      params: {
-        'p_channel': _sectionChannel(5),
-        'p_zone_id': adminZoneId,
-        'p_search': search.trim().isEmpty ? null : search.trim(),
-        'p_limit': 1,
-        'p_offset': 0,
-        'p_status': userStatus,
-      },
-    );
-    return value is Map ? (value['total'] as num?)?.toInt() ?? 0 : 0;
-  }
-
-  Future<Map<String, dynamic>> _customerDashboard() async {
-    if (!_scopeReady) return const {};
-    final value = await supabase.rpc(
-      'admin_customer_dashboard_v1',
-      params: {
-        'p_channel': _sectionChannel(5),
-        'p_zone_id': adminZoneId,
-      },
-    );
-    return value is Map ? Map<String, dynamic>.from(value) : const {};
-  }
-
   /// Pide todas las páginas (500 por vez, hasta 20 000 filas) de una lista del servidor.
   Future<List<Map<String, dynamic>>> _fetchAllPages(
     String rpc,
@@ -1226,65 +1174,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     }
   }
 
-  /// Filtros de clientes respaldados por la consulta de la pantalla.
-  Widget _userStatusFilter() {
-    void select(String? value) {
-      setState(() {
-        userStatus = value;
-        revision++;
-      });
-    }
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        AdminPillChoice(
-          label: 'Todos',
-          selected: userStatus == null,
-          showCheck: true,
-          onSelected: (_) => select(null),
-        ),
-        AdminPillChoice(
-          label: 'Pendientes',
-          selected: userStatus == 'pending',
-          showCheck: true,
-          onSelected: (_) => select('pending'),
-        ),
-        AdminPillChoice(
-          label: 'Activos',
-          selected: userStatus == 'active',
-          showCheck: true,
-          onSelected: (_) => select('active'),
-        ),
-        AdminPillChoice(
-          label: 'Rechazados',
-          selected: userStatus == 'rejected',
-          showCheck: true,
-          onSelected: (_) => select('rejected'),
-        ),
-        AdminPillChoice(
-          label: 'Bloqueados',
-          selected: userStatus == 'blocked',
-          showCheck: true,
-          onSelected: (_) => select('blocked'),
-        ),
-        AdminPillChoice(
-          label: 'Suspendidos',
-          selected: userStatus == 'suspended',
-          showCheck: true,
-          onSelected: (_) => select('suspended'),
-        ),
-        AdminPillChoice(
-          label: 'Sin push',
-          selected: userStatus == 'push_disabled',
-          showCheck: true,
-          onSelected: (_) => select('push_disabled'),
-        ),
-      ],
-    );
-  }
-
   /// Países y sus ciudades, para el selector.
   Future<List<Map<String, dynamic>>> _scopeCities() async {
     final countries = await _filterCountries();
@@ -1300,7 +1189,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   }
 
   Widget _scopePill() {
-    final global = !_requiresZoneScope(section);
+    // Reportes muestra la ciudad elegida; sin ella, todas.
+    final global = !_requiresZoneScope(section) && !(section == 10 && _scopeReady);
     final shared = !_environmentFilteredSections.contains(section);
     // Billeteras y deudas muestran siempre el entorno de la cuenta con la que se entró.
     final account = section == 38 || section == 33;
@@ -1460,11 +1350,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         _servicesFocus = target.ref.isEmpty ? null : target.ref;
       }
       _driversTab = target.kind == 'document' ? 'problema' : 'todos';
-      _walletsTab = switch (target.kind) {
-        'withdrawal' => 1,
-        'topup' => 2,
-        _ => 0,
-      };
       selectedLiveTripId = null;
       _moduleTabs.remove(value);
       _localServices = null;
@@ -1477,6 +1362,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
   /// «Nuevo viaje» lleva a lo que está buscando conductor, para asignarlo a mano.
   void _newTrip() => _openServices(tab: 'Buscando');
+
+  /// Lo que se vuelve a enviar, ya escrito en «Enviar».
+  AdminNoticeDraft? _noticeDraft;
 
   String _servicesTab = 'Por atender';
   String? _servicesFocus;
@@ -1506,7 +1394,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       if (value == 1 && section != 1 && _scopeReady) {
         _liveFuture = _liveState();
       }
-      _walletsTab = 0;
       _driversTab = 'todos';
       _moduleTabs.remove(value);
       section = value;
@@ -1715,10 +1602,21 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       );
 
   // Pantallas que ya traen sus reglas en pestañas.
-  static const _withRules = {4, 5, 8, 20, 23, 35, 38, 40, 42, 44, 45};
+  static const _alertSections = {6, 39};
+  static const _withRules = {4, 15, 40};
+
+  /// Promociones también es una sola pantalla.
+  static const _promoTabs = {35: 'todas', 36: 'todas', 25: 'niveles', 29: 'campeonato'};
+
+  /// Dinero trae todas sus pestañas en una sola pantalla; cada sección abre la suya.
+  static const _moneyTabs = {38: 'aprobar', 9: 'mov', 22: 'sus', 33: 'saldos'};
 
   /// Todas las pestañas del módulo en una sola fila: sus pantallas y las reglas de cada una.
   Widget _module(int value) {
+    if (_alertSections.contains(value)) return _body(value);
+    // «Servicios y precios» arma sus propias pestañas.
+    if (const {8, 16, 28, 44}.contains(value)) return _body(value);
+    if (_moneyTabs.containsKey(value) || _promoTabs.containsKey(value)) return _body(value);
     final item = adminMenuItemOf(value);
     final siblings = item?.sections.where(_sectionAllowed).toList() ?? const <int>[];
     if (siblings.length < 2 || !siblings.contains(value)) return _body(value);
@@ -1729,7 +1627,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       final inner = body is AdminModuleTabs ? body.tabs : [AdminModuleTab('', Icons.circle, (_) => _body(s))];
       for (final (i, tab) in inner.indexed) {
         tabs.add(AdminModuleTab(i == 0 ? adminTabLabels[s] ?? sections[s].$1 : tab.label, i == 0 ? sections[s].$2 : tab.icon,
-            tab.builder));
+            tab.builder, count: tab.count));
         targets.add((s, i));
       }
     }
@@ -1744,6 +1642,42 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         if (next != section) _goTo(next);
         setState(() => _moduleTabs[next] = sub);
       },
+    );
+  }
+
+  Widget _pricing(int value) {
+    final operator = adminAccess['role'] == 'operator';
+    // Pestaña → pantalla (la que manda el permiso) y posición dentro de ella.
+    final tabs = <String, (int, int)>{
+      if (_sectionAllowed(16)) 'services': (16, 0),
+      if (_sectionAllowed(8) && !operator) 'places': (8, 0),
+      if (_sectionAllowed(8) && operator) 'fares': (8, 0),
+      if (_sectionAllowed(28)) 'demand': (28, 0),
+      if (_sectionAllowed(8) && !operator) 'charges': (8, 1),
+      if (_sectionAllowed(44)) 'rules': (44, 0),
+    };
+    final current = (value, _moduleTabs[value] ?? 0);
+    return AdminPricingPage(
+      key: ValueKey('pricing-$adminZoneId'),
+      tabs: tabs.keys.toList(),
+      selected: tabs.entries.where((t) => t.value == current).firstOrNull?.key ??
+          tabs.entries.firstWhere((t) => t.value.$1 == value).key,
+      onSelected: (tab) {
+        final (next, sub) = tabs[tab]!;
+        if (next != section) _goTo(next);
+        setState(() => _moduleTabs[next] = sub);
+      },
+      channel: _sectionChannel(16),
+      rulesChannel: _sectionChannel(44),
+      countryCode: adminCountryCode,
+      zoneId: adminZoneId,
+      canEdit: !_readOnly,
+      canEditRules: _superAdminEdits,
+      operatorZone: operator ? (adminAccess['zone_name'] ?? 'Mi zona').toString() : null,
+      canFares: !operator && _sectionAllowed(8),
+      demandSummary: adminAccess['role'] == 'super_admin',
+      allowPreview: allowPreview,
+      onOpenLocalDelivery: _localServices != false && _sectionAllowed(23) ? () => _goTo(23) : null,
     );
   }
 
@@ -1766,104 +1700,29 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       case 4:
         return _driverList();
       case 5:
-        return _moduleWithRules(5, 'Clientes', Icons.people_rounded, _userList, [
-          AdminModuleTab('Registro y verificación', Icons.verified_user_outlined, (_) => AdminRulesPage(
-            icon: Icons.verified_user_outlined,
-            title: 'Registro y verificación',
-            subtitle: 'Qué se le pide a quien usa la app.',
-            channel: _sectionChannel(5), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            groups: const [
-              AdminRuleGroup('Teléfono', ['whatsapp_verification_enabled', 'whatsapp_verification_critical_enabled'],
-                  subtitle: 'Vale para pasajeros y conductores.'),
-              AdminRuleGroup('Identidad del pasajero', ['passenger_identity_verification_enabled']),
-            ],
-          )),
-        ]);
+        return _userList();
       case 6:
-        return _security();
+      case 39:
+        return _alerts(value);
       case 7:
-        return DefaultTabController(
-          key: ValueKey('unified-zones-$adminZoneId-shared'),
-          length: 2,
-          child: Column(
-            children: [
-              const Material(
-                color: Colors.white,
-                child: TabBar(
-                  tabs: [
-                    Tab(
-                      icon: Icon(Icons.location_city_outlined),
-                      text: 'Zonas y cobertura',
-                    ),
-                    Tab(icon: Icon(Icons.shield_outlined), text: 'Seguridad'),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    AdminZonesPage(
-                      key: ValueKey('zones-${_sectionChannel(7)}'),
-                      channel: 'production',
-                      countryCode: adminCountryCode,
-                      zoneId: adminZoneId,
-                      servicesChannel: _sectionChannel(7),
-                    ),
-                    AdminGeoSafetyPage(
-                      channel: 'production',
-                      countryCode: adminCountryCode,
-                      zoneId: adminZoneId,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      case 8:
-        return _moduleWithRules(8, 'Tarifas', Icons.payments_outlined, () {
-          if (adminAccess['role'] == 'operator') {
-            return AdminOperatorFaresPage(
-              zoneId: adminZoneId ?? '',
-              zoneName: (adminAccess['zone_name'] ?? 'Mi zona').toString(),
-            );
-          }
-          return AdminFaresPage(
-            channel: 'production',
-            countryCode: adminCountryCode,
-            zoneId: adminZoneId,
-          );
-        }, [
-          AdminModuleTab('Lluvia', Icons.beach_access_outlined, (_) => AdminRulesPage(
-            icon: Icons.beach_access_outlined,
-            title: 'Adicional por lluvia',
-            subtitle: 'Por ahora solo mide el clima de Trinidad.',
-            channel: 'production', zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            pickEnvironment: true,
-            before: (_, __, ___) => const [AdminRainStatusCard()],
-            groups: const [
-              AdminRuleGroup('Cobro', [
-                'rain_surcharge_enabled',
-              ]),
-            ],
-          )),
-        ]);
-      case 9:
-        if (adminAccess['role'] == 'operator') {
-          return AdminOperatorPaymentsPage(
-            zoneId: adminZoneId ?? '',
-            zoneName: (adminAccess['zone_name'] ?? 'Mi zona').toString(),
-          );
-        }
-        return AdminPaymentsPage(
-          channel: _sectionChannel(9),
+        return AdminCitiesPage(
+          key: ValueKey('cities-$adminZoneId-${_sectionChannel(7)}'),
+          channel: 'production',
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
+          servicesChannel: _sectionChannel(7),
+          allCities: adminAccess['role'] == 'super_admin',
         );
+      case 8 || 16 || 28 || 44:
+        return _pricing(value);
       case 10:
-        return AdminEnvironmentReportsPage(
-          includePreview: allowPreview,
-          includeProduction: allowProduction,
+        return AdminReportsPage(
+          key: ValueKey('reports-$revision-${_sectionChannel(10)}-$adminZoneId'),
+          channel: _sectionChannel(10),
+          zoneId: adminZoneId,
+          cities: _scopeCities,
+          detail: _centralAdmin,
+          onCancelled: _sectionAllowed(43) ? () => _openServices(tab: 'Cancelados') : null,
         );
       case 11:
         return AdminConfigurationPage(canEdit: !_readOnly, showLog: _centralAdmin);
@@ -1871,6 +1730,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         return AdminSingleAppReleasePage(
           productionAccess: allowProduction,
           zoneId: adminZoneId,
+          canEdit: !_readOnly,
+          canNotify: _canSend,
         );
       case 2 || 3 || 13 || 26 || 43:
         return AdminServicesBoard(
@@ -1885,50 +1746,55 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           onFocused: () => _servicesFocus = null,
         );
       case 14:
-        return AdminEnvironmentAuditPage(
+        return AdminAuditTrailPage(
+          key: ValueKey('audit-$revision'),
           includePreview: allowPreview,
           includeProduction: allowProduction,
         );
       case 15:
-        return AdminCommunicationsPage(
+        return adminNoticeTabs(
           channel: _sectionChannel(15),
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
           operatorOnly: adminAccess['role'] == 'operator',
+          canSend: _canSend,
+          draft: _noticeDraft,
+          onResend: (draft) => setState(() {
+            _noticeDraft = draft;
+            _moduleTabs[15] = 0;
+          }),
+          selected: _moduleTabs[15] ?? 0,
+          onSelected: (tab) => setState(() => _moduleTabs[15] = tab),
         );
       case 42:
-        return _moduleWithRules(42, 'Tutoriales', Icons.school_rounded, () {
-          return const AdminDriverTutorialsPage();
-        }, [
-          AdminModuleTab('Videos obligatorios', Icons.tune_rounded, (_) => AdminRulesPage(
-            icon: Icons.tune_rounded,
-            title: 'Videos obligatorios',
-            subtitle: 'Cuáles son obligatorios se marca en cada video.',
-            channel: 'production', zoneId: null, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            groups: const [
-              AdminRuleGroup('Conductores nuevos', [
-                'driver_tutorials_required_enabled',
-              ]),
-            ],
-          )),
-        ]);
+        // Los videos y, debajo, si los conductores nuevos están obligados a verlos.
+        return AdminRulesPage(
+          title: '',
+          subtitle: '',
+          lead: const [AdminDriverTutorialsPage()],
+          channel: 'production', zoneId: null, canEdit: _superAdminEdits, allowPreview: allowPreview,
+          groups: const [
+            AdminRuleGroup('Conductores nuevos', ['driver_tutorials_required_enabled']),
+          ],
+        );
       case 41:
-        return AdminSupportTicketsTab(
+        return AdminSupportBoard(
           channel: _sectionChannel(41),
           zoneId: adminZoneId,
-        );
-      case 16:
-        return AdminServicesPage(
-          key: ValueKey('services-${_sectionChannel(16)}-$adminZoneId'),
-          channel: _sectionChannel(16),
-          countryCode: adminCountryCode,
-          zoneId: adminZoneId,
+          canWrite: _can('notifications.support'),
+          canSeeTrips: _can('trips.view'),
+          superAdmin: _centralAdmin,
+          onOpenPerson: _readOnly
+              ? null
+              : (id, driver) => driver ? _openDriverRecord(id, 41) : _openCustomerRecord(id, 41),
         );
       case 17:
-        return AdminGeoSafetyPage(
+        return AdminCitiesPage(
           channel: 'production',
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
+          allCities: adminAccess['role'] == 'super_admin',
+          initialTab: 1,
         );
       case 18:
         return DefaultTabController(
@@ -1970,67 +1836,34 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
             ],
           ),
         );
-      case 44:
-        return _moduleWithRules(44, 'Búsqueda y ofertas', Icons.radar_rounded,
-            () => AdminSearchRulesPage(canEdit: !_readOnly), [
-          AdminModuleTab('Programados', Icons.event_outlined, (_) => AdminRulesPage(
-            icon: Icons.event_outlined,
-            title: 'Viajes programados',
-            subtitle: 'Cuándo se avisa a los conductores y con qué precio.',
-            channel: _sectionChannel(44), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            before: (_, __, ___) => adminScheduledForm(canEdit: !_readOnly),
-            groups: const [
-              AdminRuleGroup('Precio', [
-                'scheduled_fixed_price_enabled',
-              ]),
-            ],
-          )),
-          AdminModuleTab('Durante el viaje', Icons.route_rounded, (_) => AdminTripRulesPage(
-            channel: _sectionChannel(44), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-          )),
-        ]);
       case 45:
         return AdminLinksPage(
           canEdit: adminAccess['role'] == 'super_admin' && !_readOnly,
-          selected: _moduleTabs[45] ?? 0,
-          onSelected: (tab) => setState(() => _moduleTabs[45] = tab),
-        ).build(context);
-      case 20:
-        return _moduleWithRules(20, 'Cuentas', Icons.science_rounded, () {
-          return const AdminAuditSandboxPage();
-        }, [
-          AdminModuleTab('Herramientas', Icons.construction_rounded, (_) => AdminRulesPage(
-            icon: Icons.construction_rounded,
-            title: 'Herramientas de prueba',
-            subtitle: 'Solo para probar. No deciden nada en los viajes reales.',
-            channel: 'preview', zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            after: (_, __, ___) => const [AdminFacePilotResultsCard(), AdminDocumentReadSection()],
-            groups: const [
-              AdminRuleGroup('Simulaciones', [
-                'rain_simulation_iquique_enabled',
-                'simulated_drivers_move_enabled',
-                'driver_vector_map_test_enabled',
-              ]),
-              AdminRuleGroup('Medir la verificación facial', [
-                'luxand_face_pilot_enabled',
-              ]),
-            ],
-          )),
-        ]);
-      case 21:
-        return AdminLoadLabPage(channel: _sectionChannel(21));
-      case 22:
-        if (adminAccess['role'] == 'operator') {
-          return AdminOperatorSubscriptionsPage(
-            zoneId: adminZoneId ?? '',
-            zoneName: (adminAccess['zone_name'] ?? 'Mi zona').toString(),
-          );
-        }
-        return AdminDriverSubscriptionsPage(
-          channel: _sectionChannel(22),
-          countryCode: adminCountryCode,
-          zoneId: adminZoneId,
         );
+      case 20:
+        return AdminRulesPage(
+          title: '',
+          subtitle: '',
+          channel: 'preview',
+          zoneId: adminZoneId,
+          canEdit: _superAdminEdits,
+          allowPreview: allowPreview,
+          lead: [AdminAuditSandboxPage(canEdit: !_readOnly)],
+          after: (_, __, ___) => const [AdminFacePilotResultsCard(), AdminDocumentReadSection()],
+          groups: const [
+            AdminRuleGroup('Simulaciones', [
+              'rain_simulation_iquique_enabled',
+              'simulated_drivers_move_enabled',
+              'driver_vector_map_test_enabled',
+            ], subtitle: 'Solo para probar. No deciden nada en los viajes reales.'),
+            AdminRuleGroup('Medir la verificación facial', [
+              'luxand_face_pilot_enabled',
+            ]),
+          ],
+        );
+      case 21:
+        return AdminLoadLabPage(
+            channel: _sectionChannel(21), canEdit: !_readOnly, zoneName: _zoneNames[adminZoneId]);
       case 40:
         final channel = _sectionChannel(40);
         return AdminDriverRequestsPage(
@@ -2051,69 +1884,54 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
             onOpenDriver: (id) => _openDriverRecord(id, 40),
           ),
         );
-      case 39:
-        return AdminTripIntegrityPage(
-          channel: _sectionChannel(39),
-          zoneId: adminZoneId,
+      case 38 || 9 || 22 || 33:
+        return AdminMoneyPage(
+          key: ValueKey('money-$value-$adminZoneId-${_sectionChannel(9)}-${_sectionChannel(22)}-${_sectionChannel(31)}-$revision'),
+          zoneId: adminZoneId!,
+          zoneName: (adminAccess['zone_name'] ?? 'Zona seleccionada').toString(),
+          countryCode: adminCountryCode,
+          role: '${adminAccess['role']}',
+          channel: _sectionChannel(9),
+          subscriptionsChannel: _sectionChannel(22),
+          cutsChannel: _sectionChannel(31),
+          payments: _sectionAllowed(38),
+          subscriptions: _sectionAllowed(22),
           canEdit: !_readOnly,
+          canWithdraw: _can('payments.withdrawals'),
+          canAdjust: _can('payments.adjust_wallet'),
+          canSettle: _can('payments.settle_debt'),
+          canDebtLimits: _can('payments.debt_limits'),
+          movements: _sectionAllowed(9),
+          allowPreview: allowPreview,
+          walletRules: const [
+            AdminRuleGroup('Billetera · Pasajero', ['wallet_balance_check_enabled', 'mixed_wallet_payment_enabled', 'wallet_fixed_price_enabled']),
+            AdminRuleGroup('Billetera · Conductor', ['driver_withdrawals_enabled']),
+          ],
+          initialTab: _moneyTabs[value]!,
+          onOpenPerson: _readOnly
+              ? null
+              : (id, driver) async {
+                  if (driver) return _openDriverRecord(id, 38);
+                  await showAdminUserEditor(context, id, channel: _sectionChannel(38));
+                },
+          onChanged: () => _refreshAttention(force: true),
         );
-      case 38:
-        return _moduleWithRules(38, 'Billeteras', Icons.account_balance_wallet_outlined, () {
-          return AdminWalletsPage(
-            key: ValueKey('wallets-$_walletsTab${_walletsTab == 0 ? '' : '-$revision'}'),
-            initialTab: _walletsTab,
-            zoneId: adminZoneId ?? '',
-            zoneName:
-                (adminAccess['zone_name'] ?? 'Zona seleccionada').toString(),
-            canEdit: !_readOnly,
-          );
-        }, [
-          AdminModuleTab('Reglas de billetera', Icons.tune_rounded, (_) => AdminRulesPage(
-            icon: Icons.tune_rounded,
-            title: 'Reglas de la billetera',
-            subtitle: 'Cómo paga el pasajero y cómo cobra el conductor.',
-            channel: 'production', zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            pickEnvironment: true,
-            groups: const [
-              AdminRuleGroup('Pasajero', [
-                'wallet_balance_check_enabled',
-                'mixed_wallet_payment_enabled',
-                'wallet_fixed_price_enabled',
-              ]),
-              AdminRuleGroup('Conductor', [
-                'driver_withdrawals_enabled',
-              ]),
-            ],
-          )),
-        ]);
       case 37:
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: AdminSalesAdvisorsPage(canEdit: !_readOnly),
-        );
-      case 36:
-        return adminZoneId == null || adminZoneId!.isEmpty
-            ? const Center(child: Text('Selecciona una zona.'))
-            : AdminLandingBannersPage(
-                key: ValueKey('passenger-ads-${_sectionChannel(36)}-$adminZoneId'),
-                channel: _sectionChannel(36),
-                zoneId: adminZoneId!,
-              );
+        return AdminSalesAdvisorsPage(canEdit: !_readOnly);
       case 23:
-        return _moduleWithRules(23, 'Módulo', Icons.storefront_rounded, () {
-          return AdminDeliveryUnifiedPage(
-            onOpenServices: () => _openServices(tab: 'Todos'),
-            channel: _sectionChannel(23),
-            countryCode: adminCountryCode,
-            zoneId: adminZoneId,
-            readOnly: _readOnly,
-          );
-        }, [
-          AdminModuleTab('Reglas de pedidos', Icons.tune_rounded, (_) => AdminRulesPage(
+        return AdminDeliveryUnifiedPage(
+          onOpenServices: () => _openServices(tab: 'Todos'),
+          onOpenOrder: (id) => _openServices(tab: 'Todos', id: id),
+          channel: _sectionChannel(23),
+          countryCode: adminCountryCode,
+          zoneId: adminZoneId,
+          readOnly: _readOnly,
+          settings: (extras) => AdminRulesPage(
             icon: Icons.tune_rounded,
             title: 'Reglas de pedidos',
             subtitle: 'Restaurante, súper y envíos.',
             channel: _sectionChannel(23), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
+            after: extras,
             groups: const [
               AdminRuleGroup('El local', [
                 'marketplace_courier_live_map_enabled',
@@ -2123,25 +1941,13 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                 'service_arrival_radius_enabled',
               ]),
             ],
-          )),
-        ]);
+          ),
+        );
       case 24:
         return AdminMarketplacePhase2Page(
           channel: _sectionChannel(24),
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
-        );
-      case 25:
-        return AdminDriverPriorityHub(
-          channel: _sectionChannel(25),
-          zoneId: adminZoneId,
-          canEditSettings: adminAccess['role'] == 'super_admin' && !_readOnly,
-          priority: AdminDriverPriorityPage(
-            channel: _sectionChannel(25),
-            configChannel: 'production',
-            countryCode: adminCountryCode,
-            zoneId: adminZoneId,
-          ),
         );
       case 27:
         return AdminManualIdentityPage(
@@ -2164,51 +1970,43 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         );
       case 32:
         return const AdminOperatorsPage();
-      case 33:
-        return AdminDebtManagementPage(
-          zoneId: adminZoneId ?? '',
-          zoneName:
-              (adminAccess['zone_name'] ?? 'Zona seleccionada').toString(),
-        );
       case 31:
         return AdminDeliverySettlementsPage(
           channel: _sectionChannel(31),
           zoneId: adminZoneId,
         );
-      case 29:
-        return AdminDriverChampionshipPage(
-          channel: _sectionChannel(29),
+      case 35 || 25 || 29 || 36:
+        final zone = adminZoneId;
+        if (zone == null || zone.isEmpty) return const Center(child: Text('Selecciona una zona.'));
+        return AdminPromosPage(
+          key: ValueKey('promos-$value-$zone-${_sectionChannel(35)}-${_sectionChannel(36)}-${_sectionChannel(29)}-${_sectionChannel(25)}-$revision'),
+          zoneId: zone,
           countryCode: adminCountryCode,
-          zoneId: adminZoneId,
-        );
-      case 35:
-        return _moduleWithRules(35, 'Beneficios', Icons.card_giftcard_outlined, () {
-          return AdminBenefitsPage(
-            channel: _sectionChannel(35),
-            zoneId: adminZoneId,
-            countryCode: adminCountryCode,
-          );
-        }, [
-          AdminModuleTab('Reglas de cupones', Icons.tune_rounded, (_) => AdminRulesPage(
-            icon: Icons.tune_rounded,
-            title: 'Reglas de los cupones',
-            subtitle: 'Cómo se muestran y se reparten.',
-            channel: _sectionChannel(35), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            groups: const [
-              AdminRuleGroup('Cupones', [
-                'passenger_available_coupons_enabled',
-                'coupon_sequential_dispatch_enabled',
-                'coupons_window_enforced',
-                'gift_coupons_bulk_enabled',
-              ]),
-            ],
-          )),
-        ]);
-      case 28:
-        return AdminDynamicPricingPage(
-          channel: 'production',
-          countryCode: adminCountryCode,
-          zoneId: adminZoneId,
+          programsChannel: _sectionChannel(35),
+          bannersChannel: _sectionChannel(36),
+          championshipChannel: _sectionChannel(29),
+          levelsChannel: _sectionChannel(25),
+          programs: _sectionAllowed(35),
+          banners: _sectionAllowed(36),
+          championship: _sectionAllowed(29),
+          levels: _sectionAllowed(25),
+          canEdit: !_readOnly,
+          canNotify: _canSend,
+          canEditBanners: _can('marketplace.edit'),
+          canEditLevels: adminAccess['role'] == 'super_admin' && !_readOnly,
+          canEditRules: _superAdminEdits,
+          centralAdmin: _centralAdmin,
+          allowPreview: allowPreview,
+          superAdmin: adminAccess['role'] == 'super_admin',
+          couponRules: const [
+            AdminRuleGroup('Cupones', [
+              'passenger_available_coupons_enabled',
+              'coupon_sequential_dispatch_enabled',
+              'coupons_window_enforced',
+              'gift_coupons_bulk_enabled',
+            ]),
+          ],
+          initialTab: _promoTabs[value]!,
         );
       default:
         return const SizedBox.shrink();
@@ -2428,51 +2226,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     );
   }
 
-  Widget _sectionMetric(String title, String value, IconData icon,
-      {Color color = adminBlue}) =>
-      Container(
-        height: 76,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFE7ECF3)),
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10, color: adminMuted)),
-                  const SizedBox(height: 3),
-                  Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: color)),
-                ],
-              ),
-            ),
-            Icon(icon, color: color, size: 19),
-          ],
-        ),
-      );
-
-  Widget _sectionMetrics(List<Widget> metrics) => LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 820 ? 4 : 2;
-          const gap = 10.0;
-          final width =
-              (constraints.maxWidth - gap * (columns - 1)) / columns;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final metric in metrics)
-                SizedBox(width: width, child: metric),
-            ],
-          );
-        },
-      );
-
   Widget _driverList() => AdminDriversBoard(
         key: ValueKey('drivers-${_sectionChannel(4)}-$adminZoneId-$_driversTab'),
         initialTab: _driversTab,
@@ -2522,244 +2275,60 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         ),
       );
 
-  Widget _customerPageHeader() => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 10,
-            children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Clientes', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: adminDark)),
-                  Text('Gestiona los clientes de Express Delivery', style: TextStyle(color: adminMuted, fontSize: 12)),
-                ],
-              ),
-              if (!_readOnly && adminAccess['role'] == 'super_admin')
-                FilledButton.icon(
-                  onPressed: _createAppUser,
-                  icon: const Icon(Icons.person_add_alt_1),
-                  label: const Text('Nuevo Cliente'),
+  Widget _userList() => !_scopeReady ? _ScopeSelectionRequired(onPick: _openScope) : AdminCustomersBoard(
+        key: ValueKey('customers-${_sectionChannel(5)}-$adminZoneId'),
+        channel: _sectionChannel(5),
+        zoneId: adminZoneId ?? '',
+        zoneName: _zoneLabel ?? 'esta ciudad',
+        revision: revision,
+        showMoney: _centralAdmin,
+        onOpen: _readOnly ? null : _openCustomerRecord,
+        onStatus: _can('users.suspend') ? _accountStatus : null,
+        onExport: _exportUsers,
+        onSettings: _centralAdmin ? _openCustomerSettings : null,
+        onCreate: _superAdminEdits ? _createAppUser : null,
+      );
+
+  Future<void> _openCustomerRecord(String id, [int from = 5]) async {
+    final changed = await showAdminUserEditor(context, id,
+        channel: _sectionChannel(from), central: _centralAdmin, can: _can);
+    if (changed && mounted) _refresh();
+  }
+
+  Future<void> _openCustomerSettings() => showDialog<void>(
+        context: context,
+        builder: (context) => Dialog(
+          insetPadding: const EdgeInsets.all(14),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            width: 640,
+            height: 760,
+            child: Column(children: [
+              Expanded(
+                child: AdminRulesPage(
+                  icon: Icons.verified_user_outlined,
+                  title: 'Ajustes de clientes',
+                  subtitle: 'Qué se le pide a quien usa la app.',
+                  channel: _sectionChannel(5), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
+                  groups: const [
+                    AdminRuleGroup('Teléfono', ['whatsapp_verification_enabled', 'whatsapp_verification_critical_enabled'],
+                        subtitle: 'Vale para pasajeros y conductores.'),
+                    AdminRuleGroup('Identidad del pasajero', ['passenger_identity_verification_enabled']),
+                  ],
+                  after: (_, __, ___) => [
+                    if (adminAccess['role'] == 'super_admin')
+                      const AdminPassengerVerificationSettings(),
+                  ],
                 ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          FutureBuilder<Map<String, dynamic>>(
-            future: _customerDashboard(),
-            builder: (context, snapshot) {
-              final data = snapshot.data ?? const <String, dynamic>{};
-              final noPushCount = (data['without_push'] as num?)?.toInt() ?? 0;
-              final noPushWithTrips =
-                  (data['without_push_with_trips'] as num?)?.toInt() ?? 0;
-              String metric(String key) => data[key]?.toString() ?? '…';
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionMetrics([
-                    _sectionMetric('Total Clientes', metric('total'), Icons.people_outline_rounded),
-                    _sectionMetric('Pendientes', metric('pending'), Icons.schedule_rounded, color: const Color(0xFFD97706)),
-                    _sectionMetric('Con Viajes', metric('with_trips'), Icons.location_on_outlined, color: const Color(0xFF15803D)),
-                    _sectionMetric('Nuevos (30 días)', metric('new_30_days'), Icons.star_border_rounded),
-                  ]),
-                  const SizedBox(height: 12),
-                  if (noPushCount > 0)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.notifications_off_outlined, color: Color(0xFFB45309)),
-                          const SizedBox(width: 10),
-                          Expanded(child: Text('$noPushCount clientes no pueden recibir notificaciones. $noPushWithTrips ya realizaron viajes.', style: const TextStyle(fontSize: 12, color: adminDark))),
-                          TextButton(onPressed: () { userStatus = 'push_disabled'; setState(() => revision++); }, child: const Text('Ver lista')),
-                        ],
-                      ),
-                    ),
-                  if (adminAccess['role'] == 'super_admin')
-                    const Card(
-                      margin: EdgeInsets.only(top: 10),
-                      child: ExpansionTile(
-                        leading: Icon(Icons.verified_user_outlined),
-                        title: Text('Configuración de verificación'),
-                        children: [Padding(padding: EdgeInsets.fromLTRB(12, 0, 12, 12), child: AdminPassengerVerificationSettings())],
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
-      );
-
-  Widget _tableHeader(List<(double, String)> columns) => Container(
-        margin: const EdgeInsets.only(top: 12, bottom: 5),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          border: Border.all(color: const Color(0xFFE7ECF3)),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(children: [
-          for (var i = 0; i < columns.length; i++)
-            columns[i].$1 == 0
-                ? Expanded(child: Text(columns[i].$2, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: adminMuted)))
-                : SizedBox(width: columns[i].$1, child: Text(columns[i].$2, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: adminMuted))),
-        ]),
-      );
-
-  Widget _customerTableHeader() => LayoutBuilder(
-        builder: (context, constraints) => constraints.maxWidth < 1100
-            ? const SizedBox.shrink()
-            : _tableHeader([
-                (250.0, 'Cliente'),
-                (120.0, 'Teléfono'),
-                (75.0, 'Viajes'),
-                (80.0, 'Rating'),
-                (110.0, 'Saldo'),
-                (85.0, 'Push'),
-                (115.0, 'Cuenta'),
-                (110.0, 'Registro'),
-                (42.0, 'Acciones'),
-              ]),
-      );
-
-  Widget _customerRow(Map<String, dynamic> row) {
-    final userId = row['user_id']?.toString() ?? '';
-    final name = row['full_name']?.toString().trim();
-    final displayName = name == null || name.isEmpty
-        ? row['email']?.toString() ?? 'Cliente'
-        : name;
-    final currency = row['currency_code']?.toString() ?? '';
-    final balance = '$currency ${row['balance'] ?? 0}'.trim();
-    final status = friendlyStatus((row['account_status'] ?? 'active').toString());
-    final actions = _readOnly
-        ? const SizedBox.shrink()
-        : PopupMenuButton<String>(
-            onSelected: (value) async {
-              if (value == 'documents') {
-                await showAdminPassengerIdentity(
-                  context,
-                  userId: userId,
-                  name: displayName,
-                );
-                return;
-              }
-              if (value == 'edit') {
-                final changed = await showAdminUserEditor(
-                  context,
-                  userId,
-                  channel: _sectionChannel(5),
-                );
-                if (changed && mounted) _refresh();
-                return;
-              }
-              await _accountStatus(userId, value);
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Ver / editar perfil')),
-              PopupMenuItem(value: 'documents', child: Text('Documentos')),
-              PopupMenuDivider(),
-              PopupMenuItem(value: 'active', child: Text('Activar')),
-              PopupMenuItem(value: 'suspended', child: Text('Suspender')),
-              PopupMenuItem(value: 'blocked', child: Text('Bloquear')),
-            ],
-          );
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 7),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE7ECF3)),
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: LayoutBuilder(builder: (context, constraints) {
-        if (constraints.maxWidth < 1100) {
-          return ListTile(
-            dense: true,
-            isThreeLine: true,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            leading: const CircleAvatar(
-              radius: 18,
-              backgroundColor: Color(0xFFEAF2FF),
-              child: Icon(Icons.person_rounded, size: 18, color: adminBlue),
-            ),
-            title: Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              '${row['phone'] ?? 'Sin teléfono'} · ${row['completed_trips'] ?? 0} viajes · ★ ${row['rating'] ?? '0'} · $balance\n${row['email'] ?? ''} · ${_sectionChannel(5) == 'preview' ? 'Prueba' : 'Producción'} · Push ${row['push_active'] == true ? 'activo' : 'inactivo'}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: actions,
-          );
-        }
-
-        Widget cell(String text, double width, {bool bold = false}) => SizedBox(
-              width: width,
-              child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10, fontWeight: bold ? FontWeight.w800 : FontWeight.w500, color: adminDark)),
-            );
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          child: Row(children: [
-            SizedBox(width: 250, child: Row(children: [
-              const CircleAvatar(radius: 16, backgroundColor: Color(0xFFEAF2FF), child: Icon(Icons.person_rounded, size: 16, color: adminBlue)),
-              const SizedBox(width: 9),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                Text(row['email']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: adminMuted)),
-              ])),
-            ])),
-            cell(row['phone']?.toString() ?? '—', 120),
-            cell(row['completed_trips']?.toString() ?? '0', 75),
-            cell('★ ${row['rating'] ?? 0} (${row['rating_count'] ?? 0})', 80),
-            cell(balance, 110),
-            cell(row['push_active'] == true ? 'Activo' : 'Inactivo', 85),
-            cell('$status · ${_sectionChannel(5) == 'preview' ? 'Prueba' : 'Producción'}', 115),
-            cell(_formatDate(row['created_at']), 110),
-            SizedBox(width: 42, child: actions),
-          ]),
-        );
-      }),
-    );
-  }
-
-  Widget _userList() {
-    // Los usuarios se piden al servidor de a 50, del más reciente al más
-    // antiguo; no se descarga la lista completa.
-    return Builder(
-      key: ValueKey('users-' + revision.toString() + (userStatus ?? 'all')),
-      builder: (context) {
-        return Column(
-          children: [
-            Expanded(
-              child: _Records(
-                title: 'Clientes',
-                subtitle: 'Clientes de Express Delivery.',
-                pageHeader: _customerPageHeader(),
-                listHeader: _customerTableHeader(),
-                empty: 'Todavía no hay clientes registrados.',
-                rows: const [],
-                pageLoader: _usersPage,
-                countLoader: _usersCount,
-                serverFilters: _userStatusFilter(),
-                showQaFilter: false,
-                onExport: _exportUsers,
-                item: _customerRow,
               ),
-            ),
-          ],
-        );
-      },
-    );
-  }
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Listo'))),
+              ),
+            ]),
+          ),
+        ),
+      );
 
   Future<void> _createAppUser({String initialType = 'passenger'}) async {
     if (!_scopeReady || adminZoneId == null || adminZoneId!.isEmpty) {
@@ -2901,41 +2470,76 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Widget _security() {
+  /// Módulo Alertas: emergencias y, para el super admin, lo de viajes sospechosos.
+  Widget _alerts(int value) {
+    final channel = _sectionChannel(39), zone = adminZoneId!;
     final canResolve = _can('safety_sos.resolve');
-    return _SecurityAlertsView(
+    final suspects = _sectionAllowed(39);
+    void changed() => _refreshAttention(force: true);
+    return AdminAlertsFrame(
+      key: ValueKey('alerts-$zone-${_sectionChannel(6)}'),
       revision: revision,
       loadAlerts: _emergenciesList,
       onOpenAlert: (row) => _openEmergencyDetail(row['id'].toString()),
-      itemBuilder: (row) => Card(
-        margin: const EdgeInsets.only(bottom: 10),
-        elevation: 0,
-        child: ListTile(
-          onTap: () => _openEmergencyDetail(row['id'].toString()),
-          leading: const CircleAvatar(
-            backgroundColor: Color(0xFFFFE4E8),
-            child: Icon(Icons.sos_rounded, color: Color(0xFFD92D20)),
-          ),
-          title: Text(
-            row['user_name']?.toString().trim().isNotEmpty == true
-                ? row['user_name'].toString()
-                : 'Usuario Express',
-          ),
-          subtitle: Text(
-            '${(row['status'] ?? 'open').toString()} · ${_formatDate(row['created_at'])}',
-          ),
-          // Resolver depende del permiso `safety_sos.resolve` (el administrador completo siempre puede).
-          trailing: !canResolve
-              ? null
-              : FilledButton.icon(
-                  onPressed: () => _resolveEmergency(row['id'].toString()),
-                  icon: const Icon(Icons.check_circle_outline_rounded),
-                  label: const Text('Resolver'),
-                ),
+      onCount: (n) => adminPending.value = {...adminPending.value, 6: n},
+      watch: _sectionAllowed(6),
+      child: AdminZoneRides(
+        channel: channel,
+        zoneId: zone,
+        revision: revision,
+        load: loadZoneServices,
+        builder: (context, umbrellas) => ValueListenableBuilder<Map<int, int>>(
+          valueListenable: adminPending,
+          builder: (context, pending, _) {
+            final tabs = [
+              if (_sectionAllowed(6))
+                AdminModuleTab('Emergencias', Icons.sos_rounded, count: pending[6] ?? 0, (_) => AdminEmergenciesTab(
+                  loadDetail: _emergencyDetail,
+                  onResolve: _resolveEmergency,
+                  onOpen: _openEmergencyDetail,
+                  canResolve: canResolve,
+                  onChat: !_centralAdmin ? null : (id, name) => showPersonSupportChat(context, channel: _sectionChannel(6), userId: id, name: name),
+                )),
+              if (suspects) ...[
+                AdminModuleTab('Viajes sospechosos', Icons.policy_outlined, count: pending[39] ?? 0, (_) => AdminSuspectTripsTab(
+                  channel: channel, zoneId: zone, revision: revision, canEdit: !_readOnly, onChanged: changed,
+                  onOpenDriver: _readOnly ? null : (id) => _openDriverRecord(id, 39),
+                )),
+                AdminModuleTab('Conductores sancionados', Icons.person_off_outlined, (_) => AdminSanctionedTab(
+                  channel: channel, zoneId: zone, revision: revision, canEdit: !_readOnly,
+                )),
+                if (umbrellas)
+                  AdminModuleTab('Sombrillas', Icons.beach_access_outlined, (_) => AdminUmbrellaTab(
+                    channel: channel, zoneId: zone, revision: revision, canEdit: !_readOnly,
+                  )),
+                AdminModuleTab('Avisos enviados', Icons.notifications_active_outlined, (_) => AdminSentNoticesTab(
+                  channel: channel, zoneId: zone, revision: revision,
+                )),
+              ],
+            ];
+            final first = _sectionAllowed(6) ? 1 : 0;
+            // Se guarda cuál es la pestaña, no su posición: «Sombrillas» puede aparecer o no.
+            final ids = [if (suspects) ...[0, 1, if (umbrellas) 2, 3]];
+            final at = ids.indexOf(_moduleTabs[39] ?? 0);
+            return AdminModuleTabs(
+              tabs: tabs,
+              selected: value == 6 ? 0 : first + (at < 0 ? 0 : at),
+              onSelected: (tab) {
+                final next = tab < first ? 6 : 39;
+                if (next != section) _goTo(next);
+                setState(() => _moduleTabs[next] = next == 6 ? 0 : ids[tab - first]);
+              },
+            );
+          },
         ),
       ),
     );
   }
+
+  Future<Map<String, dynamic>> _emergencyDetail(String emergencyId) async => _map(await supabase.rpc(
+        'admin_emergency_detail_v1',
+        params: {'p_emergency_id': emergencyId, 'p_channel': _sectionChannel(6)},
+      ));
 
   /// Abre el detalle de una alerta. Solo se resuelve desde el popup si el
   /// usuario es admin central y el panel no está en solo lectura.
@@ -2943,623 +2547,11 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     final canResolve = _can('safety_sos.resolve');
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => _EmergencyDetailDialog(
-        loadDetail: () async => _map(await supabase.rpc(
-          'admin_emergency_detail_v1',
-          params: {
-            'p_emergency_id': emergencyId,
-            'p_channel': _sectionChannel(6),
-          },
-        )),
+      builder: (dialogContext) => AdminEmergencyDetailDialog(
+        loadDetail: () => _emergencyDetail(emergencyId),
         canResolve: canResolve,
         onResolve: () => _resolveEmergency(emergencyId),
       ),
-    );
-  }
-}
-
-/// Sonido de alerta desbloqueado por un clic del usuario. Los navegadores solo
-/// permiten audio después de una interacción; el estado dura lo que la página.
-bool _alertSoundUnlocked = false;
-
-/// Lista de alertas SOS de la sección 6. Mientras la sección está abierta
-/// consulta la lista cada 10 s con polling (no usa realtime). Si aparece una
-/// alerta abierta que no estaba en la consulta anterior, suena el aviso y se
-/// muestra un banner rojo con «Ver alerta». La primera consulta solo fija la
-/// base: las alertas que ya estaban abiertas no suenan al abrir la sección.
-class _SecurityAlertsView extends StatefulWidget {
-  final int revision;
-  final Future<List<Map<String, dynamic>>> Function() loadAlerts;
-  final void Function(Map<String, dynamic> row) onOpenAlert;
-  final Widget Function(Map<String, dynamic> row) itemBuilder;
-
-  const _SecurityAlertsView({
-    required this.revision,
-    required this.loadAlerts,
-    required this.onOpenAlert,
-    required this.itemBuilder,
-  });
-
-  @override
-  State<_SecurityAlertsView> createState() => _SecurityAlertsViewState();
-}
-
-class _SecurityAlertsViewState extends State<_SecurityAlertsView> {
-  static const Duration _pollEvery = Duration(seconds: 10);
-  static const String _alertAsset = 'sounds/alerta_sos.wav';
-
-  final AudioPlayer _player = AudioPlayer();
-  Timer? _timer;
-  bool _polling = false;
-  bool _baselineReady = false;
-  final Set<String> _openIds = <String>{};
-  List<Map<String, dynamic>>? _rows;
-  Object? _error;
-  Map<String, dynamic>? _newAlert;
-  int _newCount = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_poll());
-    _timer = Timer.periodic(_pollEvery, (_) => unawaited(_poll()));
-  }
-
-  @override
-  void didUpdateWidget(covariant _SecurityAlertsView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.revision != widget.revision) unawaited(_poll());
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _player.dispose();
-    super.dispose();
-  }
-
-  Future<void> _poll() async {
-    if (_polling || !mounted || !adminPageIsVisible()) return;
-    _polling = true;
-    try {
-      final rows = await widget.loadAlerts();
-      if (!mounted) return;
-      final fresh = rows
-          .where((row) => !_openIds.contains(row['id'].toString()))
-          .toList();
-      final announce = _baselineReady && fresh.isNotEmpty;
-      _openIds
-        ..clear()
-        ..addAll(rows.map((row) => row['id'].toString()));
-      setState(() {
-        _rows = rows;
-        _error = null;
-        _baselineReady = true;
-        if (announce) {
-          _newAlert = fresh.first;
-          _newCount = fresh.length;
-        }
-      });
-      if (announce) unawaited(_playAlert());
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error);
-    } finally {
-      _polling = false;
-    }
-  }
-
-  Future<void> _playAlert() async {
-    if (!_alertSoundUnlocked) return;
-    try {
-      await _player.stop();
-      await _player.play(AssetSource(_alertAsset));
-    } catch (_) {
-      // Si el navegador bloquea el audio, el banner visual sigue visible.
-    }
-  }
-
-  Future<void> _enableSound() async {
-    try {
-      await _player.play(AssetSource(_alertAsset), volume: 1);
-      _alertSoundUnlocked = true;
-    } catch (_) {
-      _alertSoundUnlocked = false;
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'El navegador bloqueó el sonido. Vuelve a pulsar «Activar sonido de alertas».',
-            ),
-          ),
-        );
-      }
-    }
-    if (mounted) setState(() {});
-  }
-
-  void _dismissBanner() {
-    setState(() {
-      _newAlert = null;
-      _newCount = 0;
-    });
-  }
-
-  Widget _soundPrompt() {
-    if (_alertSoundUnlocked) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(
-          onPressed: _enableSound,
-          icon: const Icon(Icons.volume_up_rounded),
-          label: const Text('Activar sonido de alertas'),
-        ),
-      ),
-    );
-  }
-
-  Widget _alertBanner() {
-    final alert = _newAlert;
-    if (alert == null) return const SizedBox.shrink();
-    final name = alert['user_name']?.toString().trim() ?? '';
-    final who = name.isEmpty ? 'Usuario Express' : name;
-    final text = _newCount > 1
-        ? 'Hay $_newCount alertas SOS nuevas. La más reciente es de $who.'
-        : 'Nueva alerta SOS de $who.';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFD92D20),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.sos_rounded, color: Colors.white),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              _dismissBanner();
-              widget.onOpenAlert(alert);
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            child: const Text('Ver alerta'),
-          ),
-          IconButton(
-            tooltip: 'Cerrar aviso',
-            onPressed: _dismissBanner,
-            icon: const Icon(Icons.close_rounded, color: Colors.white),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = _rows;
-    if (rows == null) {
-      if (_error != null) {
-        return _ErrorView(error: _error, onRetry: () => unawaited(_poll()));
-      }
-      return const _Loading();
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _soundPrompt(),
-        _alertBanner(),
-        if (_error != null)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 8),
-            child: Text(
-              'No se pudo actualizar la lista. Se reintentará en 10 segundos.',
-              style: TextStyle(
-                color: Color(0xFFB42318),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        Expanded(
-          child: _Records(
-            title: 'Seguridad / SOS',
-            subtitle:
-                'Emergencias activas registradas desde Viajes y Delivery. Se actualiza cada 10 segundos.',
-            empty: 'No hay emergencias abiertas.',
-            rows: rows,
-            item: widget.itemBuilder,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Detalle de una alerta SOS. En pantallas de 900 px o más, pasajero a la
-/// izquierda y conductor a la derecha; en pantallas pequeñas se apilan con el
-/// pasajero primero. Solo muestra datos de admin_emergency_detail_v1 y no guarda
-/// nada. «Resolver» llama admin_resolve_emergency_v3.
-class _EmergencyDetailDialog extends StatefulWidget {
-  final Future<Map<String, dynamic>> Function() loadDetail;
-  final bool canResolve;
-  final Future<bool> Function() onResolve;
-
-  const _EmergencyDetailDialog({
-    required this.loadDetail,
-    required this.canResolve,
-    required this.onResolve,
-  });
-
-  @override
-  State<_EmergencyDetailDialog> createState() => _EmergencyDetailDialogState();
-}
-
-class _EmergencyDetailDialogState extends State<_EmergencyDetailDialog> {
-  late Future<Map<String, dynamic>> _future;
-  bool _resolving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = widget.loadDetail();
-  }
-
-  void _retry() {
-    setState(() => _future = widget.loadDetail());
-  }
-
-  Future<void> _resolve() async {
-    setState(() => _resolving = true);
-    final ok = await widget.onResolve();
-    if (!mounted) return;
-    if (ok) {
-      Navigator.of(context).pop();
-    } else {
-      setState(() => _resolving = false);
-    }
-  }
-
-  Future<void> _copyPhone(String phone) async {
-    await Clipboard.setData(ClipboardData(text: phone));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Teléfono copiado.')),
-    );
-  }
-
-  Future<void> _openMap(double lat, double lng) async {
-    final uri = Uri.parse('https://www.google.com/maps?q=$lat,$lng');
-    var opened = false;
-    try {
-      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      opened = false;
-    }
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo abrir el mapa.')),
-      );
-    }
-  }
-
-  String _text(Object? value, String fallback) {
-    final text = value?.toString().trim() ?? '';
-    return text.isEmpty ? fallback : text;
-  }
-
-  double? _toDouble(Object? value) =>
-      value == null ? null : double.tryParse(value.toString());
-
-  String _tripStatus(String raw) =>
-      raw == 'emergency' ? 'En emergencia' : friendlyStatus(raw);
-
-  /// Tarjeta de una persona o de una sección del detalle.
-  Widget _panel(String title, IconData icon, List<Widget> rows) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: adminBlue),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: adminDark,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ...rows,
-        ],
-      ),
-    );
-  }
-
-  Widget _section(String title, IconData icon, List<Widget> rows) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: _panel(title, icon, rows),
-    );
-  }
-
-  Widget _line(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 124,
-            child: Text(label, style: const TextStyle(color: adminMuted)),
-          ),
-          Expanded(child: Text(value)),
-        ],
-      ),
-    );
-  }
-
-  Widget _phoneLine(String label, Object? raw) {
-    final phone = _text(raw, '');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 124,
-            child: Text(label, style: const TextStyle(color: adminMuted)),
-          ),
-          Expanded(child: Text(phone.isEmpty ? 'Sin teléfono' : phone)),
-          if (phone.isNotEmpty)
-            IconButton(
-              tooltip: 'Copiar teléfono',
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              onPressed: () => _copyPhone(phone),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _errorBlock(Object? error) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'No se pudo cargar el detalle de la alerta.',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          error == null
-              ? 'La consulta no devolvió datos.'
-              : friendlyError(error),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _retry,
-          icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Reintentar'),
-        ),
-      ],
-    );
-  }
-
-  Widget _body(Map<String, dynamic> detail, bool wide) {
-    final emergency = _map(detail['emergency']);
-    final passenger = _map(detail['passenger']);
-    final driver = _map(detail['driver']);
-    final trip = _map(detail['trip']);
-    final delivery = _map(detail['delivery']);
-    if (emergency.isEmpty) return _errorBlock(null);
-
-    final lat = _toDouble(emergency['latitude']);
-    final lng = _toDouble(emergency['longitude']);
-    final hasTrip = trip.isNotEmpty;
-    final hasDelivery = delivery.isNotEmpty;
-    final passengerPhone = _text(passenger['phone'], '');
-    final driverPhone = _text(driver['phone'], '');
-    final samePhone =
-        passengerPhone.isNotEmpty && passengerPhone == driverPhone;
-
-    final passengerPanel = _panel('Pasajero', Icons.person_outline_rounded, [
-      _line('Nombre', _text(passenger['name'], 'Usuario Express')),
-      _phoneLine('Teléfono', passenger['phone']),
-      _line('Correo', _text(passenger['email'], 'Sin correo registrado')),
-      _line('Zona', _text(emergency['zone_name'], 'Sin zona')),
-      _line(
-        'Estado de cuenta',
-        friendlyStatus(_text(passenger['account_status'], 'Sin dato')),
-      ),
-    ]);
-
-    final driverPanel = driver.isEmpty
-        ? _panel('Conductor', Icons.drive_eta_outlined, [
-            _line('Asignado', 'Sin conductor asignado'),
-          ])
-        : _panel('Conductor', Icons.drive_eta_outlined, [
-            _line('Nombre', _text(driver['name'], 'Sin nombre')),
-            _phoneLine('Teléfono', driver['phone']),
-            _line('Correo', _text(driver['email'], 'Sin correo registrado')),
-            _line('Vehículo', _text(driver['vehicle'], 'No registrado')),
-            _line('Placa', _text(driver['plate'], 'No registrada')),
-            _line(
-              'Calificación',
-              driver['rating'] == null
-                  ? 'Sin calificación'
-                  : '${driver['rating']} / 5',
-            ),
-            _line(
-              'Estado de cuenta',
-              friendlyStatus(_text(driver['account_status'], 'Sin dato')),
-            ),
-            _line(
-              'Conexión',
-              friendlyStatus(_text(driver['online_status'], 'Sin dato')),
-            ),
-          ]);
-
-    final people = wide
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: passengerPanel),
-              const SizedBox(width: 14),
-              Expanded(child: driverPanel),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              passengerPanel,
-              const SizedBox(height: 12),
-              driverPanel,
-            ],
-          );
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (samePhone)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 10),
-            child: Text(
-              'Mismo teléfono en ambas cuentas: revisa la cuenta de prueba.',
-              style: TextStyle(
-                color: Color(0xFFB54708),
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        people,
-        const SizedBox(height: 14),
-        if (hasTrip)
-          _section('Viaje', Icons.route_outlined, [
-            _line('Estado', _tripStatus(_text(trip['status'], 'Sin estado'))),
-            _line('Servicio', friendlyCategory(_text(trip['category'], '—'))),
-            _line('Origen', friendlyAddress(_text(trip['origin'], '—'))),
-            _line('Destino', friendlyAddress(_text(trip['destination'], '—'))),
-            _line(
-              'Tarifa final',
-              trip['final_fare'] == null
-                  ? 'Sin tarifa final'
-                  : adminMoney(trip['final_fare'], _text(trip['currency'], '')),
-            ),
-          ])
-        else if (hasDelivery)
-          _section('Envío', Icons.local_shipping_outlined, [
-            _line(
-              'Estado',
-              friendlyStatus(_text(delivery['status'], 'Sin estado')),
-            ),
-            _line('Origen', friendlyAddress(_text(delivery['origin'], '—'))),
-            _line('Destino', friendlyAddress(_text(delivery['destination'], '—'))),
-            _line(
-              'Paquete',
-              friendlyPackage(_text(delivery['package_type'], '')),
-            ),
-            _line(
-              'Tarifa',
-              delivery['fare'] == null
-                  ? 'Sin tarifa'
-                  : adminMoney(
-                      delivery['fare'],
-                      _text(delivery['currency'], ''),
-                    ),
-            ),
-          ])
-        else
-          _section('Viaje o envío', Icons.info_outline_rounded, [
-            _line('Asociado', 'Sin viaje asociado'),
-          ]),
-        _section('Alerta', Icons.sos_rounded, [
-          _line('Hora', _formatDate(emergency['created_at'])),
-          _line(
-            'Estado',
-            friendlyStatus(_text(emergency['status'], 'Sin estado')),
-          ),
-        ]),
-        _section('Ubicación', Icons.place_outlined, [
-          if (lat != null && lng != null) ...[
-            _line(
-              'Coordenadas',
-              '${lat.toStringAsFixed(6)}, ${lng.toStringAsFixed(6)}',
-            ),
-            const SizedBox(height: 6),
-            OutlinedButton.icon(
-              onPressed: () => _openMap(lat, lng),
-              icon: const Icon(Icons.map_outlined),
-              label: const Text('Abrir en mapa'),
-            ),
-          ] else
-            _line('Ubicación', 'Sin ubicación enviada'),
-        ]),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final wide = screenWidth >= 900;
-    final contentWidth = wide
-        ? 940.0
-        : (screenWidth - 96).clamp(260.0, 520.0).toDouble();
-    return AlertDialog(
-      title: const Text('Detalle de alerta SOS'),
-      content: SizedBox(
-        width: contentWidth,
-        child: FutureBuilder<Map<String, dynamic>>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const SizedBox(
-                height: 160,
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            if (snapshot.hasError) return _errorBlock(snapshot.error);
-            final detail = snapshot.data ?? const <String, dynamic>{};
-            if (detail.isEmpty) return _errorBlock(null);
-            return SingleChildScrollView(child: _body(detail, wide));
-          },
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cerrar'),
-        ),
-        if (widget.canResolve)
-          FilledButton.icon(
-            onPressed: _resolving ? null : _resolve,
-            icon: const Icon(Icons.check_circle_outline_rounded),
-            label: const Text('Resolver'),
-          ),
-      ],
     );
   }
 }

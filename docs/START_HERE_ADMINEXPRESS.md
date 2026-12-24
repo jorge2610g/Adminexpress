@@ -31,7 +31,14 @@ Panel de administración de Express. Hay **una sola web**: `https://admin.expres
 | `lib/admin_marketplace*.dart`, `lib/admin_delivery_*.dart` | Market: locales, pedidos, liquidaciones y comisiones |
 | `lib/admin_driver_*.dart` | Conductores: documentos, solicitudes, tutoriales, prioridad, niveles y suscripciones |
 | `lib/admin_shell.dart`, `lib/admin_home.dart` | Menú de 18 módulos e Inicio |
-| `lib/admin_people_board.dart`, `lib/admin_drivers_board.dart`, `lib/admin_person_money.dart` | Lista de personas (Conductores; falta Clientes), y saldo y planes de una persona |
+| `lib/admin_people_board.dart`, `lib/admin_drivers_board.dart`, `lib/admin_person_money.dart` | Lista de personas (Conductores, Clientes, Saldos), y saldo y planes de una persona |
+| `lib/admin_module_ui.dart`, `lib/admin_rules.dart` | Piezas comunes: página de módulo, tarjetas, pestañas con cantidad y reglas |
+| `lib/admin_customers_board.dart`, `lib/admin_support_board.dart`, `lib/admin_alerts_*.dart` | Clientes, Soporte y Alertas |
+| `lib/admin_stores_*.dart` | Restaurantes y Súper: lista y ficha del local |
+| `lib/admin_pricing_*.dart`, `lib/admin_cities_*.dart` | Servicios y precios, y Ciudades |
+| `lib/admin_money_*.dart`, `lib/admin_promos_*.dart`, `lib/admin_sales_advisors.dart` | Dinero, Promociones y Asesores de ventas |
+| `lib/admin_notices_*.dart`, `lib/admin_reports_*.dart`, `lib/admin_operator*.dart` | Avisos, Reportes y Equipo |
+| `tool/comprobar/` | Panel con datos inventados para mirarlo en el navegador sin tocar el servidor |
 | `lib/admin_benefits.dart`, `lib/admin_gift_coupons.dart` | Beneficios y cupones |
 | `lib/admin_single_app_release.dart` | Builds y actualizaciones de la app (`app_releases`) |
 | `lib/admin_environment_*.dart` | Entorno de la cuenta y reportes por entorno |
@@ -57,8 +64,10 @@ Panel de administración de Express. Hay **una sola web**: `https://admin.expres
 ## 6. Estado (2026-12-24)
 
 - **Versión 1.1.4 (52)**, web y Android: «Pedidos y viajes», liquidaciones por país, PIN del cliente, zona predeterminada, Configuración ordenada, operador de ciudad y panel del restaurante por entorno.
-- **En marcha (aprobado):** el rediseño completo (grupo R de la maqueta), por partes. Hechas la 1 (menú, selector e Inicio) y la 2 (Conductores y Solicitudes). **Lo que falta y cómo seguir: `docs/REDISENO_PANEL_PENDIENTE.md`.**
-- **Esperando al propietario:** las reglas de Demanda.
+- **Rediseño completo (grupo R de la maqueta), en la web:** los 18 módulos del menú usan el diseño nuevo. El APK 1.1.4 todavía no lo trae. Cómo se hizo: `docs/historico/REDISENO_PANEL_2026-12-24.md`.
+- **Falta probar con sesiones reales** (solo se comprobó con datos inventados, 1360 y 390 de ancho): los módulos nuevos como super administrador y como operador de ciudad.
+- **Lluvia:** la medición del clima de Trinidad está apagada en el servidor desde el 2026-12-16 y el recargo también; encender el interruptor no cobra nada hasta reactivarla.
+- **Esperando al propietario:** las reglas de Demanda, y si el cobro al pasajero por cancelar vale durante los primeros 5 minutos (hoy) o después.
 - **Operadores:** 10 de los 21 módulos se pueden marcar pero todavía no dan acceso; el panel lo dice en cada uno.
 - Los pendientes del proyecto entero están en `Expressdelivery/docs/ESTADO_ACTUAL.md`.
 
@@ -67,8 +76,7 @@ Panel de administración de Express. Hay **una sola web**: `https://admin.expres
 | Archivo | Tema |
 |---|---|
 | `docs/CHANGELOG_ACTIVE.md` | Registro de cambios del panel (lo más nuevo arriba) |
-| `docs/REDISENO_PANEL_PENDIENTE.md` | **Qué falta del rediseño y cómo terminarlo** |
-| `docs/maquetas/flujo-panel/LEEME.md` | Maqueta completa del panel y rediseño propuesto |
+| `docs/maquetas/flujo-panel/LEEME.md` | Maqueta completa del panel |
 | `docs/admin-central-access.md` | Acceso por usuario |
 | `docs/PREVIEW_PRODUCTION_PARITY_RULE.md` | Paridad entre Prueba y Producción |
 | `docs/AI_AGENT_POLICY.md` | Política de agentes de IA |

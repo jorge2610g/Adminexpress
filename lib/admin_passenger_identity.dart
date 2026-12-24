@@ -3,28 +3,6 @@ import 'package:flutter/material.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
 
-/// Documentos de identidad de un pasajero (carnet, selfie y foto comparada) para la ficha de Clientes.
-/// Solo lo ve la administración; el pasajero nunca ve sus datos. Nunca bloquea al pasajero: aquí solo se
-/// aprueba a mano o se le vuelve a pedir. Desde el 2026-12-22 la app nueva pide solo una selfie (sin carnet), que
-/// queda como foto de perfil. Las fotos del pasajero no se revisan: al tercer
-/// intento sin coincidir, la última queda como foto de perfil. Solo los conductores quedan pendientes.
-Future<void> showAdminPassengerIdentity(
-  BuildContext context, {
-  required String userId,
-  required String name,
-  bool readOnly = false,
-}) {
-  return showDialog<void>(
-    context: context,
-    builder: (_) => Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760, maxHeight: 760),
-        child: AdminPassengerIdentity(userId: userId, name: name, readOnly: readOnly),
-      ),
-    ),
-  );
-}
-
 String passengerIdentityStatusLabel(String? status) => switch (status) {
       'approved' => 'Aprobado',
       'manual_review' => 'En revisión manual',
@@ -49,16 +27,19 @@ String passengerIdentityReasonLabel(String reason) => switch (reason) {
       _ => reason,
     };
 
+/// Documentos de identidad de un pasajero (carnet, selfie y foto comparada) para la ficha de Clientes.
+/// Solo lo ve la administración; el pasajero nunca ve sus datos. Nunca bloquea al pasajero: aquí solo se
+/// aprueba a mano o se le vuelve a pedir. Desde el 2026-12-22 la app nueva pide solo una selfie (sin carnet), que
+/// queda como foto de perfil. Las fotos del pasajero no se revisan: al tercer
+/// intento sin coincidir, la última queda como foto de perfil. Solo los conductores quedan pendientes.
 class AdminPassengerIdentity extends StatefulWidget {
   const AdminPassengerIdentity({
     super.key,
     required this.userId,
-    required this.name,
     this.readOnly = false,
   });
 
   final String userId;
-  final String name;
   final bool readOnly;
 
   @override
@@ -208,38 +189,24 @@ class _AdminPassengerIdentityState extends State<AdminPassengerIdentity> {
     final exists = data?['exists'] == true;
     final status = data?['status']?.toString();
     final reasons = (data?['reasons'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Expanded(
-              child: Text('Documentos de ${widget.name}',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            ),
-            IconButton(
-              tooltip: 'Cerrar',
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
-            ),
-          ]),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(_error!, style: const TextStyle(color: Color(0xFFB42318))),
             ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : !exists
-                    ? Center(
+          if (_loading)
+                const Center(child: CircularProgressIndicator())
+          else if (!exists)
+                    Center(
                         child: Text(data?['enabled'] == true
                             ? 'Este cliente todavía no se tomó su foto.'
                             : 'Todavía no hay documentos. La verificación está apagada en el panel.'),
                       )
-                    : SingleChildScrollView(
-                        child: Column(
+          else
+                        Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Wrap(spacing: 16, runSpacing: 12, children: [
@@ -273,8 +240,6 @@ class _AdminPassengerIdentityState extends State<AdminPassengerIdentity> {
                             ]),
                           ],
                         ),
-                      ),
-          ),
           if (exists && !widget.readOnly) ...[
             const SizedBox(height: 12),
             Wrap(spacing: 10, runSpacing: 8, children: [
@@ -289,7 +254,6 @@ class _AdminPassengerIdentityState extends State<AdminPassengerIdentity> {
             ]),
           ],
         ],
-      ),
     );
   }
 }

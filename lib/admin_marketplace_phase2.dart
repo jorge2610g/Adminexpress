@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'core/admin_responsive.dart';
 import 'package:flutter/services.dart';
 
+import 'admin_module_ui.dart';
+
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_dropdown_field.dart';
@@ -1470,198 +1472,7 @@ class _AdminMarketplacePhase2PageState
     );
   }
 
-  Widget _badge(String label, bool active) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        color: active ? const Color(0xFFE8F8EF) : const Color(0xFFF2F4F7),
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: active ? const Color(0xFF14804A) : _muted,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
-  }
 
-  Widget _moduleCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String countLabel,
-    required VoidCallback onTap,
-  }) {
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: const Color(0xFFEAF2FF),
-                child: Icon(icon, color: _blue),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: _ink,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: _muted,
-                        fontSize: 12,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    countLabel,
-                    style: const TextStyle(
-                      color: _blue,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Icon(
-                    Icons.open_in_new_rounded,
-                    size: 18,
-                    color: _muted,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showZonesModule(List<Map<String, dynamic>> zones) async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Tarifas Delivery por zona'),
-        content: SizedBox(
-          width: 820,
-          height: 560,
-          child: zones.isEmpty
-              ? const Center(child: Text('Todavía no hay zonas configuradas.'))
-              : ListView.separated(
-                  itemCount: zones.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final row = zones[index];
-                    return Card(
-                      child: ListTile(
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.delivery_dining_rounded),
-                        ),
-                        title: Text(
-                          row['zone_name']?.toString() ?? 'Zona',
-                          style: const TextStyle(fontWeight: FontWeight.w900),
-                        ),
-                        subtitle: Text(
-                          'Cliente: ' +
-                              _money(
-                                row['customer_base_fee'],
-                                row['currency_code']?.toString() ?? '',
-                              ) +
-                              ' base · Repartidor: ' +
-                              _money(
-                                row['driver_base_payout'],
-                                row['currency_code']?.toString() ?? '',
-                              ) +
-                              ' base',
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => _editZone(row),
-                      ),
-                    );
-                  },
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cerrar'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _showPlansModule(List<Map<String, dynamic>> plans) async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Express Plus · planes'),
-        content: SizedBox(
-          width: 760,
-          height: 520,
-          child: plans.isEmpty
-              ? const Center(child: Text('Todavía no hay planes configurados.'))
-              : ListView.separated(
-                  itemCount: plans.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final row = plans[index];
-                    return Card(
-                      child: ListTile(
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.bolt_rounded),
-                        ),
-                        title: Text(
-                          (row['name']?.toString() ?? 'Express Plus') +
-                              ' · ' +
-                              (row['zone_name']?.toString() ?? ''),
-                          style: const TextStyle(fontWeight: FontWeight.w900),
-                        ),
-                        subtitle: Text(
-                          _money(
-                                row['monthly_price'],
-                                row['currency_code']?.toString() ?? '',
-                              ) +
-                              ' / mes',
-                        ),
-                        trailing: _badge('Activo', row['active'] == true),
-                        onTap: () => _editPlan(row),
-                      ),
-                    );
-                  },
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cerrar'),
-          ),
-        ],
-      ),
-    );
-  }
 
   Future<void> _showMerchantsModule(
     List<Map<String, dynamic>> merchants,
@@ -1862,125 +1673,70 @@ class _AdminMarketplacePhase2PageState
             return _ordersView(orders);
           }
 
-          return ListView(
-            padding: const EdgeInsets.all(22),
+          final zone = zones.isEmpty ? null : zones.first;
+          final currency = (zone ?? (plans.isEmpty ? null : plans.first))?['currency_code']?.toString() ?? '';
+          String m(Object? v) => _money(v, currency);
+          Widget edit(VoidCallback? onTap) => OutlinedButton.icon(
+              onPressed: onTap, icon: const Icon(Icons.edit_outlined, size: 17), label: const Text('Editar'));
+          final shipping = AdminCard(
+            title: 'Envío de los pedidos',
+            subtitle: 'Tarifa general de la ciudad',
+            trailing: edit(zone == null ? null : () => _editZone(zone)),
             children: [
-              AdminBar(
+              if (zone == null)
+                const Text('Elige una ciudad para ver sus tarifas.')
+              else
+                AdminInfoGrid([
+                  ('Paga el cliente', '${m(zone['customer_base_fee'])} + ${m(zone['customer_per_km'])} por km'),
+                  ('Mínimo del cliente', m(zone['customer_min_fee'])),
+                  ('Recibe el repartidor', '${m(zone['driver_pickup_fee'] ?? zone['driver_base_payout'])} + ${m(zone['driver_per_km'])} por km'),
+                  ('Mínimo del repartidor', m(zone['driver_min_payout'])),
+                  ('Al entregar', m(zone['driver_dropoff_fee'])),
+                  ('Servicio Express', m(zone['customer_service_fee'])),
+                ]),
+            ],
+          );
+          // Hoy hay un plan por ciudad; si llegaran más se ven todos.
+          Widget plusCard(Map<String, dynamic>? plan) => AdminCard(
+                title: plans.length > 1 ? '${plan?['name'] ?? 'Express Plus'}' : 'Express Plus',
+                subtitle: 'Plan mensual del cliente',
+                trailing: edit(plan == null ? null : () => _editPlan(plan)),
                 children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Delivery · Configuración',
-                          style: TextStyle(
-                            color: _ink,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Cada bloque abre su propia administración para mantener el panel compacto.',
-                          style: TextStyle(color: _muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _refresh,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Actualizar'),
-                  ),
+                  if (plan == null)
+                    const Text('Todavía no hay planes configurados.')
+                  else
+                    AdminInfoGrid([
+                      ('Precio', _money(plan['monthly_price'], plan['currency_code']?.toString() ?? currency)),
+                      ('Envío gratis', plan['free_delivery'] == true ? 'Sí' : 'No'),
+                      ('Descuento', '${plan['default_discount_percent'] ?? 0} %'),
+                      ('Plan', plan['active'] == true ? 'Activo' : 'Apagado'),
+                    ]),
                 ],
-              ),
-              const SizedBox(height: 22),
+              );
+          final plus = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (plans.isEmpty) plusCard(null) else for (final p in plans) plusCard(p),
+          ]);
+          return AdminModulePage(
+            onRefresh: () async => _refresh(),
+            children: [
               LayoutBuilder(
-                builder: (context, constraints) {
-                  final columns = constraints.maxWidth >= 1050
-                      ? 3
-                      : constraints.maxWidth >= 680
-                          ? 2
-                          : 1;
-                  final gap = 12.0;
-                  final width =
-                      (constraints.maxWidth - gap * (columns - 1)) / columns;
-
-                  final cards = [
-                    SizedBox(
-                      width: width,
-                      child: _moduleCard(
-                        icon: Icons.delivery_dining_rounded,
-                        title: 'Tarifas por zona',
-                        subtitle:
-                            'Tarifa cliente, pago repartidor, métodos y activación por ciudad.',
-                        countLabel: zones.length.toString() + ' zonas',
-                        onTap: () => _showZonesModule(zones),
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _moduleCard(
-                        icon: Icons.bolt_rounded,
-                        title: 'Express Plus',
-                        subtitle:
-                            'Planes mensuales, precio, descuentos y beneficios incluidos.',
-                        countLabel: plans.length.toString() + ' planes',
-                        onTap: () => _showPlansModule(plans),
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _moduleCard(
-                        icon: Icons.storefront_rounded,
-                        title: 'Locales y beneficios',
-                        subtitle:
-                            'Logística, beneficios Plus y usuarios autorizados por comercio.',
-                        countLabel: merchants.length.toString() + ' locales',
-                        onTap: () =>
-                            _showMerchantsModule(merchants, benefitsByMerchant),
-                      ),
-                    ),
-                  ];
-
-                  return Wrap(spacing: gap, runSpacing: gap, children: cards);
-                },
+                builder: (context, box) => box.maxWidth < 760
+                    ? Column(children: [shipping, plus])
+                    : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: shipping),
+                        const SizedBox(width: 14),
+                        Expanded(child: plus),
+                      ]),
               ),
-              const SizedBox(height: 18),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      const CircleAvatar(
-                        backgroundColor: Color(0xFFEAF2FF),
-                        child: Icon(Icons.receipt_long_rounded, color: _blue),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Pedidos fuera de esta pantalla',
-                              style: TextStyle(fontWeight: FontWeight.w900),
-                            ),
-                            SizedBox(height: 3),
-                            Text(
-                              'Todos los pedidos están en «Pedidos y viajes», en el menú lateral.',
-                              style: TextStyle(color: _muted, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                      _badge(
-                        orders.length.toString() + ' recientes',
-                        orders.isNotEmpty,
-                      ),
-                    ],
-                  ),
+              AdminCard(children: [
+                AdminRow(
+                  icon: Icons.storefront_rounded,
+                  title: 'Condiciones de cada local',
+                  subtitle: 'Descuento Plus, ubicación, transferencia y accesos',
+                  onTap: () => _showMerchantsModule(merchants, benefitsByMerchant),
+                  last: true,
                 ),
-              ),
+              ]),
             ],
           );
         },

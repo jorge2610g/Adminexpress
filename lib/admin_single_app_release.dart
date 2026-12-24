@@ -7,6 +7,10 @@ import 'core/admin_dropdown_field.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/supabase_client.dart';
+import 'admin_config_pages.dart' show AdminSettingsRpc;
+import 'admin_module_ui.dart';
+import 'core/admin_ui.dart';
+import 'admin_services_model.dart' show svGreen, svRed;
 
 /// One Express Android package. The signed Production candidate itself is
 /// tested/certified; no permanent Preview APK is involved.
@@ -15,12 +19,18 @@ class AdminSingleAppReleasePage extends StatefulWidget {
     super.key,
     required this.productionAccess,
     this.zoneId,
+    this.canEdit = true,
+    this.canNotify = false,
+    this.rpc,
   });
   // Capability from server-side admin_access_context; never a Preview/Production UI mode.
   final bool productionAccess;
   // Optional scoped zone from the canonical admin selector.
   // The release itself is always global, while notices may target one zone.
   final String? zoneId;
+  final bool canEdit;
+  final bool canNotify;
+  final AdminSettingsRpc? rpc;
 
   @override
   State<AdminSingleAppReleasePage> createState() =>
@@ -32,14 +42,18 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
   List<Map<String, dynamic>> releases = const [];
   List<Map<String, dynamic>> buildHistory = const [];
   List<Map<String, dynamic>> distributions = const [];
-  int historyPage = 0;
+  int request = 0;
   Map<String, dynamic> publishedRelease = const {};
   String? error;
   bool loading = true;
   bool busy = false;
   Timer? _playSyncRefresh;
 
-  bool get canManage => widget.productionAccess;
+  bool get canManage => widget.productionAccess && widget.canEdit;
+
+  Future<dynamic> _rpc(String name, {Map<String, dynamic>? params}) async => widget.rpc != null
+      ? await widget.rpc!(name, params)
+      : await supabase.rpc(name, params: params);
   Map<String, dynamic> get candidate {
     final raw = status['candidate'];
     return raw is Map ? Map<String, dynamic>.from(raw) : {};
@@ -73,16 +87,17 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
 
   Future<void> _refresh({bool silent = false}) async {
     if (!mounted) return;
+    final ticket = ++request;
     if (!silent) setState(() => loading = true);
     try {
       final results = await Future.wait([
-        supabase.rpc('admin_single_app_release_status'),
-        supabase.rpc('admin_build_list'),
-        supabase.rpc('latest_app_release',
+        _rpc('admin_single_app_release_status'),
+        _rpc('admin_build_list'),
+        _rpc('latest_app_release',
           params: {'p_platform': 'android'}),
-        supabase.rpc('admin_android_update_distributions'),
+        _rpc('admin_android_update_distributions'),
       ]);
-      if (!mounted) return;
+      if (!mounted || ticket != request) return;
       final rawStatus = results[0];
       final rawRows = results[1];
       final rawPublished = results[2];
@@ -114,7 +129,6 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
               (int.tryParse(b['build_number']?.toString() ?? '') ?? 0)
                   .compareTo(int.tryParse(a['build_number']?.toString() ?? '') ?? 0));
         buildHistory = signedReady.take(1).toList();
-        if (historyPage * 8 >= buildHistory.length) historyPage = 0;
         releases = androidRows
             .where((row) => row['artifact_type'] == 'apk+aab')
             .take(15)
@@ -123,7 +137,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
         loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || ticket != request) return;
       setState(() {
         error = friendlyError(e);
         loading = false;
@@ -142,7 +156,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
     if (!canManage || busy) return;
     setState(() => busy = true);
     try {
-      final result = await supabase.rpc(rpc, params: params);
+      final result = await _rpc(rpc, params: params);
       await _refresh();
       _message(showResult && result != null
           ? '$confirmationMessage ID: $result'
@@ -657,12 +671,21 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
 
   Future<void> _announcePublishedRelease() async {
     final version = publishedRelease['version_name']?.toString();
-    if (!canManage || busy || version == null ||
+    if (!canManage || !widget.canNotify || busy || version == null ||
         publishedRelease['build_number'] == null) {
       return;
     }
+    setState(() => busy = true);
     var audience = 'all';
     var globalScope = true;
+    final estimates = <String, Future<dynamic>>{};
+    Future<dynamic> estimateFor(String audience, String? zone) =>
+        estimates['$audience-$zone'] ??= _rpc('admin_app_update_audience_v1', params: {
+          'p_channel': 'production',
+          'p_build_number': publishedRelease['build_number'],
+          'p_audience': audience,
+          'p_zone_id': zone,
+        });
     final selected = await showDialog<Map<String, String?>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -709,16 +732,24 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
                   ),
                   FutureBuilder<dynamic>(
                     key: ValueKey('estimate-$audience-${scopedZone ?? 'global'}'),
-                    future: supabase.rpc('admin_app_update_audience_v1',
-                      params: {
-                        'p_channel': 'production',
-                        'p_build_number': publishedRelease['build_number'],
-                        'p_audience': audience,
-                        'p_zone_id': scopedZone,
-                      }),
+                    future: estimateFor(audience, scopedZone),
                     builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          const Text('No se pudo contar a los destinatarios.'),
+                          TextButton(
+                              onPressed: () => setDialog(estimates.clear), child: const Text('Reintentar')),
+                        ]);
+                      }
                       if (!snapshot.hasData) return const LinearProgressIndicator();
                       final raw = snapshot.data;
+                      if (raw is! Map || raw['will_receive'] is! num) {
+                        return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          const Text('No se pudo contar a los destinatarios.'),
+                          TextButton(
+                              onPressed: () => setDialog(estimates.clear), child: const Text('Reintentar')),
+                        ]);
+                      }
                       final estimate = raw is Map ? Map<String, dynamic>.from(raw)
                           : <String, dynamic>{};
                       return Padding(
@@ -744,15 +775,25 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('Cancelar')),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, {
-                'audience': audience, 'zone_id': scopedZone,
-              }), child: const Text('Enviar aviso ahora')),
+              FutureBuilder<dynamic>(
+                key: ValueKey('send-$audience-${scopedZone ?? 'global'}'),
+                future: estimateFor(audience, scopedZone),
+                builder: (context, snapshot) => FilledButton(
+                  onPressed: snapshot.data is Map && (snapshot.data as Map)['will_receive'] is num
+                      ? () => Navigator.pop(dialogContext, {'audience': audience, 'zone_id': scopedZone})
+                      : null,
+                  child: const Text('Enviar aviso ahora'),
+                ),
+              ),
             ],
           );
         },
       ),
     );
-    if (selected == null) return;
+    if (!mounted) return;
+    // _call vuelve a marcarlo sin dejar hueco.
+    busy = false;
+    if (selected == null) return setState(() {});
     // Solo se envía a quienes necesitan actualizar (versión anterior o sin versión registrada).
     // Nada se envía hasta confirmar este diálogo.
     await _call('admin_send_app_update_push_v1', {
@@ -773,22 +814,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
     }
   }
 
-  Widget _section(String title, Widget child) => Card(
-        color: Colors.white,
-        margin: const EdgeInsets.only(bottom: 12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(
-                fontWeight: FontWeight.bold, fontSize: 17)),
-              const SizedBox(height: 12),
-              child,
-            ],
-          ),
-        ),
-      );
+  static const _small = TextStyle(fontSize: 12, color: adminUiMuted);
 
   Widget _details(Map<String, dynamic> row) {
     final sha = row['commit_sha']?.toString() ?? '';
@@ -844,119 +870,31 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
   }
 
 
-  Widget _historyDistributionRow(Map<String, dynamic> build) {
-    final id = build['id']?.toString() ?? '';
-    final saved = _savedDistribution(id, 'production');
-    final current = saved?['is_current'] == true;
-    final critical = saved?['is_critical'] == true;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          SizedBox(
-            width: 240,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Express ${build['version_name']} · Build ${build['build_number']}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const Text(
-                  'Google Play · Producción · AAB firmado',
-                  style: TextStyle(fontSize: 12),
-                ),
-                Text(
-                  current
-                    ? (critical ? 'Aviso crítico activo' : 'Aviso normal activo')
-                    : 'Aviso desactivado',
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          OutlinedButton.icon(
-            onPressed: canManage && !busy
-              ? () => _configureDistribution(build)
-              : null,
-            icon: const Icon(Icons.rocket_launch_outlined),
-            label: const Text('Distribución'),
-          ),
-          if (build['aab_url'] != null)
-            TextButton.icon(
-              onPressed: () => _open(build['aab_url']?.toString()),
-              icon: const Icon(Icons.file_download_outlined),
-              label: const Text('Ver AAB'),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDistributionHistory() {
-    const pageSize = 8;
-    final maxPages = buildHistory.isEmpty
-      ? 1 : (buildHistory.length + pageSize - 1) ~/ pageSize;
-    final safePage = historyPage < maxPages ? historyPage : 0;
-    final rows = buildHistory.skip(safePage * pageSize).take(pageSize);
-    final playSync = status['play_sync'] is Map
-        ? Map<String, dynamic>.from(status['play_sync'] as Map)
-        : <String, dynamic>{};
-    final syncBuild = playSync['build_number']?.toString();
-    final syncVersion = playSync['version_name']?.toString();
-    final syncStatus = playSync['status']?.toString();
-    final syncTime = playSync['observed_at']?.toString();
-    final syncAvailable = playSync['available_to_all'] == true;
-    return _section('Distribución de actualizaciones · Producción', Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Controla el aviso de actualización para la versión '
-          'verificada en Google Play Producción. '
-          'No modifica Google Play ni envía notificaciones push.',
-        ),
-        if (syncBuild != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Play detectó Express $syncVersion · build $syncBuild · '
-            '${syncAvailable ? 'disponible para todos' : 'rollout $syncStatus; aún no disponible para todos'}'
-            '${syncTime == null ? '' : ' · sincronizado ${DateTime.tryParse(syncTime)?.toLocal().toString().substring(0, 16) ?? syncTime}'}',
-            style: TextStyle(
-              fontSize: 12,
-              color: syncAvailable ? Colors.green.shade700 : Colors.orange.shade800,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-        const SizedBox(height: 12),
-        if (buildHistory.isEmpty)
-          const Text('No se encontró una versión firmada y verificada en Google Play Producción.'),
-        for (final build in rows) ...[
-          const Divider(height: 12),
-          _historyDistributionRow(build),
-        ],
-        const SizedBox(height: 8),
-        Row(children: [
-          OutlinedButton(
-            onPressed: safePage > 0
-              ? () => setState(() => historyPage = safePage - 1) : null,
-            child: const Text('Anterior'),
-          ),
-          const SizedBox(width: 10),
-          Text('Página ' + (safePage + 1).toString() +
-              ' de ' + maxPages.toString()),
-          const SizedBox(width: 10),
-          OutlinedButton(
-            onPressed: safePage + 1 < maxPages
-              ? () => setState(() => historyPage = safePage + 1) : null,
-            child: const Text('Siguiente'),
-          ),
+  Widget _versionBox(String label, String version, String detail) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: _small),
+          Text(version, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: adminUiInk)),
+          Text(detail, style: _small),
         ]),
-      ],
-    ));
+      );
+
+  Widget _step(String title, String detail, {required bool done, required bool current, List<Widget> buttons = const []}) =>
+      AdminRow(
+        icon: done ? Icons.check_circle_rounded : current ? Icons.schedule_rounded : Icons.more_horiz_rounded,
+        color: done ? svGreen : current ? const Color(0xFFD97706) : adminUiMuted,
+        title: title,
+        subtitle: detail,
+        buttons: buttons,
+      );
+
+  /// Cómo se muestra el aviso dentro de la app para la versión de Play.
+  String _noticeState(Map<String, dynamic>? build) {
+    if (build == null) return '—';
+    final saved = _savedDistribution('${build['id']}', 'production');
+    if (saved?['is_current'] != true) return 'Apagado';
+    return saved?['is_critical'] == true ? 'Obligatorio' : 'Con «Más tarde»';
   }
 
   @override
@@ -991,108 +929,104 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
             candidateBuildNumber &&
         playSync['available_to_all'] == true;
     final nextCandidateVersion = row['version_name']?.toString() ??
-        playSync['version_name']?.toString() ?? '1.6.4';
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text('Express · Una sola aplicación', style: TextStyle(
-          fontSize: 23, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 8),
-        const Text('Una sola aplicación para pasajeros y conductores: la web se revisa primero. '
-            'Generar un APK o AAB requiere aprobación manual, además de la cola de compilación.'),
-        const SizedBox(height: 12),
-        if (!canManage)
-          _section('Solo lectura',
-            const Text('Tu cuenta no tiene permiso para administrar '
-              'publicaciones Android. Las compilaciones son globales '
-              'para Express, sin separación por país, zona ni APK de Prueba.')),
-        if (error != null)
-          _section('Error al consultar builds', Text(error!,
-              style: const TextStyle(color: Colors.red))),
-        if (loading)
-          const LinearProgressIndicator(),
-        _section('Flujo único Android', Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        playSync['version_name']?.toString() ?? '—';
+    // La candidata en curso es la que todavía no llegó a Play.
+    final open = hasCandidate && !candidateAlreadyInPlay &&
+        (storeBuildNumber == null || (candidateBuildNumber ?? 0) > storeBuildNumber);
+    String? versionOf(Map<String, dynamic> m) =>
+        '${m['build_number']}' == '$storeBuildNumber' ? m['version_name']?.toString() : null;
+    final storeVersion = versionOf(playSync) ?? versionOf(publishedRelease) ?? '—';
+    final storeDetail = 'build ${storeBuildNumber ?? '—'}'
+        '${'${playSync['build_number']}' != '$storeBuildNumber' ? '' : playSync['available_to_all'] == true ? ' · 100 %' : ' · ${playSync['status'] ?? 'en reparto'}'}';
+    final noticeBuild = buildHistory.isEmpty ? null : buildHistory.first;
+    final syncTime = playSync['observed_at']?.toString();
+    final failedFirst = error != null && status.isEmpty;
+
+    return AdminModulePage(onRefresh: _refresh, children: [
+      if (!canManage)
+        const AdminCard(title: 'Solo lectura', children: [
+          Text('Tu cuenta no tiene permiso para administrar publicaciones Android.', style: _small),
+        ]),
+      if (error != null)
+        AdminCard(
+          title: 'No se pudieron cargar las versiones',
+          trailing: TextButton(onPressed: _refresh, child: const Text('Reintentar')),
+          children: [Text(error!, style: const TextStyle(color: svRed))],
+        ),
+      if (loading) const LinearProgressIndicator(),
+      if (!failedFirst && !(loading && status.isEmpty)) ...[
+        AdminCard(
+          title: 'App Express',
+          subtitle: 'La misma para clientes y conductores',
+          trailing: IconButton(
+            tooltip: 'Actualizar estado',
+            onPressed: busy ? null : _refresh,
+            icon: const Icon(Icons.refresh_rounded, size: 20),
+          ),
           children: [
-            Text('Google Play: build vigente ${status['production_store_build'] ?? '—'} '
-                '· siguiente ${status['next_google_play_build'] ?? '—'}'),
-            const SizedBox(height: 8),
-            Text('1. Crear candidata única $nextCandidateVersion+${status['next_google_play_build'] ?? '—'}  →  '
-              '2. Autorizar en GitHub Actions con AUTORIZO APK+AAB PRUEBAS INTERNAS  →  '
-              '3. Probar la APK firmada; el mismo workflow carga su AAB a Internal  →  '
-              '4. Certificar y aprobar antes de promover ese mismo AAB a Producción.'),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: canManage && !busy ? _queue : null,
-              icon: const Icon(Icons.build_rounded),
-              label: Text('Preparar candidata $nextCandidateVersion + build ${status['next_google_play_build'] ?? '—'}'),
-            ),
-            const SizedBox(height: 14),
-            const Divider(),
-            const Text('Google Play · Pruebas internas',
-                style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            const Text(
-              'El flujo unificado genera APK + AAB del mismo commit. '
-              'La autorización en GitHub ejecuta la compilación, deja la APK '
-              'descargable para QA y carga el mismo AAB a la pista Internal. '
-              'No publica en Producción.',
-            ),
-            if (hasCandidate) ...[
-              const SizedBox(height: 16),
-              _details(row),
-              if (row['status'] == 'queued') ...[
-                const SizedBox(height: 12),
-                const Text(
-                  'La candidata está en cola. En GitHub Actions, selecciona '
-                  'la rama exacta que contiene el código candidato, pega el '
-                  'UUID mostrado en Detalles técnicos y escribe la frase de '
-                  'autorización indicada arriba.',
+            Row(children: [
+              Expanded(child: _versionBox('En Google Play', storeVersion, storeDetail)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _versionBox(
+                  'Siguiente',
+                  nextCandidateVersion,
+                  open
+                      ? 'build ${candidateBuildNumber ?? '—'} · ${friendlyStatus(row['status']?.toString() ?? '')}'
+                      : 'build ${nextBuildNumber ?? '—'} · sin crear',
                 ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: canManage && !busy
-                      ? () => _open(
-                            'https://github.com/jorge2610g/Expressdelivery/'
-                            'actions/workflows/build-android.yml',
-                          )
+              ),
+            ]),
+            const SizedBox(height: 6),
+            _step('Crear la versión', '', done: open, current: !open, buttons: [
+              Tooltip(
+                message: 'Preparar candidata $nextCandidateVersion + build ${nextBuildNumber ?? '—'}',
+                child: FilledButton(onPressed: canManage && !busy ? _queue : null, child: const Text('Crear')),
+              ),
+            ]),
+            _step('Probarla en un teléfono', 'Se descarga el APK', done: open && certified, current: open && !certified, buttons: [
+              if (row['apk_url'] != null)
+                OutlinedButton(onPressed: () => _open(row['apk_url']?.toString()), child: const Text('Probar APK real')),
+              if (hasCandidate)
+                OutlinedButton(
+                  onPressed: canManage && !busy && ready && !promoted ? _certify : null,
+                  child: const Text('Registrar pruebas Android'),
+                ),
+            ]),
+            _step('Aprobarla', '', done: open && approved, current: open && certified && !approved, buttons: [
+              if (hasCandidate)
+                OutlinedButton(
+                  onPressed: canManage && !busy && certified && !approved && !promoted && buildNumberMatchesGate
+                      ? _approve
                       : null,
-                  icon: const Icon(Icons.open_in_new),
+                  child: const Text('Aprobar'),
+                ),
+            ]),
+            _step('Subirla a Producción', 'Google Play la reparte', done: open && promoted, current: open && approved && !promoted, buttons: [
+              if (hasCandidate)
+                FilledButton(
+                  onPressed: canManage && !busy && approved && !promoted && buildNumberMatchesGate ? _promote : null,
+                  child: const Text('Promover APK/AAB'),
+                ),
+            ]),
+            if (hasCandidate) ...[
+              const SizedBox(height: 8),
+              if (row['status'] == 'queued') ...[
+                const Text(
+                  'La candidata está en cola. En GitHub Actions, selecciona la rama exacta que contiene el '
+                  'código candidato, pega el UUID de «Detalles técnicos» y escribe AUTORIZO APK+AAB PRUEBAS INTERNAS.',
+                  style: _small,
+                ),
+                TextButton.icon(
+                  onPressed: canManage && !busy
+                      ? () => _open('https://github.com/jorge2610g/Expressdelivery/actions/workflows/build-android.yml')
+                      : null,
+                  icon: const Icon(Icons.open_in_new, size: 18),
                   label: const Text('Abrir autorización de build en GitHub'),
                 ),
               ],
-              const SizedBox(height: 12),
-              Text('Pruebas: ${certified ? 'certificadas' : 'pendientes'}  ·  '
-                   'Aprobación: ${approved ? 'aprobada' : 'pendiente'}  ·  '
-                   'Publicada: ${promoted ? 'sí' : 'no'}'),
-              if (verification['qa_notes'] != null)
-                Text('Evidencia: ${verification['qa_notes']}'),
-              const SizedBox(height: 12),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                OutlinedButton.icon(
-                  onPressed: canManage && !busy && ready && !promoted
-                      ? _certify : null,
-                  icon: const Icon(Icons.fact_check_outlined),
-                  label: const Text('Registrar pruebas Android'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: canManage && !busy && certified &&
-                          !approved && !promoted && buildNumberMatchesGate
-                      ? _approve
-                      : null,
-                  icon: const Icon(Icons.verified_outlined),
-                  label: const Text('Aprobar'),
-                ),
-                FilledButton.icon(
-                  onPressed: canManage && !busy && approved &&
-                          !promoted && buildNumberMatchesGate
-                      ? _promote
-                      : null,
-                  icon: const Icon(Icons.publish_outlined),
-                  label: const Text('Promover APK/AAB'),
-                ),
-              ]),
-              const SizedBox(height: 8),
+              if (verification['qa_notes'] != null) Text('Evidencia: ${verification['qa_notes']}', style: _small),
+              const SizedBox(height: 6),
               Text(
                 !canManage
                     ? 'Tu cuenta no tiene permiso para cambiar el estado de esta candidata.'
@@ -1101,7 +1035,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
                         : !certified
                             ? 'Registra las pruebas realizadas para habilitar “Aprobar”.'
                             : candidateAlreadyInPlay
-                                ? 'Google Play ya confirmó esta versión en Producción. No vuelvas a aprobarla ni promoverla; configura el aviso desde Distribución de actualizaciones · Producción.'
+                                ? 'Google Play ya confirmó esta versión en Producción. No vuelvas a aprobarla ni promoverla; configura el aviso en «Cómo se muestra».'
                                 : !buildNumberMatchesGate
                                     ? 'Aprobación detenida: esta candidata es build ${candidateBuildNumber ?? '—'}, Play figura en ${storeBuildNumber ?? '—'} y el código reservado es ${nextBuildNumber ?? '—'}: la candidata debe ser mayor que Play y menor que el reservado. Sincroniza el estado real de Play antes de aprobar o promover.'
                                     : !approved
@@ -1109,64 +1043,77 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
                                         : promoted
                                             ? 'La candidata ya fue promovida en el flujo del Admin; eso no publica automáticamente en Google Play.'
                                             : 'La aprobación y promoción son pasos separados. Promover no publica automáticamente en Google Play.',
-                style: const TextStyle(fontSize: 12, color: Colors.black54),
+                style: _small,
               ),
+              const SizedBox(height: 8),
+              _details(row),
             ],
+            const ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              shape: Border(),
+              title: Text('Cómo funciona', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+              children: [
+                Text(
+                  'Probar la APK firmada y registrar las pruebas antes de promover ese mismo AAB a Producción. '
+                  'El flujo unificado genera APK + AAB del mismo commit. La autorización en GitHub ejecuta la '
+                  'compilación, deja la APK descargable para QA y carga el mismo AAB a la pista Internal. '
+                  'No se publica en Producción.',
+                  style: _small,
+                ),
+              ],
+            ),
           ],
-        )),
-        _buildDistributionHistory(),
-        _section('Avisar actualización a pasajeros y conductores', Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        ),
+        AdminCard(title: 'Avisar que hay una versión nueva', children: [
+          AdminInfoGrid([
+            ('Aviso en la app', _noticeState(noticeBuild)),
+            ('Versión avisada', publishedRelease['version_name']?.toString() ?? '—'),
+          ]),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            if (widget.canNotify) OutlinedButton.icon(
+              onPressed: canManage && !busy && publishedRelease['build_number'] != null
+                  ? _announcePublishedRelease
+                  : null,
+              icon: const Icon(Icons.campaign_rounded, size: 18),
+              label: const Text('Enviar aviso'),
+            ),
+            OutlinedButton.icon(
+              onPressed: canManage && !busy && noticeBuild != null ? () => _configureDistribution(noticeBuild) : null,
+              icon: const Icon(Icons.tune_rounded, size: 18),
+              label: const Text('Cómo se muestra'),
+            ),
+            if (noticeBuild?['aab_url'] != null)
+              TextButton(onPressed: () => _open(noticeBuild!['aab_url']?.toString()), child: const Text('Ver AAB')),
+          ]),
+          const SizedBox(height: 8),
+          Text(
+            noticeBuild == null
+                ? 'No se encontró una versión firmada y verificada en Google Play Producción.'
+                : 'Distribución de actualizaciones · Producción: Express ${noticeBuild['version_name']} · '
+                    'Build ${noticeBuild['build_number']}. No modifica Google Play ni envía avisos al teléfono.',
+            style: _small,
+          ),
+          if (syncTime != null)
             Text(
-              publishedRelease['build_number'] == null
-                  ? 'Todavía no hay una versión Android publicada en el '
-                    'registro oficial. No se pueden enviar avisos de actualización.'
-                  : 'Versión publicada: ${publishedRelease['version_name']} '
-                    '· build ${publishedRelease['build_number']}',
+              'Play sincronizado ${DateTime.tryParse(syncTime)?.toLocal().toString().substring(0, 16) ?? syncTime}',
+              style: _small,
             ),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: canManage && !busy &&
-                      publishedRelease['build_number'] != null
-                  ? _announcePublishedRelease : null,
-              icon: const Icon(Icons.campaign_rounded),
-              label: const Text('Avisar actualización'),
+        ]),
+        AdminCard(title: 'Publicaciones de Producción', children: [
+          if (releases.isEmpty) const Text('Aún no hay APK/AAB promovidos y listos.', style: _small),
+          for (final release in releases) ...[
+            _details(release),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: !busy && _isCertifiedPromotion(release) ? () => _publish(release) : null,
+              icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+              label: const Text('Registrar versión disponible en Play Store'),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Puedes elegir todos, pasajeros o conductores; todas las zonas '
-              'o la zona seleccionada. El aviso no es automático ni modifica '
-              'la publicación de Google Play.',
-              style: TextStyle(fontSize: 12),
-            ),
+            const Divider(),
           ],
-        )),
-        _section('Publicaciones de Producción', Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (releases.isEmpty)
-              const Text('Aún no hay APK/AAB promovidos y listos.'),
-            for (final release in releases) ...[
-              const Divider(),
-              _details(release),
-              const SizedBox(height: 6),
-              OutlinedButton.icon(
-                onPressed: !busy && _isCertifiedPromotion(release)
-                    ? () => _publish(release) : null,
-                icon: const Icon(Icons.cloud_upload_outlined),
-                label: const Text('Registrar versión disponible en Play Store'),
-              ),
-            ],
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: busy ? null : _refresh,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Actualizar estado'),
-            ),
-          ],
-        )),
+        ]),
       ],
-    );
+    ]);
   }
 }

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'core/admin_responsive.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
-import 'core/supabase_client.dart';
+import 'admin_module_ui.dart';
+import 'admin_money_common.dart' show MoneyRpc, moneyRpc;
 import 'core/admin_friendly_labels.dart';
 import 'admin_detail_dialogs.dart' show showAdminTripDetail;
 import 'core/admin_zone_clock.dart';
@@ -33,8 +33,16 @@ String _championshipState(String state) => switch (state) {
 /// Admin championships by assigned city and account-bound runtime.
 /// Writes are limited to superadmins in the Postgres RPC.
 class AdminDriverChampionshipPage extends StatefulWidget {
-  const AdminDriverChampionshipPage({
-    super.key,required this.channel,required this.zoneId,this.countryCode});
+  final bool canEdit;
+  final bool canNotify;
+  const AdminDriverChampionshipPage({this.canEdit=true, this.canNotify=false,
+    super.key,required this.channel,required this.zoneId,this.countryCode,
+    this.startId,this.create=false,this.onDone,this.rpc});
+  /// Con [onDone] no se dibuja la página: solo se abre el formulario ([create] o [startId]).
+  final String? startId;
+  final bool create;
+  final VoidCallback? onDone;
+  final MoneyRpc? rpc;
   final String channel;
   final String? zoneId;
   final String? countryCode;
@@ -66,7 +74,29 @@ class _AdminDriverChampionshipPageState
   Future<Map<String,dynamic>>? _rankFuture;
 
   @override
-  void initState(){super.initState();_reload();}
+  void initState(){
+    super.initState();_reload();
+    if(widget.onDone!=null){
+      _future.ignore();
+      WidgetsBinding.instance.addPostFrameCallback((_)=>_runStart());
+    }
+  }
+  Future<void> _runStart() async {
+    try {
+      final rows=await _future;
+      if(!mounted||!widget.canEdit)return;
+      if(widget.create){await _showEditor();return;}
+      final found=rows.where((r)=>'${r['id']}'==widget.startId);
+      if(found.isNotEmpty)await _showEditor(item:found.first);
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content:Text('No se pudieron cargar los campeonatos: '+friendlyError(e))));
+    }finally{
+      widget.onDone?.call();
+    }
+  }
+  Future<dynamic> _rpc(String name,{required Map<String,dynamic> params}) =>
+    (widget.rpc??moneyRpc)(name,params);
   @override
   void didUpdateWidget(covariant AdminDriverChampionshipPage oldWidget){
     super.didUpdateWidget(oldWidget);
@@ -83,7 +113,7 @@ class _AdminDriverChampionshipPageState
   void _reload(){
     _future=()async{
       if(widget.zoneId==null) return <Map<String,dynamic>>[];
-      final raw=await supabase.rpc('admin_driver_championship_list',params:{
+      final raw=await _rpc('admin_driver_championship_list',params:{
         'p_zone_id':widget.zoneId,'p_channel':widget.channel});
       final list=raw is List?raw.whereType<Map>()
         .map((x)=>Map<String,dynamic>.from(x)).toList()
@@ -103,10 +133,11 @@ class _AdminDriverChampionshipPageState
     final id=_rankId;
     if(id==null){_rankFuture=null;return;}
     _rankFuture=()async{
-      final raw=await supabase.rpc('admin_driver_championship_ranking',params:{
+      final raw=await _rpc('admin_driver_championship_ranking',params:{
         'p_championship_id':id,'p_service_key':_rankService});
       return raw is Map?Map<String,dynamic>.from(raw):<String,dynamic>{};
     }();
+    if(widget.onDone!=null)_rankFuture!.ignore();
   }
   void _newRecord(){
     _id=null;_service='*';_state='draft';
@@ -164,7 +195,7 @@ class _AdminDriverChampionshipPageState
       // De medianoche a medianoche de la ciudad; el último día cuenta completo.
       final start=zoneInstant(DateTime(_starts.year,_starts.month,_starts.day));
       final end=zoneInstant(DateTime(_ends.year,_ends.month,_ends.day+1));
-      final response=await supabase.rpc('admin_driver_championship_save',params:{
+      final response=await _rpc('admin_driver_championship_save',params:{
         'p_id':_id,'p_zone_id':widget.zoneId,'p_channel':widget.channel,
         'p_service_key':_service,'p_title':_title.text.trim(),
         'p_starts_at':start.toIso8601String(),
@@ -208,9 +239,9 @@ class _AdminDriverChampionshipPageState
     final id=row['id']?.toString();
     if(id==null)return;
     DateTime? closeAt; // null = ahora
-    bool notify=true,busy=false;
+    bool notify=widget.canNotify,busy=false;
     Future<Map<String,dynamic>> preview()async{
-      final raw=await supabase.rpc('admin_driver_championship_finalize_preview',
+      final raw=await _rpc('admin_driver_championship_finalize_preview',
         params:{'p_id':id,'p_closed_at':closeAt==null?null:zoneInstant(closeAt!).toIso8601String()});
       return Map<String,dynamic>.from(raw as Map);
     }
@@ -276,6 +307,7 @@ class _AdminDriverChampionshipPageState
                 for(final r in top.take(6))
                   Text('${r['position']}. ${r['name']} · ${r['rides']} viajes'),
                 const SizedBox(height:12),
+                if(widget.canNotify)
                 CheckboxListTile(
                   contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,
                   value:notify,
@@ -295,7 +327,7 @@ class _AdminDriverChampionshipPageState
               onPressed:busy?null:()async{
                 busy=true;setLocal((){});
                 try{
-                  final res=await supabase.rpc('admin_driver_championship_finalize',
+                  final res=await _rpc('admin_driver_championship_finalize',
                     params:{'p_id':id,'p_closed_at':closeAt==null?null:zoneInstant(closeAt!).toIso8601String(),
                       'p_notify':notify});
                   final sent=(res is Map?res['notified']:null)??0;
@@ -431,7 +463,7 @@ class _AdminDriverChampionshipPageState
     final id=_rankId;
     if(id==null)return;
     final future=()async{
-      final raw=await supabase.rpc('admin_driver_championship_driver_trips',params:{
+      final raw=await _rpc('admin_driver_championship_driver_trips',params:{
         'p_championship_id':id,'p_driver_id':row['driver_id'],
         'p_service_key':_rankService});
       return raw is Map?Map<String,dynamic>.from(raw):<String,dynamic>{};
@@ -513,48 +545,78 @@ class _AdminDriverChampionshipPageState
     ));
   }
 
-  /// Ranking del campeonato elegido, con filtro por servicio cuando es de «todos».
-  Widget _rankingCard(List<Map<String,dynamic>> records){
-    if(_rankId==null||_rankFuture==null)return const SizedBox.shrink();
-    final champ=records.firstWhere((c)=>c['id']?.toString()==_rankId,
-      orElse:()=><String,dynamic>{});
+  static const _months=['enero','febrero','marzo','abril','mayo','junio','julio',
+    'agosto','septiembre','octubre','noviembre','diciembre'];
+
+  String _period(Map<String,dynamic> row){
+    final from=championshipDay(row['starts_at']),to=championshipDay(row['ends_at'],end:true);
+    if(from==null||to==null)return 'Sin fechas';
+    final now=zoneNow();
+    int days(DateTime d)=>DateTime.utc(d.year,d.month,d.day)
+      .difference(DateTime.utc(now.year,now.month,now.day)).inDays;
+    final left=days(to),wait=days(from);
+    final note=row['finalized_at']!=null?'':wait>0?' · empieza en $wait ${wait==1?'día':'días'}'
+      :left<0?' · terminó':left==0?' · termina hoy':' · termina en $left ${left==1?'día':'días'}';
+    return '${_format(from)} al ${_format(to)}$note';
+  }
+
+  String _nextLabel(Map<String,dynamic> row){
+    final next=championshipDay(row['ends_at']);
+    return next==null?'Crear el del mes siguiente':'Crear el de ${_months[next.month-1]}';
+  }
+
+  Widget _headCard(Map<String,dynamic> row){
+    final open=row['finalized_at']==null;
+    return AdminCard(children:[
+      Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Icon(Icons.emoji_events_outlined,size:30,color:Color(0xFFD97706)),
+        const SizedBox(width:12),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(row['title']?.toString()??'Campeonato',
+            style:const TextStyle(fontSize:16,fontWeight:FontWeight.w900)),
+          Text(_period(row),style:const TextStyle(fontSize:12.5,color:Color(0xFF667085))),
+          Text(_serviceName(row['service_key']?.toString()??'*')+' · '+_championshipStateOf(row)
+            +' · metas '+(row['goal_first']??50).toString()+'/'+(row['goal_second']??30).toString()
+            +'/'+(row['goal_third']??10).toString()+' viajes',
+            style:const TextStyle(fontSize:12.5,color:Color(0xFF667085))),
+        ])),
+        if(widget.canEdit)...[
+          if(open)OutlinedButton.icon(onPressed:()=>_showEditor(item:row),
+            icon:const Icon(Icons.edit_outlined,size:18),label:const Text('Editar')),
+          PopupMenuButton<String>(
+            tooltip:'Más',
+            onSelected:(v)=>v=='next'?_showEditor(nextFrom:row):_finalize(row),
+            itemBuilder:(_)=>[
+              PopupMenuItem(value:'next',child:Text(_nextLabel(row))),
+              if(open)const PopupMenuItem(value:'end',child:Text('Finalizar')),
+            ]),
+        ],
+      ]),
+    ]);
+  }
+
+  /// Los 10 mejores del campeonato elegido, con su avance hacia la meta del 1.er lugar.
+  Widget _rankingCard(Map<String,dynamic> champ){
     final allServices=champ['service_key']?.toString()=='*';
+    final goal=(champ['goal_first'] as num?)?.toInt()??50;
     const services=[['*','Todos'],['moto','Moto (Express y Plus)'],
       ['motorcycle','Moto Express'],['motorcycle_comfort','Moto Plus'],
       ['economy','Auto Express'],['comfort','Auto Comfort'],['xl','Auto XL']];
-    return Card(child:Padding(padding:const EdgeInsets.all(16),
-      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[
-          const Icon(Icons.leaderboard_outlined,color:Color(0xFF2563EB)),
-          const SizedBox(width:10),
-          Expanded(child:Text('Los 10 mejores · '+(champ['title']?.toString()??''),
-            style:const TextStyle(fontSize:16,fontWeight:FontWeight.w900))),
-          IconButton(tooltip:'Actualizar ranking',
-            onPressed:()=>setState(_loadRanking),
-            icon:const Icon(Icons.refresh_rounded)),
-        ]),
-        Text(allServices
-            ?'Campeonato de todos los servicios · ve el ranking de cada uno'
-            :'Servicio: '+_serviceName(champ['service_key']?.toString()??'*'),
-          style:const TextStyle(fontSize:12,color:Color(0xFF667085))),
-        if(allServices)...[
-          const SizedBox(height:10),
-          Wrap(spacing:8,runSpacing:6,children:[
-            for(final sv in services)
-              ChoiceChip(
-                label:Text(sv[1]),
-                selected:_rankService==sv[0],
-                onSelected:(_)=>setState((){_rankService=sv[0];_loadRanking();}),
-              ),
-          ]),
-        ],
-        const SizedBox(height:12),
-        FutureBuilder<Map<String,dynamic>>(
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      if(allServices)Padding(padding:const EdgeInsets.only(bottom:12),
+        child:Wrap(spacing:8,runSpacing:6,children:[
+          for(final sv in services)
+            ChoiceChip(label:Text(sv[1]),selected:_rankService==sv[0],
+              onSelected:(_)=>setState((){_rankService=sv[0];_loadRanking();})),
+        ])),
+      AdminCard(title:'Los 10 mejores',
+        trailing:IconButton(tooltip:'Actualizar ranking',
+          onPressed:()=>setState(_loadRanking),icon:const Icon(Icons.refresh_rounded)),
+        children:[FutureBuilder<Map<String,dynamic>>(
           future:_rankFuture,
           builder:(context,snap){
             if(snap.connectionState!=ConnectionState.done)
-              return const Padding(padding:EdgeInsets.all(16),
-                child:Center(child:CircularProgressIndicator()));
+              return const LinearProgressIndicator();
             if(snap.hasError)
               return Text('No se pudo cargar la clasificación: '+friendlyError(snap.error));
             final rows=((snap.data?['rows']) is List)
@@ -563,36 +625,38 @@ class _AdminDriverChampionshipPageState
               :<Map<String,dynamic>>[];
             if(rows.isEmpty)
               return const Text('Todavía no hay conductores en la clasificación.');
-            const medals=['🥇','🥈','🥉'];
-            return Column(children:[
-              for(final r in rows)
-                ListTile(
-                  dense:true,
-                  leading:SizedBox(width:44,child:Text(
-                    (r['position'] as num)<=3
-                      ?medals[(r['position'] as num).toInt()-1]
-                      :'#'+r['position'].toString(),
-                    maxLines:1,softWrap:false,overflow:TextOverflow.visible,
-                    // Medallas un poco más grandes; el número de puesto, discreto.
-                    style:TextStyle(
-                      fontSize:(r['position'] as num)<=3?20:14,
-                      fontWeight:FontWeight.w700,
-                      color:const Color(0xFF475467)))),
-                  title:Text(r['name']?.toString()??'Conductor'),
-                  trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-                    Text(r['rides'].toString()+' viajes',
-                      style:const TextStyle(fontWeight:FontWeight.w800)),
-                    const SizedBox(width:6),
-                    const Icon(Icons.chevron_right_rounded,size:20),
-                  ]),
-                  onTap:()=>_showDriverTrips(r),
-                ),
-            ]);
-          }),
+            return Column(children:[for(final r in rows)_rankRow(r,goal)]);
+          })]),
+    ]);
+  }
+
+  Widget _rankRow(Map<String,dynamic> r,int goal){
+    final position=(r['position'] as num?)?.toInt()??0;
+    final rides=(r['rides'] as num?)?.toInt()??0;
+    final medal=switch(position){1=>const Color(0xFFF2C14E),2=>const Color(0xFFCBD5E1),
+      3=>const Color(0xFFE7A978),_=>const Color(0xFFF1F5F9)};
+    return InkWell(onTap:()=>_showDriverTrips(r),child:Padding(
+      padding:const EdgeInsets.symmetric(vertical:8),
+      child:Row(children:[
+        CircleAvatar(radius:14,backgroundColor:medal,child:Text('$position',
+          style:const TextStyle(fontSize:12,fontWeight:FontWeight.w900,color:Color(0xFF101828)))),
+        const SizedBox(width:12),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(r['name']?.toString()??'Conductor',style:const TextStyle(fontWeight:FontWeight.w700)),
+          const SizedBox(height:4),
+          LinearProgressIndicator(value:goal>0?(rides/goal).clamp(0,1).toDouble():0,
+            minHeight:6,borderRadius:BorderRadius.circular(6)),
+        ])),
+        const SizedBox(width:12),
+        Text('$rides',style:const TextStyle(fontWeight:FontWeight.w900)),
+        const SizedBox(width:4),
+        Text('de $goal',style:const TextStyle(fontSize:12,color:Color(0xFF667085))),
       ])));
   }
+
   @override
   Widget build(BuildContext context){
+    if(widget.onDone!=null)return const SizedBox.shrink();
     if(widget.zoneId==null)
       return const Center(child:Text('Selecciona una ciudad para continuar.'));
     return FutureBuilder<List<Map<String,dynamic>>>(
@@ -607,64 +671,31 @@ class _AdminDriverChampionshipPageState
               child:const Text('Reintentar')),
           ]));
         final records=snapshot.data??<Map<String,dynamic>>[];
-        return ListView(padding:const EdgeInsets.all(22),children:[
-          AdminBar(children:[
-            const Icon(Icons.emoji_events_outlined,color:Color(0xFF2563EB),size:30),
-            const SizedBox(width:12),
-            const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text('Campeonato Express',style:TextStyle(
-                fontSize:21,fontWeight:FontWeight.w900)),
-              Text('Clasificación de viajes por ciudad y servicio, con premios configurables',
-                style:TextStyle(fontSize:12,color:Color(0xFF667085))),
-            ])),
-            FilledButton.icon(onPressed:()=>_showEditor(),
-              icon:const Icon(Icons.add),label:const Text('Crear campeonato')),
+        final found=records.where((c)=>c['id']?.toString()==_rankId);
+        final champ=found.isNotEmpty?found.first:records.isNotEmpty?records.first:null;
+        final others=[for(final c in records)if(c['id']!=champ?['id'])c];
+        return AdminModulePage(children:[
+          if(champ==null)AdminCard(children:[
+            const Text('Todavía no se ha creado un campeonato.'),
+            if(widget.canEdit)Padding(padding:const EdgeInsets.only(top:10),
+              child:Align(alignment:Alignment.centerLeft,child:FilledButton.icon(
+                onPressed:()=>_showEditor(),icon:const Icon(Icons.add),
+                label:const Text('Crear campeonato')))),
+          ]) else ...[
+            _headCard(champ),
+            if(_rankFuture!=null)_rankingCard(champ),
+          ],
+          if(others.isNotEmpty)AdminCard(title:'Otros campeonatos',children:[
+            for(final row in others)
+              AdminRow(
+                icon:Icons.emoji_events_outlined,
+                title:row['title']?.toString()??'Campeonato',
+                subtitle:_period(row)+' · '+_championshipStateOf(row),
+                last:row==others.last,
+                onTap:()=>setState((){
+                  _rankId=row['id']?.toString();_rankService='*';_loadRanking();
+                })),
           ]),
-          const SizedBox(height:16),
-          Card(child:Padding(padding:const EdgeInsets.all(16),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text('Campeonatos de esta zona · '+(widget.channel=='preview'
-                ?'PRUEBA':'PRODUCCIÓN'),
-                style:const TextStyle(fontWeight:FontWeight.w800)),
-              const SizedBox(height:10),
-              if(records.isEmpty)const Text('Todavía no se ha creado un campeonato.'),
-              for(final row in records)
-                AdminRowWithActions(
-                  leading:const Icon(Icons.emoji_events_outlined),
-                  selected:_rankId==row['id']?.toString(),
-                  body:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                    Text(row['title']?.toString()??'',
-                      style:const TextStyle(fontWeight:FontWeight.w700)),
-                    Text(
-                      _serviceName(row['service_key']?.toString()??'*')+
-                      ' · '+_championshipStateOf(row)+
-                      ' · metas '+(row['goal_first']??50).toString()+'/'+
-                      (row['goal_second']??30).toString()+'/'+
-                      (row['goal_third']??10).toString()+' viajes',
-                      style:const TextStyle(fontSize:12.5,color:Color(0xFF667085))),
-                  ]),
-                  actions:[
-                    TextButton.icon(
-                      onPressed:()=>_showEditor(nextFrom:row),
-                      icon:const Icon(Icons.event_repeat_outlined,size:18),
-                      label:const Text('Crear el mes siguiente')),
-                    if(row['finalized_at']==null)
-                      TextButton.icon(
-                        onPressed:()=>_finalize(row),
-                        icon:const Icon(Icons.flag_outlined,size:18),
-                        label:const Text('Finalizar')),
-                    if(row['finalized_at']==null)
-                      IconButton(tooltip:'Editar',
-                        icon:const Icon(Icons.edit_outlined),
-                        onPressed:()=>_showEditor(item:row)),
-                  ],
-                  onTap:()=>setState((){
-                    _rankId=row['id']?.toString();_rankService='*';_loadRanking();
-                  }),
-                ),
-            ]))),
-          const SizedBox(height:15),
-          _rankingCard(records),
         ]);
       },
     );

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'admin_people_board.dart' show CountTabs;
 import 'core/admin_friendly_error.dart';
-import 'core/admin_hero.dart';
 import 'core/admin_ui.dart';
 import 'core/supabase_client.dart';
 
@@ -318,10 +318,15 @@ class AdminRulesPage extends StatefulWidget {
     this.groups = const [],
     this.before,
     this.after,
+    this.lead = const [],
     this.pickEnvironment = false,
     this.allowPreview = true,
     this.controller,
+    this.embedded = false,
   });
+
+  /// Dentro de otra pantalla: sin título ni desplazamiento propio.
+  final bool embedded;
 
   final String title;
   final String subtitle;
@@ -334,6 +339,9 @@ class AdminRulesPage extends StatefulWidget {
   final List<AdminRuleGroup> groups;
   final AdminRuleExtras? before;
   final AdminRuleExtras? after;
+
+  /// Contenido de la pantalla que va antes de sus reglas.
+  final List<Widget> lead;
 
   /// Para módulos sin filtro Producción/Prueba arriba.
   final bool pickEnvironment;
@@ -450,11 +458,16 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
         listenable: rules,
         builder: (context, _) {
           final all = widget.zoneId == null && environment != 'preview';
-          return ListView(
-            padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 12 : 22),
-            children: [
-              AdminHero(icon: widget.icon, title: widget.title, subtitle: widget.subtitle),
-              const SizedBox(height: 14),
+          final children = <Widget>[
+              ...widget.lead,
+              if (!widget.embedded && widget.title.isNotEmpty) Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: adminUiInk)),
+                  if (widget.subtitle.isNotEmpty)
+                    Text(widget.subtitle, style: const TextStyle(fontSize: 13, color: adminUiMuted)),
+                ]),
+              ),
               if (widget.pickEnvironment && widget.allowPreview)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -487,18 +500,24 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
                   AdminRuleCard(title: g.title, subtitle: g.subtitle, children: g.items.map(_item).toList()),
                 ...?widget.after?.call(context, rules, environment),
               ],
-            ],
-          );
+          ];
+          return widget.embedded
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)
+              : ListView(
+                  padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 12 : 22), children: children);
         },
       );
 }
 
 class AdminModuleTab {
-  const AdminModuleTab(this.label, this.icon, this.builder);
+  const AdminModuleTab(this.label, this.icon, this.builder, {this.count});
 
   final String label;
   final IconData icon;
   final WidgetBuilder builder;
+
+  /// Lo que espera respuesta en esa pestaña.
+  final int? count;
 }
 
 /// Pestañas de un módulo: la primera es su pantalla de siempre y luego sus reglas.
@@ -514,31 +533,16 @@ class AdminModuleTabs extends StatelessWidget {
     final current = selected < tabs.length ? selected : 0;
     final page = KeyedSubtree(key: ValueKey('module-tab-$current'), child: tabs[current].builder(context));
     if (tabs.length == 1) return page;
+    final narrow = MediaQuery.sizeOf(context).width < 700;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Material(
-        color: Colors.white,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Row(children: [
-            for (var i = 0; i < tabs.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: TextButton.icon(
-                  key: ValueKey('module-tab-button-$i'),
-                  onPressed: () => onSelected(i),
-                  style: TextButton.styleFrom(
-                    backgroundColor: i == current ? adminUiBlueSoft : null,
-                    foregroundColor: i == current ? adminUiBlue : adminUiMuted,
-                  ),
-                  icon: Icon(tabs[i].icon, size: 17),
-                  label: Text(tabs[i].label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                ),
-              ),
-          ]),
+      Padding(
+        padding: EdgeInsets.fromLTRB(narrow ? 12 : 22, 6, narrow ? 12 : 22, 0),
+        child: CountTabs(
+          tabs: [for (final (i, t) in tabs.indexed) ('$i', t.label, t.count)],
+          value: '$current',
+          onChanged: (v) => onSelected(int.parse(v)),
         ),
       ),
-      const Divider(height: 1, color: adminUiLine),
       Expanded(child: page),
     ]);
   }

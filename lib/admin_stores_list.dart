@@ -1,0 +1,229 @@
+import 'package:flutter/material.dart';
+
+import 'admin_module_ui.dart';
+import 'admin_people_board.dart';
+import 'admin_services_dialogs.dart' show SvChip;
+import 'admin_services_model.dart';
+import 'core/admin_money.dart';
+import 'core/admin_zone_clock.dart';
+import 'core/supabase_client.dart';
+
+/// Tipo del local, lo que usa de Express y si está recibiendo pedidos.
+String storeKind(Map<String, dynamic> m) => m['category_key'] == 'markets' ? 'Súper' : 'Restaurante';
+String storeMode(Map<String, dynamic> m) => switch (m['courier_mode']?.toString()) {
+      'courier' => 'Solo repartidor',
+      'both' => 'Menú + repartidor',
+      _ => 'Solo menú',
+    };
+bool storeOpen(Map<String, dynamic> m) => m['open_override'] != false;
+String storeRating(Map<String, dynamic> m) {
+  final r = num.tryParse('${m['rating'] ?? ''}') ?? 0;
+  return r <= 0 ? '—' : '★ ${r.toStringAsFixed(1).replaceAll('.', ',')}';
+}
+
+Widget storeIcon(Map<String, dynamic> m, [double size = 38]) => Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(color: Color(0xFFFDE7D3), shape: BoxShape.circle),
+      child: Icon(m['category_key'] == 'markets' ? Icons.shopping_cart_outlined : Icons.storefront_rounded,
+          size: size / 2, color: const Color(0xFFC2410C)),
+    );
+
+/// Resumen de hoy en la ciudad (`admin_delivery_dashboard`, del día de la ciudad).
+Future<Map<String, dynamic>> loadStoresToday(String channel, String zoneId) async {
+  final now = zoneNow();
+  final day = '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}';
+  final value = await supabase.rpc('admin_delivery_dashboard',
+      params: {'p_zone_id': zoneId, 'p_channel': channel, 'p_from': day, 'p_to': day});
+  return value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
+}
+
+/// Pedidos y venta de hoy de un local. El resumen trae los 8 con más pedidos.
+(String, String) storeToday(Map<String, dynamic>? today, Object? name) {
+  if (today == null) return ('—', '—');
+  final orders = today['orders'] is Map ? today['orders'] as Map : const {};
+  final top = orders['top_merchants'] is List ? orders['top_merchants'] as List : const [];
+  final currency = '${today['currency'] ?? ''}';
+  for (final t in top.whereType<Map>()) {
+    if (t['name'] == name) return ('${t['orders']}', adminMoney(t['sales'], currency));
+  }
+  return top.length < 8 ? ('0', adminMoney(0, currency)) : ('—', '—');
+}
+
+/// Pestaña «Locales»: la lista de la ciudad con lo vendido hoy.
+class AdminStoresList extends StatefulWidget {
+  final String channel;
+  final String? zoneId;
+  final List<Map<String, dynamic>> merchants;
+  final Future<void> Function() onRefresh;
+  final VoidCallback onNew;
+  final void Function(Map<String, dynamic>) onOpen, onEdit, onServices, onAccess, onPreview;
+
+  /// `null` en solo lectura: no se entra al panel del local.
+  final void Function(Map<String, dynamic>)? onEnter;
+  final VoidCallback? onSummary;
+
+  /// Solicitudes de alta pendientes (solo cuando las hay).
+  final Widget? applications;
+
+  /// Solo para pruebas.
+  final Future<Map<String, dynamic>> Function()? todayLoader;
+
+  const AdminStoresList({
+    super.key,
+    required this.channel,
+    required this.zoneId,
+    required this.merchants,
+    required this.onRefresh,
+    required this.onNew,
+    required this.onOpen,
+    required this.onEnter,
+    required this.onPreview,
+    required this.onEdit,
+    required this.onServices,
+    required this.onAccess,
+    this.onSummary,
+    this.applications,
+    this.todayLoader,
+  });
+
+  @override
+  State<AdminStoresList> createState() => _AdminStoresListState();
+}
+
+class _AdminStoresListState extends State<AdminStoresList> {
+  Map<String, dynamic>? today;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (widget.todayLoader == null && widget.zoneId == null) return;
+    try {
+      final v = await (widget.todayLoader?.call() ?? loadStoresToday(widget.channel, widget.zoneId!));
+      if (mounted) setState(() => today = v);
+    } catch (_) {
+      // Sin el resumen la lista sigue: las cifras de hoy quedan en «—».
+    }
+  }
+
+  Map get _orders => today?['orders'] is Map ? today!['orders'] as Map : const {};
+
+  List<PeopleAction> _actions(Map<String, dynamic> m) => [
+        if (widget.onEnter != null) PeopleAction(Icons.open_in_new_rounded, 'Entrar a su panel', () => widget.onEnter!(m)),
+        PeopleAction(Icons.edit_outlined, 'Editar local', () => widget.onEdit(m)),
+        PeopleAction(Icons.tune_rounded, 'Qué usa y tarifas', () => widget.onServices(m)),
+        PeopleAction(Icons.key_outlined, 'Correo y contraseña', () => widget.onAccess(m)),
+        PeopleAction(Icons.visibility_outlined, 'Vista del local (como la ve el cliente)', () => widget.onPreview(m)),
+      ];
+
+  Widget _cells(Widget name, List<Widget> cells, Widget menu) => Row(children: [
+        Expanded(child: name),
+        for (final (i, w) in cells.indexed)
+          SizedBox(width: const [92.0, 56.0, 84.0, 116.0, 136.0][i], child: Align(alignment: Alignment.centerLeft, child: w)),
+        SizedBox(width: 40, child: menu),
+      ]);
+
+  Widget _row(BuildContext context, Map<String, dynamic> m) {
+    final (orders, sales) = storeToday(today, m['name']);
+    final open = storeOpen(m);
+    final chip = SvChip(open ? 'Abierto' : 'Cerrado', open ? svGreen : svGray);
+    final name = '${m['name'] ?? 'Local'}';
+    const strong = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: svInk);
+    const soft = TextStyle(fontSize: 12, color: Color(0xFF64748B));
+    return LayoutBuilder(builder: (_, box) {
+      if (box.maxWidth < 760) {
+        return AdminRow(
+          leading: storeIcon(m),
+          title: name,
+          badge: chip,
+          subtitle: '${storeKind(m)} · ${storeMode(m)}\n${storeRating(m)} · $orders pedidos hoy · $sales',
+          actions: _actions(m),
+          onTap: () => widget.onOpen(m),
+        );
+      }
+      return InkWell(
+        onTap: () => widget.onOpen(m),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
+          child: _cells(
+            Row(children: [
+              storeIcon(m),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, overflow: TextOverflow.ellipsis, style: strong),
+                  Text(storeKind(m), style: soft),
+                ]),
+              ),
+            ]),
+            [chip, Text(storeRating(m), style: soft), Text('$orders pedidos', style: soft), Text(sales, style: strong), Text(storeMode(m), style: soft)],
+            AdminRowMenu(_actions(m)),
+          ),
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = widget.merchants;
+    final currency = '${today?['currency'] ?? ''}';
+    final both = {for (final m in rows) storeKind(m)}.length > 1;
+    return AdminModulePage(
+      summary: '${rows.length} ${rows.length == 1 ? 'local' : 'locales'}'
+          '${today == null ? '' : ' · ${_orders['total'] ?? 0} pedidos hoy · ${adminMoney(_orders['sales'], currency)} vendidos'}',
+      actions: [
+        FilledButton.icon(onPressed: widget.onNew, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Nuevo local')),
+      ],
+      onRefresh: () async {
+        await widget.onRefresh();
+        await _load();
+      },
+      children: [
+        if (widget.applications != null) widget.applications!,
+        AdminBoard<Map<String, dynamic>>(
+          rows: rows,
+          searchHint: 'Buscar local',
+          searchText: (m) => '${m['name']} ${m['address']}',
+          tabs: [
+            AdminBoardTab('all', 'Todos', (_) => true),
+            AdminBoardTab('open', 'Abiertos', storeOpen),
+            AdminBoardTab('closed', 'Cerrados', (m) => !storeOpen(m)),
+            if (both) AdminBoardTab('rest', 'Restaurantes', (m) => storeKind(m) == 'Restaurante'),
+            if (both) AdminBoardTab('super', 'Súper', (m) => storeKind(m) == 'Súper'),
+          ],
+          header: LayoutBuilder(builder: (_, box) {
+            if (box.maxWidth < 760) return const SizedBox(height: 4);
+            const head = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF64748B));
+            return Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              child: _cells(
+                const Text('Local', style: head),
+                [for (final t in const ['Ahora', 'Nota', 'Hoy', 'Vendido hoy', 'Qué usa']) Text(t, style: head)],
+                const SizedBox(),
+              ),
+            );
+          }),
+          row: _row,
+          empty: 'No hay locales en esta lista.',
+          emptyIcon: Icons.storefront_rounded,
+        ),
+        if (widget.onSummary != null)
+          AdminCard(children: [
+            AdminRow(
+              icon: Icons.bar_chart_rounded,
+              title: 'Resumen de ventas',
+              subtitle: 'Ventas por día, los que más venden, envíos y cortes',
+              onTap: widget.onSummary,
+              last: true,
+            ),
+          ]),
+      ],
+    );
+  }
+}

@@ -174,7 +174,12 @@ void main() {
   });
 
   test('cada interruptor está en un módulo y tiene su texto', () {
-    final source = File('lib/admin_panel.dart').readAsStringSync() + File('lib/admin_config_pages.dart').readAsStringSync();
+    final source = [
+      'lib/admin_panel.dart',
+      'lib/admin_config_pages.dart',
+      'lib/admin_pricing_places.dart',
+      'lib/admin_pricing_rules.dart',
+    ].map((f) => File(f).readAsStringSync()).join();
     for (final key in adminRuleTexts.keys.where((k) => k != 'passenger_service_bar_enabled')) {
       expect(source, contains("'$key'"), reason: key);
     }

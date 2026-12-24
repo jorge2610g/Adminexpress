@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'admin_module_ui.dart';
 import 'core/admin_friendly_error.dart';
 
 import 'core/supabase_client.dart';
@@ -171,28 +172,16 @@ class _AdminZoneCancellationFeesEditorState
   @override
   Widget build(BuildContext context) {
     final zone = widget.zone['name']?.toString() ?? 'Zona';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return AdminCard(
+      title: 'Cancelar un viaje ya aceptado',
+      children: [
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
-              children: [
-                Icon(Icons.money_off_csred_outlined, color: Color(0xFF2563EB)),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Cobro por cancelación',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
-                  ),
-                ),
-              ],
-            ),
             const SizedBox(height: 6),
             Text(
-              'Zona: $zone · Entorno: ${widget.channel == 'preview' ? 'Prueba' : 'Producción'}. '
-              'La tarifa se aplica solo al cancelar un viaje aceptado dentro del plazo de espera.',
+              '$zone · ${widget.channel == 'preview' ? 'Prueba' : 'Producción'}. '
+              'El cobro se aplica solo al cancelar un viaje aceptado dentro del plazo de espera.',
             ),
             if (_loading)
               const Padding(
@@ -255,7 +244,7 @@ class _AdminZoneCancellationFeesEditorState
             ],
           ],
         ),
-      ),
+      ],
     );
   }
 }

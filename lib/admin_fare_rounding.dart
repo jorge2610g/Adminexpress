@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'admin_module_ui.dart';
 import 'core/admin_friendly_error.dart';
 
 import 'core/supabase_client.dart';
@@ -33,7 +34,7 @@ class _AdminFareRoundingEditorState extends State<AdminFareRoundingEditor> {
   static const Map<String, String> _increments = {
     '0.01': 'Con centavos (0,01)',
     '0.5': 'Cada 0,50',
-    '1': 'Solo enteros (1,00)',
+    '1': 'Enteros',
   };
 
   @override
@@ -115,26 +116,15 @@ class _AdminFareRoundingEditorState extends State<AdminFareRoundingEditor> {
     final sample = (8.59 / step).round() * step;
     final example =
         step >= 1 ? sample.toStringAsFixed(0) : sample.toStringAsFixed(2);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return AdminCard(
+      title: 'Redondeo',
+      children: [
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
-              children: [
-                Icon(Icons.price_check_rounded, color: Color(0xFF2563EB)),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text('Redondeo real de tarifas',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                ),
-              ],
-            ),
             const SizedBox(height: 8),
             Text(
-              'Moneda $_currency · ${widget.channel == 'preview' ? 'Prueba' : 'Producción'}. '
-              'Se aplica al monto guardado y las ganancias, no solo a la pantalla.',
+              'Moneda $_currency. Se aplica al monto guardado y las ganancias, no solo a la pantalla.',
               style: const TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 12),
@@ -148,7 +138,7 @@ class _AdminFareRoundingEditorState extends State<AdminFareRoundingEditor> {
                     initialValue: _increment,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Incremento permitido',
+                      labelText: 'El precio termina en',
                     ),
                     items: _increments.entries
                         .map((entry) => DropdownMenuItem(
@@ -202,7 +192,7 @@ class _AdminFareRoundingEditorState extends State<AdminFareRoundingEditor> {
             ],
           ],
         ),
-      ),
+      ],
     );
   }
 }

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'admin_wallets_helpers.dart';
 import 'core/admin_dropdown_field.dart';
+import 'admin_module_ui.dart' show adminConfirm;
 import 'core/admin_friendly_error.dart';
+import 'core/admin_money.dart';
 import 'core/supabase_client.dart';
 
 // Dinero de una persona: ajustar su saldo y su suscripción. Lo usan Dinero, Suscripciones y las fichas.
@@ -23,6 +25,35 @@ String _idempotencyKey() {
   return '${part(8)}-${part(4)}-4${part(3)}-'
       '${(8 + random.nextInt(4)).toRadixString(16)}${part(3)}-${part(12)}';
 }
+
+/// Claves para no aplicar dos veces la misma operación: se repite la clave al reintentar
+/// lo mismo y se genera otra si cambia el monto, el motivo o el sentido.
+class MoneyKeys {
+  static final _pending = <String, (String, String)>{};
+
+  static String of(String operation, String signature) {
+    final found = _pending[operation];
+    if (found != null && found.$1 == signature) return found.$2;
+    final key = _idempotencyKey();
+    _pending[operation] = (signature, key);
+    return key;
+  }
+
+  static void done(String operation) => _pending.remove(operation);
+}
+
+/// Última pregunta antes de mover dinero.
+Future<bool> confirmAdjustment(BuildContext context,
+        {required String name, required String direction, required num amount, required String currency}) =>
+    adminConfirm(
+      context,
+      title: 'Confirmar ajuste',
+      text: direction == 'credit'
+          ? 'Vas a SUMAR ${adminMoney(amount, currency)} al saldo de $name.'
+          : 'Vas a RESTAR ${adminMoney(amount, currency)} del saldo de $name.',
+      action: direction == 'credit' ? 'Sumar' : 'Restar',
+      danger: direction != 'credit',
+    );
 
 Future<bool> adjustPersonWallet(BuildContext context,
     {required String zoneId, required String userId, required String name, required Object? balance, required String currency}) async {
@@ -69,8 +100,7 @@ Future<bool> adjustPersonWallet(BuildContext context,
                       labelText: 'Monto ($currency)',
                       border: const OutlineInputBorder()),
                   validator: (raw) {
-                    final v = double.tryParse(
-                        (raw ?? '').trim().replaceAll(',', '.'));
+                    final v = parseAdminMoney(raw ?? '', currency);
                     if (v == null || v <= 0) return 'Ingresa un monto mayor a 0';
                     return null;
                   },
@@ -110,12 +140,13 @@ Future<bool> adjustPersonWallet(BuildContext context,
       ),
     ),
   );
-  final amount =
-      double.tryParse(amountController.text.trim().replaceAll(',', '.'));
+  final amount = parseAdminMoney(amountController.text, currency);
   final reason = reasonController.text.trim();
   amountController.dispose();
   reasonController.dispose();
-  if (confirmed != true || amount == null || userId.isEmpty) return false;
+  if (confirmed != true || amount == null || userId.isEmpty || !context.mounted) return false;
+  if (!await confirmAdjustment(context, name: name, direction: direction, amount: amount, currency: currency)) return false;
+  final operation = 'adjust:$zoneId:$userId';
   try {
     final value = await supabase.rpc('admin_finance_adjust_wallet_v1', params: {
       'p_zone_id': zoneId,
@@ -123,8 +154,9 @@ Future<bool> adjustPersonWallet(BuildContext context,
       'p_direction': direction,
       'p_amount': amount,
       'p_reason': reason,
-      'p_idempotency_key': _idempotencyKey(),
+      'p_idempotency_key': MoneyKeys.of(operation, '$direction|$amount|$reason'),
     });
+    MoneyKeys.done(operation);
     messenger.showSnackBar(SnackBar(
         content: Text('Ajuste aplicado. Saldo nuevo: ${adminWalletMoney(value is Map ? value['balance_after'] : null, currency)}.')));
     return true;

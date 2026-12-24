@@ -4,10 +4,10 @@ import 'admin_app_download_links.dart';
 import 'admin_auto_approval_section.dart';
 import 'admin_document_review_section.dart';
 import 'admin_control_sections.dart' show AdminSocialLinksSettingsCard;
+import 'admin_module_ui.dart';
 import 'admin_rules.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
-import 'core/admin_hero.dart';
 import 'core/admin_ui.dart';
 import 'core/supabase_client.dart';
 
@@ -315,7 +315,6 @@ class _AdminSettingsFormState extends State<AdminSettingsForm> {
 
 EdgeInsets _pagePadding(BuildContext context) => EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 12 : 22);
 
-const _everywhere = AdminRuleNote('Estos ajustes valen para todas las ciudades y para Prueba.', icon: Icons.public_rounded);
 
 /// Configuración: solo lo que afecta a toda la app.
 class AdminConfigurationPage extends StatefulWidget {
@@ -385,12 +384,6 @@ class _AdminConfigurationPageState extends State<AdminConfigurationPage> {
 
   @override
   Widget build(BuildContext context) => ListView(padding: _pagePadding(context), children: [
-        const AdminHero(
-          icon: Icons.settings_rounded,
-          title: 'Configuración',
-          subtitle: 'Solo lo que afecta a toda la app. Lo demás está en su módulo.',
-        ),
-        const SizedBox(height: 14),
         AdminSettingsForm(
           canEdit: widget.canEdit,
           settings: widget.settings,
@@ -421,9 +414,10 @@ class _AdminConfigurationPageState extends State<AdminConfigurationPage> {
               title: 'Últimos cambios',
               subtitle: 'Quién encendió o apagó cada función.',
               children: [
-                if (_rules.error != null)
-                  Text('No se pudo cargar: ${friendlyError(_rules.error)}')
-                else if (!_rules.loaded)
+                if (_rules.error != null) ...[
+                  Text('No se pudo cargar: ${friendlyError(_rules.error)}'),
+                  TextButton(onPressed: _rules.load, child: const Text('Reintentar')),
+                ] else if (!_rules.loaded)
                   const LinearProgressIndicator()
                 else if (_rules.log.isEmpty)
                   const Text('Todavía no hay cambios.')
@@ -452,11 +446,7 @@ class AdminSearchRulesPage extends StatelessWidget {
   final AdminGlobalSettings? settings;
 
   @override
-  Widget build(BuildContext context) => ListView(padding: _pagePadding(context), children: [
-        const AdminHero(
-            icon: Icons.radar_rounded, title: 'Búsqueda y ofertas', subtitle: 'Cómo se busca conductor para un viaje.'),
-        const SizedBox(height: 14),
-        _everywhere,
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AdminSettingsForm(
           canEdit: canEdit,
           settings: settings,
@@ -467,7 +457,7 @@ class AdminSearchRulesPage extends StatelessWidget {
             ...adminOfferNumbers,
           ],
           builder: (form) => [
-            AdminRuleCard(title: 'Buscar conductor', children: [
+            AdminRuleCard(title: 'Buscar conductor', subtitle: 'Para todas las ciudades.', children: [
               form.numbers(adminSearchNumbers),
               const SizedBox(height: 14),
               form.dispatch(),
@@ -611,6 +601,7 @@ class _AdminTripRulesPageState extends State<AdminTripRulesPage> {
 
   @override
   Widget build(BuildContext context) => AdminRulesPage(
+        embedded: true,
         icon: Icons.route_rounded,
         title: 'Durante el viaje',
         subtitle: 'Cómo se hablan pasajero y conductor, y qué pueden hacer.',
@@ -731,32 +722,16 @@ class AdminAutoApprovalPage extends StatelessWidget {
       );
 }
 
-/// Enlaces y redes: botones de redes del menú y QR de descarga.
+/// Redes y descarga: botones de redes del menú y QR de descarga.
 class AdminLinksPage extends StatelessWidget {
-  const AdminLinksPage({super.key, required this.canEdit, required this.selected, required this.onSelected});
+  const AdminLinksPage({super.key, required this.canEdit});
 
   final bool canEdit;
-  final int selected;
-  final ValueChanged<int> onSelected;
-
-  Widget _page(BuildContext context, IconData icon, String title, String subtitle, Widget child) =>
-      ListView(padding: _pagePadding(context), children: [
-        AdminHero(icon: icon, title: title, subtitle: subtitle),
-        const SizedBox(height: 14),
-        child,
-      ]);
 
   @override
-  Widget build(BuildContext context) => AdminModuleTabs(selected: selected, onSelected: onSelected, tabs: [
-        AdminModuleTab(
-            'Redes sociales',
-            Icons.share_outlined,
-            (c) => _page(c, Icons.share_outlined, 'Redes sociales', 'Los botones de redes del menú de la app.',
-                AdminSocialLinksSettingsCard(canEdit: canEdit))),
-        AdminModuleTab(
-            'QR de descarga',
-            Icons.qr_code_2_rounded,
-            (c) => _page(c, Icons.qr_code_2_rounded, 'QR de descarga', 'A dónde lleva el código al escanearlo.',
-                AdminAppDownloadLinksCard(canEdit: canEdit))),
+  Widget build(BuildContext context) => AdminModulePage(children: [
+        AdminSocialLinksSettingsCard(canEdit: canEdit),
+        const SizedBox(height: 14),
+        AdminAppDownloadLinksCard(canEdit: canEdit),
       ]);
 }
