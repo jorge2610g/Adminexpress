@@ -11,7 +11,7 @@ import 'core/admin_theme.dart';
 import 'core/supabase_client.dart';
 import 'partner_panel.dart';
 
-const adminExpressVersion = 'Adminexpress v1.1.4 · build 52';
+const adminExpressVersion = 'Adminexpress v1.1.5 · build 53';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
