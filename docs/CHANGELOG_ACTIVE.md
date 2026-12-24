@@ -1,3 +1,7 @@
+## 2026-12-24 · APK del panel 1.1.3 (#371)
+
+- Versión 1.1.3 (51) para Android, con el PIN del cliente (#369) y la zona predeterminada (#370). Se ofrece dentro de la app a quien tenga la 1.1.2.
+
 ## 2026-12-23 · Zona predeterminada del panel (#370)
 
 - Debajo de País y Zona hay un botón «Fijar …»: el panel abre siempre en esa zona. Se guarda en la cuenta, así vale en la web y en la app Android; se puede cambiar o quitar cuando se quiera. El servidor sigue decidiendo qué zonas puede ver cada cuenta.
