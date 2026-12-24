@@ -80,8 +80,9 @@ void main() {
         ),
       ));
       expect(find.text('111222'), findsOneWidget);
-      expect(find.text('14/09/2027'), findsOneWidget);
-      expect(find.text('Vence en 281 días'), findsOneWidget);
+      // Guardado como la medianoche que termina el último día: el último día vigente es el 13.
+      expect(find.text('13/09/2027'), findsOneWidget);
+      expect(find.text('Vence en 280 días'), findsOneWidget);
       expect(find.textContaining('Nacimiento'), findsNothing);
     });
   });

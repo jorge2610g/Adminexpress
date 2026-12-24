@@ -84,6 +84,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('auto-approval-badge')), findsNothing);
     await tester.pumpWidget(_host(AdminAutoApprovalBadge(
+      key: const ValueKey('con-decision'),
       driverId: 'x',
       loader: (_) async => {'decision': 'manual_review', 'mode': 'shadow', 'reasons': ['license_expired']},
     )));
