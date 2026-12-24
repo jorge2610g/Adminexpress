@@ -1,3 +1,7 @@
+## 2026-12-24 · Fotos del envío en la ficha del servicio
+
+- La ficha de un envío (de empresa o de la app) muestra «Al recoger» y «Al entregar», con su hora y en grande; sin foto, el motivo, «Todavía no» o «No se tomó». Lee `admin_shipment_photos_v1` y el bucket privado `parcel-evidence` (migración en Expressdelivery); si la función falta o falla, la ficha sigue igual. Maqueta igual.
+
 ## 2026-12-24 · Adicionales por zona y hora en «Servicios y precios» (maqueta R35)
 
 - Pestaña «Adicionales» (solo administrador central): interruptor `driver_zone_extras_enabled` por ciudad y entorno (con confirmación al encender en Producción), horarios, zonas de cuadritos en el mapa, límites, días y qué cuenta (solo precio fijo). Usa `admin_zone_extras_get_v1` y `admin_zone_extras_save_v1`: la migración de Expressdelivery ya está aplicada en la base.

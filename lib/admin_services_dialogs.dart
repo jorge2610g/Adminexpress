@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'admin_marketplace_phase2.dart';
+import 'admin_service_photos.dart';
 import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_page_visibility.dart';
@@ -743,6 +744,7 @@ class ServiceDialog extends StatefulWidget {
 class _ServiceDialogState extends State<ServiceDialog> {
   Map<String, dynamic>? row;
   Map<String, dynamic>? pin;
+  Map<String, dynamic>? photos;
   Object? error;
   String? reviewError;
   bool pinFailed = false;
@@ -768,7 +770,7 @@ class _ServiceDialogState extends State<ServiceDialog> {
     try {
       final value = await serviceDetailOf(widget.channel, widget.id);
       if (mounted) setState(() { row = value; error = null; });
-      await _loadPin(value);
+      await Future.wait([_loadPin(value), _loadPhotos(value)]);
     } catch (e) {
       if (mounted) setState(() => error = e);
     }
@@ -788,6 +790,17 @@ class _ServiceDialogState extends State<ServiceDialog> {
       }
     }
     if (mounted) setState(() { pin = value; pinFailed = failed; });
+  }
+
+  /// Fotos del envío. Si la función no existe o falla, la ficha sigue igual sin la sección
+  /// (o con lo último que se leyó).
+  Future<void> _loadPhotos(ServiceRow p) async {
+    if (!serviceMayHavePhotos(p)) return;
+    try {
+      final raw = await supabase.rpc('admin_shipment_photos_v1',
+          params: {'p_channel': widget.channel, 'p_ride_request_id': p['id']});
+      if (mounted) setState(() => photos = raw is Map ? Map<String, dynamic>.from(raw) : null);
+    } catch (_) {}
   }
 
   Future<void> _run(String action) async {
@@ -911,6 +924,8 @@ class _ServiceDialogState extends State<ServiceDialog> {
           final left = [
             if (const {'busca', 'asig', 'curso'}.contains(p['state'])) _ServiceMap(key: ValueKey('map-${p['id']}-${p['state']}'), row: p),
             _route(p),
+            if (photos != null)
+              _section('Fotos del envío', Icons.photo_camera_outlined, [ServicePhotos(row: p, photos: photos!)]),
             if (p['items'] is List && (p['items'] as List).isNotEmpty) _items(p),
           ];
           final right = [_people(p), _payment(p)];

@@ -135,6 +135,16 @@ const _orderSteps = [('Pedido', ['nuevo', 'pago']), ('Preparando', ['prep']), ('
   return (steps.map((s) => s.$1).toList(), steps.indexWhere((s) => s.$2.contains(p['state'])));
 }
 
+/// Solo los envíos (de empresa o de la app) llevan fotos de recogida y de entrega.
+bool serviceMayHavePhotos(ServiceRow p) => p['kind'] == 'ride' && p['service'] == 'envio';
+
+/// Qué se dice de una etapa (`pickup` o `delivery`) sin foto.
+String servicePhotoMissing(ServiceRow p, String stage, String skipReason) {
+  if (skipReason.isNotEmpty) return 'No se pudo tomar: $skipReason';
+  final passed = stage == 'pickup' ? const {'curso', 'fin', 'canc'} : const {'fin', 'canc'};
+  return passed.contains(p['state']) ? 'No se tomó' : 'Todavía no';
+}
+
 /// Fecha con el reloj de la ciudad.
 DateTime? serviceDate(Object? raw) => zoneParse(raw);
 

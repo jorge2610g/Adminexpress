@@ -74,6 +74,7 @@ class AdminDocumentThumbnail extends StatefulWidget {
   final double? height;
   final VoidCallback? onTap;
   final AdminDocumentUrlResolver? resolver;
+  final String tooltip;
 
   const AdminDocumentThumbnail({
     super.key,
@@ -82,6 +83,7 @@ class AdminDocumentThumbnail extends StatefulWidget {
     this.height,
     this.onTap,
     this.resolver,
+    this.tooltip = 'Ver documento',
   });
 
   @override
@@ -141,7 +143,7 @@ class _AdminDocumentThumbnailState extends State<AdminDocumentThumbnail> {
       );
     }
     return Tooltip(
-      message: 'Ver documento',
+      message: widget.tooltip,
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
         onTap: widget.onTap,
