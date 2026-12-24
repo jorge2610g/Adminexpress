@@ -1,3 +1,8 @@
+## 2026-12-24 · Maqueta: rediseño completo del panel (#376)
+
+- Grupo R de la maqueta (R1 a R34): menú de 18 entradas, Conductores, Solicitudes, Clientes, Servicios y precios y el resto de los módulos con el estilo de «Pedidos y viajes».
+- Es una propuesta: el panel no cambia hasta que el propietario la apruebe. R34 anota lo que necesita servidor nuevo.
+
 ## 2026-12-24 · Configuración ordenada por módulos (#375)
 
 - «Configuración» queda con el modo mantenimiento (pide confirmación) y los últimos cambios. «Configuración avanzada» desaparece.
