@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'admin_app_download_links.dart';
 import 'admin_auto_approval_section.dart';
+import 'admin_document_review_section.dart';
 import 'admin_control_sections.dart' show AdminSocialLinksSettingsCard;
 import 'admin_rules.dart';
 import 'core/admin_dropdown_field.dart';
@@ -723,7 +724,10 @@ class AdminAutoApprovalPage extends StatelessWidget {
         groups: const [
           AdminRuleGroup('Lectura de documentos', ['doc_review_shadow_enabled', 'doc_review_enforce_enabled']),
         ],
-        after: (_, __, ___) => [AdminAutoApprovalSection(onOpenDriver: onOpenDriver)],
+        after: (_, __, ___) => [
+          AdminAutoApprovalSection(onOpenDriver: onOpenDriver),
+          AdminDocumentReviewSection(toolsOnly: true, canEdit: canEdit),
+        ],
       );
 }
 

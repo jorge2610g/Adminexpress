@@ -36,7 +36,6 @@ import 'admin_rules.dart';
 import 'admin_config_pages.dart';
 import 'admin_rain_status_card.dart';
 import 'admin_driver_phone_test_card.dart';
-import 'admin_document_review_section.dart';
 import 'admin_face_pilot_results_card.dart';
 import 'admin_document_read_section.dart';
 import 'admin_services_dialogs.dart';
@@ -46,6 +45,7 @@ import 'admin_default_zone.dart';
 import 'admin_driver_levels.dart';
 import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
+import 'admin_drivers_board.dart';
 import 'admin_landing_banners.dart';
 import 'admin_debt_management.dart';
 import 'admin_wallets.dart';
@@ -297,8 +297,10 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   String? selectedLiveTripId;
 
   // Estado de los viajes en la lista y en la exportación: null = todos.
-  // Estado de conductores (por defecto, pendientes) y de usuarios (null = todos).
-  String driverStatus = 'pending';
+  /// Lista con la que abre Conductores cuando se llega desde un aviso.
+  String _driversTab = 'todos';
+
+  // Estado de clientes (null = todos).
   String? userStatus;
 
   String? usersZoneId;
@@ -706,13 +708,18 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       count(39, () async =>
           _list(await supabase.rpc('admin_trip_integrity_list', params: {...scope, 'p_status': 'pending'})).length),
       count(40, () async {
-        final requests = _list(await supabase
-            .rpc(AdminDriverRequestsRpc.list, params: {...scope, 'p_status': 'pending'}));
+        var waiting = _list(await supabase
+            .rpc(AdminDriverRequestsRpc.list, params: {...scope, 'p_status': 'pending'})).length;
+        if (_can('drivers.approve') || _can('drivers.reject')) {
+          final drivers = _map(await supabase
+              .rpc('admin_drivers_board_v1', params: {...scope, 'p_tab': 'por_aprobar', 'p_limit': 1}));
+          waiting += (_map(drivers['counts'])['por_aprobar'] as num?)?.toInt() ?? 0;
+        }
         // Los documentos por revisar son los del entorno de esta cuenta.
-        if (channel != adminChannel || !(_centralAdmin || _can('drivers.review_documents'))) return requests.length;
+        if (channel != adminChannel || !(_centralAdmin || _can('drivers.review_documents'))) return waiting;
         final documents = _map(await supabase
             .rpc('admin_document_review_overview_v1', params: {'p_status': 'pending', 'p_limit': 1}));
-        return requests.length + ((_map(documents['counts'])['pending'] as num?)?.toInt() ?? 0);
+        return waiting + ((_map(documents['counts'])['pending'] as num?)?.toInt() ?? 0);
       }),
       count(41, () async {
         final data = _map(await supabase.rpc(AdminCommRpc.tickets, params: {...scope, 'p_status': 'open'}));
@@ -1033,40 +1040,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     }
   }
 
-  Future<List<Map<String, dynamic>>> _driversPage(
-    int offset,
-    String search,
-  ) async {
-    if (!_scopeReady) return const [];
-    final value = await supabase.rpc(
-      'admin_driver_list_v5',
-      params: {
-        'p_channel': _sectionChannel(4),
-        'p_zone_id': adminZoneId,
-        'p_search': search.trim().isEmpty ? null : search.trim(),
-        'p_limit': 50,
-        'p_offset': offset,
-        'p_status': driverStatus,
-      },
-    );
-    return _list(value);
-  }
-
-  Future<int> _driversCount(String search) async {
-    if (!_scopeReady) return 0;
-    final value = await supabase.rpc(
-      'admin_driver_count_v2',
-      params: {
-        'p_channel': _sectionChannel(4),
-        'p_zone_id': adminZoneId,
-        'p_search': search.trim().isEmpty ? null : search.trim(),
-        'p_status': driverStatus,
-      },
-    );
-    return (value as num?)?.toInt() ?? 0;
-  }
-
-
   Future<List<Map<String, dynamic>>> _filterCountries() async {
     final value = await supabase.rpc('admin_country_list_scoped');
     return _list(value);
@@ -1143,36 +1116,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       },
     );
     return value is Map ? Map<String, dynamic>.from(value) : const {};
-  }
-
-  Future<Map<String, int>> _driverOverview() async {
-    if (!_scopeReady) return const {};
-    Future<int> count(String? status) async {
-      final value = await supabase.rpc(
-        'admin_driver_count_v2',
-        params: {
-          'p_channel': _sectionChannel(4),
-          'p_zone_id': adminZoneId,
-          'p_search': null,
-          'p_status': status,
-        },
-      );
-      return (value as num?)?.toInt() ?? 0;
-    }
-
-    final values = await Future.wait([
-      count(null),
-      count('pending'),
-      count('approved'),
-      count('rejected'),
-      count('suspended'),
-    ]);
-    return {
-      'total': values[0],
-      'pending': values[1],
-      'active': values[2],
-      'inactive': values[3] + values[4],
-    };
   }
 
   /// Pide todas las páginas (500 por vez, hasta 20 000 filas) de una lista del servidor.
@@ -1281,56 +1224,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         ),
       );
     }
-  }
-
-  /// Chips de estado de conductores. Por defecto se ven los pendientes.
-  /// «Activos» son los aprobados en modo conductor.
-  Widget _driverStatusFilter() {
-    void select(String value) {
-      setState(() {
-        driverStatus = value;
-        revision++;
-      });
-    }
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        AdminPillChoice(
-          label: 'Pendientes',
-          selected: driverStatus == 'pending',
-          showCheck: true,
-          onSelected: (_) => select('pending'),
-        ),
-        AdminPillChoice(
-          label: 'Activos',
-          selected: driverStatus == 'approved',
-          showCheck: true,
-          onSelected: (_) => select('approved'),
-        ),
-        AdminPillChoice(
-          label: 'Rechazados',
-          selected: driverStatus == 'rejected',
-          showCheck: true,
-          onSelected: (_) => select('rejected'),
-        ),
-        AdminPillChoice(
-          label: 'Suspendidos',
-          selected: driverStatus == 'suspended',
-          showCheck: true,
-          onSelected: (_) => select('suspended'),
-        ),
-        // Conductores aprobados que hoy usan la app como pasajeros: se ven en
-        // Pasajeros y vuelven a Activos cuando cambian a modo conductor.
-        AdminPillChoice(
-          label: 'En modo pasajero',
-          selected: driverStatus == 'passenger_mode',
-          showCheck: true,
-          onSelected: (_) => select('passenger_mode'),
-        ),
-      ],
-    );
   }
 
   /// Filtros de clientes respaldados por la consulta de la pantalla.
@@ -1566,8 +1459,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         _servicesTab = 'Por atender';
         _servicesFocus = target.ref.isEmpty ? null : target.ref;
       }
-      if (target.kind == 'driver') driverStatus = 'pending';
-      if (target.kind == 'document') driverStatus = 'approved';
+      _driversTab = target.kind == 'document' ? 'problema' : 'todos';
       _walletsTab = switch (target.kind) {
         'withdrawal' => 1,
         'topup' => 2,
@@ -1615,6 +1507,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         _liveFuture = _liveState();
       }
       _walletsTab = 0;
+      _driversTab = 'todos';
       _moduleTabs.remove(value);
       section = value;
     });
@@ -1633,7 +1526,12 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       if (!mounted) return;
       _refresh();
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Conductor: ' + status)));
+          .showSnackBar(SnackBar(content: Text('Conductor ${switch (status) {
+            'approved' => 'aprobado',
+            'rejected' => 'rechazado',
+            'suspended' => 'suspendido',
+            _ => 'en pendientes',
+          }}.')));
     } catch (e) {
       if (!mounted) return;
       _errorSnack(e);
@@ -1866,21 +1764,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       case 1:
         return _liveOperations();
       case 4:
-        return _moduleWithRules(4, 'Conductores', Icons.drive_eta_rounded, _driverList, [
-          AdminModuleTab('App del conductor', Icons.phone_iphone_rounded, (_) => AdminRulesPage(
-            icon: Icons.phone_iphone_rounded,
-            title: 'App del conductor',
-            subtitle: 'Lo que el conductor tiene en su teléfono.',
-            channel: _sectionChannel(4), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            groups: const [
-              AdminRuleGroup('Funciones', [
-                'driver_floating_offer_enabled', 'driver_in_app_navigation_enabled', 'driver_zone_policy_enabled',
-              ]),
-              AdminRuleGroup('Prueba de teléfono', ['driver_phone_test_enabled']),
-            ],
-            after: (_, __, environment) => [AdminDriverPhoneTestCard(channel: environment)],
-          )),
-        ]);
+        return _driverList();
       case 5:
         return _moduleWithRules(5, 'Clientes', Icons.people_rounded, _userList, [
           AdminModuleTab('Registro y verificación', Icons.verified_user_outlined, (_) => AdminRulesPage(
@@ -2148,36 +2032,25 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           zoneId: adminZoneId,
         );
       case 40:
-        final reviewsDocuments = _can('drivers.review_documents');
-        return _moduleWithRules(40, 'Solicitudes', Icons.how_to_reg_rounded, () {
-          return AdminDriverRequestsPage(
-            channel: _sectionChannel(40),
-            zoneId: adminZoneId,
-            canEdit: _can('drivers.work_permissions'),
-          );
-        }, [
-          AdminModuleTab('Por revisar', Icons.fact_check_outlined, (_) => ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              if (_sectionChannel(40) != adminChannel)
-                AdminRuleNote(
-                  'Esta lista muestra las cuentas de ${adminChannel == 'preview' ? 'Prueba' : 'Producción'}, el entorno de tu cuenta.',
-                  icon: Icons.info_outline_rounded,
-                ),
-              AdminDocumentReviewSection(
-                canEdit: _superAdminEdits || (!_centralAdmin && reviewsDocuments),
-                showTools: _centralAdmin,
-                onOpenDriver: _openDriverRecord,
-              ),
-            ],
-          )),
-          AdminModuleTab('Aprobación automática', Icons.verified_user_outlined, (_) => AdminAutoApprovalPage(
-            channel: _sectionChannel(40),
+        final channel = _sectionChannel(40);
+        return AdminDriverRequestsPage(
+          key: ValueKey('requests-$channel-$adminZoneId'),
+          channel: channel,
+          zoneId: adminZoneId,
+          canEdit: _can('drivers.work_permissions'),
+          canApprove: _can('drivers.approve'),
+          canReject: _can('drivers.reject'),
+          canReviewDocuments: _centralAdmin ? _superAdminEdits : _can('drivers.review_documents') ? true : null,
+          accountChannel: adminChannel,
+          onOpenDriver: _readOnly ? null : (id) => _openDriverRecord(id, 40),
+          onChanged: () => _refreshAttention(force: true),
+          automatic: !_centralAdmin ? null : (_) => AdminAutoApprovalPage(
+            channel: channel,
             zoneId: adminZoneId,
             canEdit: _superAdminEdits,
-            onOpenDriver: _openDriverRecord,
-          )),
-        ], operatorTabs: reviewsDocuments ? 1 : 0);
+            onOpenDriver: (id) => _openDriverRecord(id, 40),
+          ),
+        );
       case 39:
         return AdminTripIntegrityPage(
           channel: _sectionChannel(39),
@@ -2358,10 +2231,10 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         tabs: [AdminModuleTab(label, icon, (_) => page()), ...(_centralAdmin ? rules : rules.take(operatorTabs))],
       );
 
-  Future<void> _openDriverRecord(String id) async {
+  Future<void> _openDriverRecord(String id, [int? from]) async {
     if (_readOnly) return;
     final changed = await showAdminDriverEditor(context, id,
-        channel: adminChannel, canChangeEmail: _centralAdmin);
+        channel: from == null ? adminChannel : _sectionChannel(from), canChangeEmail: _centralAdmin, can: _can);
     if (changed && mounted) _refresh();
   }
 
@@ -2600,271 +2473,54 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         },
       );
 
-  Widget _driverPageHeader() => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 10,
-            children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Conductores', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: adminDark)),
-                  Text('Gestiona los conductores de Express Delivery', style: TextStyle(color: adminMuted, fontSize: 12)),
-                ],
-              ),
-              Wrap(spacing: 8, children: [
-                OutlinedButton.icon(
-                  onPressed: () => _goTo(40),
-                  icon: const Icon(Icons.assignment_outlined),
-                  label: const Text('Solicitudes y servicios'),
-                ),
-                if (!_readOnly && adminAccess['role'] == 'super_admin')
-                  FilledButton.icon(
-                    onPressed: () => _createAppUser(initialType: 'driver'),
-                    icon: const Icon(Icons.person_add_alt_1),
-                    label: const Text('Nuevo Conductor'),
-                  ),
-              ]),
-            ],
-          ),
-          const SizedBox(height: 15),
-          FutureBuilder<Map<String, int>>(
-            future: _driverOverview(),
-            builder: (context, snapshot) {
-              final values = snapshot.data ?? const <String, int>{};
-              return _sectionMetrics([
-                _sectionMetric('Total', '${values['total'] ?? '…'}', Icons.groups_rounded),
-                _sectionMetric('Pendientes', '${values['pending'] ?? '…'}', Icons.schedule_rounded, color: const Color(0xFFDC2626)),
-                _sectionMetric('Activos', '${values['active'] ?? '…'}', Icons.verified_user_outlined, color: const Color(0xFF15803D)),
-                _sectionMetric('Inactivos', '${values['inactive'] ?? '…'}', Icons.person_off_outlined, color: const Color(0xFFDC2626)),
-              ]);
-            },
-          ),
-        ],
+  Widget _driverList() => AdminDriversBoard(
+        key: ValueKey('drivers-${_sectionChannel(4)}-$adminZoneId-$_driversTab'),
+        initialTab: _driversTab,
+        channel: _sectionChannel(4),
+        zoneId: adminZoneId ?? '',
+        zoneName: _zoneLabel ?? 'esta ciudad',
+        revision: revision,
+        showMoney: _centralAdmin,
+        can: _can,
+        onOpen: (id) => _openDriverRecord(id, 4),
+        onStatus: _driverStatus,
+        onExport: _exportDrivers,
+        onSettings: _centralAdmin ? _openDriverSettings : null,
+        onCreate: _superAdminEdits ? () => _createAppUser(initialType: 'driver') : null,
       );
 
-  Widget _driverList() {
-    // Se piden 50 filas por vez al servidor, de la más reciente a la más antigua.
-    return Builder(
-      key: ValueKey('drivers-' + revision.toString() + driverStatus),
-      builder: (context) {
-
-        return _Records(
-          pageHeader: _driverPageHeader(),
-          listHeader: _driverTableHeader(),
-          title: 'Conductores',
-          subtitle:
-              'Aprobación, estado, licencia, vehículo y control de conductores.',
-          empty: driverStatus == 'pending'
-              ? 'No hay conductores pendientes.'
-              : 'No hay conductores con este estado.',
-          rows: const [],
-          pageLoader: _driversPage,
-          countLoader: _driversCount,
-          showQaFilter: false,
-          onExport: _exportDrivers,
-          serverFilters: _driverStatusFilter(),
-          item: (row) {
-            final status = (row['approval_status'] ?? 'pending').toString();
-            final online = (row['online_status'] ?? 'offline').toString();
-            final name = row['full_name']?.toString().trim();
-
-            return Container(
-              margin: const EdgeInsets.only(bottom: 7),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: const Color(0xFFE7ECF3)),
-                borderRadius: BorderRadius.circular(11),
+  Future<void> _openDriverSettings() => showDialog<void>(
+        context: context,
+        builder: (context) => Dialog(
+          insetPadding: const EdgeInsets.all(14),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            width: 640,
+            height: 760,
+            child: Column(children: [
+              Expanded(
+                child: AdminRulesPage(
+                  icon: Icons.phone_iphone_rounded,
+                  title: 'Ajustes de conductores',
+                  subtitle: 'Lo que el conductor tiene en su teléfono.',
+                  channel: _sectionChannel(4), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
+                  groups: const [
+                    AdminRuleGroup('Funciones', [
+                      'driver_floating_offer_enabled', 'driver_in_app_navigation_enabled', 'driver_zone_policy_enabled',
+                    ]),
+                    AdminRuleGroup('Prueba de teléfono', ['driver_phone_test_enabled']),
+                  ],
+                  after: (_, __, environment) => [AdminDriverPhoneTestCard(channel: environment)],
+                ),
               ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 760;
-                  final identity = Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: const Color(0xFFEAF2FF),
-                        child: Icon(
-                          online == 'online'
-                              ? Icons.online_prediction_rounded
-                              : Icons.person_rounded,
-                          size: 18,
-                          color: adminBlue,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name != null && name.isNotEmpty
-                                  ? name
-                                  : 'Conductor',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w900,
-                                color: adminDark,
-                              ),
-                            ),
-                            Text(
-                              row['email']?.toString() ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: adminMuted,
-                                fontSize: 9,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-
-                  final Widget actions = _readOnly
-                      ? const SizedBox.shrink()
-                      : PopupMenuButton<String>(
-                          tooltip: 'Acciones',
-                          onSelected: (value) async {
-                            if (value == 'edit') {
-                              final changed = await showAdminDriverEditor(
-                                context,
-                                row['user_id'].toString(),
-                                channel: _sectionChannel(4),
-                                canChangeEmail: _centralAdmin,
-                              );
-                              if (changed && mounted) _refresh();
-                              return;
-                            }
-                            await _driverStatus(
-                              row['user_id'].toString(),
-                              value,
-                            );
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: ListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                leading:
-                                    const Icon(Icons.manage_accounts_outlined),
-                                title: Text(_can('drivers.edit')
-                                    ? 'Ver / editar ficha'
-                                    : 'Ver ficha'),
-                              ),
-                            ),
-                            if (_can('drivers.approve') ||
-                                _can('drivers.reject') ||
-                                _can('drivers.suspend'))
-                              const PopupMenuDivider(),
-                            if (_can('drivers.approve'))
-                              const PopupMenuItem(
-                                value: 'approved',
-                                child: Text('Aprobar'),
-                              ),
-                            if (_can('drivers.suspend'))
-                              const PopupMenuItem(
-                                value: 'pending',
-                                child: Text('Marcar pendiente'),
-                              ),
-                            if (_can('drivers.reject'))
-                              const PopupMenuItem(
-                                value: 'rejected',
-                                child: Text('Rechazar'),
-                              ),
-                            if (_can('drivers.suspend'))
-                              const PopupMenuItem(
-                                value: 'suspended',
-                                child: Text('Suspender'),
-                              ),
-                          ],
-                          icon: const Icon(Icons.more_horiz_rounded),
-                        );
-
-                  if (wide) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      child: Row(
-                        children: [
-                          SizedBox(width: 240, child: identity),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              row['vehicle_summary']?.toString() ??
-                                  'Sin vehículo',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: adminMuted,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: 120,
-                            child: Text(
-                              row['city']?.toString() ?? '—',
-                              style: const TextStyle(
-                                color: adminMuted,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ),
-                          _Chip(status),
-                          const SizedBox(width: 6),
-                          _Chip(online),
-                          const SizedBox(width: 4),
-                          actions,
-                        ],
-                      ),
-                    );
-                  }
-
-                  return Padding(
-                    padding: const EdgeInsets.all(13),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        identity,
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [_Chip(status), _Chip(online)],
-                        ),
-                        const SizedBox(height: 9),
-                        _Line(
-                          Icons.directions_car_outlined,
-                          row['vehicle_summary']?.toString() ?? 'Sin vehículo',
-                        ),
-                        _Line(
-                          Icons.phone_outlined,
-                          row['phone']?.toString() ?? 'Sin teléfono',
-                        ),
-                        const SizedBox(height: 4),
-                        Align(alignment: Alignment.centerRight, child: actions),
-                      ],
-                    ),
-                  );
-                },
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Listo'))),
               ),
-            );
-          },
-        );
-      },
-    );
-  }
+            ]),
+          ),
+        ),
+      );
 
   Widget _customerPageHeader() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2941,18 +2597,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
             },
           ),
         ],
-      );
-
-  Widget _driverTableHeader() => LayoutBuilder(
-        builder: (context, constraints) => constraints.maxWidth < 760
-            ? const SizedBox.shrink()
-            : _tableHeader([
-                (240.0, 'Conductor'),
-                (0.0, 'Vehículo'),
-                (120.0, 'Ubicación'),
-                (150.0, 'Estado'),
-                (42.0, 'Acciones'),
-              ]),
       );
 
   Widget _tableHeader(List<(double, String)> columns) => Container(
@@ -6662,65 +6306,6 @@ class _RecordsState extends State<_Records> {
           ),
         ],
       ],
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  final String text;
-  const _Chip(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    final value = text.toLowerCase();
-    final positive =
-        value == 'approved' || value == 'online' || value == 'active';
-    final warning = value == 'pending';
-    final bg = positive
-        ? const Color(0xFFE8F8EF)
-        : warning
-            ? const Color(0xFFFFF3E7)
-            : const Color(0xFFF2F4F7);
-    final fg = positive
-        ? const Color(0xFF14804A)
-        : warning
-            ? const Color(0xFFC76B16)
-            : const Color(0xFF475467);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        friendlyStatus(text),
-        style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w800),
-      ),
-    );
-  }
-}
-
-class _Line extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  const _Line(this.icon, this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 5),
-      child: Row(
-        children: [
-          Icon(icon, size: 17, color: adminMuted),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(color: adminMuted, fontSize: 12),
-            ),
-          ),
-        ],
       ),
     );
   }

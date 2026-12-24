@@ -13,7 +13,7 @@ void main() {
     expect(read('topup')!.sections.first, 38);
     expect(read('withdrawal')!.sections.first, 38);
     expect(read('change')!.sections.first, 40);
-    expect(read('driver')!.sections, [4]);
+    expect(read('driver')!.sections, [40, 4]);
     expect(read('document')!.sections, [4]);
     for (final kind in ['courier', 'merchant', 'dropped', 'refund', 'trip_dropped']) {
       expect(read(kind)!.sections, [43], reason: 'todos abren su ficha en «Pedidos y viajes»');

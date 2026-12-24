@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
+import 'core/admin_money.dart';
 import 'core/admin_ui.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
 import 'admin_auto_approval_section.dart';
+import 'admin_drivers_board.dart';
+import 'admin_people_board.dart';
+import 'admin_person_money.dart';
+import 'admin_services_dialogs.dart';
+import 'admin_services_model.dart';
 import 'admin_driver_email_change.dart';
 import 'admin_document_read_info.dart';
 import 'admin_driver_document_viewer.dart';
@@ -119,6 +127,7 @@ Future<bool> showAdminDriverEditor(
   String userId, {
   required String channel,
   bool canChangeEmail = true,
+  bool Function(String permission)? can,
 }) async {
   return await showDialog<bool>(
         context: context,
@@ -127,6 +136,7 @@ Future<bool> showAdminDriverEditor(
           userId: userId,
           channel: channel,
           canChangeEmail: canChangeEmail,
+          can: can ?? (_) => true,
         ),
       ) ??
       false;
@@ -171,6 +181,9 @@ class _DialogFrame extends StatelessWidget {
   final Widget? leading;
   final Widget? trailing;
 
+  /// Alto fijo: la ventana no cambia de tamaño al pasar de una pestaña a otra.
+  final bool fill;
+
   const _DialogFrame({
     required this.title,
     required this.subtitle,
@@ -178,6 +191,7 @@ class _DialogFrame extends StatelessWidget {
     required this.actions,
     this.leading,
     this.trailing,
+    this.fill = false,
   });
 
   @override
@@ -248,6 +262,7 @@ class _DialogFrame extends StatelessWidget {
           width: maxWidth,
           child: ConstrainedBox(
             constraints: BoxConstraints(
+              minHeight: fill ? MediaQuery.sizeOf(context).height * .74 : 0,
               maxHeight: MediaQuery.sizeOf(context).height * .74,
             ),
             child: child,
@@ -415,6 +430,8 @@ String _approvalLabel(String status) {
       return 'Aprobado';
     case 'rejected':
       return 'Rechazado';
+    case 'suspended':
+      return 'Suspendido';
     default:
       return status;
   }
@@ -424,10 +441,12 @@ class _DriverEditorDialog extends StatefulWidget {
   final String userId;
   final String channel;
   final bool canChangeEmail;
+  final bool Function(String permission) can;
   const _DriverEditorDialog({
     required this.userId,
     required this.channel,
     required this.canChangeEmail,
+    required this.can,
   });
 
   @override
@@ -450,6 +469,11 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
   Map<String, dynamic> detail = const {};
   List<Map<String, dynamic>> documentReads = const [];
   String? licenseReadHint;
+
+  /// Lo que se ve arriba y en Resumen, Viajes, Dinero e Historial. Vacío si no se pudo leer.
+  Map<String, dynamic> summary = const {};
+  String? _tab;
+  int _reads = 0;
 
   final fullName = TextEditingController();
   final phone = TextEditingController();
@@ -529,6 +553,11 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
           params: {'p_user_id': widget.userId, 'p_channel': widget.channel},
         ));
       } catch (_) {}
+      Map<String, dynamic> loadedSummary = summary;
+      try {
+        loadedSummary = _map(await supabase.rpc('admin_driver_summary_v1',
+            params: {'p_driver_id': widget.userId, 'p_channel': widget.channel}));
+      } catch (_) {}
       final loaded = _map(detailValue);
       final user = _map(loaded['user']);
       final driver = _map(loaded['driver']);
@@ -550,6 +579,9 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
       if (!mounted) return;
       setState(() {
         detail = loaded;
+        summary = loadedSummary;
+        _reads++;
+        _tab ??= _text(driver['approval_status'], '') == 'pending' ? 'Documentos' : 'Resumen';
         documentReads = loadedReads;
         zones = loadedZones;
         workPermissions = loadedWorkPermissions;
@@ -616,25 +648,22 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         },
       ));
       if (mounted) {
-        setState(() => workPermissions = fresh);
+        setState(() { workPermissions = fresh; _reads++; });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Permiso actualizado: $serviceKey · $status')),
+          const SnackBar(content: Text('Permiso actualizado.')),
         );
       }
     } catch (e) {
       if (mounted) setState(() =>
-          workPermissionsError = 'No se pudo actualizar el permiso: $e');
+          workPermissionsError = 'No se pudo actualizar el permiso: ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => workPermissionSaving = false);
     }
   }
 
   Widget _workPermissionPanel() {
-    const labels = <String, String>{
-      'ride': 'Taxi / pasajeros',
-      'parcel': 'Envíos / paquetería',
-      'market': 'Delivery de comercios',
-    };
+    final active = summary['services_active'];
+    final keys = [for (final k in driverServiceNames.keys) if (active is! List || active.contains(k)) k];
     return _Section(
       title: 'Servicios autorizados al conductor',
       icon: Icons.fact_check_outlined,
@@ -642,9 +671,8 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'El tipo de vehículo no otorga permisos de trabajo. '
-            'Aprueba por separado Taxi, Envíos y Delivery.',
-            style: TextStyle(fontSize: 11, color: _detailMuted),
+            'Solo recibe pedidos de los servicios encendidos.',
+            style: TextStyle(fontSize: 12.5, color: _detailMuted),
           ),
           if (workPermissionsError != null)
             Padding(
@@ -652,44 +680,8 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
               child: Text(workPermissionsError!,
                   style: const TextStyle(color: Colors.red, fontSize: 12)),
             ),
-          for (final key in const ['ride', 'parcel', 'market']) ...[
-            const SizedBox(height: 12),
-            Builder(builder: (context) {
-              final row = workPermissions.where(
-                (r) => r['service_key']?.toString() == key,
-              );
-              final status = row.isEmpty
-                  ? 'not_requested'
-                  : row.first['status']?.toString() ?? 'not_requested';
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(labels[key] ?? key,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(switch (status) {
-                    'approved' => 'Aprobado',
-                    'pending' => 'Solicitud pendiente',
-                    'rejected' => 'No autorizado',
-                    _ => 'Sin solicitar',
-                  }, style: const TextStyle(fontSize: 11)),
-                  const SizedBox(height: 6),
-                  Wrap(spacing: 8, children: [
-                    OutlinedButton(
-                      onPressed: workPermissionSaving || workPermissionsError != null
-                          ? null : () => _setWorkPermission(key, 'approved'),
-                      child: const Text('Aprobar'),
-                    ),
-                    OutlinedButton(
-                      onPressed: workPermissionSaving || workPermissionsError != null
-                          ? null : () => _setWorkPermission(key, 'rejected'),
-                      child: const Text('Revocar'),
-                    ),
-                  ]),
-                ],
-              );
-            }),
-          ],
+          for (final key in keys) _permissionRow(key),
+          if (keys.contains('parcel')) ...[
           const Divider(height: 28),
           const Text(
             'Tamaños de paquete por vehículo',
@@ -697,8 +689,43 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
           ),
           const SizedBox(height: 8),
           _parcelVehiclePermissionsPanel(),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _permissionRow(String key) {
+    final (name, icon, color) = driverServiceNames[key]!;
+    final row = workPermissions.where((r) => r['service_key']?.toString() == key);
+    final status = row.isEmpty ? 'not_requested' : row.first['status']?.toString() ?? 'not_requested';
+    final on = status == 'approved';
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(children: [
+        Icon(icon, size: 21, color: color),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _detailDark)),
+            Text(switch (status) {
+              'approved' => 'Autorizado',
+              'pending' => 'Lo pidió y espera tu respuesta',
+              'rejected' => 'No autorizado',
+              _ => 'No lo pidió',
+            }, style: const TextStyle(fontSize: 12, color: _detailMuted)),
+          ]),
+        ),
+        Semantics(
+          label: name,
+          child: Switch(
+            value: on,
+            onChanged: workPermissionSaving || workPermissionsError != null || !widget.can('drivers.work_permissions')
+                ? null
+                : (value) => _setWorkPermission(key, value ? 'approved' : 'rejected'),
+          ),
+        ),
+      ]),
     );
   }
 
@@ -1673,6 +1700,304 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     );
   }
 
+  Map<String, dynamic> get _row => _map(summary['row']);
+
+  String get _driverName => _text(_map(detail['user'])['full_name'], _text(_map(detail['user'])['email'], 'Conductor'));
+
+  void _go(String tab) => setState(() => _tab = tab);
+
+  Future<void> _setApproval(String status) async {
+    if (saving) return;
+    setState(() { saving = true; error = null; });
+    try {
+      await supabase.rpc('admin_set_driver_approval_v2',
+          params: {'p_user_id': widget.userId, 'p_status': status, 'p_channel': widget.channel});
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$_driverName: ${_approvalLabel(status).toLowerCase()}.')));
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = friendlyError(e));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  List<Widget> _driverHead(Map<String, dynamic> user) {
+    final status = _text(_map(detail['driver'])['approval_status'], 'pending');
+    final phoneText = _text(user['phone'], ''), hasPhone = personPhoneDigits(phoneText).isNotEmpty;
+    final (now, color) = driverNow({'approval_status': status, ..._row});
+    final money = summary['money'] == true, code = _text(summary['currency_code'], '');
+    final level = _map(summary['level']), metrics = _map(level['metrics']), rating = _map(detail['rating_summary']);
+    final pending = _maps(detail['documents']).where((d) => !const {'verified', 'approved'}.contains(d['status'])).length;
+    Widget act(String label, IconData icon, String to, {bool main = false, bool danger = false}) {
+      void run() => danger ? confirmDriverStatus(context, _driverName, to, () => _setApproval(to)) : _setApproval(to);
+      return main
+          ? FilledButton.icon(onPressed: saving ? null : run, icon: Icon(icon, size: 18), label: Text(label))
+          : OutlinedButton.icon(
+              style: danger ? OutlinedButton.styleFrom(foregroundColor: svRed) : null,
+              onPressed: saving ? null : run, icon: Icon(icon, size: 18), label: Text(label));
+    }
+
+    return [
+      Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        SvChip(now, color),
+        if (_levelName(level['level']).isNotEmpty) SvChip('Nivel ${_levelName(level['level'])}', svPurple),
+        for (final i in driverIssues(_row)) SvChip(driverIssueName(i), driverIssueColor(i)),
+      ]),
+      const SizedBox(height: 8),
+      Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text('${phoneText.isEmpty ? 'Sin teléfono' : phoneText} · desde ${_date(user['created_at']).split(' ').first}',
+            style: const TextStyle(fontSize: 12.5, color: _detailMuted, fontWeight: FontWeight.w600)),
+        if (hasPhone) ...[
+          IconButton(tooltip: 'Llamar', onPressed: () => callPerson(phoneText), icon: const Icon(Icons.call_outlined, size: 20, color: svBlue)),
+          IconButton(tooltip: 'WhatsApp', onPressed: () => openPersonWhatsApp(phoneText), icon: const Icon(Icons.chat_outlined, size: 20, color: svGreen)),
+        ],
+        if (widget.canChangeEmail)
+          IconButton(
+            tooltip: 'Escribir por Soporte',
+            onPressed: () => showPersonSupportChat(context, channel: widget.channel, userId: widget.userId, name: _driverName),
+            icon: const Icon(Icons.support_agent_rounded, size: 20, color: svBlue),
+          ),
+      ]),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        if (status != 'approved' && widget.can('drivers.approve'))
+          act(status == 'pending' ? 'Aprobar conductor' : 'Volver a activar', status == 'pending' ? Icons.check_rounded : Icons.replay_rounded, 'approved', main: true),
+        if (status == 'pending' && widget.can('drivers.reject')) act('Rechazar', Icons.close_rounded, 'rejected', danger: true),
+        if (status == 'approved' && widget.can('drivers.suspend')) act('Suspender', Icons.block_rounded, 'suspended', danger: true),
+        if (status != 'pending' && widget.can('drivers.suspend')) act('Pasar a pendiente', Icons.schedule_rounded, 'pending'),
+      ]),
+      const SizedBox(height: 12),
+      PersonFigures([
+        ('Nota', RatingText(rating['average'], none: (num.tryParse(_text(rating['count'], '0')) ?? 0) == 0)),
+        ('Pedidos', PersonFigures.text(_text(summary['done'], '—'))),
+        ('Responde', PersonFigures.text(metrics['response_rate'] == null ? '—' : '${_percent(metrics['response_rate'])} %')),
+        if (money) ('Plan', PersonFigures.text(_text(_row['plan'], '—'))),
+        if (money) ('Saldo', PersonFigures.text(adminMoney(_row['balance'], code), (num.tryParse(_text(_row['balance'], '0')) ?? 0) < 0 ? svRed : svInk)),
+      ]),
+      const SizedBox(height: 8),
+      CountTabs(
+        tabs: [
+          for (final t in ['Resumen', 'Documentos', 'Servicios', 'Datos y vehículo', 'Viajes', if (money) 'Dinero', 'Historial'])
+            (t, t, t == 'Documentos' && pending > 0 ? pending : null),
+        ],
+        value: _tab ?? 'Resumen',
+        onChanged: _go,
+      ),
+      const SizedBox(height: 14),
+    ];
+  }
+
+  static String _percent(Object? value) => (num.tryParse('$value') ?? 0).round().toString();
+
+  static String _levelName(Object? key) => switch ('$key') { 'inicio' => 'Inicio', 'pro' => 'Pro', 'elite' => 'Élite', _ => '' };
+
+  Widget _check(bool? ok, String title, String text, {String? action, String? tab}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(children: [
+          Icon(ok == true ? Icons.check_circle_rounded : ok == null ? Icons.remove_circle_outline_rounded : Icons.cancel_rounded,
+              size: 21, color: ok == true ? svGreen : ok == null ? svGray : svRed),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: _detailDark)),
+              if (text.isNotEmpty) Text(text, style: const TextStyle(fontSize: 12, color: _detailMuted)),
+            ]),
+          ),
+          if (tab != null) TextButton(onPressed: () => _go(tab), child: Text(action ?? 'Ver')),
+        ]),
+      );
+
+  List<Widget> _summaryTab() {
+    if (_row.isEmpty) {
+      return const [SvNote('No se pudo leer el resumen. Cierra la ficha y vuelve a abrirla.', svAmber, Icons.info_outline_rounded)];
+    }
+    final issues = driverIssues(_row).toSet(), money = summary['money'] == true, code = _text(summary['currency_code'], '');
+    final status = _text(_row['approval_status'], ''), account = status == 'approved' && _row['account_status'] == 'active' && !issues.contains('sancion');
+    final services = [for (final k in (_row['services'] as List? ?? const [])) driverServiceNames[k]?.$1].whereType<String>();
+    final documents = issues.intersection({'documento', 'documento_vencido', 'sin_documentos', 'documento_rechazado', 'por_revisar'});
+    final debt = num.tryParse(_text(_row['debt_total'], '0')) ?? 0;
+    final level = _map(summary['level']), metrics = _map(level['metrics']);
+    final place = _map(summary['position']);
+    final lat = num.tryParse('${place['latitude']}')?.toDouble(), lng = num.tryParse('${place['longitude']}')?.toDouble();
+    final checks = _Section(
+      title: '¿Puede recibir pedidos?',
+      icon: Icons.fact_check_outlined,
+      child: Column(children: [
+        _check(account, 'Cuenta aprobada', account ? '' : issues.contains('sancion')
+            ? 'Sancionado hasta ${_date(_row['suspended_until'])}' : status == 'approved' ? 'La cuenta está suspendida' : _approvalLabel(status)),
+        _check(documents.isEmpty, 'Documentos', documents.isEmpty ? 'En orden' : documents.map(driverIssueName).join(', '), tab: documents.isEmpty ? null : 'Documentos'),
+        _check(services.isNotEmpty, 'Servicios autorizados', services.isEmpty ? 'Ninguno' : services.join(', '), action: 'Cambiar', tab: 'Servicios'),
+        _check(!issues.contains('plan'), 'Suscripción', issues.contains('plan') ? 'La ciudad pide un plan y no tiene uno vigente' : 'En orden', tab: money ? 'Dinero' : null),
+        _check(!issues.contains('deuda'), 'Deuda dentro del tope', !money ? '' : debt > 0
+            ? 'Debe ${adminMoney(debt, code)} de ${adminMoney(_row['debt_limit'], code)}' : 'Sin deuda'),
+        _check(_row['push_active'] == true, 'Avisos en su teléfono', _row['push_active'] == true ? 'Activos' : 'No le suenan los pedidos'),
+        _check(_text(_row['now_state'], '').isEmpty ? null : true, 'Conectado', _text(_row['now_state'], '').isEmpty ? driverLastSeen(_row) : driverNow(_row).$1),
+      ]),
+    );
+    double part(Object? v, num top) => (num.tryParse('$v') ?? 0) / top;
+    final performance = _Section(
+      title: 'Rendimiento · ${_text(level['window_days'], '30')} días',
+      icon: Icons.insights_rounded,
+      child: Column(children: [
+        PersonBar('Responde', metrics['response_rate'] == null ? '—' : '${_percent(metrics['response_rate'])} %', part(metrics['response_rate'], 100)),
+        PersonBar('Viajes', _text(metrics['trips'], '0'), part(metrics['trips'], (num.tryParse('${_map(_map(level['thresholds'])['elite'])['trips']}') ?? 30))),
+        PersonBar('Nota', metrics['rating'] == null ? '—' : (num.tryParse('${metrics['rating']}') ?? 0).toStringAsFixed(1).replaceAll('.', ','), part(metrics['rating'], 5)),
+        PersonBar('Cancela', metrics['cancel_rate'] == null ? '—' : '${_percent(metrics['cancel_rate'])} %', part(metrics['cancel_rate'], 100)),
+      ]),
+    );
+    final where = _Section(
+      title: 'Dónde está',
+      icon: Icons.location_on_outlined,
+      child: lat == null || lng == null
+          ? const Text('Desconectado. Su ubicación se ve solo cuando está conectado.', style: TextStyle(fontSize: 12.5, color: _detailMuted))
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                height: 170,
+                child: FlutterMap(options: MapOptions(initialCenter: LatLng(lat, lng), initialZoom: 15), children: [
+                  TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.express.delivery'),
+                  MarkerLayer(markers: [
+                    Marker(point: LatLng(lat, lng), width: 36, height: 36,
+                        child: Container(
+                          decoration: BoxDecoration(color: driverNow(_row).$2, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)),
+                          child: const Icon(Icons.two_wheeler_rounded, size: 18, color: Colors.white),
+                        )),
+                  ]),
+                  const SimpleAttributionWidget(source: Text('OpenStreetMap contributors', style: TextStyle(fontSize: 10))),
+                ]),
+              ),
+            ),
+    );
+    return [
+      LayoutBuilder(builder: (_, box) => box.maxWidth < 680
+          ? Column(children: [checks, performance, where])
+          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: checks),
+              const SizedBox(width: 12),
+              Expanded(child: Column(children: [performance, where])),
+            ])),
+    ];
+  }
+
+  List<Widget> _tripsTab() {
+    final rows = _maps(summary['services']), money = summary['money'] == true, code = _text(summary['currency_code'], '');
+    if (rows.isEmpty) return const [PeopleEmpty('Todavía no hizo viajes.', icon: Icons.route_rounded)];
+    return [
+      PersonFigures([
+        ('Completados', PersonFigures.text(_text(summary['done'], '0'))),
+        ('Cancelados', PersonFigures.text(_text(summary['cancelled'], '0'))),
+        if (money) ('Cobrado este mes', PersonFigures.text(adminMoney(_map(summary['earned'])['month'], code))),
+      ]),
+      const SizedBox(height: 8),
+      for (final r in rows)
+        PersonServiceTile(r, onOpen: !widget.can('trips.view') ? null : () => showServiceDialog(context,
+            channel: widget.channel, id: _text(r['id']), superAdmin: widget.canChangeEmail, onChanged: _load)),
+      if (rows.length >= 30)
+        const Padding(padding: EdgeInsets.only(top: 10), child: Text('Se muestran los 30 más recientes.', style: TextStyle(fontSize: 12, color: _detailMuted))),
+    ];
+  }
+
+  Map<String, dynamic> get _zoneRow => zones.firstWhere((z) => z['id']?.toString() == _map(detail['driver'])['zone_id']?.toString(), orElse: () => const {});
+
+  Future<void> _choosePlan(Map<String, dynamic> person) async {
+    try {
+      final groups = _map(await supabase.rpc('admin_subscription_groups_v1', params: {'p_zone_key': _zoneRow['zone_key']}));
+      final partner = _text(_map(detail['partner'])['id'], '');
+      final own = _maps(groups['partners']).where((g) => partner.isNotEmpty && g['partner_id']?.toString() == partner);
+      final plans = _maps((own.isEmpty ? _map(groups['general']) : own.first)['plans']);
+      if (!mounted) return;
+      if (plans.isEmpty) {
+        setState(() => error = 'Esta ciudad todavía no tiene planes.');
+        return;
+      }
+      final code = _text(summary['currency_code'], '');
+      if (await assignDriverPlan(context, channel: widget.channel, driver: person, plans: plans, money: (v) => adminMoney(v, code))) await _load();
+    } catch (e) {
+      if (mounted) setState(() => error = friendlyError(e));
+    }
+  }
+
+  List<Widget> _moneyTab(Map<String, dynamic> subscription) {
+    final code = _text(summary['currency_code'], ''), earned = _map(summary['earned']), balance = _row['balance'];
+    final plan = _text(_row['plan'], ''), movements = _maps(summary['movements']);
+    final person = {'driver_id': widget.userId, 'full_name': _driverName, 'plan_id': subscription['plan_id']};
+    return [
+      PersonFigures([
+        ('Saldo', PersonFigures.text(adminMoney(balance, code), (num.tryParse('$balance') ?? 0) < 0 ? svRed : svInk)),
+        ('Cobrado hoy', PersonFigures.text(adminMoney(earned['day'], code))),
+        ('7 días', PersonFigures.text(adminMoney(earned['week'], code))),
+        ('Este mes', PersonFigures.text(adminMoney(earned['month'], code))),
+      ]),
+      const SizedBox(height: 12),
+      _Section(
+        title: 'Suscripción',
+        icon: Icons.workspace_premium_outlined,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(plan.isEmpty ? 'Sin plan' : plan, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: _detailDark)),
+          Text(plan.isEmpty ? 'No tiene plan vigente.' : '${driverPlanLeft(_row['plan_expires_at'])} · ${_date(_row['plan_expires_at'])}',
+              style: const TextStyle(fontSize: 12.5, color: _detailMuted)),
+          if (widget.canChangeEmail) ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton(onPressed: saving ? null : () => _choosePlan(person), child: Text(plan.isEmpty ? 'Asignar plan' : 'Cambiar plan')),
+              if (plan.isEmpty)
+                OutlinedButton.icon(
+                  onPressed: () async { if (await grantDriverGift(context, channel: widget.channel, driver: person)) await _load(); },
+                  icon: const Icon(Icons.card_giftcard_rounded, size: 18), label: const Text('Dar regalo'))
+              else
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(foregroundColor: svRed),
+                  onPressed: () async { if (await removeDriverSubscription(context, channel: widget.channel, driver: person)) await _load(); },
+                  child: const Text('Quitar')),
+            ]),
+          ],
+        ]),
+      ),
+      _Section(
+        title: 'Últimos movimientos',
+        icon: Icons.receipt_long_rounded,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (movements.isEmpty) const Text('Sin movimientos.', style: TextStyle(fontSize: 12.5, color: _detailMuted)),
+          for (final m in movements) PersonMovementTile(m, adminMoney(m['amount'], code)),
+          if (widget.canChangeEmail && _zoneRow['id'] != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    if (await adjustPersonWallet(context, zoneId: _text(_zoneRow['id']), userId: widget.userId, name: _driverName, balance: balance ?? 0, currency: code)) await _load();
+                  },
+                  icon: const Icon(Icons.tune_rounded, size: 18), label: const Text('Ajustar saldo'))),
+            ),
+        ]),
+      ),
+    ];
+  }
+
+  Widget _historyTab() {
+    final rows = _maps(summary['log']);
+    if (rows.isEmpty) return const PeopleEmpty('Todavía no hay cambios anotados.', icon: Icons.history_rounded);
+    return Column(children: [
+      for (final r in rows)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(padding: EdgeInsets.only(top: 5), child: Icon(Icons.circle, size: 9, color: svBlue)),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(driverLogText(r), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _detailDark)),
+                Text('${_text(r['actor'], 'Sistema')} · ${_date(r['created_at'])}', style: const TextStyle(fontSize: 12, color: _detailMuted)),
+              ]),
+            ),
+          ]),
+        ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = _map(detail['user']);
@@ -1962,25 +2287,18 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     }).toList();
 
     return _DialogFrame(
-      title: 'Ficha del conductor',
+      title: loading ? 'Conductor' : _driverName,
       subtitle: loading
-          ? 'Cargando información completa...'
-          : _text(user['email'], widget.userId),
-      leading: _InitialsAvatar(
-        fullName.text.trim().isNotEmpty
-            ? fullName.text.trim()
-            : _text(user['full_name'], _text(user['email'], '?')),
-      ),
-      trailing: AdminStatusPill(
-        label: _approvalLabel(approvalStatus),
-        color: adminStatusColor(approvalStatus),
-      ),
+          ? 'Cargando su ficha…'
+          : driverVehicle({...activeVehicle, 'vehicle': '${_text(activeVehicle['brand'], '')} ${_text(activeVehicle['model'], '')}'.trim()}),
+      fill: true,
+      leading: PersonAvatar(loading ? '' : _driverName, dot: driverDot(_row), size: 46),
       actions: [
         TextButton(
-          onPressed: saving ? null : () => Navigator.pop(context, false),
+          onPressed: saving ? null : () => Navigator.pop(context, _reads > 1),
           child: const Text('Cerrar'),
         ),
-        FilledButton.icon(
+        if (_tab == 'Datos y vehículo' && widget.can('drivers.edit')) FilledButton.icon(
           onPressed: loading || saving ? null : _save,
           icon: saving
               ? const SizedBox.square(
@@ -1997,6 +2315,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
               ? Center(child: Text(error!, style: const TextStyle(color: Colors.red)))
               : SingleChildScrollView(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (error != null)
                         Container(
@@ -2015,9 +2334,13 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                             ),
                           ),
                         ),
-                      AdminAutoApprovalBadge(driverId: widget.userId),
-                      // Approvals belong inside the driver's existing editor, not
-                      // only in a detached helper that cannot be navigated to.
+                      ..._driverHead(user),
+                      if (_tab == 'Resumen') ..._summaryTab(),
+                      if (_tab == 'Viajes') ..._tripsTab(),
+                      if (_tab == 'Dinero') ..._moneyTab(subscription),
+                      if (_tab == 'Historial') _historyTab(),
+                      if (_tab == 'Documentos') AdminAutoApprovalBadge(driverId: widget.userId),
+                      if (_tab == 'Documentos')
                       _Section(
                         title: 'Fotos para aprobación',
                         icon: Icons.photo_library_outlined,
@@ -2075,7 +2398,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                           ],
                         ),
                       ),
-                      _Section(
+                      if (_tab == 'Datos y vehículo') _Section(
                         title: 'Datos personales y operación',
                         icon: Icons.person_rounded,
                         child: Column(
@@ -2251,8 +2574,8 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                           ],
                         ),
                       ),
-                      _workPermissionPanel(),
-                      _Section(
+                      if (_tab == 'Servicios') _workPermissionPanel(),
+                      if (_tab == 'Datos y vehículo') _Section(
                         title: 'Vehículo',
                         icon: Icons.two_wheeler_rounded,
                         child: Column(
@@ -2289,7 +2612,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                           ],
                         ),
                       ),
-                      _Section(
+                      if (_tab == 'Documentos') _Section(
                         title: 'Documentos e identidad',
                         icon: Icons.badge_rounded,
                         child: Column(
@@ -2395,8 +2718,8 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                           ],
                         ),
                       ),
-                      _Section(
-                        title: 'Resumen operativo',
+                      if (_tab == 'Datos y vehículo') _Section(
+                        title: 'Cuenta',
                         icon: Icons.insights_rounded,
                         child: _InfoGrid([
                           ('Calificación', '${_text(rating['average'], '0')} / 5 · ${_text(rating['count'], '0')} evaluaciones'),

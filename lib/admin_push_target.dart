@@ -35,7 +35,8 @@ class AdminPushTarget {
         'support' => const [41],
         'topup' || 'withdrawal' => const [38, 9],
         'change' => const [40, 4],
-        'driver' || 'document' => const [4],
+        'driver' => const [40, 4],
+        'document' => const [4],
         'courier' || 'merchant' || 'dropped' || 'refund' || 'trip_dropped' => const [43],
         _ => const [],
       };

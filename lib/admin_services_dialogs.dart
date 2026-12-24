@@ -573,6 +573,12 @@ class _RefundDialogState extends State<_RefundDialog> {
 }
 
 /// Chat de Soporte con el cliente o el conductor, o el chat del pedido con el local.
+/// Conversación de soporte con una persona, la misma de «Soporte».
+Future<void> showPersonSupportChat(BuildContext context, {required String channel, required String userId, required String name}) => showDialog<void>(
+      context: context,
+      builder: (_) => _ChatDialog(channel: channel, row: const {}, name: name, userId: userId),
+    );
+
 class _ChatDialog extends StatefulWidget {
   final String channel;
   final ServiceRow row;
@@ -645,7 +651,7 @@ class _ChatDialogState extends State<_ChatDialog> {
   @override
   Widget build(BuildContext context) => _Shell(
         title: 'Chat con ${widget.name}',
-        subtitle: '${serviceKindOf(widget.row).name} #${widget.row['ref']}',
+        subtitle: widget.row.isEmpty ? 'Soporte de Express' : '${serviceKindOf(widget.row).name} #${widget.row['ref']}',
         width: 460,
         error: error,
         actions: [

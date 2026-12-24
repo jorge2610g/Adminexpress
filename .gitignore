@@ -13,3 +13,7 @@ build/
 **/GeneratedPluginRegistrant.java
 # Lo escribe tool/firebase_config.sh al compilar.
 /android/app/src/main/res/values/firebase.xml
+
+# Comprobación visual con datos inventados
+tool/comprobar/web/
+tool/comprobar/v/

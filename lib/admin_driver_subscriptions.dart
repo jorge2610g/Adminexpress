@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'admin_person_money.dart';
 import 'core/admin_responsive.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
@@ -8,11 +9,6 @@ import 'core/admin_dropdown_field.dart';
 import 'admin_control_sections.dart';
 import 'core/supabase_client.dart';
 import 'core/admin_zone_clock.dart';
-
-int _adminSubscriptionInt(Object? raw) {
-  if (raw is num) return raw.toInt();
-  return int.tryParse(raw?.toString() ?? '') ?? 0;
-}
 
 class AdminDriverSubscriptionsPage extends StatefulWidget {
   final String channel;
@@ -695,63 +691,7 @@ class _AdminDriverSubscriptionsPageState
   }
 
   Future<void> _grantGift(Map<String, dynamic> driver) async {
-    final name = driver['full_name']?.toString().trim().isNotEmpty == true
-        ? driver['full_name'].toString()
-        : driver['email']?.toString() ?? 'este conductor';
-    final defaultDays = trialDays.text.trim();
-    final ctrl = TextEditingController(text: defaultDays);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Regalo de bienvenida · ' + name),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Se le activará una suscripción gratis para que pruebe Express. Después de esos días deberá pagar un plan.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Días de regalo'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Dar regalo'),
-          ),
-        ],
-      ),
-    );
-    final days = int.tryParse(ctrl.text.trim());
-    ctrl.dispose();
-    if (ok != true) return;
-    if (days == null || days <= 0 || days > 365) {
-      _snack('Escribe un número de días entre 1 y 365.');
-      return;
-    }
-    try {
-      await supabase.rpc(
-        'admin_driver_welcome_gift_grant_v1',
-        params: {
-          'p_driver_id': driver['driver_id'],
-          'p_days': days,
-          'p_channel': widget.channel,
-        },
-      );
-      _snack('Regalo de $days días activado para ' + name + '.');
-      await _load();
-    } catch (e) {
-      _snack('No se pudo dar el regalo: ' + friendlyError(e));
-    }
+    if (await grantDriverGift(context, channel: widget.channel, driver: driver, defaultDays: trialDays.text.trim())) await _load();
   }
 
   // La vigencia la calcula el servidor (remaining_seconds); no depende del reloj del teléfono.
@@ -761,142 +701,11 @@ class _AdminDriverSubscriptionsPageState
   }
 
   Future<void> _removeSubscription(Map<String, dynamic> driver) async {
-    final name = driver['full_name']?.toString().trim().isNotEmpty == true
-        ? driver['full_name'].toString()
-        : driver['email']?.toString() ?? 'este conductor';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Quitar suscripción · ' + name),
-        content: const Text(
-          'Su suscripción termina ahora mismo. Si la zona exige suscripción y está conectado, quedará desconectado. No se devuelve dinero. Esta acción queda registrada en el historial.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42318)),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Quitar suscripción'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await supabase.rpc(
-        'admin_driver_subscription_remove_v1',
-        params: {
-          'p_driver_id': driver['driver_id'],
-          'p_channel': widget.channel,
-          'p_notes': 'Suscripción quitada desde Adminexpress',
-        },
-      );
-      _snack('Suscripción quitada a ' + name + '.');
-      await _load();
-    } catch (e) {
-      _snack('No se pudo quitar: ' + friendlyError(e));
-    }
+    if (await removeDriverSubscription(context, channel: widget.channel, driver: driver)) await _load();
   }
 
   Future<void> _assignPlan(Map<String, dynamic> driver) async {
-    if (plans.isEmpty) return;
-    final validPlanIds =
-        plans.map((plan) => _adminSubscriptionInt(plan['id'])).toSet();
-    final currentPlanId = _adminSubscriptionInt(driver['plan_id']);
-    int selected = validPlanIds.contains(currentPlanId)
-        ? currentPlanId
-        : _adminSubscriptionInt(plans.first['id']);
-    int customDays = 0;
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: Text(
-            'Asignar plan · ' +
-                (driver['full_name']?.toString().trim().isNotEmpty == true
-                    ? driver['full_name'].toString()
-                    : driver['email']?.toString() ?? 'Conductor'),
-          ),
-          content: SizedBox(
-            width: MediaQuery.of(dialogContext).size.width < 560
-                ? MediaQuery.of(dialogContext).size.width - 96
-                : 480,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AdminDropdownField<int>(
-                  initialValue: selected,
-                  decoration: const InputDecoration(labelText: 'Plan'),
-                  items: [
-                    for (final plan in plans)
-                      DropdownMenuItem<int>(
-                        value: _adminSubscriptionInt(plan['id']),
-                        child: Text(
-                          (plan['name']?.toString() ?? 'Plan') +
-                              ' · ' +
-                              _money(plan['amount']) +
-                              ' · ' +
-                              plan['days'].toString() +
-                              ' días',
-                        ),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setLocal(() => selected = v);
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  initialValue: '0',
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Días personalizados (opcional)',
-                    helperText: '0 usa la duración normal del plan.',
-                  ),
-                  onChanged: (v) => customDays = int.tryParse(v) ?? 0,
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Activar plan'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok != true) return;
-
-    DateTime? expiry;
-    if (customDays > 0) {
-      expiry = DateTime.now().toUtc().add(Duration(days: customDays));
-    }
-    try {
-      await supabase.rpc(
-        'admin_set_driver_subscription_channel_v1',
-        params: {
-          'p_driver_id': driver['driver_id'],
-          'p_plan_id': selected,
-          'p_expires_at': expiry?.toIso8601String(),
-          'p_notes': 'Asignado desde Adminexpress',
-          'p_channel': widget.channel,
-        },
-      );
-      _snack('Suscripción activada.');
-      await _load();
-    } catch (e) {
-      _snack('No se pudo asignar: ' + friendlyError(e));
-    }
+    if (await assignDriverPlan(context, channel: widget.channel, driver: driver, plans: plans, money: _money)) await _load();
   }
 
   Widget _driverCard(Map<String, dynamic> driver) {
