@@ -1729,7 +1729,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       final inner = body is AdminModuleTabs ? body.tabs : [AdminModuleTab('', Icons.circle, (_) => _body(s))];
       for (final (i, tab) in inner.indexed) {
         tabs.add(AdminModuleTab(i == 0 ? adminTabLabels[s] ?? sections[s].$1 : tab.label, i == 0 ? sections[s].$2 : tab.icon,
-            tab.builder));
+            tab.builder, count: tab.count));
         targets.add((s, i));
       }
     }
