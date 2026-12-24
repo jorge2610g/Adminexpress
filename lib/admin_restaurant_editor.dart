@@ -378,7 +378,9 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     if (_id == null) return;
     final value = await supabase.rpc('admin_marketplace_merchant_users',
         params: {'p_merchant_id': _id});
-    if (mounted) setState(() => _users = _list(value));
+    if (mounted) setState(() => _users = _list(value)
+        .where((u) => !isTemporaryPanelAccess(u['email']))
+        .toList());
   }
 
   void _snack(String text) {
@@ -977,7 +979,8 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
         ),
         OutlinedButton.icon(
           onPressed: () => goToRestaurantPanel(
-              context, {..._row, 'id': _id, 'name': _name.text}),
+              context, {..._row, 'id': _id, 'name': _name.text},
+              channel: widget.channel),
           icon: const Icon(Icons.open_in_new, size: 18),
           label: Text('Ir al panel del $_noun'),
         ),

@@ -1,3 +1,14 @@
+## 2026-12-24 · APK del panel 1.1.4 (#378)
+
+- Versión 1.1.4 (52) para Android, con todo lo que esperaba: Configuración ordenada por módulos (#375), operador de ciudad (#377) e «Ir al panel del restaurante» por entorno. Se ofrece dentro de la app.
+- Documentación del panel al día: guía de inicio y README.
+
+## 2026-12-24 · «Ir al panel del restaurante» respeta el entorno elegido (#378)
+
+- Antes entraba con cualquier cuenta activa del local: con Producción arriba podía abrir la de Prueba, sin sus pedidos ni la cuenta de Express.
+- Ahora usa una cuenta temporal de Express por entorno: Producción abre Producción y Prueba abre Prueba, aunque el local no tenga cuenta ahí. Solo pertenece al último local abierto y no aparece entre las cuentas del local.
+- Función `admin-restaurant-access` (la copia del repositorio estaba atrasada). La app 1.1.3 del panel no envía el entorno: abre el de la cuenta del administrador.
+
 ## 2026-12-24 · El operador de ciudad puede usar lo que tiene marcado (#377)
 
 - «Por revisar» aparece para el operador con «Revisar documentos», solo con los de su ciudad y sin las herramientas generales. Cada caso dice de qué conductor es.

@@ -70,7 +70,7 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
   }
 
   void _openProducts(Map<String, dynamic> merchant) =>
-      goToRestaurantPanel(context, merchant);
+      goToRestaurantPanel(context, merchant, channel: widget.channel);
 
   Future<void> _openMerchant(Map<String, dynamic> merchant) async {
     await showDialog<void>(context: context, builder: (_) =>
@@ -668,7 +668,8 @@ class _DeliveryMerchantPreviewState extends State<_DeliveryMerchantPreview> {
           merchant: merchant,
           products: products,
           channel: widget.channel,
-          onOpenPanel: () => goToRestaurantPanel(context, merchant),
+          onOpenPanel: () =>
+              goToRestaurantPanel(context, merchant, channel: widget.channel),
           onOpenPortal: () => launchUrl(
             Uri.parse('https://expressviajes.online/restaurantes/'),
             mode: LaunchMode.externalApplication),

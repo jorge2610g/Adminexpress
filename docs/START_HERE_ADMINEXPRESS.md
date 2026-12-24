@@ -1,10 +1,12 @@
 # Adminexpress: empieza aquí
 
-Punto de partida para cualquier persona o IA que trabaje en el panel. Actualizado el 2026-12-19. Las reglas del propietario están en `CLAUDE.md` y mandan sobre este archivo. Todo se escribe en español.
+Punto de partida para cualquier persona o IA que trabaje en el panel. Actualizado el 2026-12-24. Las reglas del propietario están en `CLAUDE.md` y mandan sobre este archivo. Todo se escribe en español.
 
 ## 1. Qué es
 
-Panel web de administración de Express. Hay **una sola web**: `https://admin.expressviajes.online/` (`lib/main.dart`). La versión publicada se ve en `/version.json`.
+Panel de administración de Express. Hay **una sola web**: `https://admin.expressviajes.online/` (`lib/main.dart`). La versión publicada se ve en `/version.json`.
+
+**App Android «Express Admin»** (`com.expressdelivery.admin`): el mismo código de la web, con avisos en el teléfono. No está en Google Play: cada APK se ofrece como actualización dentro de la propia app.
 
 - **Backend compartido con la app:** Supabase `zgpijrznvaskgcmauwxx`.
 - **App y web de pasajeros y conductores:** repositorio `jorge2610g/Expressdelivery`, que tiene la guía general del proyecto en `docs/START_HERE.md` y el estado en `docs/ESTADO_ACTUAL.md`.
@@ -24,6 +26,8 @@ Panel web de administración de Express. Hay **una sola web**: `https://admin.ex
 |---|---|
 | `lib/admin_panel.dart` | Estructura del panel, menú y secciones |
 | `lib/admin_control_sections.dart` (~10 000 líneas) | Zonas, tarifas, servicios, portada y ajustes por zona |
+| `lib/admin_config_pages.dart`, `lib/admin_rules.dart` | «Reglas de viajes», «Enlaces y redes» y las pestañas de reglas de cada módulo |
+| `lib/admin_restaurant_panel_access.dart`, `lib/restaurant_panel_*.dart` | «Ir al panel del restaurante»: acceso temporal de 30 minutos, en el entorno elegido arriba |
 | `lib/admin_marketplace*.dart`, `lib/admin_delivery_*.dart` | Market: locales, pedidos, liquidaciones y comisiones |
 | `lib/admin_driver_*.dart` | Conductores: documentos, solicitudes, tutoriales, prioridad, niveles y suscripciones |
 | `lib/admin_benefits.dart`, `lib/admin_gift_coupons.dart` | Beneficios y cupones |
@@ -43,17 +47,24 @@ Panel web de administración de Express. Hay **una sola web**: `https://admin.ex
 6. Los cambios de base de datos son migraciones nuevas, probadas antes con rollback.
 7. No mover `docs/PREVIEW_AUTHORIZED.md`: lo lee el workflow `validate-deploy-guard.yml`.
 
-## 5. Estado (2026-12-19)
+## 5. App Android y maqueta
 
-- **Publicado:** 1.0.2+47, commit `ca34981` (#345, «Mostrar datos» Prueba/Producción arriba y portada por entorno), el 2026-12-19 04:24 UTC.
-- **Últimas uniones:** #340 (mapa en vivo del repartidor), #342 (servicios de zona por entorno) y #345.
+- **Generar el APK** (solo cuando el propietario lo pide): subir la versión en `pubspec.yaml` y `lib/main.dart`, y escribir `accion: "apk"` y `novedades` en `.github/release-request.json`. Al unir en `main`, `android-release.yml` compila, firma y lo anuncia dentro de la app a quien tenga una versión anterior. La firma está fuera del repositorio (`admin-build-worker`).
+- **La maqueta es la guía:** `docs/maquetas/flujo-panel/`. Todo cambio de pantalla o de flujo va a la vez en la maqueta y en el código.
+
+## 6. Estado (2026-12-24)
+
+- **Versión 1.1.4 (52)**, web y Android: «Pedidos y viajes», liquidaciones por país, PIN del cliente, zona predeterminada, Configuración ordenada, operador de ciudad y panel del restaurante por entorno.
+- **Esperando al propietario:** el rediseño completo (grupo R de la maqueta) y las reglas de Demanda.
+- **Operadores:** 10 de los 21 módulos se pueden marcar pero todavía no dan acceso; el panel lo dice en cada uno.
 - Los pendientes del proyecto entero están en `Expressdelivery/docs/ESTADO_ACTUAL.md`.
 
-## 6. Documentos
+## 7. Documentos
 
 | Archivo | Tema |
 |---|---|
 | `docs/CHANGELOG_ACTIVE.md` | Registro de cambios del panel (lo más nuevo arriba) |
+| `docs/maquetas/flujo-panel/LEEME.md` | Maqueta completa del panel y rediseño propuesto |
 | `docs/admin-central-access.md` | Acceso por usuario |
 | `docs/PREVIEW_PRODUCTION_PARITY_RULE.md` | Paridad entre Prueba y Producción |
 | `docs/AI_AGENT_POLICY.md` | Política de agentes de IA |

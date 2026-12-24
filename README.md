@@ -1,6 +1,6 @@
 # Adminexpress
 
-Panel administrativo web de **Express**.
+Panel administrativo de **Express**: web y app Android «Express Admin» (`com.expressdelivery.admin`), con el mismo código.
 
 ## Arquitectura vigente
 
@@ -38,6 +38,8 @@ Los permisos se guardan en `admin_users`:
 - `allow_production`.
 
 Los operadores de ciudad usan el mismo panel. No se crea otra web para ellos.
+
+La app Android se compila con `.github/workflows/android-release.yml` y se actualiza desde la propia app. Ver `docs/START_HERE_ADMINEXPRESS.md`.
 
 ## Roles actuales
 
@@ -82,7 +84,7 @@ Adminexpress y la app móvil `jorge2610g/Expressdelivery` comparten Supabase.
 
 No copiar el panel administrativo dentro del APK/AAB.
 
-## App Builder Android
+## App Builder Android (app de pasajeros y conductores)
 
 Adminexpress crea trabajos; GitHub Actions de Expressdelivery compila/firma APK y AAB.
 
