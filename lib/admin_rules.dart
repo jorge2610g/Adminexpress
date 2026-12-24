@@ -321,7 +321,11 @@ class AdminRulesPage extends StatefulWidget {
     this.pickEnvironment = false,
     this.allowPreview = true,
     this.controller,
+    this.embedded = false,
   });
+
+  /// Va dentro de la página de un módulo: sin título y sin su propio desplazamiento.
+  final bool embedded;
 
   final String title;
   final String subtitle;
@@ -450,10 +454,8 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
         listenable: rules,
         builder: (context, _) {
           final all = widget.zoneId == null && environment != 'preview';
-          return ListView(
-            padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 12 : 22),
-            children: [
-              Padding(
+          final children = <Widget>[
+              if (!widget.embedded) Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: adminUiInk)),
@@ -493,8 +495,10 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
                   AdminRuleCard(title: g.title, subtitle: g.subtitle, children: g.items.map(_item).toList()),
                 ...?widget.after?.call(context, rules, environment),
               ],
-            ],
-          );
+          ];
+          return widget.embedded
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)
+              : ListView(padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 12 : 22), children: children);
         },
       );
 }

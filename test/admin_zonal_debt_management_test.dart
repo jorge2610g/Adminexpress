@@ -80,8 +80,9 @@ void main() {
   test('panel exposes debts only through the payments module', () {
     expect(panel, contains("33: 'payments'"));
     expect(panel, contains("('Deudas y ajustes'"));
-    expect(panel, contains("33: 'payments'"));
-    expect(panel, contains('AdminDebtManagementPage('));
+    expect(panel, contains("case 38 || 9 || 22 || 33:"));
+    expect(panel, contains('payments: _sectionAllowed(38),'));
+    expect(File('lib/admin_money_balances.dart').readAsStringSync(), contains('AdminDebtManagementPage('));
   });
 
   test('admin debit creates a scoped debt and credits reduce it FIFO', () {

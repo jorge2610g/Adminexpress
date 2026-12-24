@@ -47,16 +47,12 @@ import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
 import 'admin_drivers_board.dart';
 import 'admin_landing_banners.dart';
-import 'admin_debt_management.dart';
-import 'admin_wallets.dart';
 import 'admin_operators.dart';
 import 'admin_operator_fares.dart';
-import 'admin_operator_payments.dart';
-import 'admin_operator_subscriptions.dart';
+import 'admin_money_page.dart';
 import 'admin_single_app_release.dart';
 import 'admin_audit_sandbox.dart';
 import 'admin_load_lab.dart';
-import 'admin_driver_subscriptions.dart';
 import 'admin_home.dart';
 import 'admin_shell.dart';
 import 'admin_marketplace.dart';
@@ -311,7 +307,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   String? adminZoneId;
   Map<String, dynamic> adminAccess = const {};
   // Pestaña de Billeteras que pide un aviso del teléfono: 1 retiros, 2 recargas.
-  int _walletsTab = 0;
 
   /// Pestaña abierta en cada módulo; se conserva al cambiar de ciudad o de entorno.
   final Map<int, int> _moduleTabs = {};
@@ -1460,11 +1455,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         _servicesFocus = target.ref.isEmpty ? null : target.ref;
       }
       _driversTab = target.kind == 'document' ? 'problema' : 'todos';
-      _walletsTab = switch (target.kind) {
-        'withdrawal' => 1,
-        'topup' => 2,
-        _ => 0,
-      };
       selectedLiveTripId = null;
       _moduleTabs.remove(value);
       _localServices = null;
@@ -1506,7 +1496,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       if (value == 1 && section != 1 && _scopeReady) {
         _liveFuture = _liveState();
       }
-      _walletsTab = 0;
       _driversTab = 'todos';
       _moduleTabs.remove(value);
       section = value;
@@ -1715,10 +1704,14 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       );
 
   // Pantallas que ya traen sus reglas en pestañas.
-  static const _withRules = {4, 5, 8, 20, 23, 35, 38, 40, 42, 44, 45};
+  static const _withRules = {4, 5, 8, 20, 23, 35, 40, 42, 44, 45};
+
+  /// Dinero trae todas sus pestañas en una sola pantalla; cada sección abre la suya.
+  static const _moneyTabs = {38: 'aprobar', 9: 'mov', 22: 'sus', 33: 'saldos'};
 
   /// Todas las pestañas del módulo en una sola fila: sus pantallas y las reglas de cada una.
   Widget _module(int value) {
+    if (_moneyTabs.containsKey(value)) return _body(value);
     final item = adminMenuItemOf(value);
     final siblings = item?.sections.where(_sectionAllowed).toList() ?? const <int>[];
     if (siblings.length < 2 || !siblings.contains(value)) return _body(value);
@@ -1848,18 +1841,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
             ],
           )),
         ]);
-      case 9:
-        if (adminAccess['role'] == 'operator') {
-          return AdminOperatorPaymentsPage(
-            zoneId: adminZoneId ?? '',
-            zoneName: (adminAccess['zone_name'] ?? 'Mi zona').toString(),
-          );
-        }
-        return AdminPaymentsPage(
-          channel: _sectionChannel(9),
-          countryCode: adminCountryCode,
-          zoneId: adminZoneId,
-        );
       case 10:
         return AdminEnvironmentReportsPage(
           includePreview: allowPreview,
@@ -2019,18 +2000,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         ]);
       case 21:
         return AdminLoadLabPage(channel: _sectionChannel(21));
-      case 22:
-        if (adminAccess['role'] == 'operator') {
-          return AdminOperatorSubscriptionsPage(
-            zoneId: adminZoneId ?? '',
-            zoneName: (adminAccess['zone_name'] ?? 'Mi zona').toString(),
-          );
-        }
-        return AdminDriverSubscriptionsPage(
-          channel: _sectionChannel(22),
-          countryCode: adminCountryCode,
-          zoneId: adminZoneId,
-        );
       case 40:
         final channel = _sectionChannel(40);
         return AdminDriverRequestsPage(
@@ -2057,35 +2026,34 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           zoneId: adminZoneId,
           canEdit: !_readOnly,
         );
-      case 38:
-        return _moduleWithRules(38, 'Billeteras', Icons.account_balance_wallet_outlined, () {
-          return AdminWalletsPage(
-            key: ValueKey('wallets-$_walletsTab${_walletsTab == 0 ? '' : '-$revision'}'),
-            initialTab: _walletsTab,
-            zoneId: adminZoneId ?? '',
-            zoneName:
-                (adminAccess['zone_name'] ?? 'Zona seleccionada').toString(),
-            canEdit: !_readOnly,
-          );
-        }, [
-          AdminModuleTab('Reglas de billetera', Icons.tune_rounded, (_) => AdminRulesPage(
-            icon: Icons.tune_rounded,
-            title: 'Reglas de la billetera',
-            subtitle: 'Cómo paga el pasajero y cómo cobra el conductor.',
-            channel: 'production', zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            pickEnvironment: true,
-            groups: const [
-              AdminRuleGroup('Pasajero', [
-                'wallet_balance_check_enabled',
-                'mixed_wallet_payment_enabled',
-                'wallet_fixed_price_enabled',
-              ]),
-              AdminRuleGroup('Conductor', [
-                'driver_withdrawals_enabled',
-              ]),
-            ],
-          )),
-        ]);
+      case 38 || 9 || 22 || 33:
+        return AdminMoneyPage(
+          key: ValueKey('money-$value-$adminZoneId-${_sectionChannel(9)}-${_sectionChannel(22)}-${_sectionChannel(31)}-$revision'),
+          zoneId: adminZoneId!,
+          zoneName: (adminAccess['zone_name'] ?? 'Zona seleccionada').toString(),
+          countryCode: adminCountryCode,
+          role: '${adminAccess['role']}',
+          channel: _sectionChannel(9),
+          subscriptionsChannel: _sectionChannel(22),
+          cutsChannel: _sectionChannel(31),
+          payments: _sectionAllowed(38),
+          subscriptions: _sectionAllowed(22),
+          canEdit: !_readOnly,
+          canWithdraw: _can('payments.withdrawals'),
+          allowPreview: allowPreview,
+          walletRules: const [
+            AdminRuleGroup('Billetera · Pasajero', ['wallet_balance_check_enabled', 'mixed_wallet_payment_enabled', 'wallet_fixed_price_enabled']),
+            AdminRuleGroup('Billetera · Conductor', ['driver_withdrawals_enabled']),
+          ],
+          initialTab: _moneyTabs[value]!,
+          onOpenPerson: _readOnly
+              ? null
+              : (id, driver) async {
+                  if (driver) return _openDriverRecord(id, 38);
+                  await showAdminUserEditor(context, id, channel: _sectionChannel(38));
+                },
+          onChanged: () => _refreshAttention(force: true),
+        );
       case 37:
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -2164,12 +2132,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         );
       case 32:
         return const AdminOperatorsPage();
-      case 33:
-        return AdminDebtManagementPage(
-          zoneId: adminZoneId ?? '',
-          zoneName:
-              (adminAccess['zone_name'] ?? 'Zona seleccionada').toString(),
-        );
       case 31:
         return AdminDeliverySettlementsPage(
           channel: _sectionChannel(31),

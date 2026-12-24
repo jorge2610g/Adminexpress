@@ -168,11 +168,16 @@ class _AdminWithdrawalSettingsCardState
             style: TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(_loading
             ? 'Cargando…'
+            : _error != null
+            ? 'No se pudo cargar'
             : 'Mínimo $_currency ${_min.text} · comisión ${_feeEnabled ? 'sí' : 'no'}'),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_error != null) Text(_error!),
+          if (_error != null) ...[
+            Text(_error!),
+            TextButton(onPressed: _load, child: const Text('Reintentar')),
+          ],
           if (_error == null && !_loading) ...[
             const Text(
               'Solo se puede retirar lo que Express carga al conductor por cupones y viajes gratis de pasajeros. '
