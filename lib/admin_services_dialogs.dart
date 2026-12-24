@@ -13,6 +13,7 @@ import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_page_visibility.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 // Ventanas de «Pedidos y viajes»: la ficha y cada acción. Sin permisos propios: los decide el servidor.
 
@@ -1033,10 +1034,13 @@ class _ServiceDialogState extends State<ServiceDialog> {
     final merchant = p['merchant'] is Map ? p['merchant'] as Map : const {};
     final driver = p['driver'] is Map ? p['driver'] as Map : const {};
     final vehicle = svText(driver['vehicle']);
+    const line = Divider(height: 1, color: Color(0xFFEDF1F6));
     return _section('Personas', Icons.people_alt_rounded, [
+      line,
       _contact(p, serviceIsRide(p) ? 'Pasajero' : 'Cliente', p['customer_name'], p['customer_phone'],
           userId: p['customer_id'], chat: p['customer_id'] != null),
-      if (serviceHasMerchant(p)) _contact(p, 'Local', merchant['name'] ?? p['merchant_name'], merchant['phone']),
+      line,
+      if (serviceHasMerchant(p)) ...[_contact(p, 'Local', merchant['name'] ?? p['merchant_name'], merchant['phone']), line],
       if (p['driver_id'] != null)
         _contact(p, vehicle.isEmpty ? serviceWhoTitle(p) : '${serviceWhoTitle(p)} · $vehicle', p['driver_name'], p['driver_phone'], userId: p['driver_id'])
       else
@@ -1185,7 +1189,7 @@ class _Steps extends StatelessWidget {
           for (var i = 0; i < labels.length; i++)
             Expanded(
               child: Column(children: [
-                Row(children: [
+                SizedBox(height: 16, child: Row(children: [
                   Expanded(child: Container(height: 3, color: i == 0 ? Colors.transparent : i <= current ? svBlue : const Color(0xFFE2E8F0))),
                   Container(
                     width: i == current ? 16 : 12,
@@ -1197,7 +1201,7 @@ class _Steps extends StatelessWidget {
                     ),
                   ),
                   Expanded(child: Container(height: 3, color: i == labels.length - 1 ? Colors.transparent : i < current ? svBlue : const Color(0xFFE2E8F0))),
-                ]),
+                ])),
                 const SizedBox(height: 5),
                 SizedBox(
                   height: 18,
@@ -1290,7 +1294,7 @@ class _ServiceMapState extends State<_ServiceMap> {
             if (b != null) pin(b, Icons.location_on_rounded, svRed),
             if (d != null) pin(d, Icons.two_wheeler_rounded, svInk),
           ]),
-          const SimpleAttributionWidget(source: Text('OpenStreetMap contributors', style: TextStyle(fontSize: 10))),
+          const AdminMapAttribution(),
         ],
       ),
     );

@@ -69,6 +69,9 @@ class AdminDocumentCounters extends StatelessWidget {
 class AdminDocumentThumbnail extends StatefulWidget {
   final String path;
   final double size;
+
+  /// Alto, si no es cuadrada.
+  final double? height;
   final VoidCallback? onTap;
   final AdminDocumentUrlResolver? resolver;
 
@@ -76,6 +79,7 @@ class AdminDocumentThumbnail extends StatefulWidget {
     super.key,
     required this.path,
     this.size = 44,
+    this.height,
     this.onTap,
     this.resolver,
   });
@@ -128,7 +132,7 @@ class _AdminDocumentThumbnailState extends State<AdminDocumentThumbnail> {
           return Image.network(
             snap.data!,
             width: widget.size,
-            height: widget.size,
+            height: widget.height ?? widget.size,
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) =>
                 const Icon(Icons.broken_image_outlined, color: muted),
@@ -145,7 +149,7 @@ class _AdminDocumentThumbnailState extends State<AdminDocumentThumbnail> {
           borderRadius: BorderRadius.circular(10),
           child: Container(
             width: widget.size,
-            height: widget.size,
+            height: widget.height ?? widget.size,
             alignment: Alignment.center,
             color: const Color(0xFFE2E8F0),
             child: inner,

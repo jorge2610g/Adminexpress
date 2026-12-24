@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('driver service permissions and parcel grants share one section', () {
+  test('driver service permissions and parcel grants live in one panel', () {
     final source = File('lib/admin_detail_dialogs.dart').readAsStringSync();
 
     expect(
-      'Servicios autorizados al conductor'.allMatches(source).length,
+      'Qué puede recibir'.allMatches(source).length,
       1,
     );
     expect(
@@ -19,7 +19,7 @@ void main() {
       1,
     );
     expect(
-      'Tamaños de paquete por vehículo'.allMatches(source).length,
+      'Tamaño máximo de paquete'.allMatches(source).length,
       1,
     );
     expect(

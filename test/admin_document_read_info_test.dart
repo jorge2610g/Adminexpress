@@ -59,10 +59,14 @@ void main() {
           ),
         ),
       ));
-      expect(find.text('Número: 5432109'), findsOneWidget);
-      expect(find.text('Nacimiento: 04/05/1990'), findsOneWidget);
-      expect(find.text('Emisión: 10/01/2023'), findsOneWidget);
-      expect(find.text('Vencimiento: 01/11/2026'), findsOneWidget);
+      expect(find.text('Número de carné'), findsOneWidget);
+      expect(find.text('5432109'), findsOneWidget);
+      expect(find.text('Nacimiento'), findsOneWidget);
+      expect(find.text('04/05/1990'), findsOneWidget);
+      expect(find.text('Emisión'), findsOneWidget);
+      expect(find.text('10/01/2023'), findsOneWidget);
+      expect(find.text('Vence'), findsOneWidget);
+      expect(find.text('01/11/2026'), findsOneWidget);
       expect(find.text('Vencido'), findsOneWidget);
     });
 
@@ -75,8 +79,8 @@ void main() {
           ),
         ),
       ));
-      expect(find.text('Número: 111222'), findsOneWidget);
-      expect(find.text('Vencimiento: 14/09/2027'), findsOneWidget);
+      expect(find.text('111222'), findsOneWidget);
+      expect(find.text('14/09/2027'), findsOneWidget);
       expect(find.text('Vence en 281 días'), findsOneWidget);
       expect(find.textContaining('Nacimiento'), findsNothing);
     });

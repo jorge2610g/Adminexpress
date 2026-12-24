@@ -34,12 +34,13 @@ void main() {
     final identityBody = dialogs.substring(identity, license);
     final licenseBody = dialogs.substring(license, dialogs.indexOf('\n  Widget ', license + 10));
     for (final body in [identityBody, licenseBody]) {
-      final ver = body.indexOf("label: const Text('Ver')");
-      final actualizar = body.indexOf("label: const Text('Actualizar')");
-      expect(ver, greaterThan(0));
-      expect(actualizar, greaterThan(ver));
+      expect(body, contains('return _photoCard('));
       expect(body, contains('_updateDocumentPart(document, slot)'));
     }
+    final card = dialogs.substring(dialogs.indexOf('Widget _photoCard('));
+    final ver = card.indexOf("action('Ver',");
+    expect(ver, greaterThan(0));
+    expect(card.indexOf("action('Actualizar',"), greaterThan(ver));
   });
 
   test('la foto de perfil se llama Actualizar y usa la RPC de foto de perfil', () {

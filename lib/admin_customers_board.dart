@@ -109,7 +109,8 @@ class AdminCustomersBoard extends StatelessWidget {
   Widget _balance(ServiceRow r, Map<String, dynamic> data) => _bold(adminMoney(r['balance'], svText(data['currency_code'])),
       (num.tryParse(svText(r['balance'])) ?? 0) < 0 ? svRed : svInk);
 
-  Widget _rating(ServiceRow r) => RatingText(r['rating'], none: (r['rating_count'] ?? 0) == 0);
+  Widget _rating(ServiceRow r, {bool strong = false}) =>
+      RatingText(r['rating'], strong: strong, none: (r['rating_count'] ?? 0) == 0);
 
   Widget _status(ServiceRow r) {
     final (label, color) = customerStatus(r['account_status']);
@@ -119,7 +120,7 @@ class AdminCustomersBoard extends StatelessWidget {
   Widget _narrow(ServiceRow r, Map<String, dynamic> data) => _person(r, [
         Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           PeoplePair('Pedidos', _bold('${r['orders'] ?? 0}')),
-          PeoplePair('Nota', _rating(r)),
+          PeoplePair('Nota', _rating(r, strong: true)),
           if (data['money'] == true) PeoplePair('Saldo', _balance(r, data)),
           PeoplePair('Último', _bold(customerLastOrder(r['last_order_at']))),
           _status(r),

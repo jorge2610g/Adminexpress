@@ -6,6 +6,7 @@ import 'admin_comm_support_avisos.dart' show AdminCommRpc;
 import 'admin_drivers_board.dart' show driverVehicle;
 import 'admin_module_ui.dart';
 import 'admin_people_board.dart';
+import 'admin_services_board.dart';
 import 'admin_services_dialogs.dart';
 import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
@@ -196,12 +197,16 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
     var note = '';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cerrar conversación'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      builder: (ctx) => AdminWindow(
+        title: 'Cerrar conversación',
+        width: 420,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('La conversación con $name quedará guardada como cerrada. Si vuelve a escribir, se abre una conversación nueva.'),
-          const SizedBox(height: 12),
-          TextField(maxLength: 500, onChanged: (v) => note = v, decoration: const InputDecoration(labelText: 'Nota interna (opcional)')),
+          const SizedBox(height: 16),
+          TextField(
+              maxLength: 500,
+              onChanged: (v) => note = v,
+              decoration: const InputDecoration(labelText: 'Nota interna (opcional)', counterText: '')),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
@@ -235,10 +240,10 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
           body = t == null ? _listCard() : _chatCard(t, height, back: true);
         } else if (box.maxWidth >= 920) {
           body = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 280, child: _listCard()),
+            SizedBox(width: 270, child: _listCard()),
             const SizedBox(width: 14),
             Expanded(child: _chatCard(t, height)),
-            if (t != null) ...[const SizedBox(width: 14), SizedBox(width: 230, child: _personCard(t))],
+            if (t != null) ...[const SizedBox(width: 14), SizedBox(width: 200, child: _personCard(t))],
           ]);
         } else {
           body = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -270,10 +275,11 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
       ),
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (key, label) in const [('all', 'Todos'), ('passenger', 'Clientes'), ('driver', 'Conductores')])
-            AdminPillChoice(label: label, selected: role == key, onSelected: (_) => _filter(() => role = key)),
-        ]),
+        child: SvPills(
+          options: const [('all', 'Todos', null), ('passenger', 'Clientes', null), ('driver', 'Conductores', null)],
+          value: role,
+          onChanged: (v) => _filter(() => role = v),
+        ),
       ),
       if (error != null) SvNote(friendlyError(error), svRed, Icons.cloud_off_rounded),
       if (error != null && data == null)
@@ -292,17 +298,20 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
         const PeopleSkeleton()
       else if (list.isEmpty && error == null)
         PeopleEmpty(status == 'open' ? 'No hay conversaciones abiertas.' : 'No hay conversaciones cerradas.', icon: Icons.support_agent_rounded),
-      for (final t in list) _tile(t, wide && t['ticket_id'] == now?['ticket_id']),
+      for (final (i, t) in list.indexed) ...[
+        if (i > 0) const Divider(height: 1, color: adminUiLine),
+        _tile(t, wide && t['ticket_id'] == now?['ticket_id']),
+      ],
     ]);
   }
 
   Widget _tile(Map<String, dynamic> t, bool on) {
     final unread = (t['unread_count'] as num?)?.toInt() ?? 0;
     return Material(
-      color: on ? adminUiBlueSoft : Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
+      color: on ? const Color(0xFFEAF2FF) : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         onTap: () => _select(t),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
@@ -341,9 +350,7 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
     final mine = chatFor == id ? chat : null, info = _map(mine?['ticket']);
     final messages = _list(mine?['messages']).reversed.toList();
     return AdminCard(children: [
-      SizedBox(
-        height: height,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             if (back) IconButton(tooltip: 'Volver', onPressed: () => _select(null), icon: const Icon(Icons.arrow_back_rounded)),
             PersonAvatar(_name(t)),
@@ -378,15 +385,35 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
                 '${svText(info['closed_by_name']).isEmpty ? '' : ' por ${info['closed_by_name']}'}'
                 '${svText(info['close_note']).isEmpty ? '' : '\nNota: ${info['close_note']}'}',
                 svGray, Icons.inventory_2_outlined),
-          Expanded(
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: 190, maxHeight: height - 160),
             child: chatError != null
                 ? Center(child: Text(friendlyError(chatError)))
                 : mine == null
                     ? const Center(child: CircularProgressIndicator())
                     : messages.isEmpty
                         ? const Center(child: Text('Sin mensajes.', style: TextStyle(color: svGray)))
-                        : ListView(reverse: true, children: [for (final m in messages) _bubble(m)]),
+                        // Empieza arriba y, si no caben, se ve el último.
+                        : SingleChildScrollView(
+                            reverse: true,
+                            child: LayoutBuilder(
+                              builder: (_, c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                for (final m in messages.reversed) _bubble(m, c.maxWidth * .78),
+                              ]),
+                            ),
+                          ),
           ),
+          if (!closed && widget.canWrite) ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final text in const ['Lo estamos revisando.', 'Ya hablé con el repartidor.', 'Tu dinero vuelve en unos días.'])
+                AdminPillChoice(
+                  label: text,
+                  selected: false,
+                  onSelected: (_) => reply.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length)),
+                ),
+            ]),
+          ],
           if (!closed && widget.canWrite)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -412,20 +439,22 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
                 ),
               ]),
             ),
-        ]),
-      ),
+      ]),
     ]);
   }
 
-  Widget _bubble(Map<String, dynamic> m) {
+  Widget _bubble(Map<String, dynamic> m, double maxWidth) {
     final mine = m['sender_role'] == 'admin';
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 430),
+        constraints: BoxConstraints(maxWidth: maxWidth),
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(color: mine ? const Color(0xFFEAF2FF) : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: mine ? const Color(0xFFDBE8FF) : const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(14), topRight: const Radius.circular(14),
+                bottomLeft: Radius.circular(mine ? 14 : 4), bottomRight: Radius.circular(mine ? 4 : 14))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(svText(m['body']), style: const TextStyle(fontSize: 13.5)),
           Text(_when(m['created_at']), style: const TextStyle(fontSize: 11, color: svGray)),
@@ -442,9 +471,33 @@ class _AdminSupportBoardState extends State<AdminSupportBoard> {
     final row = rows.where((r) => r['state'] == 'curso').firstOrNull ??
         rows.where((r) => serviceDate(r['created_at'])?.isAfter(since) == true).firstOrNull;
     if (row == null) return const [];
+    final kind = serviceKindOf(row);
     return [
-      PersonServiceTile(row, onOpen: !widget.canSeeTrips ? null : () => showServiceDialog(context,
-          channel: widget.channel, id: svText(row['id']), superAdmin: widget.superAdmin, onChanged: _load)),
+      Material(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: !widget.canSeeTrips ? null : () => showServiceDialog(context,
+              channel: widget.channel, id: svText(row['id']), superAdmin: widget.superAdmin, onChanged: _load),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              ServiceIcon(kind),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${row['ref'] == null ? '' : '#${row['ref']} · '}${serviceFrom(row)} → ${serviceTo(row)}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: svInk)),
+                  Text('${serviceState(row).$1} · ${serviceMoney(row)}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: svGray)),
+                ]),
+              ),
+              if (widget.canSeeTrips) const Icon(Icons.chevron_right_rounded, size: 20, color: svGray),
+            ]),
+          ),
+        ),
+      ),
       const SizedBox(height: 8),
     ];
   }

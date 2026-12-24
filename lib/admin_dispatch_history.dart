@@ -412,8 +412,9 @@ AdminRow _unservedRow(Map<String, dynamic> row, VoidCallback onTap) {
     subtitle: [
       'Pasajero: ${row['passenger_name'] ?? '—'}',
       notified == 0 ? 'Ningún conductor notificado' : '$notified notificados',
-      '${n('viewed')} la vieron',
-      '${n('responded')} respondieron',
+      // Los ceros no se escriben: el detalle cabe en una línea.
+      if (n('viewed') > 0) '${n('viewed')} la vieron',
+      if (n('responded') > 0) '${n('responded')} respondieron',
       if (n('ignored') > 0) '${n('ignored')} la vieron y no respondieron',
       if (n('unopened') > 0) '${n('unopened')} no la abrieron',
       if (row['min_km'] != null) 'El más cercano: ${_km(row['min_km'])}',

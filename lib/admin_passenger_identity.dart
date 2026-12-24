@@ -137,50 +137,76 @@ class _AdminPassengerIdentityState extends State<AdminPassengerIdentity> {
     return '${two(l.day)}/${two(l.month)}/${l.year}';
   }
 
-  Widget _field(String label, String value) => SizedBox(
-        width: 220,
+  /// Dato con la etiqueta arriba (`.ig`).
+  Widget _field(String label, String value, double width) => SizedBox(
+        width: width,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF667085))),
-            const SizedBox(height: 2),
-            Text(value.isEmpty ? '—' : value,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
           ],
         ),
       );
 
-  Widget _photo(String label, String key) {
+  /// Tarjeta de foto (`.dc`): la imagen o su icono, y el nombre debajo.
+  Widget _photo(String label, String key, double width) {
     final url = _urls[key];
-    return SizedBox(
-      width: 220,
+    final icon = ColoredBox(
+      color: const Color(0xFFEEF2F7),
+      child: Center(
+        child: Icon(label.startsWith('Carné') ? Icons.badge_outlined : Icons.person_rounded,
+            size: 34, color: url == null ? const Color(0xFFD5DBE7) : const Color(0xFF94A3B8)),
+      ),
+    );
+    return Container(
+      width: width,
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E8F0))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF667085))),
-          const SizedBox(height: 4),
-          Container(
-            height: 150,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF2F4F7),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            clipBehavior: Clip.antiAlias,
-            alignment: Alignment.center,
-            child: url == null
-                ? const Text('Sin foto', style: TextStyle(color: Color(0xFF667085)))
-                : InkWell(
-                    onTap: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => Dialog(child: InteractiveViewer(child: Image.network(url))),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              height: 78,
+              width: double.infinity,
+              child: url == null
+                  ? icon
+                  : InkWell(
+                      onTap: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => Dialog(child: InteractiveViewer(child: Image.network(url))),
+                      ),
+                      child: Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => icon),
                     ),
-                    child: Image.network(url, fit: BoxFit.cover, width: 220, height: 150,
-                        errorBuilder: (_, __, ___) => const Text('No se pudo cargar')),
-                  ),
+            ),
           ),
+          const SizedBox(height: 7),
+          Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
         ],
       ),
     );
+  }
+
+  /// Solo lo que tiene valor: nunca una lista de rayas.
+  List<(String, String)> _facts(Map<String, dynamic>? data) {
+    final similarity = double.tryParse('${data?['similarity']}');
+    final expiry = _date(data?['expiry_date']);
+    return [
+      ('Parecido de cara', similarity == null ? '' : '${(similarity * 100).round()} %'),
+      ('Última selfie', _date(data?['last_selfie_on'])),
+      ('Estado', passengerIdentityStatusLabel(data?['status']?.toString())),
+      ('Nombre en el carnet', data?['read_full_name']?.toString() ?? ''),
+      ('Tipo de documento', data?['document_type']?.toString() ?? ''),
+      ('Número', data?['document_number']?.toString() ?? ''),
+      ('Nacimiento', _date(data?['birth_date'])),
+      ('Emisión', _date(data?['issue_date'])),
+      ('Vencimiento', expiry == '—' ? '' : '$expiry${data?['expired'] == true ? ' (vencido)' : ''}'),
+      ('Subido / aceptó términos', _date(data?['consent_at'])),
+      ('Versión de términos', data?['consent_version']?.toString() ?? ''),
+      ('Verificado', _date(data?['verified_at'])),
+    ].where((f) => f.$2.isNotEmpty && f.$2 != '—').toList();
   }
 
   @override
@@ -206,46 +232,40 @@ class _AdminPassengerIdentityState extends State<AdminPassengerIdentity> {
                             : 'Todavía no hay documentos. La verificación está apagada en el panel.'),
                       )
           else
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(spacing: 16, runSpacing: 12, children: [
-                              _field('Estado', passengerIdentityStatusLabel(status)),
-                              _field('Nombre en el carnet', data?['read_full_name']?.toString() ?? ''),
-                              _field('Tipo de documento', data?['document_type']?.toString() ?? ''),
-                              _field('Número', data?['document_number']?.toString() ?? ''),
-                              _field('Nacimiento', _date(data?['birth_date'])),
-                              _field('Emisión', _date(data?['issue_date'])),
-                              _field('Vencimiento',
-                                  '${_date(data?['expiry_date'])}${data?['expired'] == true ? ' (vencido)' : ''}'),
-                              _field('Subido / aceptó términos', _date(data?['consent_at'])),
-                              _field('Versión de términos', data?['consent_version']?.toString() ?? ''),
-                              _field('Última selfie', _date(data?['last_selfie_on'])),
-                              _field('Verificado', _date(data?['verified_at'])),
-                              _field('Parecido de cara',
-                                  data?['similarity'] == null ? '' : '${((double.tryParse('${data?['similarity']}') ?? 0) * 100).round()} %'),
-                            ]),
-                            if (reasons.isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              for (final reason in reasons)
-                                Text('• ${passengerIdentityReasonLabel(reason)}',
-                                    style: const TextStyle(color: Color(0xFFB54708))),
-                            ],
-                            const SizedBox(height: 16),
-                            Wrap(spacing: 16, runSpacing: 12, children: [
-                              _photo('Carnet, frente', 'front_path'),
-                              _photo('Carnet, reverso', 'back_path'),
-                              _photo('Selfie comparada', 'selfie_path'),
-                              _photo('Foto verificada de referencia', 'reference_path'),
-                            ]),
-                          ],
-                        ),
+            LayoutBuilder(builder: (context, box) {
+              final photoColumns = ((box.maxWidth + 10) / 142).floor().clamp(1, 4);
+              final photoWidth = ((box.maxWidth - 10.0 * (photoColumns - 1)) / photoColumns).floorToDouble();
+              final columns = box.maxWidth < 450 ? 2 : 4;
+              final width = ((box.maxWidth - 14.0 * (columns - 1)) / columns).floorToDouble();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(spacing: 10, runSpacing: 10, children: [
+                    _photo('Foto de perfil', 'reference_path', photoWidth),
+                    _photo('Selfie', 'selfie_path', photoWidth),
+                    _photo('Carné, frente', 'front_path', photoWidth),
+                    _photo('Carné, reverso', 'back_path', photoWidth),
+                  ]),
+                  const SizedBox(height: 13),
+                  Wrap(spacing: 14, runSpacing: 11, children: [
+                    for (final (label, value) in _facts(data)) _field(label, value, width),
+                  ]),
+                  if (reasons.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    for (final reason in reasons)
+                      Text('• ${passengerIdentityReasonLabel(reason)}',
+                          style: const TextStyle(fontSize: 12.5, color: Color(0xFFB54708))),
+                  ],
+                ],
+              );
+            }),
           if (exists && !widget.readOnly) ...[
             const SizedBox(height: 12),
             Wrap(spacing: 10, runSpacing: 8, children: [
-              FilledButton(
+              FilledButton.icon(
                 onPressed: _saving || status == 'approved' ? null : () => _set('approve'),
-                child: const Text('Aprobar'),
+                icon: const Icon(Icons.check_rounded, size: 18),
+                label: const Text('Aprobar'),
               ),
               OutlinedButton(
                 onPressed: _saving ? null : () => _set('retry'),

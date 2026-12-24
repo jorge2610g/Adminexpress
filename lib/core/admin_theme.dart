@@ -147,6 +147,7 @@ ThemeData adminTheme() {
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
+        foregroundColor: const Color(0xFF334155),
         minimumSize: const Size(40, 40),
         maximumSize: const Size(44, 44),
         padding: const EdgeInsets.all(8),
@@ -213,7 +214,7 @@ ThemeData adminTheme() {
     ),
     listTileTheme: ListTileThemeData(
       iconColor: adminUiInk,
-      titleTextStyle: _text(13.5, FontWeight.w700),
+      titleTextStyle: _text(13.5, FontWeight.w800),
       subtitleTextStyle: _text(12, FontWeight.w500, adminUiMuted),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14),
       minVerticalPadding: 8,

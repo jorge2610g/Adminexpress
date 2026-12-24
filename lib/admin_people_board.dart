@@ -80,14 +80,20 @@ class PersonAvatar extends StatelessWidget {
 class RatingText extends StatelessWidget {
   final Object? value;
   final bool none;
-  const RatingText(this.value, {super.key, this.none = false});
+  /// En las fichas y en las tarjetas del teléfono va en negrita.
+  final bool strong;
+
+  /// Como cifra de la cabecera de una ficha.
+  final bool figure;
+  const RatingText(this.value, {super.key, this.none = false, this.strong = false, this.figure = false});
 
   @override
   Widget build(BuildContext context) {
     final n = num.tryParse(svText(value));
     if (n == null || none) return const Text('—', style: TextStyle(color: svGray));
     return Text('★ ${n.toStringAsFixed(1).replaceAll('.', ',')}',
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: svInk));
+        style: TextStyle(
+            fontSize: figure ? (MediaQuery.sizeOf(context).width < 700 ? 14.5 : 16) : 13, fontWeight: figure || strong ? FontWeight.w800 : FontWeight.w500, color: svInk));
   }
 }
 
@@ -96,28 +102,40 @@ class PersonFigures extends StatelessWidget {
   final List<(String, Widget)> items;
   const PersonFigures(this.items, {super.key});
 
-  static Widget text(String value, [Color color = svInk]) =>
-      Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: color));
+  static Widget text(String value, [Color color = svInk]) => Builder(
+      builder: (context) => Text(value,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: MediaQuery.sizeOf(context).width < 700 ? 14.5 : 16, fontWeight: FontWeight.w800, color: color)));
 
+  /// Cifras juntas en una sola franja (`.cif`).
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
-        final per = box.maxWidth < 560 ? (items.length == 4 ? 2 : 3) : items.length;
-        final width = (box.maxWidth - 8 * (per - 1)) / per;
-        return Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (label, value) in items)
-            Container(
-              width: width.floorToDouble(),
-              constraints: const BoxConstraints(minHeight: 58),
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-              decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: adminUiLine)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 3),
-                value,
-              ]),
-            ),
-        ]);
-      });
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: adminUiLine)),
+        child: LayoutBuilder(builder: (_, box) {
+          final per = box.maxWidth < 560 && items.length > 3 ? 3 : items.length;
+          const line = BorderSide(color: adminUiLine);
+          return Table(
+            border: const TableBorder(verticalInside: line, horizontalInside: line),
+            children: [
+              for (var i = 0; i < items.length; i += per)
+                TableRow(children: [
+                  for (var j = i; j < i + per; j++)
+                    j >= items.length
+                        ? const SizedBox()
+                        : Padding(
+                            padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 700 ? 9 : 12, vertical: 9),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(items[j].$1, style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 2),
+                              items[j].$2,
+                            ]),
+                          ),
+                ]),
+            ],
+          );
+        }),
+      );
 }
 
 /// Pestañas con cantidad que se deslizan cuando no caben.
@@ -387,7 +405,8 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
       else if (data != null && rows.isEmpty)
         PeopleEmpty(search.text.trim().isNotEmpty ? 'No hay resultados para tu búsqueda.' : widget.empty, icon: widget.emptyIcon)
       else ...[
-        if (!narrow && rows.isNotEmpty) _titles(),
+        if (!narrow && rows.isNotEmpty) ...[_titles(), const SizedBox(height: 10)],
+        if (narrow && rows.isNotEmpty) const SizedBox(height: 10),
         for (final (i, r) in rows.indexed) _row(r, narrow, first: i == 0),
         if (total > rows.length)
           Padding(
@@ -552,17 +571,19 @@ class PersonBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5, color: svGray, fontWeight: FontWeight.w700))),
-            Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: svInk)),
-          ]),
-          const SizedBox(height: 5),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: LinearProgressIndicator(value: fraction.clamp(0, 1).toDouble(), minHeight: 7, color: svBlue, backgroundColor: const Color(0xFFE8EEF6)),
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Expanded(flex: 36, child: Text(label, style: const TextStyle(fontSize: 12.5, color: svInk, fontWeight: FontWeight.w600))),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 54,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: LinearProgressIndicator(value: fraction.clamp(0, 1).toDouble(), minHeight: 9, color: svBlue, backgroundColor: const Color(0xFFE8EEF6)),
+            ),
           ),
+          const SizedBox(width: 8),
+          Expanded(flex: 10, child: Text(value, textAlign: TextAlign.right, softWrap: false, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: svInk))),
         ]),
       );
 }
@@ -571,7 +592,17 @@ class PersonBar extends StatelessWidget {
 class PersonServiceTile extends StatelessWidget {
   final ServiceRow row;
   final VoidCallback? onOpen;
-  const PersonServiceTile(this.row, {super.key, this.onOpen});
+  /// La última fila no lleva línea debajo.
+  final bool last;
+  const PersonServiceTile(this.row, {super.key, this.onOpen, this.last = false});
+
+  /// Las filas dentro de su sección blanca con borde (`.sec`).
+  static Widget box(List<Widget> rows) => Container(
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E8F0))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -585,15 +616,15 @@ class PersonServiceTile extends StatelessWidget {
       onTap: onOpen,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
+        decoration: last ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
         child: Row(children: [
           AdminIconTile(icon: kind.icon, color: kind.color, background: kind.color.withValues(alpha: .1), size: 38),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${serviceFrom({...row, 'merchant_name': row['origin']})} → ${serviceTo(row)}', maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: svInk)),
-              Text(at == null ? kind.name : '${kind.name} · ${serviceClock(at)}', style: const TextStyle(fontSize: 12, color: svGray)),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: svInk)),
+              Text([svText(row['ref']).isEmpty ? kind.name : '#${svText(row['ref'])}', if (at != null) serviceDayClock(at)].join(' · '), style: const TextStyle(fontSize: 12, color: svGray)),
             ]),
           ),
           const SizedBox(width: 8),
@@ -621,14 +652,16 @@ String walletMovementName(Object? type) => switch (svText(type)) {
 class PersonMovementTile extends StatelessWidget {
   final Map row;
   final String money;
-  const PersonMovementTile(this.row, this.money, {super.key});
+  /// La última fila no lleva línea debajo.
+  final bool last;
+  const PersonMovementTile(this.row, this.money, {super.key, this.last = false});
 
   @override
   Widget build(BuildContext context) {
     final at = serviceDate(row['created_at']);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
+      decoration: last ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

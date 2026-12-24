@@ -74,35 +74,50 @@ class AdminDocumentReadInfo extends StatelessWidget {
 
   const AdminDocumentReadInfo({super.key, required this.document, this.read, this.now});
 
-  static const _muted = Color(0xFF64748B);
+  String get _typedNumber => document['document_number']?.toString().trim() ?? '';
+  String get _readNumber => read?['read_number']?.toString().trim() ?? '';
+  DateTime? get _expiry => parseDateOnly(read?['expiry_date']) ?? parseStoredExpiry(document['expires_at']);
+
+  /// Hay algo que mostrar de este documento.
+  bool get hasData =>
+      _typedNumber.isNotEmpty ||
+      _readNumber.isNotEmpty ||
+      _expiry != null ||
+      parseDateOnly(read?['birth_date']) != null ||
+      parseDateOnly(read?['issue_date']) != null;
 
   @override
   Widget build(BuildContext context) {
-    final typedNumber = document['document_number']?.toString().trim() ?? '';
-    final readNumber = read?['read_number']?.toString().trim() ?? '';
-    final number = readNumber.isNotEmpty ? readNumber : typedNumber;
+    final licence = document['document_type']?.toString().toLowerCase() == 'driver_license';
+    final number = _readNumber.isNotEmpty ? _readNumber : _typedNumber;
     final birth = parseDateOnly(read?['birth_date']);
     final issue = parseDateOnly(read?['issue_date']);
-    final expiry = parseDateOnly(read?['expiry_date']) ?? parseStoredExpiry(document['expires_at']);
+    final expiry = _expiry;
     final notice = documentExpiryNotice(expiry, now ?? DateTime.now());
-    const style = TextStyle(color: _muted, fontSize: 11);
+    if (!hasData) return const SizedBox.shrink();
 
-    final lines = <Widget>[
-      if (number.isNotEmpty) Text('Número: $number', style: style),
-      if (birth != null) Text('Nacimiento: ${formatDay(birth)}', style: style),
-      if (issue != null) Text('Emisión: ${formatDay(issue)}', style: style),
-      if (expiry != null)
-        Wrap(
-          spacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text('Vencimiento: ${formatDay(expiry)}', style: style),
-            if (notice != null) _NoticeChip(notice),
-          ],
-        ),
+    final facts = <(String, String, DocumentExpiryNotice?)>[
+      if (number.isNotEmpty) (licence ? 'Número de licencia' : 'Número de carné', number, null),
+      if (birth != null) ('Nacimiento', formatDay(birth), null),
+      if (issue != null) ('Emisión', formatDay(issue), null),
+      if (expiry != null) (licence ? 'Licencia vence' : 'Vence', formatDay(expiry), notice),
     ];
-    if (lines.isEmpty) return const SizedBox.shrink();
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: lines);
+    // Datos en columnas, con la etiqueta arriba (`.ig`).
+    return LayoutBuilder(builder: (context, box) {
+      final columns = box.maxWidth < 450 ? 2 : 5;
+      final width = ((box.maxWidth - 14.0 * (columns - 1)) / columns).floorToDouble();
+      return Wrap(spacing: 14, runSpacing: 11, children: [
+        for (final (label, value, chip) in facts)
+          SizedBox(
+            width: width,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+              Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+              if (chip != null) _NoticeChip(chip),
+            ]),
+          ),
+      ]);
+    });
   }
 }
 

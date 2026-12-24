@@ -243,6 +243,7 @@ class _AdminServicesBoardState extends State<AdminServicesBoard> {
           ]),
         ),
         const Divider(height: 1, color: Color(0xFFE2E8F0)),
+        const SizedBox(height: 6),
         if (serviceDatedTabs.contains(tab)) ...[
           const SizedBox(height: 10),
           SvPills(
@@ -272,8 +273,9 @@ class _AdminServicesBoardState extends State<AdminServicesBoard> {
             ]),
           )
         else ...[
-          for (final p in list.take(shown))
-            ServiceRowTile(row: p, narrow: narrow, onOpen: widget.readOnly ? null : () => _open(svText(p['id'])), onAction: (a) => _run(p, a)),
+          for (final (i, p) in list.take(shown).indexed)
+            ServiceRowTile(row: p, narrow: narrow, onOpen: widget.readOnly ? null : () => _open(svText(p['id'])), onAction: (a) => _run(p, a),
+                last: i == list.take(shown).length - 1 && list.length <= shown),
           if (list.length > shown)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -355,7 +357,8 @@ class ServiceRowTile extends StatelessWidget {
   final bool narrow;
   final VoidCallback? onOpen;
   final ValueChanged<String> onAction;
-  const ServiceRowTile({super.key, required this.row, required this.narrow, required this.onOpen, required this.onAction});
+  final bool last;
+  const ServiceRowTile({super.key, required this.row, required this.narrow, required this.onOpen, required this.onAction, this.last = false});
 
   @override
   Widget build(BuildContext context) {
@@ -370,7 +373,7 @@ class ServiceRowTile extends StatelessWidget {
       onTap: onOpen,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
+        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ServiceIcon(serviceKindOf(p)),
           const SizedBox(width: 11),

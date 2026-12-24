@@ -173,7 +173,7 @@ class AdminDriversBoard extends StatelessWidget {
     return PersonName(name: _name(r), detail: driverVehicle(r), dot: _dot(r), below: [
       Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
         SvChip(now, color),
-        PeoplePair('Nota', RatingText(r['rating'], none: r['completed_trips'] == 0)),
+        PeoplePair('Nota', RatingText(r['rating'], strong: true, none: r['completed_trips'] == 0)),
         if (money) ...[
           PeoplePair('Plan', Row(mainAxisSize: MainAxisSize.min, children: [
             _bold(plan.isEmpty ? '—' : plan),

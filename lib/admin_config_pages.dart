@@ -636,8 +636,11 @@ class AdminApprovalModeCard extends StatelessWidget {
     required this.environment,
     required this.zoneId,
     required this.canEdit,
+    this.reader = false,
   });
 
+  /// true: quién lee el carné; false: qué hace con un conductor nuevo.
+  final bool reader;
   final AdminRulesController rules;
   final String environment;
   final String? zoneId;
@@ -659,13 +662,13 @@ class AdminApprovalModeCard extends StatelessWidget {
     }
 
     final editable = canEdit && !rules.busy;
-    return AdminRuleCard(title: 'Cómo decide', children: [
-      AdminDropdownField<String>(
+    if (!reader) {
+      return AdminDropdownField<String>(
         key: ValueKey('approval-$mode-$environment-$zoneId'),
         initialValue: mode,
         decoration: const InputDecoration(
           labelText: 'Qué hace el sistema con un conductor nuevo',
-          helperText: 'Con cualquier duda lo deja en «Por revisar». Nunca rechaza solo. Necesita «Leer carnés y licencias».',
+          helperText: 'Con cualquier duda lo deja aquí, en Pendientes. Nunca rechaza solo. Necesita «Leer carnés y licencias».',
           helperMaxLines: 3,
         ),
         items: const [
@@ -676,12 +679,13 @@ class AdminApprovalModeCard extends StatelessWidget {
         onChanged: editable
             ? (v) => set({'auto_approval_shadow_enabled': v != 'none', 'auto_approval_real_enabled': v == 'real'})
             : null,
-      ),
-      const SizedBox(height: 14),
+      );
+    }
+    return AdminRuleCard(title: 'Quién lee el carné', children: [
       AdminDropdownField<bool>(
         key: ValueKey('reader-${on('didit_id_reader_enabled')}-$environment-$zoneId'),
         initialValue: on('didit_id_reader_enabled'),
-        decoration: const InputDecoration(labelText: 'Quién lee el carné', helperText: 'Si Didit falla, lee Gemini.'),
+        decoration: const InputDecoration(helperText: 'Si Didit falla, lee Gemini.'),
         items: const [
           DropdownMenuItem(value: true, child: Text('Didit')),
           DropdownMenuItem(value: false, child: Text('Gemini')),
@@ -709,18 +713,22 @@ class AdminAutoApprovalPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AdminRulesPage(
         icon: Icons.verified_user_outlined,
-        title: 'Aprobación automática',
-        subtitle: 'El sistema lee el carné y Luxand compara la cara.',
+        // Como la maqueta: sin título (ya lo dice la pestaña) ni nota.
+        title: '',
+        subtitle: '',
+        showPlaceNote: false,
         channel: channel,
         zoneId: zoneId,
         canEdit: canEdit,
-        before: (context, rules, environment) => [
-          AdminApprovalModeCard(rules: rules, environment: environment, zoneId: zoneId, canEdit: canEdit),
+        groups: [
+          AdminRuleGroup('', const ['doc_review_shadow_enabled', 'doc_review_enforce_enabled'],
+              head: (context, rules, environment) => [
+                    AdminApprovalModeCard(rules: rules, environment: environment, zoneId: zoneId, canEdit: canEdit),
+                    const SizedBox(height: 8),
+                  ]),
         ],
-        groups: const [
-          AdminRuleGroup('Lectura de documentos', ['doc_review_shadow_enabled', 'doc_review_enforce_enabled']),
-        ],
-        after: (_, __, ___) => [
+        after: (context, rules, environment) => [
+          AdminApprovalModeCard(rules: rules, environment: environment, zoneId: zoneId, canEdit: canEdit, reader: true),
           AdminAutoApprovalSection(onOpenDriver: onOpenDriver),
           AdminDocumentReviewSection(toolsOnly: true, canEdit: canEdit),
         ],

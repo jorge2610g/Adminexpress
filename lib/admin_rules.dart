@@ -200,7 +200,7 @@ class AdminRuleCard extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (title.isNotEmpty || trailing != null) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Text(title,
                     style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: adminUiInk)),
@@ -294,13 +294,16 @@ class AdminRuleSwitchRow extends StatelessWidget {
 }
 
 class AdminRuleGroup {
-  const AdminRuleGroup(this.title, this.items, {this.subtitle = ''});
+  const AdminRuleGroup(this.title, this.items, {this.subtitle = '', this.head});
 
   final String title;
   final String subtitle;
 
   /// Claves de [adminRuleTexts] o piezas propias del módulo.
   final List<Object> items;
+
+  /// Controles que van primero en la misma tarjeta.
+  final AdminRuleExtras? head;
 }
 
 typedef AdminRuleExtras = List<Widget> Function(
@@ -502,7 +505,10 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
                   const AdminRuleNote('Solo el administrador central puede cambiarlos.', icon: Icons.lock_outline_rounded),
                 ...?widget.before?.call(context, rules, environment),
                 for (final g in widget.groups)
-                  AdminRuleCard(title: g.title, subtitle: g.subtitle, children: g.items.map(_item).toList()),
+                  AdminRuleCard(title: g.title, subtitle: g.subtitle, children: [
+                    ...?g.head?.call(context, rules, environment),
+                    ...g.items.map(_item),
+                  ]),
                 ...?widget.after?.call(context, rules, environment),
               ],
           ];

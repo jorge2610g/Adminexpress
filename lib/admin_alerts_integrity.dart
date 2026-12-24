@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'admin_detail_dialogs.dart' show showAdminTripDetail;
 import 'admin_module_ui.dart';
+import 'core/admin_controls.dart';
 import 'admin_people_board.dart';
 import 'admin_services_dialogs.dart' show SvChip, SvNote;
 import 'admin_services_model.dart';
@@ -344,9 +345,8 @@ class _SuspectTripsState extends _AlertsTabState<AdminSuspectTripsTab, _Suspects
           ]),
         ),
         const SizedBox(width: 8),
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Wrap(spacing: 6, runSpacing: 4, alignment: WrapAlignment.end, children: [
           SvChip(_statusLabel(status), status == 'confirmed' ? svRed : status == 'cleared' ? svGray : svAmber),
-          const SizedBox(height: 4),
           SvChip(high ? 'Prioridad alta' : 'Prioridad media', high ? svRed : svAmber),
         ]),
       ]),
@@ -371,7 +371,7 @@ class _SuspectTripsState extends _AlertsTabState<AdminSuspectTripsTab, _Suspects
       ])
         Padding(padding: const EdgeInsets.only(top: 6), child: Text(line, style: const TextStyle(fontSize: 12, color: svGray))),
       const SizedBox(height: 12),
-      Wrap(spacing: 8, runSpacing: 8, children: [
+      AdminSmallButtons(child: Wrap(spacing: 8, runSpacing: 8, children: [
         if (widget.canEdit && status == 'open') ...[
           FilledButton.icon(
               onPressed: () => _review(f, 'confirmed'),
@@ -405,7 +405,7 @@ class _SuspectTripsState extends _AlertsTabState<AdminSuspectTripsTab, _Suspects
               onPressed: () => widget.onOpenDriver!('${f['driver_id']}'),
               icon: const Icon(Icons.person_outline_rounded, size: 18),
               label: const Text('Conductor')),
-      ]),
+      ])),
     ]);
   }
 }
@@ -703,12 +703,15 @@ class _SentNoticesState extends _AlertsTabState<AdminSentNoticesTab, List<Map<St
             ('Sin leer', '${all.length - read}', svAmber),
             ('Conductores avisados', '$drivers', null),
           ]),
-          AdminCard(children: [
-            CountTabs(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: CountTabs(
               tabs: [('all', 'Todos', all.length), ('unread', 'Sin leer', all.length - read), ('read', 'Leídos', read)],
               value: _filter,
               onChanged: (v) => setState(() => _filter = v),
             ),
+          ),
+          AdminCard(children: [
             if (rows.isEmpty)
               PeopleEmpty(all.isEmpty ? 'Todavía no hay avisos para conductores en esta ciudad.' : 'No hay avisos en este filtro.',
                   icon: Icons.notifications_none_rounded),
@@ -722,9 +725,10 @@ class _SentNoticesState extends _AlertsTabState<AdminSentNoticesTab, List<Map<St
                 last: i == rows.length - 1,
               ),
           ]),
-          const Text(
+          const SvNote(
               'El registro confirma que la alerta quedó en la app. El estado indica si el conductor la leyó; no representa una confirmación de entrega push.',
-              style: TextStyle(fontSize: 12, color: svGray)),
+              svGray,
+              Icons.info_outline_rounded),
         ]);
       });
 }

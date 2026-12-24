@@ -250,3 +250,69 @@ class AdminFormField extends StatelessWidget {
     );
   }
 }
+
+/// Ventana del panel (`.dg` de la maqueta): título, «X», un cuerpo que mide lo que mide su contenido
+/// (con desplazamiento si no cabe en la pantalla) y los botones abajo.
+class AdminWindow extends StatelessWidget {
+  const AdminWindow({
+    super.key,
+    required this.title,
+    this.subtitle = '',
+    required this.child,
+    this.actions = const [],
+    this.width = 460,
+    this.closable = true,
+    this.onClose,
+    this.scroll = true,
+  });
+
+  final String title;
+  final String subtitle;
+  final Widget child;
+  final List<Widget> actions;
+
+  /// Ancho de la ventana en la computadora.
+  final double width;
+
+  /// En falso, la «X» queda apagada (se está guardando).
+  final bool closable;
+
+  /// Por defecto solo cierra la ventana.
+  final VoidCallback? onClose;
+
+  /// En falso, el cuerpo trae su propio desplazamiento.
+  final bool scroll;
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context).width;
+    final phone = screen < 700;
+    final side = phone ? 15.0 : 20.0;
+    final inner = (screen < width + 28 ? screen - 28 : width) - side * 2;
+    return AlertDialog(
+      insetPadding: const EdgeInsets.all(14),
+      titlePadding: EdgeInsets.fromLTRB(side, phone ? 13 : 16, phone ? 8 : 12, 8),
+      contentPadding: EdgeInsets.fromLTRB(side, 6, side, actions.isEmpty ? 14 : 4),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      title: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(color: adminUiInk, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -.3)),
+            if (subtitle.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(subtitle, style: const TextStyle(color: adminUiMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+              ),
+          ]),
+        ),
+        IconButton(
+          tooltip: 'Cerrar ventana',
+          onPressed: closable ? onClose ?? () => Navigator.maybePop(context) : null,
+          icon: const Icon(Icons.close_rounded, size: 20),
+        ),
+      ]),
+      content: SizedBox(width: inner, child: scroll ? SingleChildScrollView(child: child) : child),
+      actions: actions.isEmpty ? null : actions,
+    );
+  }
+}

@@ -186,6 +186,7 @@ class _DriverEmailChangeDialogState extends State<_DriverEmailChangeDialog> {
               ),
               const SizedBox(height: 8),
               CheckboxListTile(
+                checkboxScaleFactor: 20 / 18,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 value: _generate,

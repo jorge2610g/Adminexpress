@@ -993,6 +993,19 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     }
   }
 
+  static String _currencyName(Object? code) => switch (code?.toString().trim().toUpperCase()) {
+        'CLP' => 'pesos',
+        'BOB' => 'bolivianos',
+        _ => '',
+      };
+
+  /// País de la ciudad elegida, para el texto de «Crear cuenta».
+  String get _zoneCountryName => switch ((adminZoneCountry ?? adminAccess['country_code'])?.toString().trim().toUpperCase()) {
+        'CL' => 'Chile',
+        'BO' => 'Bolivia',
+        _ => (adminAccess['country'] ?? '').toString(),
+      };
+
   /// Países y sus ciudades, para el selector.
   Future<List<Map<String, dynamic>>> _scopeCities() async {
     final countries = await _filterCountries();
@@ -1048,12 +1061,11 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
         const head = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: adminMuted);
         final fixed = _defaultZone?.zoneId == adminZoneId;
-        return AlertDialog(
-          title: const Text('¿Qué quieres ver?'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        return AdminWindow(
+          title: '¿Qué quieres ver?',
+          width: 440,
+          actions: [FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Listo'))],
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
                 const Text('Ciudad', style: head),
                 FutureBuilder<List<Map<String, dynamic>>>(
                   future: cities,
@@ -1068,8 +1080,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                                   title: (zone['name'] ?? '').toString(),
                                   help: [
                                     (zone['country'] ?? '').toString(),
+                                    _currencyName(zone['currency_code']),
                                     if (_defaultZone?.zoneId == zone['id']?.toString()) 'el panel abre siempre aquí',
-                                  ].join(' · '),
+                                  ].where((e) => e.isNotEmpty).join(' · '),
                                   selected: adminZoneId == zone['id']?.toString(),
                                   onTap: () => change(() {
                                     adminCountryCode = zone['country_code']?.toString().trim().toUpperCase();
@@ -1093,13 +1106,10 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                   ),
                 if (_availableEnvironmentFilters.length > 1) ...[
                   const SizedBox(height: 18),
-                  const Text('Mostrar datos:', style: head),
+                  const Text('Datos', style: head),
                   _sectionEnvironmentFilter(change),
                 ],
-              ]),
-            ),
-          ),
-          actions: [FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Listo'))],
+          ]),
         );
       }),
     );
@@ -2078,33 +2088,24 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
   Future<void> _openDriverSettings() => showDialog<void>(
         context: context,
-        builder: (context) => Dialog(
-          insetPadding: const EdgeInsets.all(14),
-          clipBehavior: Clip.antiAlias,
-          child: SizedBox(
-            width: 640,
-            height: 760,
-            child: Column(children: [
-              Expanded(
-                child: AdminRulesPage(
-                  icon: Icons.phone_iphone_rounded,
-                  title: 'Ajustes de conductores',
-                  subtitle: 'Lo que el conductor tiene en su teléfono.',
-                  channel: _sectionChannel(4), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-                  groups: const [
-                    AdminRuleGroup('Funciones', [
-                      'driver_floating_offer_enabled', 'driver_in_app_navigation_enabled', 'driver_zone_policy_enabled',
-                    ]),
-                    AdminRuleGroup('Prueba de teléfono', ['driver_phone_test_enabled']),
-                  ],
-                  after: (_, __, environment) => [AdminDriverPhoneTestCard(channel: environment)],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Listo'))),
-              ),
-            ]),
+        builder: (context) => AdminWindow(
+          title: 'Ajustes de conductores',
+          subtitle: [_zoneLabel ?? 'Ciudad', _sectionChannel(4) == 'preview' ? 'Prueba' : 'Producción'].join(' · '),
+          width: 620,
+          actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Listo'))],
+          child: AdminRulesPage(
+            embedded: true,
+            showPlaceNote: false,
+            title: '',
+            subtitle: '',
+            channel: _sectionChannel(4), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
+            groups: const [
+              AdminRuleGroup('App del conductor', [
+                'driver_floating_offer_enabled', 'driver_in_app_navigation_enabled', 'driver_zone_policy_enabled',
+              ]),
+              AdminRuleGroup('Prueba de teléfono', ['driver_phone_test_enabled']),
+            ],
+            after: (_, __, environment) => [AdminDriverPhoneTestCard(channel: environment)],
           ),
         ),
       );
@@ -2131,35 +2132,25 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
   Future<void> _openCustomerSettings() => showDialog<void>(
         context: context,
-        builder: (context) => Dialog(
-          insetPadding: const EdgeInsets.all(14),
-          clipBehavior: Clip.antiAlias,
-          child: SizedBox(
-            width: 640,
-            height: 760,
-            child: Column(children: [
-              Expanded(
-                child: AdminRulesPage(
-                  icon: Icons.verified_user_outlined,
-                  title: 'Ajustes de clientes',
-                  subtitle: 'Qué se le pide a quien usa la app.',
-                  channel: _sectionChannel(5), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-                  groups: const [
-                    AdminRuleGroup('Teléfono', ['whatsapp_verification_enabled', 'whatsapp_verification_critical_enabled'],
-                        subtitle: 'Vale para pasajeros y conductores.'),
-                    AdminRuleGroup('Identidad del pasajero', ['passenger_identity_verification_enabled']),
-                  ],
-                  after: (_, __, ___) => [
-                    if (adminAccess['role'] == 'super_admin')
+        builder: (context) => AdminWindow(
+          title: 'Ajustes de clientes',
+          subtitle: 'Qué se le pide a quien usa la app.',
+          width: 600,
+          actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Listo'))],
+          child: AdminRulesPage(
+            embedded: true,
+            title: '',
+            subtitle: '',
+            channel: _sectionChannel(5), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
+            groups: const [
+              AdminRuleGroup('Teléfono', ['whatsapp_verification_enabled', 'whatsapp_verification_critical_enabled'],
+                  subtitle: 'Vale para pasajeros y conductores.'),
+              AdminRuleGroup('Identidad del pasajero', ['passenger_identity_verification_enabled']),
+            ],
+            after: (_, __, ___) => [
+              if (adminAccess['role'] == 'super_admin')
                       const AdminPassengerVerificationSettings(),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Listo'))),
-              ),
-            ]),
+            ],
           ),
         ),
       );
@@ -2175,12 +2166,12 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     final create = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: const Text('Crear cuenta Express'),
-          content: SizedBox(
-            width: 460,
-            child: Column(
+        builder: (context, setLocal) => AdminWindow(
+          title: 'Crear cuenta Express',
+          width: 460,
+          child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 DropdownButtonFormField<String>(
                   value: accountType,
@@ -2201,14 +2192,14 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                   onChanged: (value) =>
                       setLocal(() => accountType = value ?? 'passenger'),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 TextField(
                   controller: fullName,
                   decoration: const InputDecoration(
                     labelText: 'Nombre completo',
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 TextField(
                   controller: email,
                   keyboardType: TextInputType.emailAddress,
@@ -2216,11 +2207,14 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                     labelText: 'Correo electrónico',
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 Text(
-                  'Se creará en ${_sectionChannel(5) == 'preview' ? 'Prueba' : 'Producción'} · '
-                  '${adminAccess['zone_name'] ?? 'zona seleccionada'}. '
-                  'El sistema generará una contraseña temporal.',
+                  '${[
+                    _zoneCountryName,
+                    _zoneLabel ?? 'zona seleccionada',
+                    if (_sectionChannel(5) == 'preview') 'Prueba',
+                  ].where((e) => e.isNotEmpty).join(' · ')}. El sistema generará una contraseña temporal.',
+                  style: const TextStyle(fontSize: 12, color: adminMuted),
                 ),
                 if (accountType == 'restaurant')
                   const Padding(
@@ -2231,7 +2225,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                   ),
               ],
             ),
-          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),

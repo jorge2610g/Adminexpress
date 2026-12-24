@@ -192,11 +192,11 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
         .toList();
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFDDE6F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -204,7 +204,7 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
           Row(children: [
             const Expanded(
               child: Text('Últimas decisiones',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
             ),
             IconButton(
               tooltip: 'Actualizar',
