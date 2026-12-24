@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'admin_rules.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
 
@@ -80,10 +81,9 @@ class _AdminPassengerVerificationSettingsState
 
   @override
   Widget build(BuildContext context) {
-    return ExpansionTile(
-      title: const Text('Requisitos de pasajeros'),
-      subtitle: const Text('Foto de perfil, carnet y selfie de reconocimiento facial'),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    return AdminRuleCard(
+      title: 'Requisitos de pasajeros',
+      subtitle: 'Foto de perfil, carnet y selfie de reconocimiento facial',
       children: [
         if (_loading)
           const Padding(
