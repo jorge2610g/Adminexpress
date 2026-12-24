@@ -1193,6 +1193,12 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     });
     unawaited(_loadLocalServices());
     unawaited(_refreshAttention(force: true));
+    final driver = value == 4 ? target.driverRecord(_availableEnvironmentFilters) : null;
+    if (driver != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_openDriverRecord(driver, 4, 'Documentos'));
+      });
+    }
   }
 
   /// «Nuevo viaje» lleva a lo que está buscando conductor, para asignarlo a mano.
@@ -1877,9 +1883,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         tabs: [AdminModuleTab(label, icon, (_) => page()), ...(_centralAdmin ? rules : rules.take(operatorTabs))],
       );
 
-  Future<void> _openDriverRecord(String id, [int? from]) async {
+  Future<void> _openDriverRecord(String id, [int? from, String? tab]) async {
     if (_readOnly) return;
-    final changed = await showAdminDriverEditor(context, id,
+    final changed = await showAdminDriverEditor(context, id, initialTab: tab,
         channel: from == null ? adminChannel : _sectionChannel(from), canChangeEmail: _centralAdmin, can: _can);
     if (changed && mounted) _refresh();
   }

@@ -1,3 +1,5 @@
+## 2026-12-24 · Ficha del conductor: fotos del vehículo y «Pedir otra foto»; el aviso «Documento por revisar» abre su ficha. Necesita la migración `20261226090000` de Expressdelivery.
+
 ## 2026-12-24 · Adicionales por zona y hora en «Servicios y precios» (maqueta R35)
 
 - Pestaña «Adicionales» (solo administrador central): interruptor `driver_zone_extras_enabled` por ciudad y entorno (con confirmación al encender en Producción), horarios, zonas de cuadritos en el mapa, límites, días y qué cuenta (solo precio fijo). Usa `admin_zone_extras_get_v1` y `admin_zone_extras_save_v1`: la migración de Expressdelivery ya está aplicada en la base.
