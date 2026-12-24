@@ -5,6 +5,7 @@ import 'core/admin_dropdown_field.dart';
 import 'core/supabase_client.dart';
 import 'core/admin_friendly_labels.dart';
 import 'admin_detail_dialogs.dart' show showAdminTripDetail;
+import 'core/admin_zone_clock.dart';
 
 /// Servicio del campeonato en español; «*» significa todos los servicios.
 String _serviceName(String key) => switch (key) {
@@ -109,7 +110,7 @@ class _AdminDriverChampionshipPageState
   }
   void _newRecord(){
     _id=null;_service='*';_state='draft';
-    _starts=DateTime.now();_ends=DateTime.now().add(const Duration(days:14));
+    _starts=zoneNow();_ends=zoneNow().add(const Duration(days:14));
     _title.text='Campeonato Express';_first.clear();_second.clear();
     _third.clear();_goal1.text='20';_goal2.text='15';_goal3.text='10';
     _rules.text='Solo viajes completados y válidos. '
@@ -122,10 +123,9 @@ class _AdminDriverChampionshipPageState
       _title.text=item['title']?.toString()??'';
       _service=item['service_key']?.toString()??'*';
       _state=item['state']?.toString()??'draft';
-      _starts=DateTime.tryParse(item['starts_at']?.toString()??'')
-        ?.toLocal()??DateTime.now();
-      _ends=DateTime.tryParse(item['ends_at']?.toString()??'')
-        ?.toLocal()??DateTime.now().add(const Duration(days:14));
+      _starts=championshipDay(item['starts_at'])??zoneNow();
+      _ends=championshipDay(item['ends_at'],end:true)
+        ??zoneNow().add(const Duration(days:14));
       _first.text=item['first_prize']?.toString()??'';
       _second.text=item['second_prize']?.toString()??'';
       _third.text=item['third_prize']?.toString()??'';
@@ -161,11 +161,9 @@ class _AdminDriverChampionshipPageState
     }
     setState(()=>_saving=true);
     try {
-      // Local calendar dates are stored as UTC instants; the end date is
-      // inclusive on screen, exclusive at the beginning of the next day.
-      final start=DateTime.utc(_starts.year,_starts.month,_starts.day);
-      final end=DateTime.utc(_ends.year,_ends.month,_ends.day)
-        .add(const Duration(days:1));
+      // De medianoche a medianoche de la ciudad; el último día cuenta completo.
+      final start=zoneInstant(DateTime(_starts.year,_starts.month,_starts.day));
+      final end=zoneInstant(DateTime(_ends.year,_ends.month,_ends.day+1));
       final response=await supabase.rpc('admin_driver_championship_save',params:{
         'p_id':_id,'p_zone_id':widget.zoneId,'p_channel':widget.channel,
         'p_service_key':_service,'p_title':_title.text.trim(),
@@ -213,7 +211,7 @@ class _AdminDriverChampionshipPageState
     bool notify=true,busy=false;
     Future<Map<String,dynamic>> preview()async{
       final raw=await supabase.rpc('admin_driver_championship_finalize_preview',
-        params:{'p_id':id,'p_closed_at':closeAt?.toUtc().toIso8601String()});
+        params:{'p_id':id,'p_closed_at':closeAt==null?null:zoneInstant(closeAt!).toIso8601String()});
       return Map<String,dynamic>.from(raw as Map);
     }
     var future=preview();
@@ -240,7 +238,7 @@ class _AdminDriverChampionshipPageState
                 const SizedBox(height:10),
                 Wrap(spacing:10,runSpacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
                   Text('Cierre: '+(closeAt==null?'ahora (':'')
-                    +_dateTime((DateTime.tryParse(d['closed_at']?.toString()??'')??DateTime.now()).toLocal())
+                    +_dateTime(zoneParse(d['closed_at'])??zoneNow())
                     +(closeAt==null?')':''),
                     style:const TextStyle(fontWeight:FontWeight.w700)),
                   OutlinedButton.icon(
@@ -248,12 +246,12 @@ class _AdminDriverChampionshipPageState
                     label:const Text('Elegir hora de cierre'),
                     onPressed:()async{
                       final day=await showDatePicker(context:context,
-                        initialDate:closeAt??DateTime.now(),
+                        initialDate:closeAt??zoneNow(),
                         firstDate:DateTime(2025),lastDate:DateTime(2035),
                         helpText:'Día de cierre');
                       if(day==null||!context.mounted)return;
                       final time=await showTimePicker(context:context,
-                        initialTime:TimeOfDay.fromDateTime(closeAt??DateTime.now()));
+                        initialTime:TimeOfDay.fromDateTime(closeAt??zoneNow()));
                       if(time==null)return;
                       closeAt=DateTime(day.year,day.month,day.day,time.hour,time.minute);
                       future=preview();setLocal((){});
@@ -298,7 +296,7 @@ class _AdminDriverChampionshipPageState
                 busy=true;setLocal((){});
                 try{
                   final res=await supabase.rpc('admin_driver_championship_finalize',
-                    params:{'p_id':id,'p_closed_at':closeAt?.toUtc().toIso8601String(),
+                    params:{'p_id':id,'p_closed_at':closeAt==null?null:zoneInstant(closeAt!).toIso8601String(),
                       'p_notify':notify});
                   final sent=(res is Map?res['notified']:null)??0;
                   if(dialogContext.mounted)Navigator.pop(dialogContext);
@@ -324,8 +322,7 @@ class _AdminDriverChampionshipPageState
   Future<void> _showEditor({Map<String,dynamic>? item,Map<String,dynamic>? nextFrom}) async {
     if(nextFrom!=null){
       _newRecord();
-      final prevEnd=DateTime.tryParse(nextFrom['ends_at']?.toString()??'')?.toUtc();
-      final base=prevEnd??DateTime.now().toUtc();
+      final base=championshipDay(nextFrom['ends_at'])??zoneNow();
       final first=DateTime(base.year,base.month,base.day);
       final lastDay=DateTime(first.year,first.month+1,0).day;
       _starts=first;
@@ -440,7 +437,7 @@ class _AdminDriverChampionshipPageState
       return raw is Map?Map<String,dynamic>.from(raw):<String,dynamic>{};
     }();
     String when(Object? raw){
-      final d=DateTime.tryParse(raw?.toString()??'')?.toLocal();
+      final d=zoneParse(raw);
       if(d==null)return '';
       return _format(d)+' '+d.hour.toString().padLeft(2,'0')+':'
         +d.minute.toString().padLeft(2,'0');
@@ -672,4 +669,15 @@ class _AdminDriverChampionshipPageState
       },
     );
   }
+}
+
+/// Día de la ciudad de un campeonato. Los antiguos se guardaron a las 00:00 UTC y su día es ese.
+/// [end]: el fin guardado es la medianoche siguiente; devuelve el último día que cuenta.
+DateTime? championshipDay(Object? raw,{bool end=false}){
+  final at=DateTime.tryParse(raw?.toString()??'')?.toUtc();
+  if(at==null)return null;
+  final wall=at.hour==0&&at.minute==0&&at.second==0
+    ?DateTime(at.year,at.month,at.day):zoneLocal(at);
+  final d=end?wall.subtract(const Duration(seconds:1)):wall;
+  return DateTime(d.year,d.month,d.day);
 }

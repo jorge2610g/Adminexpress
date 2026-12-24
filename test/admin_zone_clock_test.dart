@@ -1,3 +1,4 @@
+import 'package:adminexpress/admin_driver_championship.dart';
 import 'package:adminexpress/core/admin_zone_clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -42,5 +43,17 @@ void main() {
   test('Sin ciudad elegida se usa la hora del aparato', () {
     expect(zoneLocal(at), at.toLocal());
     expect(zoneInstant(DateTime(2026, 12, 23)), DateTime(2026, 12, 23).toUtc());
+  });
+
+  test('Campeonato: el fin de mes no se corre al volver a guardar', () {
+    adminZoneCountry = 'BO';
+    // Guardado antes (00:00 UTC) y ahora (medianoche de Trinidad): el mismo último día.
+    for (final raw in ['2027-01-01T00:00:00+00:00', '2027-01-01T04:00:00+00:00']) {
+      final last = championshipDay(raw, end: true)!;
+      expect(last, DateTime(2026, 12, 31));
+      expect(zoneInstant(DateTime(last.year, last.month, last.day + 1)), DateTime.utc(2027, 1, 1, 4));
+      expect(championshipDay(raw), DateTime(2027));
+    }
+    expect(championshipDay('2026-12-01T00:00:00+00:00'), DateTime(2026, 12));
   });
 }
