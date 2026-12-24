@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'banner_calendar_field.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_zone_clock.dart';
 
 const freeTripBackgroundStyles = <(String, String, String)>[
   ('blue', 'Azul', 'El de siempre, con el regalo.'),
@@ -70,11 +71,11 @@ class _AdminFreeTripBackgroundDialogState
           params: {'p_zone_id': widget.zoneId, 'p_channel': widget.channel});
       if (!mounted) return;
       final row = raw is Map ? raw : const {};
-      final end = DateTime.tryParse('${row['ends_at'] ?? ''}')?.toLocal();
+      final end = zoneParse(row['ends_at']);
       setState(() {
         _style = row['style']?.toString() ?? 'blue';
         _imageUrl = row['image_url']?.toString() ?? '';
-        _start = DateTime.tryParse('${row['starts_at'] ?? ''}')?.toLocal();
+        _start = zoneParse(row['starts_at']);
         _end = end?.subtract(const Duration(minutes: 1));
         _loaded = true;
       });
@@ -145,8 +146,8 @@ class _AdminFreeTripBackgroundDialogState
         'p_channel': widget.channel,
         'p_style': _style,
         'p_image_url': _style == 'image' ? _imageUrl : null,
-        'p_starts_at': _start?.toUtc().toIso8601String(),
-        'p_ends_at': end?.toUtc().toIso8601String(),
+        'p_starts_at': _start == null ? null : zoneInstant(_start!).toIso8601String(),
+        'p_ends_at': end == null ? null : zoneInstant(end).toIso8601String(),
       });
       if (mounted) Navigator.pop(context, true);
     } catch (error) {

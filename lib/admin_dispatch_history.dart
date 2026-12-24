@@ -5,6 +5,7 @@ import 'core/admin_responsive.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_zone_clock.dart';
 
 /// Registro de despachos: solicitudes que terminaron sin conductor y cómo respondió cada conductor.
 const Color _blue = Color(0xFF2563EB);
@@ -52,7 +53,7 @@ class AdminDispatchRpc {
   static String percent(num part, num total) =>
       total <= 0 ? '—' : '${(part * 100 / total).round()}%';
 
-  /// Inicio del periodo elegido (hora local): hoy, últimos 7 o 30 días.
+  /// Inicio del periodo elegido (hora de la ciudad): hoy, últimos 7 o 30 días.
   static DateTime periodStart(String period, DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
     return switch (period) {
@@ -84,7 +85,7 @@ List<Map<String, dynamic>> _rows(Object? value) => value is List
     : const [];
 
 String _fmt(Object? raw) {
-  final d = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
+  final d = zoneParse(raw);
   if (d == null) return '—';
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
@@ -158,8 +159,7 @@ class _SummaryTabState extends State<_SummaryTab> {
       params: {
         'p_channel': widget.channel,
         'p_zone_id': zone,
-        'p_from': AdminDispatchRpc.periodStart(period, DateTime.now())
-            .toUtc()
+        'p_from': zoneInstant(AdminDispatchRpc.periodStart(period, zoneNow()))
             .toIso8601String(),
         'p_to': null,
       },
@@ -398,8 +398,7 @@ class _UnservedTabState extends State<_UnservedTab> {
       params: {
         'p_channel': widget.channel,
         'p_zone_id': zone,
-        'p_from': AdminDispatchRpc.periodStart(period, DateTime.now())
-            .toUtc()
+        'p_from': zoneInstant(AdminDispatchRpc.periodStart(period, zoneNow()))
             .toIso8601String(),
         'p_to': null,
         'p_limit': 150,
@@ -694,8 +693,7 @@ class _DriversTabState extends State<_DriversTab> {
       params: {
         'p_channel': widget.channel,
         'p_zone_id': zone,
-        'p_from': AdminDispatchRpc.periodStart(period, DateTime.now())
-            .toUtc()
+        'p_from': zoneInstant(AdminDispatchRpc.periodStart(period, zoneNow()))
             .toIso8601String(),
         'p_to': null,
         'p_limit': 150,

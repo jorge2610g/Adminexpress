@@ -1,3 +1,10 @@
+## 2026-12-24 · «Hoy» se cuenta con la hora de la ciudad (#380)
+
+- A las 23:00 de Bolivia el panel ponía en cero los pedidos de Trinidad: el día se calculaba con la hora del aparato (Chile, una hora más).
+- Pedidos y viajes, Inicio, despacho, pagos, suscripciones y el resumen de locales usan ahora el reloj de la ciudad elegida (`lib/core/admin_zone_clock.dart`), con el cambio de horario de Chile.
+- Los cupones, retos, anuncios, banners y el fondo de «viaje gratis» también se guardan y se muestran con esa hora. Los ya guardados no se tocaron: los creados para Trinidad desde un equipo en hora de Chile terminan a las 23:00.
+- Sigue pendiente en el servidor: los retos cambian de día a las 00:00 UTC y las cifras del Dashboard usan la hora de Bolivia también en Iquique.
+
 ## 2026-12-24 · Maqueta: capturas de las 174 pantallas (#379)
 
 - Se suman las del rediseño (R) y de Configuración ordenada (Q), y se quitan 11 de pantallas que ya no existen. Solo documentación.

@@ -12,6 +12,7 @@ import 'core/admin_money.dart';
 import 'admin_push_target.dart';
 import 'core/admin_page_visibility.dart';
 import 'core/admin_ui.dart';
+import 'core/admin_zone_clock.dart';
 
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
@@ -566,7 +567,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       }
       _zoneNames[saved.zoneId] = (zone['name'] ?? '').toString();
       adminCountryCode = saved.country;
-      _panelCountryCode = saved.country;
+      adminZoneCountry = saved.country;
       adminZoneId = saved.zoneId;
       liveZoneId = saved.zoneId;
     } catch (_) {
@@ -634,7 +635,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     if (assignedZone != null && assignedZone.isNotEmpty) {
       adminCountryCode =
           access['country_code']?.toString().trim().toUpperCase();
-      _panelCountryCode = adminCountryCode;
+      adminZoneCountry = adminCountryCode;
       adminZoneId = assignedZone;
       liveZoneId = adminZoneId;
     } else {
@@ -1597,7 +1598,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                   onChanged: (value) {
                     setState(() {
                       adminCountryCode = value;
-                      _panelCountryCode = value;
+                      adminZoneCountry = value;
                       adminZoneId = null;
                       liveZoneId = null;
                       revision++;
@@ -1805,7 +1806,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       }
       if (!_zoneScoped && target.country != null && target.zoneId != null) {
         adminCountryCode = target.country;
-        _panelCountryCode = target.country;
+        adminZoneCountry = target.country;
         adminZoneId = target.zoneId;
         liveZoneId = target.zoneId;
       }
@@ -2598,7 +2599,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
   String _liveKind = '';
 
   bool _isToday(Object? raw) {
-    final at = serviceDate(raw), now = DateTime.now();
+    final at = serviceDate(raw), now = zoneNow();
     return at != null && at.year == now.year && at.month == now.month && at.day == now.day;
   }
 
@@ -8126,22 +8127,8 @@ IconData _activityIcon(String? kind) {
   }
 }
 
-/// País de la zona que se está viendo. Las horas del panel se muestran en la
-/// hora local de la zona (Bolivia = UTC-4, sin horario de verano) y no en la
-/// del dispositivo, para que coincidan con las tarifas por horario.
-String? _panelCountryCode;
-
-DateTime? _zoneTime(Object? raw) {
-  final parsed = DateTime.tryParse(raw?.toString() ?? '');
-  if (parsed == null) return null;
-  if (_panelCountryCode == 'BO') {
-    return parsed.toUtc().subtract(const Duration(hours: 4));
-  }
-  return parsed.toLocal();
-}
-
 String _formatDate(Object? raw) {
-  final value = _zoneTime(raw);
+  final value = zoneParse(raw);
   if (value == null) return '—';
   final day = value.day.toString().padLeft(2, '0');
   final month = value.month.toString().padLeft(2, '0');
@@ -8159,7 +8146,7 @@ String _formatDate(Object? raw) {
 }
 
 String _formatTime(Object? raw) {
-  final value = _zoneTime(raw);
+  final value = zoneParse(raw);
   if (value == null) return '';
   return value.hour.toString().padLeft(2, '0') +
       ':' +

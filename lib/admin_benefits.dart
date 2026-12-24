@@ -5,6 +5,7 @@ import 'admin_gift_coupons.dart';
 import 'benefit_period_dates.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_zone_clock.dart';
 
 const _adminBlue = Color(0xFF155EEF);
 const _ink = Color(0xFF101828);
@@ -82,7 +83,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   bool _saving = false;
   final Set<String> _compatibleChallengeIds = <String>{};
   List<Map<String, dynamic>> _challengeRows = <Map<String, dynamic>>[];
-  DateTime _startsAt = DateTime.now();
+  DateTime _startsAt = zoneNow();
   DateTime? _endsAt;
 
   final _name = TextEditingController();
@@ -324,7 +325,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     _exclusive = false;
     _allChallengeZones = true;
     _enabled = false;
-    _startsAt = DateTime.now();
+    _startsAt = zoneNow();
     _endsAt = null;
     if (_programType == 'driver_challenge') _applyPeriodRange();
   }
@@ -332,7 +333,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   /// Rellena inicio y fin con el día, la semana o el mes en curso según el periodo.
   /// En «Personalizado» no toca las fechas: las elige el administrador.
   void _applyPeriodRange() {
-    final range = challengePeriodRange(_period, DateTime.now());
+    final range = challengePeriodRange(_period, zoneNow());
     if (range == null) return;
     _startsAt = range.start;
     _endsAt = range.end;
@@ -409,8 +410,8 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     _exclusive = config['exclusive'] == true;
     _allChallengeZones = config['zone_scope'] == 'all';
     _enabled = item['state'] == 'active';
-    _startsAt = DateTime.tryParse(item['starts_at']?.toString() ?? '') ?? DateTime.now();
-    _endsAt = DateTime.tryParse(item['ends_at']?.toString() ?? '');
+    _startsAt = zoneParse(item['starts_at']) ?? zoneNow();
+    _endsAt = zoneParse(item['ends_at']);
   }
 
   /// Horario de uso (hora de la zona). Lo comparten cupones, fidelidad y
@@ -502,7 +503,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   }
 
   String _usageDate(String? raw) {
-    final d = DateTime.tryParse(raw ?? '')?.toLocal();
+    final d = zoneParse(raw);
     if (d == null) return '—';
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
@@ -605,7 +606,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
 
 
   String _historyDay(String? raw, {bool endExclusive = false}) {
-    var d = DateTime.tryParse(raw ?? '')?.toLocal();
+    var d = zoneParse(raw);
     if (d == null) return '—';
     if (endExclusive) d = d.subtract(const Duration(seconds: 1));
     String two(int n) => n.toString().padLeft(2, '0');
@@ -613,7 +614,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   }
 
   String _fullDay(String? raw) {
-    final d = DateTime.tryParse(raw ?? '')?.toLocal();
+    final d = zoneParse(raw);
     return d == null ? '—' : _formatDate(d);
   }
 
@@ -881,8 +882,8 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     if (_challengeEnded(row) != (_challengeView == 'past')) return false;
     final range = _challengeRange;
     if (range == null) return true;
-    final start = DateTime.tryParse(row['starts_at']?.toString() ?? '')?.toLocal();
-    final end = DateTime.tryParse(row['ends_at']?.toString() ?? '')?.toLocal();
+    final start = zoneParse(row['starts_at']);
+    final end = zoneParse(row['ends_at']);
     final until = DateTime(range.end.year, range.end.month, range.end.day)
         .add(const Duration(days: 1));
     if (start != null && !start.isBefore(until)) return false;
@@ -1078,8 +1079,8 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
           'p_description': _description.text.trim(),
           'p_config': _buildConfig(),
           'p_state': state,
-          'p_starts_at': _startsAt.toUtc().toIso8601String(),
-          'p_ends_at': _endsAt?.toUtc().toIso8601String(),
+          'p_starts_at': zoneInstant(_startsAt).toIso8601String(),
+          'p_ends_at': _endsAt == null ? null : zoneInstant(_endsAt!).toIso8601String(),
         },
       );
       if (!mounted) return;
@@ -1472,7 +1473,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
           onPressed: () async {
             final selected = await showDatePicker(
               context: context,
-              initialDate: value ?? DateTime.now(),
+              initialDate: value ?? zoneNow(),
               firstDate: DateTime(2020),
               lastDate: DateTime(2100),
             );
@@ -1812,8 +1813,8 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         ? Map<String, dynamic>.from(row['config'] as Map)
         : <String, dynamic>{};
     final state = _stateLabel(row['state']?.toString() ?? 'draft');
-    final date = DateTime.tryParse(row['starts_at']?.toString() ?? '');
-    final until = DateTime.tryParse(row['ends_at']?.toString() ?? '');
+    final date = zoneParse(row['starts_at']);
+    final until = zoneParse(row['ends_at']);
     final validity = '${date == null ? '—' : _formatDate(date)}${until == null ? '' : ' – ${_formatDate(until)}'}';
     final actions = 'Editar ···';
     return switch (_programType) {

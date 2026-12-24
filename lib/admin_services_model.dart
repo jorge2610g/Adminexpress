@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
+import 'core/admin_zone_clock.dart';
 
 // Reglas de «Pedidos y viajes»: qué dice cada estado, en qué lista va y qué botones tiene.
 // Los datos y los permisos («can») los decide el servidor; aquí solo se les pone nombre.
@@ -134,11 +135,12 @@ const _orderSteps = [('Pedido', ['nuevo', 'pago']), ('Preparando', ['prep']), ('
   return (steps.map((s) => s.$1).toList(), steps.indexWhere((s) => s.$2.contains(p['state'])));
 }
 
-DateTime? serviceDate(Object? raw) => DateTime.tryParse(svText(raw))?.toLocal();
+/// Fecha con el reloj de la ciudad.
+DateTime? serviceDate(Object? raw) => zoneParse(raw);
 
 String serviceClock(DateTime at, [DateTime? now]) {
   String two(int n) => n.toString().padLeft(2, '0');
-  final n = now ?? DateTime.now();
+  final n = now ?? zoneNow();
   final hour = '${two(at.hour)}:${two(at.minute)}';
   final today = at.year == n.year && at.month == n.month && at.day == n.day;
   return today ? hour : '${two(at.day)}/${two(at.month)} $hour';
@@ -146,7 +148,7 @@ String serviceClock(DateTime at, [DateTime? now]) {
 
 /// «hace 6 min» en lo que está abierto; fecha y hora en lo programado y en lo cerrado.
 String serviceWhen(ServiceRow p, [DateTime? now]) {
-  final n = now ?? DateTime.now();
+  final n = now ?? zoneNow();
   if (p['state'] == 'prog') {
     final at = serviceDate(p['scheduled_for']);
     if (at == null) return '';

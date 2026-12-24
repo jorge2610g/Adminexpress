@@ -10,17 +10,18 @@ import 'core/admin_friendly_error.dart';
 import 'core/admin_page_visibility.dart';
 import 'core/admin_ui.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_zone_clock.dart';
 
 /// Cuántos servicios necesitan atención en la zona elegida; lo muestra el menú.
 final ValueNotifier<int> adminServicesAttention = ValueNotifier(0);
 
 Future<List<ServiceRow>> loadServices(String channel, String zoneId, {DateTime? from, DateTime? to}) async {
-  final now = DateTime.now();
+  final now = zoneNow();
   final value = await supabase.rpc('admin_services_list_v1', params: {
     'p_channel': channel,
     'p_zone_id': zoneId,
-    'p_from': (from ?? DateTime(now.year, now.month, now.day)).toUtc().toIso8601String(),
-    'p_to': (to ?? DateTime(now.year, now.month, now.day + 1)).toUtc().toIso8601String(),
+    'p_from': zoneInstant(from ?? DateTime(now.year, now.month, now.day)).toIso8601String(),
+    'p_to': zoneInstant(to ?? DateTime(now.year, now.month, now.day + 1)).toIso8601String(),
   });
   final rows = [for (final e in (value as List? ?? const [])) ServiceRow.from(e as Map)];
   adminServicesAttention.value = rows.where((p) => serviceInTab(p, 'Por atender')).length;
@@ -138,7 +139,7 @@ class _AdminServicesBoardState extends State<AdminServicesBoard> {
   }
 
   (DateTime, DateTime) get _bounds {
-    final now = DateTime.now(), today = DateTime(now.year, now.month, now.day), end = DateTime(now.year, now.month, now.day + 1);
+    final now = zoneNow(), today = DateTime(now.year, now.month, now.day), end = DateTime(now.year, now.month, now.day + 1);
     return switch (period) {
       'Semana' => (today.subtract(const Duration(days: 6)), end),
       'Mes' => (today.subtract(const Duration(days: 29)), end),
@@ -169,7 +170,7 @@ class _AdminServicesBoardState extends State<AdminServicesBoard> {
 
   Future<void> _setPeriod(String value) async {
     if (value == 'Fecha') {
-      final now = DateTime.now();
+      final now = zoneNow();
       final picked = await showDateRangePicker(
         context: context, firstDate: DateTime(2026), lastDate: now, initialDateRange: range,
         helpText: 'Elegir fechas', saveText: 'Aplicar', cancelText: 'Cancelar', confirmText: 'Aplicar',
