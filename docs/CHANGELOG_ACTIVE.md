@@ -1,3 +1,7 @@
+## 2026-12-24 · Adicionales por zona y hora en «Servicios y precios» (maqueta R35)
+
+- Pestaña «Adicionales» (solo administrador central): interruptor `driver_zone_extras_enabled` por ciudad y entorno (con confirmación al encender en Producción), horarios, zonas de cuadritos en el mapa, límites, días y qué cuenta (solo precio fijo). Usa `admin_zone_extras_get_v1` y `admin_zone_extras_save_v1`: la migración de Expressdelivery ya está aplicada en la base.
+
 ## 2026-12-24 · Inicio con los 4 servicios en «General» y listas que abren en lo pendiente (PR #392)
 
 - **«Portada y categorías › General»** edita el inicio de la app debajo del mapa: ordenar, encender, editar, agregar y eliminar secciones de banners, categorías, locales y productos (`admin_home_sections_list/save/order/delete`, por ciudad y entorno). La app lo muestra solo con los 4 servicios activos. Los tipos de local y «Nombre y textos de la portada» pasan a «Ajustes».

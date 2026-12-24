@@ -1501,15 +1501,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
   Widget _pricing(int value) {
     final operator = adminAccess['role'] == 'operator';
-    // Pestaña → pantalla (la que manda el permiso) y posición dentro de ella.
-    final tabs = <String, (int, int)>{
-      if (_sectionAllowed(16)) 'services': (16, 0),
-      if (_sectionAllowed(8) && !operator) 'places': (8, 0),
-      if (_sectionAllowed(8) && operator) 'fares': (8, 0),
-      if (_sectionAllowed(28)) 'demand': (28, 0),
-      if (_sectionAllowed(8) && !operator) 'charges': (8, 1),
-      if (_sectionAllowed(44)) 'rules': (44, 0),
-    };
+    final tabs = pricingTabs(role: adminAccess['role']?.toString(), allowed: _sectionAllowed);
     final current = (value, _moduleTabs[value] ?? 0);
     return AdminPricingPage(
       key: ValueKey('pricing-$adminZoneId'),
