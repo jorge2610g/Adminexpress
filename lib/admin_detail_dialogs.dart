@@ -132,11 +132,13 @@ Future<bool> showAdminDriverEditor(
   required String channel,
   bool canChangeEmail = true,
   bool Function(String permission)? can,
+  String? initialTab,
 }) async {
   return await showDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (_) => _DriverEditorDialog(
+          initialTab: initialTab,
           userId: userId,
           channel: channel,
           canChangeEmail: canChangeEmail,
@@ -211,12 +213,14 @@ class _Section extends StatelessWidget {
             children: [
               Icon(icon, size: 18, color: _detailBlue),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: _detailDark,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: _detailDark,
+                  ),
                 ),
               ),
             ],
@@ -347,11 +351,13 @@ String _approvalLabel(String status) {
 
 class _DriverEditorDialog extends StatefulWidget {
   final String userId;
+  final String? initialTab;
   final String channel;
   final bool canChangeEmail;
   final bool Function(String permission) can;
   const _DriverEditorDialog({
     required this.userId,
+    this.initialTab,
     required this.channel,
     required this.canChangeEmail,
     required this.can,
@@ -379,6 +385,9 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
   /// Lo que se ve arriba y en Resumen, Viajes, Dinero e Historial. Vacío si no se pudo leer.
   Map<String, dynamic> summary = const {};
   String? _tab;
+
+  /// Estado de cada foto del vehículo; nulo = no se pudo leer (solo se pueden ver).
+  Map<String, dynamic>? vehiclePhotoReview;
   int _reads = 0;
 
   final fullName = TextEditingController();
@@ -464,6 +473,11 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         loadedSummary = _map(await supabase.rpc('admin_driver_summary_v1',
             params: {'p_driver_id': widget.userId, 'p_channel': widget.channel}));
       } catch (_) {}
+      Map<String, dynamic>? loadedVehiclePhotos;
+      try {
+        loadedVehiclePhotos = _map(await supabase.rpc('admin_driver_vehicle_photos_v1',
+            params: {'p_driver_id': widget.userId, 'p_channel': widget.channel}));
+      } catch (_) {}
       final loaded = _map(detailValue);
       final user = _map(loaded['user']);
       final driver = _map(loaded['driver']);
@@ -486,8 +500,9 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
       setState(() {
         detail = loaded;
         summary = loadedSummary;
+        vehiclePhotoReview = loadedVehiclePhotos;
         _reads++;
-        _tab ??= _text(driver['approval_status'], '') == 'pending' ? 'Documentos' : 'Resumen';
+        _tab ??= widget.initialTab ?? (_text(driver['approval_status'], '') == 'pending' ? 'Documentos' : 'Resumen');
         documentReads = loadedReads;
         zones = loadedZones;
         workPermissions = loadedWorkPermissions;
@@ -985,11 +1000,12 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     if (documentId == null || documentId.isEmpty) return;
     final label = _friendlyDriverDocumentType(document['document_type']);
     final rejecting = newStatus == 'rejected';
+    final asking = rejecting && document['status'] == 'verified';
     final note = TextEditingController();
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(rejecting ? 'Rechazar $label' :
+        title: Text(asking ? 'Pedir otra foto: $label' : rejecting ? 'Rechazar $label' :
             newStatus == 'verified' ? 'Aprobar $label' :
             'Volver a revisar $label'),
         content: Column(
@@ -997,7 +1013,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(rejecting
-                ? 'Indica por qué se rechaza. El conductor podrá corregirlo.'
+                ? 'Indica por qué. $kPhotoDisconnectText'
                 : 'Solo cambiará el estado de este documento. '
                   'La aprobación general del conductor se hace por separado.'),
             if (rejecting) ...[
@@ -1020,7 +1036,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(rejecting ? 'Confirmar rechazo' :
+            child: Text(asking ? 'Pedir otra foto' : rejecting ? 'Confirmar rechazo' :
                 newStatus == 'verified' ? 'Aprobar documento' :
                 'Reabrir revisión'),
           ),
@@ -1118,13 +1134,16 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     final version = int.tryParse(_text(entry['version'], '0')) ?? 0;
     final label = _identityPartLabel(slot);
     final rejecting = newStatus == 'rejected';
+    final asking = rejecting && _text(entry['status'], '') == 'approved';
     final note = TextEditingController();
 
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          rejecting
+          asking
+              ? 'Pedir otra foto: $label'
+              : rejecting
               ? 'Rechazar $label'
               : newStatus == 'approved'
                   ? 'Aprobar $label'
@@ -1136,7 +1155,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
           children: [
             Text(
               rejecting
-                  ? 'Solo se rechazará esta fotografía. Las demás evidencias aprobadas conservarán su estado.'
+                  ? 'Solo se rechazará esta fotografía. Las demás evidencias aprobadas conservarán su estado. $kPhotoDisconnectText'
                   : 'Solo cambiará el estado de $label. No se modifican las demás fotografías.',
             ),
             if (rejecting) ...[
@@ -1160,7 +1179,9 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
-              rejecting
+              asking
+                  ? 'Pedir otra foto'
+                  : rejecting
                   ? 'Confirmar rechazo'
                   : newStatus == 'approved'
                       ? 'Aprobar fotografía'
@@ -1263,11 +1284,14 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
           }
         : slot == 'front' ? 'Frente de la licencia' : 'Reverso de la licencia';
     final rejecting = status == 'rejected';
+    final asking = rejecting && (generic
+        ? _text(_map(_map(document['review_parts'])[slot])['status'], '') == 'approved'
+        : driverLicensePartStatus(document, slot) == 'approved');
     final note = TextEditingController();
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(rejecting ? 'Rechazar $label'
+        title: Text(asking ? 'Pedir otra foto: $label' : rejecting ? 'Rechazar $label'
             : status == 'approved' ? 'Aprobar $label' : 'Reabrir $label'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1278,6 +1302,8 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
               'su estado y no tendrá que volver a cargarse.',
             ),
             if (rejecting) ...[
+              const SizedBox(height: 8),
+              const Text(kPhotoDisconnectText),
               const SizedBox(height: 12),
               TextField(
                 controller: note,
@@ -1297,7 +1323,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(rejecting ? 'Confirmar rechazo'
+            child: Text(asking ? 'Pedir otra foto' : rejecting ? 'Confirmar rechazo'
                 : status == 'approved' ? 'Aprobar fotografía' : 'Reabrir revisión'),
           ),
         ],
@@ -1385,6 +1411,9 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     ValueChanged<String>? onReview,
     bool reviewWithoutPhoto = false,
     String? updateTip,
+    String? statusLabel,
+    bool canReopen = true,
+    List<Widget> extra = const [],
   }) {
     Widget action(String tip, IconData icon, Color color, VoidCallback? onPressed) => IconButton(
           tooltip: tip,
@@ -1409,7 +1438,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         if (status.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 5),
-            child: SvChip(status == 'missing' ? 'Falta' : _friendlyDocumentStatus(status),
+            child: SvChip(statusLabel ?? (status == 'missing' ? 'Falta' : _friendlyDocumentStatus(status)),
                 status == 'approved' ? svGreen : status == 'rejected' ? svRed : status == 'missing' ? svGray : svAmber),
           ),
         if (reason.isNotEmpty && status == 'rejected')
@@ -1428,11 +1457,143 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                 : action(updateTip, Icons.upload_file_outlined, _detailBlue, saving ? null : onUpdate),
           if (onReview != null && (path.isNotEmpty || reviewWithoutPhoto)) ...[
             if (status != 'approved') action('Aprobar', Icons.check_circle_outline, svGreen, saving ? null : () => onReview('approved')),
-            if (status != 'rejected') action('Rechazar', Icons.cancel_outlined, svRed, saving ? null : () => onReview('rejected')),
-            if (status != 'pending') action('Reabrir', Icons.restart_alt_rounded, _detailDark, saving ? null : () => onReview('pending')),
+            if (status == 'approved')
+              action('Pedir otra foto', Icons.add_a_photo_outlined, svRed, saving ? null : () => onReview('rejected'))
+            else if (status != 'rejected')
+              action('Rechazar', Icons.cancel_outlined, svRed, saving ? null : () => onReview('rejected')),
+            if (canReopen && status != 'pending' && status != 'approved')
+              action('Reabrir', Icons.restart_alt_rounded, _detailDark, saving ? null : () => onReview('pending')),
           ],
         ]),
+        ...extra,
       ]),
+    );
+  }
+
+  /// Lo que se le pide volver a subir (viene con el resumen).
+  List<Map<String, dynamic>> get _photoRequests => _maps(_row['photo_requests']);
+
+  Future<void> _photoRpc(String name, Map<String, dynamic> params, String done, String failed) async {
+    setState(() { saving = true; error = null; });
+    try {
+      await supabase.rpc(name, params: {'p_driver_id': widget.userId, ...params, 'p_channel': widget.channel});
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+    } catch (e) {
+      if (mounted) setState(() => error = '$failed ${friendlyError(e)}');
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  /// Motivo (cinco caracteres como mínimo) antes de rechazar o pedir una foto.
+  Future<String?> _askPhotoReason(String title, String button) => showDialog<String>(
+        context: context,
+        builder: (_) => _PhotoReasonDialog(title: title, button: button),
+      );
+
+  Future<void> _requestProfilePhoto() async {
+    if (saving) return;
+    final reason = await _askPhotoReason('Pedir otra foto de perfil', 'Pedir otra foto');
+    if (reason == null || !mounted) return;
+    await _photoRpc('admin_driver_request_profile_photo_v1', {'p_reason': reason},
+        'Foto de perfil pedida.', 'No se pudo pedir la foto.');
+  }
+
+  Future<void> _reviewVehiclePhoto(String path, String status, {bool asking = false}) async {
+    if (saving) return;
+    String? reason;
+    if (status == 'rejected') {
+      reason = await _askPhotoReason(asking ? 'Pedir otra foto del vehículo' : 'Rechazar foto del vehículo',
+          asking ? 'Pedir otra foto' : 'Rechazar foto');
+      if (reason == null || !mounted) return;
+    }
+    await _photoRpc('admin_driver_vehicle_photos_review_v1', {'p_path': path, 'p_status': status, 'p_reason': reason},
+        status == 'approved' ? 'Foto del vehículo aprobada.' : 'Foto del vehículo pedida otra vez.',
+        'No se pudo revisar la foto.');
+  }
+
+  Future<void> _requestVehiclePhoto() async {
+    if (saving) return;
+    final reason = await _askPhotoReason('Pedir foto del vehículo', 'Pedir foto al conductor');
+    if (reason == null || !mounted) return;
+    await _photoRpc('admin_driver_vehicle_photos_request_v1', {'p_reason': reason},
+        'Foto del vehículo pedida.', 'No se pudo pedir la foto.');
+  }
+
+  /// El administrador sube otra foto del vehículo: queda aprobada. Los datos no se tocan.
+  Future<void> _replaceVehiclePhoto(String? oldPath) async {
+    if (saving) return;
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 86, maxWidth: 2200);
+    if (file == null) return;
+    final ext = _driverPhotoExtension(file.name);
+    if (ext == null) {
+      setState(() => error = 'Usa una foto en JPG, PNG o WebP.');
+      return;
+    }
+    setState(() { saving = true; error = null; });
+    final path = '${widget.userId}/vehicle/admin-${DateTime.now().millisecondsSinceEpoch}.$ext';
+    try {
+      await supabase.storage.from('driver-onboarding').uploadBinary(path, await file.readAsBytes(),
+          fileOptions: FileOptions(contentType: _driverPhotoContentType(ext), upsert: false));
+    } catch (e) {
+      if (mounted) setState(() { error = 'No se pudo subir la foto. ${friendlyError(e)}'; saving = false; });
+      return;
+    }
+    await _photoRpc('admin_driver_vehicle_photos_replace_v1', {'p_old_path': oldPath, 'p_new_path': path},
+        'Foto del vehículo actualizada.', 'No se pudo cambiar la foto.');
+  }
+
+  Widget _vehiclePhotosSection(List<String> paths, bool hasVehicle) {
+    final review = vehiclePhotoReview;
+    final photos = review == null
+        ? [for (final p in paths) <String, dynamic>{'path': p}]
+        : _maps(review['photos']);
+    final waiting = review?['waiting'] == true;
+    final manage = review != null && hasVehicle;
+    final cards = <Widget>[
+      for (var i = 0; i < photos.length; i++)
+        () {
+          final path = _text(photos[i]['path'], '');
+          final status = _text(photos[i]['status'], '');
+          final label = 'Foto ${i + 1}';
+          return _photoCard(
+            label: label,
+            path: path,
+            status: review == null ? '' : status,
+            statusLabel: switch (status) { 'approved' => 'Aprobada', 'rejected' => 'Rechazada', _ => 'Por revisar' },
+            reason: _text(photos[i]['reason'], ''),
+            canReopen: false,
+            onView: () => _openDriverAsset(path, title: label),
+            onUpdate: manage ? () => _replaceVehiclePhoto(path) : null,
+            onReview: !manage ? null : (to) => _reviewVehiclePhoto(path, to, asking: status == 'approved'),
+            extra: [
+              if (manage && status == 'rejected' && waiting)
+                const Text('Esperando la foto nueva', style: TextStyle(fontSize: 11, color: _detailMuted)),
+            ],
+          );
+        }(),
+      if (photos.isEmpty && manage)
+        _photoCard(
+          label: 'Foto del vehículo',
+          path: '',
+          status: 'missing',
+          reason: '',
+          onView: () {},
+          extra: [
+            if (waiting) const Text('Esperando la foto nueva', style: TextStyle(fontSize: 11, color: _detailMuted)),
+            TextButton(onPressed: saving ? null : () => _replaceVehiclePhoto(null), child: const Text('Cargar foto')),
+            if (!waiting)
+              TextButton(onPressed: saving ? null : _requestVehiclePhoto, child: const Text('Pedir foto al conductor')),
+          ],
+        ),
+    ];
+    return _Section(
+      title: 'Fotos del vehículo',
+      icon: Icons.directions_car_outlined,
+      child: cards.isEmpty
+          ? const Text('No hay fotos del vehículo cargadas.', style: TextStyle(fontSize: 12.5, color: _detailMuted))
+          : _photos(cards),
     );
   }
 
@@ -1483,7 +1644,8 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         chips: [
           SvChip(now, color),
           if (_levelName(level['level']).isNotEmpty) SvChip('Nivel ${_levelName(level['level'])}', svPurple),
-          for (final i in driverIssues(_row)) SvChip(driverIssueName(i), driverIssueColor(i)),
+          for (final i in driverIssues(_row))
+            if (driverIssueName(i) != now) SvChip(driverIssueName(i), driverIssueColor(i)),
         ],
         line: '${phoneText.isEmpty ? 'Sin teléfono' : phoneText} · desde ${_date(user['created_at']).split(' ').first}',
         icons: [
@@ -1586,6 +1748,11 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         _check(account, 'Cuenta aprobada', account ? '' : issues.contains('sancion')
             ? 'Sancionado hasta ${_date(_row['suspended_until'])}' : status == 'approved' ? 'La cuenta está suspendida' : _approvalLabel(status)),
         _check(documents.isEmpty, 'Documentos', documents.isEmpty ? 'En orden' : documents.map(driverIssueName).join(', '), tab: documents.isEmpty ? null : 'Documentos'),
+        if (issues.contains('foto_pedida'))
+          _check(false, 'Falta que mande una foto', [
+            for (final r in _photoRequests)
+              '${_text(r['label'], 'Foto')}${_text(r['reason'], '').isEmpty ? '' : ': ${_text(r['reason'], '')}'}',
+          ].join(' · '), tab: 'Documentos'),
         _check(services.isNotEmpty, 'Servicios autorizados', services.isEmpty ? 'Ninguno' : services.join(', '), action: 'Cambiar', tab: 'Servicios'),
         _check(!issues.contains('plan'), 'Suscripción', issues.contains('plan') ? 'La ciudad pide un plan y no tiene uno vigente' : 'En orden', tab: money ? 'Dinero' : null),
         _check(!issues.contains('deuda'), 'Deuda dentro del tope', !money ? '' : debt > 0
@@ -1888,11 +2055,17 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
       }
     }
     if (!hasProfileCard && !loading) {
+      final asked = _photoRequests.where((r) => r['kind'] == 'profile').firstOrNull;
       photoCards.add((0, _photoCard(
         label: 'Foto de perfil',
         path: profilePhotoPath,
-        status: profilePhotoPath.isEmpty ? 'missing' : '',
-        reason: '',
+        status: asked != null ? 'rejected' : profilePhotoPath.isEmpty ? 'missing' : '',
+        statusLabel: asked != null ? 'Falta que mande una foto' : null,
+        reason: _text(asked?['reason'], ''),
+        extra: [
+          if (asked == null && profilePhotoPath.isNotEmpty)
+            TextButton(onPressed: saving ? null : _requestProfilePhoto, child: const Text('Pedir otra foto')),
+        ],
         onView: () => _openDriverAsset(profilePhotoPath, title: 'Foto de perfil'),
         onUpdate: _changeProfilePhoto,
         updateTip: profilePhotoPath.isEmpty ? 'Agregar foto de perfil' : 'Actualizar foto de perfil',
@@ -2089,26 +2262,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                                       Padding(padding: EdgeInsets.only(bottom: info == readInfo.last ? 0 : 11), child: info),
                                   ]),
                           ),
-                        _Section(
-                          title: 'Fotos del vehículo',
-                          icon: Icons.directions_car_outlined,
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            if (vehiclePhotos.isEmpty)
-                              const Text('No hay fotos del vehículo cargadas.', style: TextStyle(fontSize: 12.5, color: _detailMuted))
-                            else ...[
-                              Wrap(spacing: 8, runSpacing: 8, children: [
-                                for (var i = 0; i < vehiclePhotos.length; i++)
-                                  OutlinedButton.icon(
-                                    onPressed: () => _openDriverAsset(vehiclePhotos[i]),
-                                    icon: const Icon(Icons.image_outlined, size: 18),
-                                    label: Text('Foto ${i + 1}'),
-                                  ),
-                              ]),
-                              const SizedBox(height: 8),
-                              const Text('Se aprueban solas.', style: TextStyle(fontSize: 12.5, color: _detailMuted)),
-                            ],
-                          ]),
-                        ),
+                        _vehiclePhotosSection(vehiclePhotos, activeVehicle.isNotEmpty),
                         if (verifications.isNotEmpty)
                           _Section(
                             title: 'Historial de verificaciones de identidad',
@@ -3074,6 +3228,54 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Lo que se avisa antes de pedir una foto otra vez.
+const String kPhotoDisconnectText =
+    'El conductor quedará desconectado hasta que mande la foto nueva. Si está en un viaje, lo termina primero.';
+
+class _PhotoReasonDialog extends StatefulWidget {
+  final String title;
+  final String button;
+  const _PhotoReasonDialog({required this.title, required this.button});
+
+  @override
+  State<_PhotoReasonDialog> createState() => _PhotoReasonDialogState();
+}
+
+class _PhotoReasonDialogState extends State<_PhotoReasonDialog> {
+  final note = TextEditingController();
+
+  @override
+  void dispose() {
+    note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = note.text.trim();
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text(kPhotoDisconnectText),
+        const SizedBox(height: 12),
+        TextField(
+          controller: note,
+          maxLines: 3,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(labelText: 'Motivo', hintText: 'Ej.: foto borrosa o cortada'),
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(
+          onPressed: reason.length < 5 ? null : () => Navigator.pop(context, reason),
+          child: Text(widget.button),
+        ),
+      ],
     );
   }
 }

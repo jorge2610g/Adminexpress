@@ -29,6 +29,10 @@ class AdminPushTarget {
     );
   }
 
+  /// El conductor cuya ficha abre el aviso «Documento por revisar»; nulo = solo la lista.
+  String? driverRecord(List<String> environments) =>
+      kind == 'document' && ref.isNotEmpty && environments.contains(channel) ? ref : null;
+
   /// Secciones del panel, de la preferida a la alternativa si la cuenta no tiene acceso a la primera.
   List<int> get sections => switch (kind) {
         'sos' => const [6],
