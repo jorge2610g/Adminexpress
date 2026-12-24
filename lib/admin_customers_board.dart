@@ -10,16 +10,17 @@ import 'core/supabase_client.dart';
 
 // Clientes: quién pide, cuánto y si le llegan los avisos. Las listas y cantidades las calcula el servidor.
 
+// La primera es la que se abre: al entrar no se cargan todos (propietario, 2026-12-24).
 const customerTabs = [
-  ('todos', 'Todos'),
-  ('frecuentes', 'Frecuentes'),
   ('nuevos', 'Nuevos'),
+  ('frecuentes', 'Frecuentes'),
   ('sin_pedir', 'Sin pedir'),
   ('sin_avisos', 'Sin avisos'),
   ('con_deuda', 'Con deuda'),
   ('por_activar', 'Por activar'),
   ('suspendidos', 'Suspendidos'),
   ('bloqueados', 'Bloqueados'),
+  ('todos', 'Todos'),
 ];
 
 (String, Color) customerStatus(Object? status) => switch (svText(status)) {
@@ -151,6 +152,7 @@ class AdminCustomersBoard extends StatelessWidget {
         ],
         searchHint: 'Buscar por nombre, teléfono o correo',
         tabs: [for (final t in customerTabs) if (showMoney || t.$1 != 'con_deuda') t],
+        searchTab: 'todos',
         hiddenWhenEmpty: const {'por_activar'},
         tabNotes: const {'sin_avisos': 'No les llegan notificaciones: no abrieron la app o no dieron permiso.'},
         empty: 'No hay clientes en esta lista.',

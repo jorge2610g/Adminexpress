@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'core/admin_friendly_error.dart';
 
 import 'core/supabase_client.dart';
+import 'admin_home_sections.dart';
 import 'admin_image_upload_field.dart';
+import 'banner_date_row.dart';
 import 'admin_restaurant_editor.dart';
 import 'admin_stores_detail.dart';
 import 'admin_stores_home.dart';
@@ -16,10 +18,6 @@ import 'admin_service_home.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'core/admin_zone_clock.dart';
 import 'core/admin_controls.dart';
-
-const _blue = Color(0xFF2563EB);
-const _ink = Color(0xFF0F172A);
-const _muted = Color(0xFF64748B);
 
 /// Clave de categoría de los supermercados en `marketplace_merchants.category_key`.
 const kMarketsCategoryKey = 'markets';
@@ -39,6 +37,10 @@ class AdminMarketplacePage extends StatefulWidget {
 
   /// Solo lectura: la ficha no cambia destacados ni crea banners.
   final bool readOnly;
+
+  /// Solo las tarjetas que van en «Ajustes» (tipos de local y textos de la portada),
+  /// sin desplazamiento propio.
+  final bool settingsOnly;
   final void Function(String orderId)? onOpenOrder;
   final VoidCallback? onSummary;
 
@@ -50,6 +52,7 @@ class AdminMarketplacePage extends StatefulWidget {
     this.showMerchants = true,
     this.showPromos = true,
     this.readOnly = false,
+    this.settingsOnly = false,
     this.onOpenOrder,
     this.onSummary,
   });
@@ -65,6 +68,9 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   /// Servicio elegido en el selector de «Banners y categorías»: null = General.
   String? _service;
 
+  /// Sube en cada actualización, para que «General» también vuelva a cargar.
+  int _revision = 0;
+
   /// Locales de la zona, para elegir de quién es un anuncio.
   List<Map<String, dynamic>> _bannerMerchants = const [];
 
@@ -76,6 +82,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   }
 
   Future<List<Map<String, dynamic>>> _loadApplications() async {
+    // Solo la lista de locales las muestra.
+    if (!widget.showMerchants || widget.settingsOnly) return const [];
     final value = await supabase.rpc(
       'admin_marketplace_merchant_applications',
       params: {'p_channel': widget.channel, 'p_zone_id': widget.zoneId},
@@ -103,6 +111,11 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     );
     final state =
         value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
+    // La lista de locales y «Ajustes» no usan lo de la portada: no se pide.
+    if (!widget.showPromos || widget.settingsOnly) {
+      _bannerMerchants = _rows(state['merchants']);
+      return state;
+    }
     // Cada entorno (Prueba / Producción) tiene sus propias columnas de
     // visibilidad y disponibilidad; el panel muestra las del entorno elegido.
     try {
@@ -177,6 +190,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   void _refresh() {
     if (!mounted) return;
     setState(() {
+      _revision++;
       future = _load();
       applicationsFuture = _loadApplications();
     });
@@ -333,384 +347,6 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       ),
     );
   }
-
-  Widget _applicationInfo(
-    IconData icon,
-    String label,
-    String value, {
-    int maxLines = 2,
-  }) {
-    if (value.trim().isEmpty) return const SizedBox.shrink();
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 17, color: _muted),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                maxLines: maxLines,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: _ink,
-                  fontSize: 12,
-                  height: 1.25,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _applicationCard(Map<String, dynamic> row) {
-    final name = row['restaurant_name']?.toString().trim();
-    final email = row['email']?.toString().trim() ?? '';
-    final city = row['city']?.toString().trim() ?? '';
-    final address = row['address']?.toString().trim() ?? '';
-    final lat = double.tryParse(row['latitude']?.toString() ?? '');
-    final lng = double.tryParse(row['longitude']?.toString() ?? '');
-    final coordinates = lat == null || lng == null
-        ? ''
-        : '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}';
-    final logo = row['logo_url']?.toString() ?? '';
-    final cover = row['cover_image_url']?.toString() ?? '';
-    final requirements =
-        row['requirements'] is List ? (row['requirements'] as List).length : 0;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE7ECF3)),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final infoWidth = constraints.maxWidth >= 760
-              ? 230.0
-              : constraints.maxWidth >= 500
-                  ? 210.0
-                  : constraints.maxWidth;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: logo.isEmpty
-                        ? Container(
-                            width: 50,
-                            height: 50,
-                            color: const Color(0xFFEAF2FF),
-                            child: const Icon(
-                              Icons.storefront_rounded,
-                              color: _blue,
-                              size: 24,
-                            ),
-                          )
-                        : Image.network(
-                            logo,
-                            width: 50,
-                            height: 50,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
-                              width: 50,
-                              height: 50,
-                              color: const Color(0xFFEAF2FF),
-                              child: const Icon(
-                                Icons.storefront_rounded,
-                                color: _blue,
-                                size: 24,
-                              ),
-                            ),
-                          ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name?.isNotEmpty == true ? name! : 'Restaurante',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: _ink,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          email,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: _muted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (cover.isNotEmpty)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.network(
-                        cover,
-                        width: 78,
-                        height: 50,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          width: 78,
-                          height: 50,
-                          color: const Color(0xFFF1F5F9),
-                          child: const Icon(
-                            Icons.photo_outlined,
-                            size: 20,
-                            color: _muted,
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF3E7),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Pendiente',
-                      style: TextStyle(
-                        color: Color(0xFFC76B16),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 18,
-                runSpacing: 12,
-                children: [
-                  SizedBox(
-                    width: infoWidth,
-                    child: _applicationInfo(
-                      Icons.location_city_outlined,
-                      'Ciudad',
-                      city.isEmpty ? 'Sin ciudad seleccionada' : city,
-                      maxLines: 1,
-                    ),
-                  ),
-                  SizedBox(
-                    width: infoWidth,
-                    child: _applicationInfo(
-                      Icons.location_on_outlined,
-                      'Dirección del local',
-                      address.isEmpty ? 'Sin dirección' : address,
-                      maxLines: 2,
-                    ),
-                  ),
-                  if (coordinates.isNotEmpty)
-                    SizedBox(
-                      width: infoWidth,
-                      child: _applicationInfo(
-                        Icons.map_outlined,
-                        'Ubicación en el mapa',
-                        coordinates,
-                        maxLines: 1,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (requirements > 0)
-                    OutlinedButton.icon(
-                      onPressed: () => _showApplicationDocuments(row),
-                      icon: const Icon(Icons.description_outlined, size: 17),
-                      label: Text('Documentos · $requirements'),
-                    ),
-                  OutlinedButton.icon(
-                    onPressed: () => _reviewApplication(row, approve: false),
-                    icon: const Icon(Icons.close_rounded, size: 17),
-                    label: const Text('Rechazar'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFB42318),
-                    ),
-                  ),
-                  FilledButton.icon(
-                    onPressed: widget.zoneId == null
-                        ? null
-                        : () => _reviewApplication(row, approve: true),
-                    icon: const Icon(Icons.check_rounded, size: 17),
-                    label: const Text('Aprobar restaurante'),
-                  ),
-                  if (widget.zoneId == null)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Text(
-                        'Selecciona primero la zona activa.',
-                        style: TextStyle(color: _muted, fontSize: 11),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _applicationsSection() => FutureBuilder<List<Map<String, dynamic>>>(
-        future: applicationsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            if (!kMerchantSelfSignupEnabled) return const SizedBox.shrink();
-            return Card(
-              child: ListTile(
-                leading: const Icon(Icons.error_outline, color: Colors.red),
-                title: const Text('Solicitudes de restaurantes'),
-                subtitle: const Text('No se pudieron cargar las solicitudes.'),
-                trailing: IconButton(
-                  onPressed: _refresh,
-                  icon: const Icon(Icons.refresh),
-                ),
-              ),
-            );
-          }
-          final rows = snapshot.data ?? const <Map<String, dynamic>>[];
-          // Autoregistro desactivado: solo se muestra si quedan solicitudes pendientes.
-          if (!kMerchantSelfSignupEnabled && rows.isEmpty)
-            return const SizedBox.shrink();
-          return Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.storefront_rounded,
-                          color: _blue, size: 22),
-                      const SizedBox(width: 9),
-                      const Expanded(
-                        child: Text(
-                          'Solicitudes de restaurantes',
-                          style: TextStyle(
-                            color: _ink,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEAF2FF),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '${rows.length} pendientes',
-                          style: const TextStyle(
-                            color: _blue,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      IconButton(
-                        tooltip: 'Actualizar solicitudes',
-                        onPressed: _refresh,
-                        icon: const Icon(Icons.refresh_rounded, size: 19),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'Revisa cada solicitud antes de aprobarla en ${widget.channel == 'preview' ? 'Preview' : 'Producción'}. '
-                    '${widget.zoneId == null ? 'Selecciona una zona activa para aprobar.' : 'Zona activa lista para revisar.'}',
-                    style: const TextStyle(
-                      color: _muted,
-                      fontSize: 12,
-                      height: 1.35,
-                    ),
-                  ),
-                  if (snapshot.connectionState == ConnectionState.waiting &&
-                      !snapshot.hasData) ...[
-                    const SizedBox(height: 12),
-                    const LinearProgressIndicator(),
-                  ],
-                  const SizedBox(height: 14),
-                  if (rows.isEmpty &&
-                      snapshot.connectionState == ConnectionState.done)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE7ECF3)),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.inbox_outlined, color: _muted),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'No hay solicitudes pendientes.',
-                              style: TextStyle(
-                                color: _muted,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  for (final row in rows) _applicationCard(row),
-                ],
-              ),
-            ),
-          );
-        },
-      );
 
   void _snack(Object message) {
     if (!mounted) return;
@@ -1039,13 +675,13 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       ],
                       onChanged: (value) => setLocal(() => merchantId = value),
                     )),
-                    _BannerDateRow(
+                    AdminBannerDateRow(
                       label: 'Desde',
                       empty: 'Desde ahora',
                       value: startsAt,
                       onChanged: (value) => setLocal(() => startsAt = value),
                     ),
-                    _BannerDateRow(
+                    AdminBannerDateRow(
                       label: 'Hasta',
                       empty: 'Sin fecha final',
                       value: endsAt,
@@ -1577,8 +1213,51 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         builder: (_) => AdminStorePreview(merchant: row, channel: widget.channel, readOnly: widget.readOnly),
       ));
 
+  /// Tarjetas de «Ajustes»: tipos de local y textos de la portada.
+  Widget _settingsCards() => FutureBuilder<Map<String, dynamic>>(
+        future: future,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _refresh,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('No se pudieron cargar los tipos de local. Reintentar'),
+              ),
+            );
+          }
+          final data = snapshot.data;
+          if (data == null) return const LinearProgressIndicator();
+          final settings = data['settings'] is Map
+              ? Map<String, dynamic>.from(data['settings'] as Map)
+              : <String, dynamic>{};
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            AdminStoreTypesCard(
+              categories: _rows(data['categories']),
+              visible: (row) => _envFlag(row, 'visible'),
+              onNew: widget.readOnly ? null : () => _editCategory(null),
+              onEdit: widget.readOnly ? null : _editCategory,
+            ),
+            if (!widget.readOnly)
+              AdminCard(children: [
+                AdminRow(
+                  icon: Icons.edit_outlined,
+                  title: 'Nombre y textos de la portada',
+                  subtitle: 'Nombre del módulo, buscador y título',
+                  onTap: () => _editSettings(settings),
+                  last: true,
+                ),
+              ]),
+          ]);
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
+    if (widget.settingsOnly) {
+      return widget.zoneId == null ? const SizedBox.shrink() : _settingsCards();
+    }
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: FutureBuilder<Map<String, dynamic>>(
@@ -1607,41 +1286,62 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
               : <String, dynamic>{};
           final categories = _rows(data['categories']);
           final merchants = _rows(data['merchants']);
-          final list = AdminStoresList(
-            key: ValueKey('stores-${widget.channel}-${widget.zoneId}'),
-            channel: widget.channel,
-            zoneId: widget.zoneId,
-            merchants: merchants,
-            onRefresh: () async => _refresh(),
-            onNew: () => _editMerchant(null, categories),
-            onOpen: (row) => _openStore(row, categories),
-            onEnter: widget.readOnly ? null : _openProducts,
-            onPreview: _previewStore,
-            onEdit: (row) => _editMerchant(row, categories),
-            onServices: _editCourier,
-            onAccess: (row) => _editMerchant(row, categories, access: true),
-            onSummary: widget.onSummary,
-            applications: _applicationsSection(),
+          Widget list() => FutureBuilder<List<Map<String, dynamic>>>(
+            future: applicationsFuture,
+            builder: (context, applications) {
+              final waiting = applications.connectionState == ConnectionState.waiting;
+              return AdminStoresList(
+                key: ValueKey('stores-${widget.channel}-${widget.zoneId}'),
+                channel: widget.channel,
+                zoneId: widget.zoneId,
+                merchants: merchants,
+                onRefresh: () async => _refresh(),
+                onNew: () => _editMerchant(null, categories),
+                onOpen: (row) => _openStore(row, categories),
+                onEnter: widget.readOnly ? null : _openProducts,
+                onPreview: _previewStore,
+                onEdit: (row) => _editMerchant(row, categories),
+                onServices: _editCourier,
+                onAccess: (row) => _editMerchant(row, categories, access: true),
+                onSummary: widget.onSummary,
+                // Al reintentar no se deja el error viejo a la vista.
+                applications: applications.hasError ? null : applications.data,
+                applicationsError: waiting ? null : applications.error,
+                onRetryApplications: _refresh,
+                onApprove: widget.readOnly || widget.zoneId == null
+                    ? null
+                    : (row) => _reviewApplication(row, approve: true),
+                onReject: widget.readOnly ? null : (row) => _reviewApplication(row, approve: false),
+                onDocuments: _showApplicationDocuments,
+              );
+            },
           );
-          if (!widget.showPromos) return list;
+          if (!widget.showPromos) return list();
           final home = AdminStoresHome(
             banners: filterByService(_rows(data['banners']), _service),
             sections: filterByService(_rows(data['home_sections']), _service),
-            categories: categories,
             merchants: merchants,
             visible: (row) => _envFlag(row, 'visible'),
             onRefresh: () async => _refresh(),
             onSettings: () => _editSettings(settings),
             onNewBanner: () => _editBanner(null),
             onNewSection: () => _editHomeSection(null),
-            onNewCategory: () => _editCategory(null),
             onBanner: _editBanner,
             onSection: _editHomeSection,
-            onCategory: _editCategory,
             scope: ServiceScopeSelector(
               value: _service,
               onChanged: (v) => setState(() => _service = v),
             ),
+            general: _service != null
+                ? null
+                : AdminHomeSections(
+                    key: ValueKey('general-${widget.zoneId}-${widget.channel}'),
+                    channel: widget.channel,
+                    zoneId: widget.zoneId,
+                    merchants: merchants,
+                    readOnly: widget.readOnly,
+                    revision: _revision,
+                  ),
             serviceCategories: _service == null
                 ? null
                 : AdminServiceCategoriesSection(
@@ -1652,59 +1352,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                   ),
           );
           if (!widget.showMerchants) return home;
-          return Column(children: [Expanded(child: list), Expanded(child: home)]);
+          return Column(children: [Expanded(child: list()), Expanded(child: home)]);
         },
-      ),
-    );
-  }
-}
-
-class _BannerDateRow extends StatelessWidget {
-  final String label;
-  final String empty;
-  final DateTime? value;
-  final bool endOfDay;
-  final ValueChanged<DateTime?> onChanged;
-  const _BannerDateRow({
-    required this.label,
-    required this.empty,
-    required this.value,
-    required this.onChanged,
-    this.endOfDay = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final date = value;
-    String two(int n) => n.toString().padLeft(2, '0');
-    return InkWell(
-      onTap: () async {
-        final now = DateTime.now();
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: date ?? now,
-          firstDate: DateTime(2025),
-          lastDate: DateTime(now.year + 3),
-        );
-        if (picked == null) return;
-        onChanged(
-          endOfDay
-              ? DateTime(picked.year, picked.month, picked.day, 23, 59, 59)
-              : picked,
-        );
-      },
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          suffixIcon: date == null
-              ? null
-              : IconButton(
-                  tooltip: 'Quitar fecha',
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  onPressed: () => onChanged(null),
-                ),
-        ),
-        child: Text(date == null ? empty : '${two(date.day)}/${two(date.month)}/${date.year}'),
       ),
     );
   }

@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'admin_module_ui.dart';
 import 'admin_people_board.dart';
-import 'admin_services_dialogs.dart' show SvChip;
+import 'admin_services_dialogs.dart' show SvChip, SvNote;
 import 'admin_services_model.dart';
+import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/admin_zone_clock.dart';
 import 'core/supabase_client.dart';
@@ -63,8 +64,14 @@ class AdminStoresList extends StatefulWidget {
   final void Function(Map<String, dynamic>)? onEnter;
   final VoidCallback? onSummary;
 
-  /// Solicitudes de alta pendientes (solo cuando las hay).
-  final Widget? applications;
+  /// Solicitudes de alta por aprobar (pestaña «Pendientes»); `null` mientras cargan.
+  final List<Map<String, dynamic>>? applications;
+  final Object? applicationsError;
+  final VoidCallback? onRetryApplications;
+
+  /// `null`: no se puede (solo lectura o sin ciudad).
+  final void Function(Map<String, dynamic>)? onApprove, onReject;
+  final void Function(Map<String, dynamic>)? onDocuments;
 
   /// Solo para pruebas.
   final Future<Map<String, dynamic>> Function()? todayLoader;
@@ -83,7 +90,12 @@ class AdminStoresList extends StatefulWidget {
     required this.onServices,
     required this.onAccess,
     this.onSummary,
-    this.applications,
+    this.applications = const [],
+    this.applicationsError,
+    this.onRetryApplications,
+    this.onApprove,
+    this.onReject,
+    this.onDocuments,
     this.todayLoader,
   });
 
@@ -126,6 +138,62 @@ class _AdminStoresListState extends State<AdminStoresList> {
           SizedBox(width: const [92.0, 56.0, 84.0, 116.0, 136.0][i], child: Align(alignment: Alignment.centerLeft, child: w)),
         SizedBox(width: 40, child: menu),
       ]);
+
+  /// Fila de una solicitud: quién quiere entrar y sus botones.
+  Widget _application(Map<String, dynamic> a) {
+    final name = svText(a['restaurant_name']);
+    final at = zoneParse(a['created_at']);
+    String two(int n) => n.toString().padLeft(2, '0');
+    final data = [
+      'Restaurante',
+      svText(a['contact_name']).isNotEmpty ? svText(a['contact_name']) : svText(a['email']),
+      svText(a['phone']),
+      if (at != null) '${two(at.day)}/${two(at.month)}/${at.year}',
+    ].where((v) => v.isNotEmpty).join(' · ');
+    final address = svText(a['address']);
+    final documents = a['requirements'] is List ? (a['requirements'] as List).length : 0;
+    return AdminRow(
+      leading: storeIcon(const {'category_key': 'restaurants'}),
+      title: name.isEmpty ? 'Local' : name,
+      subtitle: address.isEmpty ? data : '$data\n$address',
+      buttons: [
+        if (documents > 0 && widget.onDocuments != null)
+          OutlinedButton.icon(
+            onPressed: () => widget.onDocuments!(a),
+            icon: const Icon(Icons.description_outlined, size: 17),
+            label: Text('Documentos · $documents'),
+          ),
+        if (widget.onReject != null)
+          OutlinedButton.icon(
+            onPressed: () => widget.onReject!(a),
+            icon: const Icon(Icons.close_rounded, size: 17),
+            label: const Text('Rechazar'),
+            style: OutlinedButton.styleFrom(foregroundColor: svRed, side: const BorderSide(color: svRed)),
+          ),
+        if (widget.onApprove != null)
+          FilledButton.icon(
+            onPressed: () => widget.onApprove!(a),
+            icon: const Icon(Icons.check_rounded, size: 17),
+            label: const Text('Aprobar'),
+          ),
+      ],
+    );
+  }
+
+  Widget? get _pendingPlaceholder {
+    if (widget.applicationsError != null) {
+      return Column(children: [
+        SvNote(friendlyError(widget.applicationsError), svRed, Icons.cloud_off_rounded),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: widget.onRetryApplications,
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Reintentar'),
+        ),
+      ]);
+    }
+    return widget.applications == null ? const PeopleSkeleton() : null;
+  }
 
   Widget _row(BuildContext context, Map<String, dynamic> m) {
     final (orders, sales) = storeToday(today, m['name']);
@@ -202,7 +270,9 @@ class _AdminStoresListState extends State<AdminStoresList> {
   Widget build(BuildContext context) {
     final rows = widget.merchants;
     final currency = '${today?['currency'] ?? ''}';
-    final both = {for (final m in rows) storeKind(m)}.length > 1;
+    final kinds = {for (final m in rows) storeKind(m)};
+    bool pending(Map<String, dynamic> m) => m['_application'] == true;
+    bool store(Map<String, dynamic> m) => !pending(m);
     return AdminModulePage(
       summary: '${rows.length} ${rows.length == 1 ? 'local' : 'locales'}'
           '${today == null ? '' : ' · ${_orders['total'] ?? 0} pedidos hoy · ${adminMoney(_orders['sales'], currency)} vendidos'}',
@@ -214,17 +284,23 @@ class _AdminStoresListState extends State<AdminStoresList> {
         await _load();
       },
       children: [
-        if (widget.applications != null) widget.applications!,
         AdminBoard<Map<String, dynamic>>(
-          rows: rows,
+          rows: [
+            for (final a in widget.applications ?? const <Map<String, dynamic>>[]) {...a, '_application': true},
+            ...rows,
+          ],
           searchHint: 'Buscar local',
-          searchText: (m) => '${m['name']} ${m['address']}',
+          searchText: (m) => '${m['name'] ?? m['restaurant_name']} ${m['address']}',
+          searchTab: 'all',
           tabs: [
-            AdminBoardTab('all', 'Todos', (_) => true),
-            AdminBoardTab('open', 'Abiertos', storeOpen),
-            AdminBoardTab('closed', 'Cerrados', (m) => !storeOpen(m)),
-            if (both) AdminBoardTab('rest', 'Restaurantes', (m) => storeKind(m) == 'Restaurante'),
-            if (both) AdminBoardTab('super', 'Súper', (m) => storeKind(m) == 'Súper'),
+            AdminBoardTab('pending', 'Pendientes', pending,
+                empty: 'No hay locales por aprobar.', placeholder: _pendingPlaceholder, showHeader: false),
+            if (kinds.contains('Restaurante'))
+              AdminBoardTab('rest', 'Restaurantes', (m) => store(m) && storeKind(m) == 'Restaurante'),
+            if (kinds.contains('Súper')) AdminBoardTab('super', 'Súper', (m) => store(m) && storeKind(m) == 'Súper'),
+            AdminBoardTab('open', 'Abiertos', (m) => store(m) && storeOpen(m)),
+            AdminBoardTab('closed', 'Cerrados', (m) => store(m) && !storeOpen(m)),
+            AdminBoardTab('all', 'Todos', store),
           ],
           header: LayoutBuilder(builder: (_, box) {
             if (box.maxWidth < 760) return const SizedBox.shrink();
@@ -238,7 +314,7 @@ class _AdminStoresListState extends State<AdminStoresList> {
               ),
             );
           }),
-          row: _row,
+          row: (context, m) => pending(m) ? _application(m) : _row(context, m),
           empty: 'No hay locales en esta lista.',
           emptyIcon: Icons.storefront_rounded,
         ),

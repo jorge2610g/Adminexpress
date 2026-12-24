@@ -401,7 +401,17 @@ class AdminBoardTab<T> {
   final String label;
   final bool Function(T row) test;
   final bool hideWhenEmpty;
-  const AdminBoardTab(this.key, this.label, this.test, {this.hideWhenEmpty = false});
+
+  /// Mensaje propio cuando la lista está vacía.
+  final String? empty;
+
+  /// Reemplaza a la lista (cargando o error de esta pestaña) y deja la cantidad en blanco.
+  final Widget? placeholder;
+
+  /// Si la pestaña lleva la cabecera de columnas de la tabla.
+  final bool showHeader;
+  const AdminBoardTab(this.key, this.label, this.test,
+      {this.hideWhenEmpty = false, this.empty, this.placeholder, this.showHeader = true});
 }
 
 /// Marca la última fila a la vista de una tabla: no lleva línea debajo.
@@ -432,6 +442,10 @@ class AdminBoard<T> extends StatefulWidget {
 
   /// Título de la tarjeta, si lo lleva.
   final String title;
+
+  /// Pestaña a la que se pasa al empezar a escribir en el buscador. Al borrar se vuelve
+  /// a la anterior. `null` = buscar en la pestaña abierta.
+  final String? searchTab;
   const AdminBoard({
     super.key,
     this.title = '',
@@ -446,6 +460,7 @@ class AdminBoard<T> extends StatefulWidget {
     this.emptyIcon = Icons.inbox_outlined,
     this.trailing = const [],
     this.header,
+    this.searchTab,
   });
 
   @override
@@ -456,6 +471,18 @@ class _AdminBoardState<T> extends State<AdminBoard<T>> {
   final search = TextEditingController();
   late String tab = widget.initialTab.isEmpty ? widget.tabs.first.key : widget.initialTab;
   int shown = 50;
+  bool searching = false;
+  String? beforeSearch;
+
+  void _typed() => setState(() {
+        shown = 50;
+        final now = search.text.trim().isNotEmpty;
+        if (widget.searchTab == null || now == searching) return;
+        searching = now;
+        final next = now ? widget.searchTab : beforeSearch;
+        beforeSearch = now ? tab : null;
+        if (next != null) tab = next;
+      });
 
   @override
   void dispose() {
@@ -476,7 +503,7 @@ class _AdminBoardState<T> extends State<AdminBoard<T>> {
       LayoutBuilder(builder: (_, box) {
         final field = TextField(
           controller: search,
-          onChanged: (_) => setState(() => shown = 50),
+          onChanged: (_) => _typed(),
           decoration: InputDecoration(
             labelText: widget.searchHint,
             suffixIcon: search.text.isEmpty
@@ -484,7 +511,10 @@ class _AdminBoardState<T> extends State<AdminBoard<T>> {
                 : IconButton(
                     tooltip: 'Borrar',
                     icon: const Icon(Icons.close_rounded, size: 18),
-                    onPressed: () => setState(search.clear)),
+                    onPressed: () {
+                      search.clear();
+                      _typed();
+                    }),
           ),
         );
         if (widget.trailing.isEmpty) return field;
@@ -506,21 +536,23 @@ class _AdminBoardState<T> extends State<AdminBoard<T>> {
         tabs: [
           for (final t in widget.tabs)
             if (t.key == current.key || !t.hideWhenEmpty || found.any(t.test))
-              (t.key, t.label, widget.rows == null ? null : found.where(t.test).length),
+              (t.key, t.label, widget.rows == null || t.placeholder != null ? null : found.where(t.test).length),
         ],
         value: current.key,
-        onChanged: (v) => setState(() { tab = v; shown = 50; }),
+        onChanged: (v) => setState(() { tab = v; shown = 50; beforeSearch = null; }),
       ),
-      if (widget.header != null) widget.header!,
+      if (widget.header != null && current.showHeader) widget.header!,
       if (widget.error != null)
         SvNote(friendlyError(widget.error), svRed, Icons.cloud_off_rounded)
       else if (widget.rows == null)
         const PeopleSkeleton()
+      else if (current.placeholder != null)
+        current.placeholder!
       else if (list.isEmpty)
-        PeopleEmpty(q.isEmpty ? widget.empty : 'No hay resultados para tu búsqueda.', icon: widget.emptyIcon),
+        PeopleEmpty(q.isEmpty ? current.empty ?? widget.empty : 'No hay resultados para tu búsqueda.', icon: widget.emptyIcon),
       // Hueco entre las pestañas (o los títulos) y la primera fila.
-      if (widget.error == null && list.isNotEmpty) const SizedBox(height: 10),
-      for (final (i, r) in list.take(shown).indexed)
+      if (widget.error == null && current.placeholder == null && list.isNotEmpty) const SizedBox(height: 10),
+      for (final (i, r) in (current.placeholder == null ? list : <T>[]).take(shown).indexed)
         i == list.take(shown).length - 1 ? AdminLastRow(child: widget.row(context, r)) : widget.row(context, r),
       if (list.length > shown)
         Center(child: TextButton(onPressed: () => setState(() => shown += 50), child: const Text('Ver 50 más'))),

@@ -251,6 +251,10 @@ class AdminPeopleBoard extends StatefulWidget {
   final int revision;
   final String? initialTab;
 
+  /// Pestaña a la que se pasa al empezar a escribir en el buscador (para encontrar a
+  /// cualquiera). Al borrar se vuelve a la anterior. `null` = buscar en la pestaña abierta.
+  final String? searchTab;
+
   const AdminPeopleBoard({
     super.key,
     required this.title,
@@ -271,6 +275,7 @@ class AdminPeopleBoard extends StatefulWidget {
     this.onExport,
     this.revision = 0,
     this.initialTab,
+    this.searchTab,
   });
 
   @override
@@ -287,6 +292,8 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
   int shown = _page, request = 0;
   bool loading = true, exporting = false;
   Timer? timer, wait;
+  bool searching = false;
+  String? beforeSearch;
 
   @override
   void initState() {
@@ -333,7 +340,19 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
   }
 
   void _typed(String _) {
-    setState(() {});
+    setState(() {
+      final now = search.text.trim().isNotEmpty;
+      if (widget.searchTab == null || now == searching) return;
+      searching = now;
+      final next = now ? widget.searchTab! : beforeSearch;
+      beforeSearch = now ? tab : null;
+      if (next == null || next == tab) return;
+      tab = next;
+      shown = _page;
+      loading = true;
+      // La respuesta que venga en camino es de la otra pestaña.
+      request++;
+    });
     wait?.cancel();
     wait = Timer(const Duration(milliseconds: 350), () { if (mounted) _reset(() {}); });
   }
@@ -404,7 +423,8 @@ class _AdminPeopleBoardState extends State<AdminPeopleBoard> {
             if (key == tab || !widget.hiddenWhenEmpty.contains(key) || (_count(key) ?? 0) > 0) (key, label, _count(key)),
         ],
         value: tab,
-        onChanged: (v) => _reset(() => tab = v),
+        // Si se elige pestaña mientras se busca, al borrar se queda ahí.
+        onChanged: (v) => _reset(() { tab = v; beforeSearch = null; }),
       ),
       if (note != null) SvNote(note, svAmber, Icons.info_outline_rounded),
       if (error != null)

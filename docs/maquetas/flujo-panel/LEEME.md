@@ -33,7 +33,7 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 - Todos los módulos usan el estilo de «Pedidos y viajes»: buscar, pestañas con número, filas y una ficha por persona, local o servicio.
 - La ciudad y Producción/Prueba se eligen arriba, en un solo botón. En el teléfono hay barra inferior.
 - R5 a R8 Conductores («¿Puede recibir pedidos?» dice qué le falta), R9 y R10 Solicitudes, R11 y R12 Clientes, R18 a R20 Servicios y precios.
-- **R16, «Portada y categorías › General» (propuesta del 2026-12-24, falta pasarla al panel):** ordena, oculta y edita lo que sigue debajo del mapa en el inicio de la app. Solo se ve con los 4 servicios activos. Reemplaza los banners y carruseles de la portada antigua, que la app ya no abre. Los tipos de local (Restaurantes, Mercados…) no se pierden: al construirlo pasan a «Ajustes».
+- **R16, «Portada y categorías › General» (aprobada por el propietario y pasada al panel, 2026-12-24):** ordena, oculta y edita lo que sigue debajo del mapa en el inicio de la app. Solo se ve con los 4 servicios activos. Reemplaza los banners y carruseles de la portada antigua, que la app ya no abre. Los tipos de local (Restaurantes, Mercados…) están en «Ajustes».
 - **Pestaña con la que se abre cada lista (propietario, 2026-12-24):** Conductores en «Por aprobar», Clientes en «Nuevos» y Locales en «Pendientes». «Todos» va siempre al final, para no traer a todos sin pedirlo. Al buscar se pasa sola a «Todos».
 - R28 y R29: permisos por módulo (Nada, Ver, Todo) y lo que ve un operador.
 - **R34 dice qué ya está en el panel** (los 12 módulos; Reportes ya tiene en el servidor los pedidos por día y los motivos) y qué se quitó.

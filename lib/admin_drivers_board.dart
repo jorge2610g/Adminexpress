@@ -8,15 +8,16 @@ import 'core/supabase_client.dart';
 
 // Conductores: quién está, qué hace ahora y qué le impide trabajar. Todo lo calcula el servidor.
 
+// La primera es la que se abre: al entrar no se cargan todos (propietario, 2026-12-24).
 const driverTabs = [
-  ('todos', 'Todos'),
-  ('conectados', 'Conectados'),
   ('por_aprobar', 'Por aprobar'),
-  ('problema', 'Con un problema'),
   ('activos', 'Activos'),
+  ('conectados', 'Conectados'),
+  ('problema', 'Con un problema'),
   ('suspendidos', 'Suspendidos'),
   ('rechazados', 'Rechazados'),
   ('modo_pasajero', 'Modo pasajero'),
+  ('todos', 'Todos'),
 ];
 
 const _issueNames = <String, String>{
@@ -100,13 +101,14 @@ class AdminDriversBoard extends StatelessWidget {
   final VoidCallback? onSettings;
   final VoidCallback? onCreate;
   final Future<void> Function()? onExport;
+  final PeopleLoader? loader;
 
   const AdminDriversBoard({
     super.key,
     required this.channel,
     required this.zoneId,
     required this.zoneName,
-    this.initialTab = 'todos',
+    this.initialTab = 'por_aprobar',
     required this.revision,
     required this.showMoney,
     required this.can,
@@ -115,6 +117,7 @@ class AdminDriversBoard extends StatelessWidget {
     this.onSettings,
     this.onCreate,
     this.onExport,
+    this.loader,
   });
 
   Future<Map<String, dynamic>> _load(String search, String tab, int limit, int offset) async =>
@@ -216,9 +219,10 @@ class AdminDriversBoard extends StatelessWidget {
       ],
       searchHint: 'Buscar por nombre, teléfono, correo o placa',
       tabs: driverTabs,
+      searchTab: 'todos',
       empty: 'No hay conductores en esta lista.',
       emptyIcon: Icons.drive_eta_rounded,
-      loader: _load,
+      loader: loader ?? _load,
       revision: revision,
       initialTab: initialTab,
       onOpen: (r) => onOpen(svText(r['user_id'])),
