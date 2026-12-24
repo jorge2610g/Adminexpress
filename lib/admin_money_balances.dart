@@ -24,7 +24,8 @@ class MoneyBalancesTab extends StatefulWidget {
     super.key,
     required this.zoneId,
     required this.zoneName,
-    required this.canEdit,
+    this.canAdjust = false,
+    this.canSettle = false,
     this.onOpenPerson,
     this.onChanged,
     MoneyRpc? rpc,
@@ -32,7 +33,8 @@ class MoneyBalancesTab extends StatefulWidget {
 
   final String zoneId;
   final String zoneName;
-  final bool canEdit;
+  final bool canAdjust;
+  final bool canSettle;
   final Future<void> Function(String userId, bool driver)? onOpenPerson;
   final VoidCallback? onChanged;
   final MoneyRpc rpc;
@@ -42,7 +44,8 @@ class MoneyBalancesTab extends StatefulWidget {
 }
 
 class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
-  List<Map<String, dynamic>> loaded = const [];
+  // La lista solo pide la pestaña que se ve: es la que se exporta.
+  String shownTab = moneyBalanceTabs.first.$1, shownSearch = '';
   Set<String> debtors = const {};
   String currency = '';
   int revision = 0;
@@ -71,8 +74,8 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
     }
   }
 
-  Future<Map<String, dynamic>> _load(String search, String tab, int limit, int offset) async {
-    // El servidor entrega de a 200 como máximo.
+  /// El servidor entrega de a 200 como máximo.
+  Future<(List<Map<String, dynamic>>, int)> _fetch(String search, String tab, int limit) async {
     final rows = <Map<String, dynamic>>[];
     var total = 0;
     do {
@@ -83,6 +86,23 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
       currency = '${page['currency_code'] ?? currency}';
       if (next.isEmpty) break;
     } while (rows.length < limit && rows.length < total);
+    return (rows, total);
+  }
+
+  Future<void> _export() async {
+    final tab = shownTab;
+    try {
+      final (rows, _) = await _fetch(shownSearch, tab, 5000);
+      adminDownloadTextFile('billeteras-$tab-${DateTime.now().toIso8601String().substring(0, 10)}.csv', adminWalletsCsv(rows));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo exportar: ${friendlyError(e)}')));
+    }
+  }
+
+  Future<Map<String, dynamic>> _load(String search, String tab, int limit, int offset) async {
+    shownTab = tab;
+    shownSearch = search;
+    final (rows, total) = await _fetch(search, tab, limit);
 
     final counts = <String, int>{tab: total};
     Map<String, dynamic> overview = {};
@@ -92,7 +112,6 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
       widget.rpc('admin_wallets_overview_v1', {'p_zone_id': widget.zoneId}).then((v) => overview = moneyMap(v)),
       _debtors().then((v) => debtors = v),
     ]);
-    loaded = rows;
     return {'rows': rows, 'counts': counts, 'overview': overview, 'currency_code': overview['currency_code'] ?? currency};
   }
 
@@ -115,7 +134,7 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
       context: context,
       builder: (dialogContext) => _WalletDetailDialog(
         data: data,
-        canEdit: widget.canEdit,
+        canEdit: widget.canAdjust,
         money: (amount, [code]) => adminMoney(amount, code ?? currency),
         dateTime: (v) => moneyWhen(v).isEmpty ? '—' : moneyWhen(v),
         onAdjust: () async {
@@ -143,7 +162,7 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720, maxHeight: 760),
           child: Column(children: [
-            Expanded(child: AdminDebtManagementPage(zoneId: widget.zoneId, zoneName: widget.zoneName, initialSearch: search, canEdit: widget.canEdit, rpc: widget.rpc)),
+            Expanded(child: AdminDebtManagementPage(zoneId: widget.zoneId, zoneName: widget.zoneName, initialSearch: search, canAdjust: widget.canAdjust, canSettle: widget.canSettle, rpc: widget.rpc)),
             Padding(
               padding: const EdgeInsets.all(8),
               child: Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar'))),
@@ -175,9 +194,9 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
       if (widget.onOpenPerson != null)
         PeopleAction(Icons.open_in_new_rounded, 'Abrir ficha', () => widget.onOpenPerson!(id, r['role'] == 'driver')),
       PeopleAction(Icons.receipt_long_rounded, 'Ver billetera', () => _openDetail(id)),
-      if (widget.canEdit)
+      if (widget.canAdjust)
         PeopleAction(Icons.tune_rounded, 'Ajustar saldo', () => _adjust(id, _name(r), r['balance'], svText(r['currency_code']))),
-      if (widget.canEdit && (moneyNum(r['balance']) < 0 || debtors.contains(id)))
+      if (widget.canSettle && (moneyNum(r['balance']) < 0 || debtors.contains(id)))
         PeopleAction(Icons.check_circle_outline, 'Dar deuda por pagada', () => _openDebts(svText(r['full_name']))),
     ];
   }
@@ -202,8 +221,7 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
         loader: _load,
         revision: revision,
         onOpen: (r) => _openDetail(svText(r['user_id'])),
-        onExport: () async => adminDownloadTextFile(
-            'billeteras-${DateTime.now().toIso8601String().substring(0, 10)}.csv', adminWalletsCsv(loaded)),
+        onExport: _export,
         actions: _actions,
         narrowRow: (r, _) => Row(children: [Expanded(child: _person(r)), const SizedBox(width: 8), _balance(r)]),
         columns: [

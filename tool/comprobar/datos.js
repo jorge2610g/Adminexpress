@@ -202,3 +202,9 @@ return{...prev(o),
 {const prev=exports.base;exports.base=o=>({...prev(o),
  admin_sales_overview:()=>({advisors:[{id:'a1',name:'Laura Demo',code:'LAURA-7K3',active:true,has_account:true,today:2,attributed:31,registered:24,to_pay:9,paid:20}],evidence_pending:[{evidence_id:'e1',first_name:'Rubén',role:'driver',advisor:'Laura Demo',storage_path:'x'}],flagged:[{attribution_id:'f1',first_name:'Ana',advisor:'Laura Demo',reason:'Teléfono repetido'}],payouts_to_pay:[{payout_id:'p1',advisor:'Laura Demo',amount:2,role:'driver'}],by_day:[{day:'2026-12-23',advisor:'Laura Demo',attributed:3,registered:2}]}),
 });}
+// Dinero como operador de ciudad
+{const prev=exports.base;exports.base=o=>{const{h,tr}=o;const p=prev(o);return{...p,
+ admin_zone_list_scoped:b=>[...p.admin_zone_list_scoped(b),{id:tr,name:'Trinidad',city:'Trinidad',country:'Bolivia',country_code:'BO',zone_key:'trinidad',currency_code:'BOB'}],
+ admin_operator_payment_overview:()=>({paid_count:2,pending_count:1,paid_by_currency:{BOB:45.5},recent:[{id:'p1',amount:25,currency:'BOB',status:'paid',method:'cash',created_at:h(2),trip_id:'t1'},{id:'p2',amount:20.5,currency:'BOB',status:'paid',method:'veripagos_qr',created_at:h(4),delivery_id:'e1'},{id:'p3',amount:12,currency:'BOB',status:'pending',method:'cash',created_at:h(6),trip_id:'t2'}]}),
+ admin_operator_subscription_overview:()=>({currency_code:'BOB',plans:[{id:'s1',code:'semana',name:'Plan Semanal',amount:30,days:7,active:true}],payments:[{amount:30,currency_code:'BOB',status:'paid',created_at:h(20)}]}),
+};};}

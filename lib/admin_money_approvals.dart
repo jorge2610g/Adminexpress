@@ -20,6 +20,7 @@ class MoneyApprovals extends ChangeNotifier {
     required this.channel,
     required this.cutsChannel,
     this.withCuts = false,
+    this.withTopups = false,
     MoneyRpc? rpc,
   }) : rpc = rpc ?? moneyRpc;
 
@@ -27,6 +28,9 @@ class MoneyApprovals extends ChangeNotifier {
   final String channel;
   final String cutsChannel;
   final bool withCuts;
+
+  /// Ver y aprobar recargas es solo del super administrador (lo decide el servidor).
+  final bool withTopups;
   final MoneyRpc rpc;
 
   List<Map<String, dynamic>>? withdrawals, topups, cuts;
@@ -90,7 +94,7 @@ class MoneyApprovals extends ChangeNotifier {
 
     final found = await Future.wait([
       read('Retiros', () => fetchWithdrawals('pending')),
-      read('Recargas', () => fetchTopups('pending')),
+      read('Recargas', () async => withTopups ? fetchTopups('pending') : const []),
       read('Cortes', _fetchCuts),
     ]);
     if (_disposed || mine != _asked) return;
@@ -120,10 +124,21 @@ class MoneyApprovals extends ChangeNotifier {
   }
 
   Future<void> resolveWithdrawal(BuildContext context, Map<String, dynamic> w, String action) async {
+    final currency = '${w['currency'] ?? ''}';
+    final fee = moneyNum(w['fee_amount']);
+    final detail = [
+      '${w['full_name'] ?? 'Usuario'}',
+      if (action != 'pay')
+        'Retiro de ${adminMoney(w['amount'], currency)}'
+      else ...[
+        'Neto a pagar: ${adminMoney(fee > 0 ? w['net_amount'] : w['amount'], currency)}',
+        if (fee > 0) 'Bruto ${adminMoney(w['amount'], currency)} · comisión ${adminMoney(fee, currency)}',
+      ],
+    ].join('\n');
     final id = '${w['id']}';
     final note = await askMoneyNote(context,
         title: action == 'pay' ? 'Marcar retiro como pagado' : 'Rechazar retiro',
-        detail: '${adminMoney(w['amount'], '${w['currency'] ?? ''}')} · ${w['full_name'] ?? 'Usuario'}',
+        detail: detail,
         required: action == 'reject');
     if (note == null || !context.mounted) return;
     await _run(context, id, action == 'pay' ? 'Retiro pagado. Se descontó de la billetera.' : 'Retiro rechazado.', () async {
@@ -415,12 +430,12 @@ class _ResolvedDialogState extends State<_ResolvedDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Retiros y recargas'),
+        title: Text(widget.data.withTopups ? 'Retiros y recargas' : 'Retiros'),
         content: SizedBox(
           width: 560,
           height: 480,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            CountTabs(
+            if (widget.data.withTopups) CountTabs(
               tabs: const [('withdrawals', 'Retiros', null), ('topups', 'Recargas', null)],
               value: kind,
               onChanged: (v) { kind = v; status = states[v]!.first.$1; _load(); },

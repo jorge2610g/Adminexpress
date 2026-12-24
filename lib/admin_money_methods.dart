@@ -24,6 +24,8 @@ class MoneyMethodsTab extends StatefulWidget {
     required this.canEdit,
     this.central = false,
     this.canEditRules = false,
+    this.canDebtLimits = false,
+    this.canWithdrawalRules = false,
     this.walletRules = const [],
     this.allowPreview = true,
     MoneyRpc? rpc,
@@ -38,6 +40,9 @@ class MoneyMethodsTab extends StatefulWidget {
   /// Métodos, pasarelas e interruptores: solo administración central.
   final bool central;
   final bool canEditRules;
+
+  /// Topes de deuda (payments.debt_limits) y reglas de retiro (super administrador).
+  final bool canDebtLimits, canWithdrawalRules;
   final List<AdminRuleGroup> walletRules;
   final bool allowPreview;
   final MoneyRpc rpc;
@@ -106,7 +111,23 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
       return;
     }
 
+    final city = '${zone['name'] ?? 'la ciudad'}';
+    final uses = [
+      for (final (key, label) in const [('use_rides', 'viajes'), ('use_delivery', 'envíos y pedidos'), ('use_subscriptions', 'planes de conductores'), ('use_wallet', 'recargas de billetera')])
+        if (methods.any((m) => m[key] == true)) label,
+    ].join(', ');
+    final names = [for (final m in methods) '${m['display_name'] ?? m['provider_key']}'];
+    final sure = await adminConfirm(context,
+        title: enabled ? 'Encender cobros en $city' : 'Apagar cobros en $city',
+        text: enabled
+            ? 'En $city se volverá a poder pagar con ${names.join(', ')}${uses.isEmpty ? '' : ' en $uses'}.'
+            : 'En $city dejará de funcionar el pago con ${names.join(', ')}${uses.isEmpty ? '' : ' en $uses'}.',
+        action: enabled ? 'Encender' : 'Apagar',
+        danger: !enabled);
+    if (!sure || !mounted) return;
+
     setState(() => savingZonePayments.add(id));
+    var saved = 0;
     try {
       for (final method in methods) {
         if (_environment.isPreview) {
@@ -138,6 +159,7 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
             },
           );
         }
+        saved++;
       }
       if (!mounted) return;
       _reload();
@@ -151,7 +173,12 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
         ),
       );
     } catch (e) {
-      if (mounted) _say(friendlyError(e));
+      if (!mounted) return;
+      await _reload();
+      _say(saved == 0
+          ? 'No se guardó ningún cambio: ${friendlyError(e)}'
+          : 'Se guardó solo una parte. ${enabled ? 'Encendidos' : 'Apagados'}: ${names.take(saved).join(', ')}. '
+              'Sin cambiar: ${names.skip(saved).join(', ')}. ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => savingZonePayments.remove(id));
     }
@@ -607,8 +634,8 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
   Widget build(BuildContext context) => AdminModulePage(
         children: [
           if (widget.central) ..._central(),
-          AdminDebtLimitsCard(zoneId: widget.zoneId, canEdit: widget.canEdit, rpc: widget.rpc),
-          AdminWithdrawalSettingsCard(zoneId: widget.zoneId, canEdit: widget.canEdit),
+          AdminDebtLimitsCard(zoneId: widget.zoneId, canEdit: widget.canDebtLimits, rpc: widget.rpc),
+          AdminWithdrawalSettingsCard(zoneId: widget.zoneId, canEdit: widget.canWithdrawalRules),
           if (widget.central)
             AdminRulesPage(
               embedded: true,

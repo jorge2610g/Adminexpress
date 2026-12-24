@@ -721,7 +721,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         if (channel != adminChannel) return 0;
         final data = _map(await supabase.rpc('admin_wallets_overview_v1', params: {'p_zone_id': zone}));
         int of(String key) => (_map(data[key])['count'] as num?)?.toInt() ?? 0;
-        return of('pending_withdrawals') + of('pending_topups');
+        // Las recargas solo las aprueba el super administrador.
+        return of('pending_withdrawals') + (adminAccess['role'] == 'super_admin' ? of('pending_topups') : 0);
       }),
     ]);
     if (mounted && key == _scopeKey) adminPending.value = next;
@@ -1893,6 +1894,10 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           subscriptions: _sectionAllowed(22),
           canEdit: !_readOnly,
           canWithdraw: _can('payments.withdrawals'),
+          canAdjust: _can('payments.adjust_wallet'),
+          canSettle: _can('payments.settle_debt'),
+          canDebtLimits: _can('payments.debt_limits'),
+          movements: _sectionAllowed(9),
           allowPreview: allowPreview,
           walletRules: const [
             AdminRuleGroup('Billetera · Pasajero', ['wallet_balance_check_enabled', 'mixed_wallet_payment_enabled', 'wallet_fixed_price_enabled']),

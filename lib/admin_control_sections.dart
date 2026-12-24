@@ -915,6 +915,8 @@ Future<bool> showAdminZonePaymentMethodsEditor(
   final zoneId = zone['id']?.toString();
   if (zoneId == null || zoneId.isEmpty) return false;
 
+  // Lo que ya quedó guardado, para contarlo si algo falla a mitad.
+  final done = <String>[];
   try {
     final catalog =
         _list(await supabase.rpc('admin_payment_method_catalog_list'));
@@ -1196,6 +1198,7 @@ Future<bool> showAdminZonePaymentMethodsEditor(
           },
         );
       }
+      done.add('${entry.key}');
     }
 
     for (final row in existing) {
@@ -1212,6 +1215,7 @@ Future<bool> showAdminZonePaymentMethodsEditor(
           },
         );
       }
+      done.add('$key (quitado)');
     }
 
     if (context.mounted) {
@@ -1227,8 +1231,13 @@ Future<bool> showAdminZonePaymentMethodsEditor(
     }
     return true;
   } catch (e) {
-    if (context.mounted) _snack(context, e);
-    return false;
+    if (done.isEmpty) {
+      if (context.mounted) _snack(context, e);
+      return false;
+    }
+    // Se guardó una parte: quien llama vuelve a leer del servidor.
+    if (context.mounted) _snack(context, 'Se guardó solo una parte (${done.join(', ')}). Revisa los métodos. ${friendlyError(e)}');
+    return true;
   }
 }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/admin_friendly_error.dart';
+import 'core/admin_money.dart';
 import 'core/supabase_client.dart';
 
 /// Planes, montos y recibos de suscripción de una sola zona.
@@ -96,7 +97,7 @@ class _AdminOperatorSubscriptionsPageState extends State<AdminOperatorSubscripti
                 child: const Text('Cancelar')),
               FilledButton(
                 onPressed: saving ? null : () async {
-                  final amount = double.tryParse(price.text.trim().replaceAll(',', '.'));
+                  final amount = parseAdminMoney(price.text, '${data['currency_code'] ?? ''}')?.toDouble();
                   final duration = int.tryParse(days.text.trim());
                   if (amount == null || amount < 0 || duration == null || duration < 1) {
                     ScaffoldMessenger.of(context).showSnackBar(
