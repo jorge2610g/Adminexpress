@@ -1,3 +1,7 @@
+## 2026-12-24 · Maqueta: Configuración ordenada por módulos (#374)
+
+- Grupo Q de la maqueta del panel: cada ajuste de «Configuración» y «Configuración avanzada» en su módulo, y qué se quita porque no hace nada (Q14). Es una propuesta: el panel no cambia hasta que el propietario la apruebe.
+
 ## 2026-12-24 · APK del panel 1.1.3 (#371)
 
 - Versión 1.1.3 (51) para Android, con el PIN del cliente (#369) y la zona predeterminada (#370). Se ofrece dentro de la app a quien tenga la 1.1.2.

@@ -15,6 +15,7 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 | Grupo | Contenido | Código (`lib/`) |
 |---|---|---|
 | P | Propuesta «Pedidos y viajes» | — |
+| Q | Propuesta: Configuración ordenada por módulos (sin construir) | — |
 | A, B | Entrada, Dashboard y Operaciones | `main.dart` y archivos `admin_*` de viajes, conductores, clientes y seguridad |
 | C | Restaurantes y Delivery | `admin_marketplace*.dart`, `admin_delivery_*.dart` |
 | D | Prioridad, Campeonato, Beneficios, Banners, Asesores | sus archivos `admin_*` |
@@ -44,6 +45,13 @@ P20 es la actualización dentro de la app Android (1.1.2): ventana, franja sobre
 
 P21 es la zona predeterminada: en los filtros, «Fijar …» deja la zona con la que abre el panel. Se guarda en la cuenta y vale en la web y en el teléfono. El operador de una sola zona no la ve.
 
+### Configuración ordenada (Q): propuesta, falta que el propietario la apruebe
+
+Cada ajuste pasa a su módulo y se quita lo que no hace nada. Q14 enseña, opción por opción, qué funciona y adónde va.
+Se comprobó el 24/12/2026 contra la app, las funciones del servidor y la base de datos.
+Con «Prueba» arriba, «Guardar configuración» escribe en `admin_environment_config`, que la app no lee: hoy no cambia nada.
+Los interruptores conservan sus claves y su alcance (`feature_switch_scopes`); solo cambian de lugar.
+
 ### Reglas decididas por el propietario (P15)
 
 1. Se puede reasignar después del retiro, con advertencia.
@@ -55,5 +63,5 @@ P21 es la zona predeterminada: en los filtros, «Fijar …» deja la zona con la
 
 Se edita en `generador/`, nunca en `proyecto/index.html`:
 
-- `propuesta.js` (P), `hoy_a.js` (A y B), `hoy_b.js` (C y D), `hoy_c.js` (E a J), `interruptores.js` (lista de funciones), `datos.js`, `piezas.js`, `marco.js`, `estilos.css`.
+- `propuesta.js` (P), `config.js` (Q), `hoy_a.js` (A y B), `hoy_b.js` (C y D), `hoy_c.js` (E a J), `interruptores.js` (lista de funciones), `datos.js`, `piezas.js`, `marco.js`, `estilos.css`.
 - `python3 -I armar.py` genera la página. Si se usa un icono nuevo: `python3 iconos.py <carpeta de Flutter>` antes (necesita `fonttools` y `brotli`).
