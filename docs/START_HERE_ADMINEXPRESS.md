@@ -55,7 +55,8 @@ Panel de administración de Express. Hay **una sola web**: `https://admin.expres
 ## 6. Estado (2026-12-24)
 
 - **Versión 1.1.4 (52)**, web y Android: «Pedidos y viajes», liquidaciones por país, PIN del cliente, zona predeterminada, Configuración ordenada, operador de ciudad y panel del restaurante por entorno.
-- **Esperando al propietario:** el rediseño completo (grupo R de la maqueta) y las reglas de Demanda.
+- **En marcha (aprobado):** el rediseño completo (grupo R de la maqueta), por partes; la 1 es menú, selector e Inicio.
+- **Esperando al propietario:** las reglas de Demanda.
 - **Operadores:** 10 de los 21 módulos se pueden marcar pero todavía no dan acceso; el panel lo dice en cada uno.
 - Los pendientes del proyecto entero están en `Expressdelivery/docs/ESTADO_ACTUAL.md`.
 

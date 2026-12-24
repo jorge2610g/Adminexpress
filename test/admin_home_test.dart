@@ -1,0 +1,88 @@
+import 'package:adminexpress/admin_home.dart';
+import 'package:adminexpress/admin_shell.dart';
+import 'package:adminexpress/core/admin_zone_clock.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Map<String, dynamic> _row(String id, String service, String state, DateTime at, {num total = 1000}) => {
+      'id': id, 'ref': id, 'service': service, 'kind': service == 'viaje' ? 'ride' : 'order', 'state': state,
+      'created_at': zoneInstant(at).toIso8601String(), 'total': total, 'currency': 'BOB',
+      'origin': 'Avenida del Mercado con un nombre muy largo 1234', 'destination': 'Plaza principal José Ballivián',
+      'merchant_name': 'Pizzería Demo',
+    };
+
+void main() {
+  setUp(() => adminZoneCountry = 'BO');
+  tearDown(() => adminZoneCountry = null);
+
+  test('los pedidos por hora usan la hora de la ciudad y llenan los huecos', () {
+    final rows = [_row('1', 'viaje', 'fin', DateTime(2026, 12, 24, 9, 5)), _row('2', 'viaje', 'fin', DateTime(2026, 12, 24, 9, 50)),
+      _row('3', 'viaje', 'canc', DateTime(2026, 12, 24, 23, 10))];
+    final hours = adminOrdersPerHour(rows, DateTime(2026, 12, 24, 23, 30));
+    expect(hours.first, (9, 2));
+    expect(hours.last, (23, 1));
+    expect(hours.length, 15);
+    expect(adminOrdersPerHour(const [], DateTime(2026)), isEmpty);
+  });
+
+  test('saluda según la hora', () {
+    expect([3, 9, 15, 21].map(adminGreeting), ['Buenas noches', 'Buenos días', 'Buenas tardes', 'Buenas noches']);
+  });
+
+  for (final width in [320.0, 390.0, 1000.0, 1400.0]) {
+    testWidgets('Inicio, barra y selector caben a $width', (tester) async {
+      tester.view.physicalSize = Size(width, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final now = zoneNow();
+      final taps = <String>[];
+      adminPending.value = const {6: 1, 40: 7, 41: 120};
+      addTearDown(() => adminPending.value = const {});
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Column(children: [
+            AdminTopBar(
+              title: 'Inicio',
+              scope: AdminScopePill(city: 'Trinidad', detail: 'Producción', preview: false, onTap: () => taps.add('ciudad')),
+              onNewTrip: width < 600 ? null : () {},
+              onRefresh: () {},
+              account: const Icon(Icons.account_circle_outlined),
+            ),
+            Expanded(
+              child: AdminHomePage(
+                tasks: [
+                  AdminHomeTask('Emergencias', 'Atender ahora', 1, Icons.sos_rounded, Colors.red, () => taps.add('sos')),
+                  AdminHomeTask('Pedidos con problema', 'Sin repartidor, sin respuesta o sin reembolso', 5, Icons.receipt, Colors.orange, () {}),
+                  AdminHomeTask('Solicitudes', 'x', 0, Icons.person, Colors.blue, () {}),
+                ],
+                rows: [
+                  _row('a', 'viaje', 'fin', now, total: 1250.5), _row('b', 'rest', 'busca', now), _row('c', 'super', 'canc', now),
+                ],
+                kinds: const ['viaje', 'envio', 'rest', 'super'],
+                metrics: const {'drivers_online': 4, 'drivers_available': 2},
+                onRefresh: () async {},
+                onMap: () {},
+                onOpen: (id) => taps.add(id),
+              ),
+            ),
+          ]),
+          bottomNavigationBar: AdminBottomBar(
+            selected: 0,
+            items: [for (final g in adminMenu) ...g.$2],
+            onSelected: (s) => taps.add('ir $s'),
+            onMore: () => taps.add('más'),
+          ),
+        ),
+      ));
+      expect(find.text('6 cosas esperan por ti'), findsOneWidget);
+      expect(find.text('99+'), findsOneWidget);
+      expect(find.text('x'), findsNothing);
+      for (final t in ['Trinidad', 'Emergencias', 'Pedidos', 'Más']) {
+        await tester.tap(find.text(t).last);
+      }
+      await tester.tap(find.textContaining('Pizzería Demo →'));
+      expect(taps, ['ciudad', 'sos', 'ir 43', 'más', 'b']);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

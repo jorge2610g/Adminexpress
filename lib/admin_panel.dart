@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'admin_sales_advisors.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -6,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/admin_friendly_error.dart';
-import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
 import 'admin_push_target.dart';
@@ -57,6 +57,8 @@ import 'admin_single_app_release.dart';
 import 'admin_audit_sandbox.dart';
 import 'admin_load_lab.dart';
 import 'admin_driver_subscriptions.dart';
+import 'admin_home.dart';
+import 'admin_shell.dart';
 import 'admin_marketplace.dart';
 import 'admin_marketplace_requirements.dart';
 import 'admin_marketplace_phase2.dart';
@@ -86,7 +88,7 @@ ThemeData _expressAdminTheme(BuildContext context) {
     seedColor: adminBlue,
     brightness: Brightness.light,
     surface: Colors.white,
-  );
+  ).copyWith(primary: adminBlue);
 
   OutlineInputBorder inputBorder(Color color) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
@@ -131,7 +133,8 @@ ThemeData _expressAdminTheme(BuildContext context) {
       toolbarHeight: 60,
       titleTextStyle: TextStyle(
         color: adminDark,
-        fontSize: 14,
+        fontFamily: 'Plus Jakarta Sans',
+        fontSize: 15,
         fontWeight: FontWeight.w900,
       ),
     ),
@@ -263,19 +266,27 @@ ThemeData _expressAdminTheme(BuildContext context) {
   );
 }
 
-class ExpressAdminPanel extends StatefulWidget {
+/// El tema va por encima del panel para que también lo usen sus ventanas.
+class ExpressAdminPanel extends StatelessWidget {
   final VoidCallback onExit;
 
-  const ExpressAdminPanel({
-    super.key,
-    required this.onExit,
-  });
+  const ExpressAdminPanel({super.key, required this.onExit});
 
   @override
-  State<ExpressAdminPanel> createState() => _ExpressAdminPanelState();
+  Widget build(BuildContext context) =>
+      Theme(data: _expressAdminTheme(context), child: _ExpressAdminPanel(onExit: onExit));
 }
 
-class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
+class _ExpressAdminPanel extends StatefulWidget {
+  final VoidCallback onExit;
+
+  const _ExpressAdminPanel({required this.onExit});
+
+  @override
+  State<_ExpressAdminPanel> createState() => _ExpressAdminPanelState();
+}
+
+class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   int section = 0;
   int revision = 0;
   late String adminChannel;
@@ -302,6 +313,19 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
 
   /// Pestaña abierta en cada módulo; se conserva al cambiar de ciudad o de entorno.
   final Map<int, int> _moduleTabs = {};
+
+  /// Restaurante o Súper encendidos (o en «Muy pronto») en la ciudad; null mientras no se sabe.
+  bool? _localServices;
+
+  /// Entradas del menú con lo que esta cuenta puede abrir.
+  List<(String, List<AdminMenuItem>)> get _menu => [
+        for (final (group, items) in adminMenu)
+          (group, [
+            for (final item in items)
+              if (item.sections.first != 23 || _localServices != false)
+                AdminMenuItem(item.label, item.icon, item.sections.where(_allowedSections.contains).toList()),
+          ].where((item) => item.sections.isNotEmpty).toList()),
+      ].where((group) => group.$2.isNotEmpty).toList();
 
   bool get _readOnly => adminAccess['read_only'] == true;
 
@@ -331,27 +355,6 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       ];
   bool get _zoneScoped =>
       (adminAccess['zone_id'] ?? '').toString().trim().isNotEmpty;
-
-  Widget _assignedZoneLabel() {
-    final zone = (adminAccess['zone_name'] ?? '').toString();
-    final country = (adminAccess['country'] ?? '').toString();
-    final text = [zone, country].where((value) => value.isNotEmpty).join(' · ');
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEAF2FF),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        text.isEmpty ? 'Zona asignada' : text,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w900,
-          color: adminBlue,
-        ),
-      ),
-    );
-  }
 
   Set<String> get _allowedModules {
     final raw = adminAccess['allowed_modules'];
@@ -627,9 +630,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     final defaultFilter = availableEnvironments.contains(adminChannel)
         ? adminChannel
         : availableEnvironments.first;
-    for (final index in _environmentFilteredSections) {
-      _sectionEnvironmentFilters[index] = defaultFilter;
-    }
+    _setEnvironment(defaultFilter);
 
     final assignedZone = access['zone_id']?.toString();
     if (assignedZone != null && assignedZone.isNotEmpty) {
@@ -650,7 +651,11 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     }
     adminPushTarget.removeListener(_openPushTarget);
     adminPushTarget.addListener(_openPushTarget);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _openPushTarget());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openPushTarget();
+      unawaited(_loadLocalServices());
+      unawaited(_refreshAttention(force: true));
+    });
     return true;
   }
 
@@ -668,12 +673,98 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     return _list(value);
   }
 
-  /// Número del menú en «Pedidos y viajes». La propia lista y el mapa ya lo mantienen al día.
-  Future<void> _refreshAttention() async {
-    if (!mounted || !_scopeReady || section == 43 || section == 1 || !_sectionAllowed(43) || !adminPageIsVisible()) return;
+  String get _scopeKey => '$adminZoneId|${_sectionChannel(0)}';
+  String _pendingKey = '';
+  DateTime? _pendingAt;
+
+  /// Números del menú. «Pedidos y viajes» lo mantiene al día su lista; el resto se pide cada minuto.
+  Future<void> _refreshAttention({bool force = false}) async {
+    if (!mounted || !_scopeReady || !adminPageIsVisible()) return;
+    final zone = adminZoneId!, channel = _sectionChannel(0), key = _scopeKey;
+    if (section != 43 && section != 1 && section != 0 && _sectionAllowed(43)) {
+      loadServices(channel, zone).then((_) {}, onError: (_) {});
+    }
+    final at = _pendingAt;
+    if (!force && _pendingKey == key && at != null && DateTime.now().difference(at) < const Duration(seconds: 40)) return;
+    if (_pendingKey != key) adminPending.value = const {};
+    _pendingKey = key;
+    _pendingAt = DateTime.now();
+    final next = <int, int>{};
+    // Si uno falla se conserva su último número: el menú nunca detiene el panel.
+    Future<void> count(int section, Future<int> Function() read) async {
+      if (!_sectionAllowed(section)) return;
+      try {
+        next[section] = await read();
+      } catch (_) {
+        next[section] = adminPending.value[section] ?? 0;
+      }
+    }
+
+    final scope = {'p_channel': channel, 'p_zone_id': zone};
+    await Future.wait([
+      count(6, () async => (await _emergenciesList()).length),
+      count(39, () async =>
+          _list(await supabase.rpc('admin_trip_integrity_list', params: {...scope, 'p_status': 'pending'})).length),
+      count(40, () async {
+        final requests = _list(await supabase
+            .rpc(AdminDriverRequestsRpc.list, params: {...scope, 'p_status': 'pending'}));
+        // Los documentos por revisar son los del entorno de esta cuenta.
+        if (channel != adminChannel || !(_centralAdmin || _can('drivers.review_documents'))) return requests.length;
+        final documents = _map(await supabase
+            .rpc('admin_document_review_overview_v1', params: {'p_status': 'pending', 'p_limit': 1}));
+        return requests.length + ((_map(documents['counts'])['pending'] as num?)?.toInt() ?? 0);
+      }),
+      count(41, () async {
+        final data = _map(await supabase.rpc(AdminCommRpc.tickets, params: {...scope, 'p_status': 'open'}));
+        return _list(data['tickets']).where((t) => t['last_sender_role'] == 'user').length;
+      }),
+      count(38, () async {
+        // La billetera solo mira el entorno de esta cuenta.
+        if (channel != adminChannel) return 0;
+        final data = _map(await supabase.rpc('admin_wallets_overview_v1', params: {'p_zone_id': zone}));
+        int of(String key) => (_map(data[key])['count'] as num?)?.toInt() ?? 0;
+        return of('pending_withdrawals') + of('pending_topups');
+      }),
+    ]);
+    if (mounted && key == _scopeKey) adminPending.value = next;
+  }
+
+  /// Si la ciudad no tiene Restaurante ni Súper, su módulo no aparece en el menú.
+  Future<void> _loadLocalServices() async {
+    if (!_scopeReady || !_sectionAllowed(23)) return;
+    final key = _scopeKey, channel = _sectionChannel(23), zone = adminZoneId!;
+    bool? local;
     try {
-      await loadServices(_sectionChannel(43), adminZoneId!);
-    } catch (_) {}
+      final active = await loadZoneServices(channel, zone);
+      local = active.contains('rest') || active.contains('super');
+      if (!local) {
+        local = _list(await supabase
+                .rpc('admin_zone_market_modules_v1', params: {'p_zone_id': zone, 'p_channel': channel}))
+            .any((row) => row['state'] == 'coming_soon');
+      }
+    } catch (_) {
+      local = null;
+    }
+    if (mounted && key == _scopeKey && local != _localServices) setState(() => _localServices = local);
+  }
+
+  /// Todo lo que cambia al ver otra ciudad u otros datos.
+  void _changeScope(VoidCallback change) {
+    setState(() {
+      change();
+      selectedLiveTripId = null;
+      _localServices = null;
+      revision++;
+      _liveFuture = _scopeReady && section == 1 ? _liveState() : null;
+    });
+    unawaited(_loadLocalServices());
+    unawaited(_refreshAttention(force: true));
+  }
+
+  void _setEnvironment(String value) {
+    for (final index in _environmentFilteredSections) {
+      _sectionEnvironmentFilters[index] = value;
+    }
   }
 
   /// Todos los servicios de hoy. Si fallan, el Dashboard y el mapa siguen funcionando sin ellos.
@@ -1301,349 +1392,134 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     );
   }
 
-  Widget _userGeoFilters() {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _filterZones(),
-      builder: (context, snapshot) {
-        final zones = snapshot.data ?? const <Map<String, dynamic>>[];
-        final cities = zones
-            .map((row) => row['city']?.toString().trim())
-            .whereType<String>()
-            .where((value) => value.isNotEmpty)
-            .toSet()
-            .toList()
-          ..sort();
-        final regions = zones
-            .map((row) => row['region_department']?.toString().trim())
-            .whereType<String>()
-            .where((value) => value.isNotEmpty)
-            .toSet()
-            .toList()
-          ..sort();
+  /// Países y sus ciudades, para el selector.
+  Future<List<Map<String, dynamic>>> _scopeCities() async {
+    final countries = await _filterCountries();
+    final lists = await Future.wait([
+      for (final country in countries)
+        supabase.rpc('admin_zone_list_for_country', params: {'p_country_code': country['country_code']}),
+    ]);
+    final zones = [for (final list in lists) ..._list(list)];
+    for (final zone in zones) {
+      _zoneNames[zone['id']?.toString()] = (zone['name'] ?? '').toString();
+    }
+    return zones;
+  }
 
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            SizedBox(
-              width: 190,
-              child: AdminDropdownField<String?>(
-                value: usersZoneId,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: 'Zona',
-                ),
-                items: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('Todas las zonas'),
-                  ),
-                  ...zones.map(
-                    (row) => DropdownMenuItem<String?>(
-                      value: row['id']?.toString(),
-                      child: Text(
-                        (row['name'] ?? 'Zona').toString() +
-                            ' · ' +
-                            (row['city'] ?? '').toString(),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                ],
-                onChanged: (value) {
-                  setState(() {
-                    usersZoneId = value;
-                    if (value != null) {
-                      final zone = zones.firstWhere(
-                        (row) => row['id']?.toString() == value,
-                      );
-                      usersCity = zone['city']?.toString();
-                      usersRegionDepartment =
-                          zone['region_department']?.toString();
-                    }
-                    revision++;
-                  });
-                },
-              ),
-            ),
-            SizedBox(
-              width: 165,
-              child: AdminDropdownField<String?>(
-                value: usersCity,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: 'Ciudad',
-                ),
-                items: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('Todas'),
-                  ),
-                  ...cities.map(
-                    (value) => DropdownMenuItem<String?>(
-                      value: value,
-                      child: Text(value, overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
-                ],
-                onChanged: (value) {
-                  setState(() {
-                    usersCity = value;
-                    usersZoneId = null;
-                    revision++;
-                  });
-                },
-              ),
-            ),
-            SizedBox(
-              width: 180,
-              child: AdminDropdownField<String?>(
-                value: usersRegionDepartment,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: 'Región / departamento',
-                ),
-                items: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('Todas'),
-                  ),
-                  ...regions.map(
-                    (value) => DropdownMenuItem<String?>(
-                      value: value,
-                      child: Text(value, overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
-                ],
-                onChanged: (value) {
-                  setState(() {
-                    usersRegionDepartment = value;
-                    usersZoneId = null;
-                    revision++;
-                  });
-                },
-              ),
-            ),
-          ],
-        );
-      },
+  Widget _scopePill() {
+    final global = !_requiresZoneScope(section);
+    final shared = !_environmentFilteredSections.contains(section);
+    // Billeteras y deudas muestran siempre el entorno de la cuenta con la que se entró.
+    final account = section == 38 || section == 33;
+    final preview = account ? adminChannel == 'preview' : !shared && _sectionChannel(section) == 'preview';
+    return AdminScopePill(
+      city: global ? 'Todas las ciudades' : _zoneLabel ?? (_scopeReady ? 'Ciudad' : 'Elige la ciudad'),
+      // Lo que no se separa por entorno lo dice, para no cambiar algo real creyendo que es de prueba.
+      detail: _zoneScoped
+          ? (_readOnly ? 'Tu ciudad · solo lectura' : 'Tu ciudad')
+          : shared && !account
+              ? 'Producción y Prueba'
+              : preview
+                  ? 'Prueba'
+                  : 'Producción',
+      preview: preview,
+      onTap: _zoneScoped ? null : _openScope,
     );
   }
 
-  Widget _globalGeoScopeSwitcher() {
-    if (_zoneScoped) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        decoration: const BoxDecoration(
-          color: Color(0xFFF0FDF4),
-          border: Border(bottom: BorderSide(color: Color(0xFFBBF7D0))),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.lock_outline_rounded,
-              size: 18,
-              color: Color(0xFF15803D),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Row(
-                children: [
-                  Text(
-                    _readOnly ? 'Monitor de zona' : 'Operador de zona',
-                    style: const TextStyle(
-                      color: Color(0xFF166534),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _assignedZoneLabel(),
-                ],
-              ),
-            ),
-            if (_readOnly)
-              const Text(
-                'Solo lectura',
-                style: TextStyle(
-                  color: Color(0xFF166534),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-          ],
-        ),
-      );
-    }
-
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _filterCountries(),
-      builder: (context, countrySnapshot) {
-        final countries =
-            countrySnapshot.data ?? const <Map<String, dynamic>>[];
-
-        // En el teléfono País y Zona van en una sola línea, del mismo ancho.
-        final screen = MediaQuery.sizeOf(context).width;
-        final compact = screen < 600;
-        final fieldWidth = (screen - 28 - 10) / 2;
-        Widget zoneField = SizedBox(
-          width: compact ? fieldWidth : 220,
-          child: const TextField(
-            enabled: false,
-            decoration: InputDecoration(
-              isDense: true,
-              labelText: 'Zona',
-              hintText: 'Primero selecciona un país',
-            ),
-          ),
-        );
-
-        if (adminCountryCode != null && adminCountryCode!.isNotEmpty) {
-          zoneField = FutureBuilder<List<Map<String, dynamic>>>(
-            future: _filterZones(),
-            builder: (context, zoneSnapshot) {
-              final zones = zoneSnapshot.data ?? const <Map<String, dynamic>>[];
-              return SizedBox(
-                width: compact ? fieldWidth : 220,
-                child: AdminDropdownField<String?>(
-                  value: adminZoneId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    labelText: 'Zona',
-                  ),
-                  hint: const Text('Selecciona una zona'),
-                  items: zones
-                      .map(
-                        (row) => DropdownMenuItem<String?>(
-                          value: row['id']?.toString(),
-                          child: Text(
-                            (row['name'] ?? 'Zona').toString() +
-                                ' · ' +
-                                (row['city'] ?? '').toString(),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      adminZoneId = value;
-                      liveZoneId = value;
-                      revision++;
-                      _liveFuture = value == null ? null : _liveState();
-                    });
-                  },
-                ),
-              );
-            },
-          );
+  Future<void> _openScope() {
+    final cities = _scopeCities();
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) {
+        void change(VoidCallback value) {
+          _changeScope(value);
+          refresh(() {});
         }
 
-        return Container(
-          width: double.infinity,
-          padding: EdgeInsets.fromLTRB(compact ? 14 : 18, 9, compact ? 14 : 18, 9),
-          decoration: const BoxDecoration(
-            color: Color(0xFFF8FAFC),
-            border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-          ),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (!compact) const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.public_rounded, size: 18, color: adminBlue),
-                  SizedBox(width: 6),
-                  Text(
-                    'Ámbito obligatorio',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                      color: adminDark,
+        Future<void> fix(AdminDefaultZone? zone) async {
+          final saving = _saveDefaultZone(zone);
+          refresh(() {});
+          await saving;
+          if (context.mounted) refresh(() {});
+        }
+
+        const head = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: adminMuted);
+        final fixed = _defaultZone?.zoneId == adminZoneId;
+        return AlertDialog(
+          title: const Text('¿Qué quieres ver?'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                const Text('Ciudad', style: head),
+                FutureBuilder<List<Map<String, dynamic>>>(
+                  future: cities,
+                  builder: (context, snapshot) => snapshot.hasError
+                      ? Padding(padding: const EdgeInsets.all(12), child: Text(friendlyError(snapshot.error)))
+                      : !snapshot.hasData
+                          ? const Padding(
+                              padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
+                          : Column(children: [
+                              for (final zone in snapshot.data!)
+                                AdminRadioRow(
+                                  title: (zone['name'] ?? '').toString(),
+                                  help: [
+                                    (zone['country'] ?? '').toString(),
+                                    if (_defaultZone?.zoneId == zone['id']?.toString()) 'el panel abre siempre aquí',
+                                  ].join(' · '),
+                                  selected: adminZoneId == zone['id']?.toString(),
+                                  onTap: () => change(() {
+                                    adminCountryCode = zone['country_code']?.toString().trim().toUpperCase();
+                                    adminZoneCountry = adminCountryCode;
+                                    adminZoneId = zone['id']?.toString();
+                                    liveZoneId = adminZoneId;
+                                  }),
+                                ),
+                            ]),
+                ),
+                if (_scopeReady)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _savingDefaultZone
+                          ? null
+                          : () => fix(fixed ? null : AdminDefaultZone(adminCountryCode!, adminZoneId!)),
+                      icon: Icon(fixed ? Icons.push_pin_rounded : Icons.push_pin_outlined, size: 18),
+                      label: Text(fixed ? 'Quitar como predeterminada' : 'Abrir siempre en ${_zoneLabel ?? 'esta ciudad'}'),
                     ),
                   ),
+                if (_availableEnvironmentFilters.length > 1) ...[
+                  const SizedBox(height: 18),
+                  const Text('Mostrar datos:', style: head),
+                  _sectionEnvironmentFilter(change),
                 ],
-              ),
-              SizedBox(
-                width: compact ? fieldWidth : 190,
-                child: DropdownButtonFormField<String?>(
-                  value: adminCountryCode,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    labelText: 'País',
-                  ),
-                  hint: const Text('Selecciona un país'),
-                  items: countries
-                      .map(
-                        (row) => DropdownMenuItem<String?>(
-                          value: row['country_code']
-                              ?.toString()
-                              .trim()
-                              .toUpperCase(),
-                          child: Text(
-                            (row['country'] ?? row['country_code'] ?? '')
-                                .toString(),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      adminCountryCode = value;
-                      adminZoneCountry = value;
-                      adminZoneId = null;
-                      liveZoneId = null;
-                      revision++;
-                      _liveFuture = null;
-                    });
-                  },
-                ),
-              ),
-              zoneField,
-              if (!_scopeReady)
-                const Text(
-                  'Selecciona país y zona para cargar datos.',
-                  style: TextStyle(
-                    color: adminMuted,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                  ),
-                )
-              else
-                SizedBox(
-                  width: compact ? screen - 28 : 420,
-                  child: DefaultZoneBar(
-                    zoneName: _zoneLabel ?? 'esta zona',
-                    defaultName: _defaultZone == null
-                        ? null
-                        : _zoneNames[_defaultZone!.zoneId] ?? 'otra zona',
-                    isDefault: _defaultZone?.zoneId == adminZoneId,
-                    busy: _savingDefaultZone,
-                    onSet: () => _saveDefaultZone(
-                        AdminDefaultZone(adminCountryCode!, adminZoneId!)),
-                    onClear: () => _saveDefaultZone(null),
-                  ),
-                ),
-            ],
+              ]),
+            ),
           ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Listo'))],
         );
-      },
+      }),
     );
   }
+
+  /// Producción o Prueba, para todo el panel. El servidor vuelve a comprobar que la cuenta pueda verlo.
+  Widget _sectionEnvironmentFilter(void Function(VoidCallback) change) => Column(children: [
+        for (final environment in _availableEnvironmentFilters.reversed)
+          AdminRadioRow(
+            title: environment == 'preview' ? 'Prueba' : 'Producción',
+            help: environment == 'preview' ? 'Solo cuentas de prueba.' : 'Clientes y conductores reales.',
+            selected: _sectionChannel(0) == environment,
+            onTap: () => change(() => _setEnvironment(environment)),
+          ),
+      ]);
 
   void _refresh() {
     setState(() {
       revision++;
       _liveFuture = _scopeReady && section == 1 ? _liveState() : null;
     });
+    unawaited(_refreshAttention(force: true));
   }
 
   // Refresco silencioso del mapa de operaciones: mientras estés en esa sección,
@@ -1668,130 +1544,6 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     );
   }
 
-  bool _filtersOpen = false;
-
-  /// En el teléfono los filtros de datos y de zona ocupaban media pantalla fija y dejaban
-  /// poco espacio para el contenido. Aquí se resumen en una línea que se abre al tocarla.
-  Widget _compactFilters() {
-    final hasEnvironment = _environmentFilteredSections.contains(section);
-    final hasScope = _requiresZoneScope(section);
-    if (!hasEnvironment && !hasScope) return const SizedBox.shrink();
-    final channel = _sectionChannel(section);
-    final summary = [
-      if (hasEnvironment) (channel == 'preview' ? 'Prueba' : 'Producción'),
-      if (hasScope && (adminCountryCode ?? '').isNotEmpty) _zoneLabel ?? adminCountryCode!,
-    ].join(' · ');
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      Material(
-        color: const Color(0xFFF1F4FA),
-        child: InkWell(
-          onTap: () => setState(() => _filtersOpen = !_filtersOpen),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            child: Row(children: [
-              const Icon(Icons.filter_alt_outlined, size: 18, color: adminBlue),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  summary.isEmpty ? 'Filtros' : 'Filtros · $summary',
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w800, color: adminDark),
-                ),
-              ),
-              Icon(_filtersOpen ? Icons.expand_less : Icons.expand_more,
-                  color: adminBlue),
-            ]),
-          ),
-        ),
-      ),
-      if (_filtersOpen) ...[
-        _sectionEnvironmentFilter(),
-        if (hasScope) _globalGeoScopeSwitcher(),
-      ],
-    ]);
-  }
-
-  /// Per-section data filter. Shared configuration pages deliberately do not
-  /// expose a Preview/Production selector.
-  Widget _sectionEnvironmentFilter() {
-    if (!_environmentFilteredSections.contains(section)) {
-      return const SizedBox.shrink();
-    }
-    final channel = _sectionChannel(section);
-    final preview = channel == 'preview';
-    final environments = _availableEnvironmentFilters;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
-      color: const Color(0xFFF1F4FA),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final filter = Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.filter_alt_outlined, size: 19, color: adminBlue),
-              const SizedBox(width: 8),
-              const Text(
-                'Mostrar datos:',
-                style: TextStyle(
-                  color: adminDark,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(width: 7),
-              DropdownButton<String>(
-                value: channel,
-                underline: const SizedBox.shrink(),
-                borderRadius: BorderRadius.circular(12),
-                items: environments
-                    .map(
-                      (environment) => DropdownMenuItem(
-                        value: environment,
-                        child: Text(
-                          environment == 'preview' ? 'Prueba' : 'Producción',
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: environments.length < 2
-                    ? null
-                    : (value) {
-                        if (value == null) return;
-                        setState(() {
-                          _sectionEnvironmentFilters[section] = value;
-                          selectedLiveTripId = null;
-                          revision++;
-                          _liveFuture = section == 1 ? _liveState() : null;
-                        });
-                      },
-              ),
-            ],
-          );
-          final status = Text(
-            preview ? 'Solo registros de prueba' : 'Solo registros reales',
-            style: const TextStyle(
-              color: adminMuted,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-            ),
-          );
-          if (constraints.maxWidth < 510) {
-            return Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              runSpacing: 2,
-              children: [filter, status],
-            );
-          }
-          return Row(
-            children: [filter, const Spacer(), status],
-          );
-        },
-      ),
-    );
-  }
-
   /// Abre lo que avisó el teléfono, con su entorno, país y zona.
   void _openPushTarget() {
     final target = adminPushTarget.value;
@@ -1802,7 +1554,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
       if (_availableEnvironmentFilters.contains(target.channel)) {
-        _sectionEnvironmentFilters[value] = target.channel;
+        _setEnvironment(target.channel);
       }
       if (!_zoneScoped && target.country != null && target.zoneId != null) {
         adminCountryCode = target.country;
@@ -1823,9 +1575,12 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       };
       selectedLiveTripId = null;
       _moduleTabs.remove(value);
+      _localServices = null;
       revision++;
       section = value;
     });
+    unawaited(_loadLocalServices());
+    unawaited(_refreshAttention(force: true));
   }
 
   /// «Nuevo viaje» lleva a lo que está buscando conductor, para asignarlo a mano.
@@ -1834,10 +1589,9 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
   String _servicesTab = 'Por atender';
   String? _servicesFocus;
 
-  void _openServices({String tab = 'Por atender', String? id, int? from}) {
+  void _openServices({String tab = 'Por atender', String? id}) {
     if (!_sectionAllowed(43)) return;
     setState(() {
-      if (from != null) _sectionEnvironmentFilters[43] = _sectionChannel(from);
       _servicesTab = tab;
       _servicesFocus = id;
       revision++;
@@ -1960,9 +1714,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
           return _Unauthorized(onExit: widget.onExit);
         }
 
-        return Theme(
-          data: _expressAdminTheme(context),
-          child: LayoutBuilder(
+        return LayoutBuilder(
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 1180;
 
@@ -1970,85 +1722,50 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                 backgroundColor: adminBg,
                 appBar: compact
                     ? AppBar(
-                        title: Text(sections[section].$1, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        titleSpacing: 0,
+                        title: Text(adminMenuItemOf(section)?.label ?? sections[section].$1,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
                         actions: [
-                          if (!_readOnly && _sectionAllowed(13))
-                            IconButton(
-                              tooltip: 'Nuevo viaje',
-                              onPressed: _newTrip,
-                              icon: const Icon(
-                                Icons.add_circle_outline_rounded,
-                              ),
-                            ),
-                          IconButton(
-                            tooltip: 'Actualizar',
-                            onPressed: _refresh,
-                            icon: const Icon(Icons.refresh_rounded),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: math.min(230, constraints.maxWidth * .42)),
+                            child: Center(child: _scopePill()),
                           ),
-                          PopupMenuButton<String>(
-                            tooltip: 'Cuenta',
-                            onSelected: (value) {
-                              if (value == 'logout') widget.onExit();
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'logout',
-                                child: Text('Cerrar sesión'),
-                              ),
-                            ],
-                            icon: const Icon(Icons.more_vert_rounded),
-                          ),
+                          _accountMenu(compact: true),
                         ],
                       )
                     : null,
                 drawer: compact
                     ? Drawer(
-                        child: SafeArea(
-                          child: _Navigation(
-                            selected: section,
-                            readOnly: _readOnly,
-                            allowedSections: _allowedSections,
-                            onSelected: (value) {
-                              Navigator.pop(context);
+                        backgroundColor: adminNavy,
+                        child: Builder(builder: (drawerContext) => _navigation((value) {
+                              Navigator.pop(drawerContext);
                               _goTo(value);
-                            },
-                            onExit: widget.onExit,
-                          ),
-                        ),
+                            })),
                       )
+                    : null,
+                bottomNavigationBar: compact
+                    ? Builder(builder: (context) => AdminBottomBar(
+                          selected: section,
+                          items: [for (final group in _menu) ...group.$2],
+                          onSelected: _goTo,
+                          onMore: () => Scaffold.of(context).openDrawer(),
+                        ))
                     : null,
                 body: Row(
                   children: [
-                    if (!compact)
-                      SizedBox(
-                        width: 248,
-                        child: _Navigation(
-                          selected: section,
-                          readOnly: _readOnly,
-                          allowedSections: _allowedSections,
-                          onSelected: _goTo,
-                          onExit: widget.onExit,
-                        ),
-                      ),
+                    if (!compact) SizedBox(width: 248, child: _navigation(_goTo)),
                     Expanded(
                       child: Column(
                         children: [
                           if (!compact)
-                            _TopBar(
-                              title: sections[section].$1,
+                            AdminTopBar(
+                              title: adminMenuItemOf(section)?.label ?? sections[section].$1,
+                              scope: _scopePill(),
+                              onNewTrip: !_readOnly && _sectionAllowed(13) ? _newTrip : null,
                               onRefresh: _refresh,
-                              onNewTrip: _newTrip,
-                              onExit: widget.onExit,
-                              showNewTrip: !_readOnly && _sectionAllowed(13),
+                              account: _accountMenu(),
                             ),
                           const AdminUpdateBanner(),
-                          if (compact)
-                            _compactFilters()
-                          else ...[
-                            _sectionEnvironmentFilter(),
-                            if (_requiresZoneScope(section))
-                              _globalGeoScopeSwitcher(),
-                          ],
                           Expanded(
                             child: KeyedSubtree(
                               key: ValueKey(
@@ -2064,7 +1781,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                                       : null,
                                 ).cacheKey,
                               ),
-                              child: _body(section),
+                              child: _module(section),
                             ),
                           ),
                         ],
@@ -2074,8 +1791,60 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                 ),
               );
             },
-          ),
-        );
+          );
+      },
+    );
+  }
+
+  Widget _navigation(ValueChanged<int> onSelected) => _Navigation(
+        selected: section,
+        groups: _menu,
+        allowedSections: _allowedSections,
+        onSelected: onSelected,
+        onExit: widget.onExit,
+      );
+
+  Widget _accountMenu({bool compact = false}) => PopupMenuButton<String>(
+        tooltip: 'Cuenta',
+        onSelected: (value) => value == 'refresh' ? _refresh() : value == 'new' ? _newTrip() : widget.onExit(),
+        itemBuilder: (_) => [
+          if (compact && !_readOnly && _sectionAllowed(13))
+            const PopupMenuItem(value: 'new', child: Text('Nuevo viaje')),
+          if (compact) const PopupMenuItem(value: 'refresh', child: Text('Actualizar')),
+          const PopupMenuItem(value: 'logout', child: Text('Cerrar sesión')),
+        ],
+        icon: const Icon(Icons.account_circle_outlined),
+      );
+
+  // Pantallas que ya traen sus reglas en pestañas.
+  static const _withRules = {4, 5, 8, 20, 23, 35, 38, 40, 42, 44, 45};
+
+  /// Todas las pestañas del módulo en una sola fila: sus pantallas y las reglas de cada una.
+  Widget _module(int value) {
+    final item = adminMenuItemOf(value);
+    final siblings = item?.sections.where(_sectionAllowed).toList() ?? const <int>[];
+    if (siblings.length < 2 || !siblings.contains(value)) return _body(value);
+    final tabs = <AdminModuleTab>[];
+    final targets = <(int, int)>[];
+    for (final s in siblings) {
+      final body = _withRules.contains(s) && (s == value || !_requiresZoneScope(s) || _scopeReady) ? _body(s) : null;
+      final inner = body is AdminModuleTabs ? body.tabs : [AdminModuleTab('', Icons.circle, (_) => _body(s))];
+      for (final (i, tab) in inner.indexed) {
+        tabs.add(AdminModuleTab(i == 0 ? adminTabLabels[s] ?? sections[s].$1 : tab.label, i == 0 ? sections[s].$2 : tab.icon,
+            tab.builder));
+        targets.add((s, i));
+      }
+    }
+    final inner = _moduleTabs[value] ?? 0;
+    final selected = targets.indexOf((value, inner));
+    return AdminModuleTabs(
+      key: ValueKey('module-${item!.label}'),
+      tabs: tabs,
+      selected: selected < 0 ? targets.indexWhere((t) => t.$1 == value) : selected,
+      onSelected: (tab) {
+        final (next, sub) = targets[tab];
+        if (next != section) _goTo(next);
+        setState(() => _moduleTabs[next] = sub);
       },
     );
   }
@@ -2084,7 +1853,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
     // Preview y Producción comparten el mismo árbol de navegación.
     // La autorización de cada acción la resuelve el backend y los permisos del admin.
     if (_requiresZoneScope(value) && !_scopeReady) {
-      return const _ScopeSelectionRequired();
+      return _ScopeSelectionRequired(onPick: _openScope);
     }
 
     if (!_sectionAllowed(value)) {
@@ -2247,7 +2016,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         return _moduleWithRules(42, 'Tutoriales', Icons.school_rounded, () {
           return const AdminDriverTutorialsPage();
         }, [
-          AdminModuleTab('Reglas', Icons.tune_rounded, (_) => AdminRulesPage(
+          AdminModuleTab('Videos obligatorios', Icons.tune_rounded, (_) => AdminRulesPage(
             icon: Icons.tune_rounded,
             title: 'Videos obligatorios',
             subtitle: 'Cuáles son obligatorios se marca en cada video.',
@@ -2341,7 +2110,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
           canEdit: adminAccess['role'] == 'super_admin' && !_readOnly,
           selected: _moduleTabs[45] ?? 0,
           onSelected: (tab) => setState(() => _moduleTabs[45] = tab),
-        );
+        ).build(context);
       case 20:
         return _moduleWithRules(20, 'Cuentas', Icons.science_rounded, () {
           return const AdminAuditSandboxPage();
@@ -2426,7 +2195,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
             canEdit: !_readOnly,
           );
         }, [
-          AdminModuleTab('Reglas', Icons.tune_rounded, (_) => AdminRulesPage(
+          AdminModuleTab('Reglas de billetera', Icons.tune_rounded, (_) => AdminRulesPage(
             icon: Icons.tune_rounded,
             title: 'Reglas de la billetera',
             subtitle: 'Cómo paga el pasajero y cómo cobra el conductor.',
@@ -2460,7 +2229,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
       case 23:
         return _moduleWithRules(23, 'Módulo', Icons.storefront_rounded, () {
           return AdminDeliveryUnifiedPage(
-            onOpenServices: () => _openServices(tab: 'Todos', from: 23),
+            onOpenServices: () => _openServices(tab: 'Todos'),
             channel: _sectionChannel(23),
             countryCode: adminCountryCode,
             zoneId: adminZoneId,
@@ -2547,7 +2316,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
             countryCode: adminCountryCode,
           );
         }, [
-          AdminModuleTab('Reglas', Icons.tune_rounded, (_) => AdminRulesPage(
+          AdminModuleTab('Reglas de cupones', Icons.tune_rounded, (_) => AdminRulesPage(
             icon: Icons.tune_rounded,
             title: 'Reglas de los cupones',
             subtitle: 'Cómo se muestran y se reparten.',
@@ -2598,11 +2367,6 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
 
   String _liveKind = '';
 
-  bool _isToday(Object? raw) {
-    final at = serviceDate(raw), now = zoneNow();
-    return at != null && at.year == now.year && at.month == now.month && at.day == now.day;
-  }
-
   Widget _dashboard() {
     return FutureBuilder<Map<String, dynamic>>(
       key: ValueKey('dashboard-' + revision.toString()),
@@ -2617,171 +2381,40 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
         }
 
         final state = snapshot.data ?? const <String, dynamic>{};
-        final metrics = _map(state['metrics']);
-        final activity = _list(state['activity']);
-        final services = _list(state['services']);
-        final kinds = (state['service_kinds'] as List?)?.cast<String>() ?? const <String>[];
-        final all = kinds.isNotEmpty;
-        final phone = MediaQuery.sizeOf(context).width < 700;
+        final rows = _list(state['services']);
+        final busy = {
+          for (final trip in _list(state['active_trips'])) '${trip['driver_id']}',
+          for (final delivery in _list(state['active_deliveries'])) '${delivery['courier_id']}',
+        };
+        final free = _list(state['drivers'])
+            .where((d) => d['online_status'] == 'online' && !busy.contains('${d['user_id'] ?? d['id']}'))
+            .length;
+        void open(int section, int count, List<AdminHomeTask> to, String title, String help, IconData icon, Color color) {
+          if (_sectionAllowed(section)) to.add(AdminHomeTask(title, help, count, icon, color, () => _goTo(section)));
+        }
 
-        return RefreshIndicator(
-          onRefresh: () async => _refresh(),
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(phone ? 12 : 22, phone ? 12 : 20, phone ? 12 : 22, 30),
-            children: [
-              _Header(
-                title: 'Express Delivery',
-                subtitle: 'Bienvenido al panel de control de tu empresa.',
-                badge: 'Activa',
-                action: FilledButton.icon(
-                  onPressed: () => _goTo(1),
-                  icon: const Icon(Icons.bolt_rounded, size: 17),
-                  label: const Text('Ver en vivo'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white.withOpacity(.16),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 38),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              AdminServicesToday(
-                rows: services,
-                kinds: kinds,
-                attention: true,
-                onOpen: (id) => _openServiceCard(id, 0),
-                onAll: () => _openServices(from: 0),
-              ),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  // Cuatro indicadores en fila desde el ancho del diseño (≈984 px).
-                  final cardWidth = width < 280
-                      ? width
-                      : width < 760
-                          ? (width - 14) / 2
-                          : (width - 42) / 4;
-                  return Wrap(
-                    spacing: 14,
-                    runSpacing: 14,
-                    children: [
-                      SizedBox(
-                        width: cardWidth,
-                        child: _Metric(
-                          all ? 'En curso' : 'Viajes activos',
-                          all
-                              ? services.where((p) => serviceInTab(p, 'En curso') || serviceInTab(p, 'Buscando')).length
-                              : metrics['active_trips'],
-                          Icons.location_on_outlined,
-                          tone: _MetricTone.green,
-                          footnote: all ? 'Todos los servicios' : 'En operación ahora',
-                        ),
-                      ),
-                      SizedBox(
-                        width: cardWidth,
-                        child: _Metric(
-                          all ? 'Pedidos de hoy' : 'Viajes hoy',
-                          all
-                              ? services.where((p) => _isToday(p['created_at'])).length
-                              : metrics['trips_today'],
-                          Icons.schedule_rounded,
-                          tone: _MetricTone.blue,
-                          footnote: all ? kinds.map((k) => serviceKinds[k]!.name).join(', ') : 'Solicitudes del día',
-                        ),
-                      ),
-                      SizedBox(
-                        width: cardWidth,
-                        child: _Metric(
-                          'Conductores',
-                          metrics['drivers_online'],
-                          Icons.drive_eta_rounded,
-                          tone: _MetricTone.orange,
-                          footnote: 'de ' +
-                              (metrics['drivers_total'] ?? 0).toString() +
-                              ' conectados',
-                        ),
-                      ),
-                      SizedBox(
-                        width: cardWidth,
-                        child: _Metric(
-                          'Completados',
-                          all
-                              ? services.where((p) => p['state'] == 'fin').length
-                              : metrics['completed_today'],
-                          Icons.task_alt_rounded,
-                          tone: _MetricTone.purple,
-                          footnote: 'Finalizados hoy',
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
-              AdminServicesToday(
-                rows: services,
-                kinds: kinds,
-                attention: false,
-                onOpen: (id) => _openServiceCard(id, 0),
-                onAll: () => _openServices(from: 0),
-              ),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final quick = _QuickActions(
-                    onLive: () => _goTo(1),
-                    onDrivers: () => _goTo(4),
-                    onDispatch: _newTrip,
-                  );
-                  final system = _SystemStatus(metrics: metrics);
-
-                  if (constraints.maxWidth < 900) {
-                    return Column(
-                      children: [quick, const SizedBox(height: 14), system],
-                    );
-                  }
-
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(flex: 3, child: quick),
-                      const SizedBox(width: 14),
-                      Expanded(flex: 2, child: system),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final recent = _Activity(rows: activity);
-                  final summary = _DailySummary(metrics: metrics);
-
-                  if (constraints.maxWidth < 900) {
-                    return Column(
-                      children: [
-                        SizedBox(height: 330, child: recent),
-                        const SizedBox(height: 14),
-                        summary,
-                      ],
-                    );
-                  }
-
-                  return SizedBox(
-                    height: 330,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(flex: 3, child: recent),
-                        const SizedBox(width: 14),
-                        Expanded(flex: 2, child: summary),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
+        return ValueListenableBuilder<Map<int, int>>(
+          valueListenable: adminPending,
+          builder: (context, pending, _) {
+            final tasks = <AdminHomeTask>[];
+            open(6, _list(state['emergencies']).length, tasks, 'Emergencias', 'Atender ahora', Icons.sos_rounded, svRed);
+            open(43, rows.where((p) => serviceInTab(p, 'Por atender')).length, tasks, 'Pedidos con problema',
+                'Sin repartidor, sin respuesta o sin reembolso', Icons.receipt_long_rounded, const Color(0xFFC2410C));
+            open(40, pending[40] ?? 0, tasks, 'Solicitudes', 'Conductores, fotos y documentos', Icons.how_to_reg_rounded, adminBlue);
+            open(39, pending[39] ?? 0, tasks, 'Viajes sospechosos', 'Por revisar', Icons.policy_outlined, svAmber);
+            open(41, pending[41] ?? 0, tasks, 'Mensajes de soporte', 'Sin responder', Icons.support_agent_rounded, svPurple);
+            open(38, pending[38] ?? 0, tasks, 'Dinero por aprobar', 'Retiros y recargas', Icons.account_balance_wallet_rounded, svGreen);
+            return AdminHomePage(
+              name: adminAccess['role'] == 'operator' ? 'Operador' : '',
+              tasks: tasks,
+              rows: rows,
+              kinds: (state['service_kinds'] as List?)?.cast<String>() ?? const <String>[],
+              metrics: {..._map(state['metrics']), 'drivers_available': free},
+              onRefresh: () async => _refresh(),
+              onMap: _sectionAllowed(1) ? () => _goTo(1) : null,
+              onOpen: _sectionAllowed(43) ? (id) => _openServiceCard(id, 0) : null,
+            );
+          },
         );
       },
     );
@@ -4288,41 +3921,25 @@ class _EmergencyDetailDialogState extends State<_EmergencyDetailDialog> {
 }
 
 class _ScopeSelectionRequired extends StatelessWidget {
-  const _ScopeSelectionRequired();
+  final VoidCallback onPick;
+  const _ScopeSelectionRequired({required this.onPick});
 
   @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Padding(
-        padding: EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.filter_alt_outlined, size: 46, color: adminBlue),
-            SizedBox(height: 14),
-            Text(
-              'Selecciona país y zona',
-              style: TextStyle(
-                color: adminDark,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            SizedBox(height: 7),
-            Text(
-              'No se cargarán usuarios, viajes, conductores ni métricas hasta elegir el ámbito.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: adminMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.location_city_rounded, size: 42, color: adminBlue),
+            const SizedBox(height: 12),
+            const Text('Elige una ciudad', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: adminDark)),
+            const SizedBox(height: 6),
+            const Text('Puedes dejarla fija para que el panel abra siempre ahí.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: adminMuted)),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onPick, child: const Text('Elegir ciudad')),
+          ]),
         ),
-      ),
-    );
-  }
+      );
 }
 
 class _PermissionRestricted extends StatelessWidget {
@@ -4365,45 +3982,18 @@ class _PermissionRestricted extends StatelessWidget {
 
 class _Navigation extends StatelessWidget {
   final int selected;
-  final bool readOnly;
+  final List<(String, List<AdminMenuItem>)> groups;
   final Set<int> allowedSections;
   final ValueChanged<int> onSelected;
   final VoidCallback onExit;
 
   const _Navigation({
     required this.selected,
-    this.readOnly = false,
+    required this.groups,
     required this.allowedSections,
     required this.onSelected,
     required this.onExit,
   });
-
-  List<(String, List<int>)> get groups {
-    final source = readOnly
-        ? const <(String, List<int>)>[
-            ('GENERAL', [0]),
-            ('OPERACIONES', [1, 43, 4, 5, 6]),
-          ]
-        : const <(String, List<int>)>[
-            ('GENERAL', [0]),
-            ('OPERACIONES', [1, 43, 39, 44, 4, 40, 5, 6]),
-            ('MÓDULOS', [23, 25, 29, 35, 36, 37]),
-            ('FINANZAS', [9, 38, 8, 22, 33]),
-            ('ANÁLISIS', [10, 14]),
-            ('COMUNICACIÓN', [41, 15, 42, 45]),
-            ('CONFIGURACIÓN', [16, 7, 11, 12, 28, 32]),
-            ('CUENTAS DE PRUEBA', [20]),
-            ('HERRAMIENTAS QA', [21]),
-          ];
-
-    return source
-        .map(
-          (group) =>
-              (group.$1, group.$2.where(allowedSections.contains).toList()),
-        )
-        .where((group) => group.$2.isNotEmpty)
-        .toList();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -4485,7 +4075,7 @@ class _Navigation extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
                   children: [
                     for (final group in groups) ...[
-                      Padding(
+                      if (group.$1.isNotEmpty) Padding(
                         padding: const EdgeInsets.fromLTRB(11, 12, 10, 6),
                         child: Text(
                           group.$1,
@@ -4497,10 +4087,10 @@ class _Navigation extends StatelessWidget {
                           ),
                         ),
                       ),
-                      for (final index in group.$2)
+                      for (final item in group.$2)
                         _NavEntry(
-                          index: index,
-                          selected: selected == index,
+                          item: item,
+                          selected: item.sections.contains(selected),
                           onSelected: onSelected,
                         ),
                     ],
@@ -4541,31 +4131,29 @@ class _Navigation extends StatelessWidget {
 }
 
 class _NavEntry extends StatelessWidget {
-  final int index;
+  final AdminMenuItem item;
   final bool selected;
   final ValueChanged<int> onSelected;
 
   const _NavEntry({
-    required this.index,
+    required this.item,
     required this.selected,
     required this.onSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    final item = _ExpressAdminPanelState.sections[index];
-    final alert = index == 6;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => onSelected(index),
+          onTap: () => onSelected(item.sections.first),
           borderRadius: BorderRadius.circular(12),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
             decoration: BoxDecoration(
               color: selected ? const Color(0xFF173A68) : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
@@ -4594,7 +4182,7 @@ class _NavEntry extends StatelessWidget {
                     borderRadius: BorderRadius.circular(9),
                   ),
                   child: Icon(
-                    item.$2,
+                    item.icon,
                     size: 17,
                     color: selected ? adminCyan : const Color(0xFF91A4BF),
                   ),
@@ -4602,58 +4190,28 @@ class _NavEntry extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    item.$1,
+                    item.label,
                     style: TextStyle(
                       color: selected ? Colors.white : const Color(0xFFC5D0DF),
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
                     ),
                   ),
                 ),
-                if (alert)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF4B1D26),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child: const Text(
-                      'SOS',
-                      style: TextStyle(
-                        color: Color(0xFFFF8A8A),
-                        fontSize: 8,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  )
-                else if (index == 43)
-                  ValueListenableBuilder<int>(
-                    valueListenable: adminServicesAttention,
-                    builder: (_, count, __) => count == 0
-                        ? const SizedBox.shrink()
-                        : Container(
-                            constraints: const BoxConstraints(minWidth: 20),
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: adminCyan,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '$count',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: adminNavy, fontSize: 10, fontWeight: FontWeight.w900),
-                            ),
-                          ),
-                  )
-                else if (selected)
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 17,
-                    color: adminCyan,
-                  ),
+                ListenableBuilder(
+                  listenable: Listenable.merge([adminPending, adminServicesAttention]),
+                  builder: (_, __) {
+                    final count = adminPendingOf(item);
+                    if (count == 0) {
+                      return selected
+                          ? const Icon(Icons.chevron_right_rounded, size: 17, color: adminCyan)
+                          : const SizedBox.shrink();
+                    }
+                    final urgent = item.sections.first == 6;
+                    return AdminCountBadge(count,
+                        color: urgent ? const Color(0xFFD92D20) : adminCyan, ink: urgent ? Colors.white : adminNavy);
+                  },
+                ),
               ],
             ),
           ),
@@ -4726,137 +4284,6 @@ class _Brand extends StatelessWidget {
         const SizedBox(width: 10),
         if (compact) Flexible(child: text) else Expanded(child: text),
       ],
-    );
-  }
-}
-
-class _TopBar extends StatelessWidget {
-  final String title;
-  final VoidCallback onRefresh;
-  final VoidCallback onNewTrip;
-  final VoidCallback onExit;
-  final bool showNewTrip;
-
-  const _TopBar({
-    required this.title,
-    required this.onRefresh,
-    required this.onNewTrip,
-    required this.onExit,
-    this.showNewTrip = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 70,
-      margin: const EdgeInsets.fromLTRB(18, 14, 18, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFDDE6F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x120F172A),
-            blurRadius: 22,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF2FF),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.grid_view_rounded,
-              color: adminBlue,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'ADMINISTRACIÓN',
-                style: TextStyle(
-                  color: adminMuted,
-                  fontSize: 8,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.1,
-                ),
-              ),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
-                  color: adminDark,
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          FilledButton.icon(
-            onPressed: onNewTrip,
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Nuevo viaje'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 15),
-            ),
-          ),
-          const SizedBox(width: 7),
-          IconButton(
-            tooltip: 'Actualizar',
-            onPressed: onRefresh,
-            icon: const Icon(Icons.refresh_rounded, size: 20),
-          ),
-          PopupMenuButton<String>(
-            tooltip: 'Cuenta',
-            onSelected: (value) {
-              if (value == 'logout') onExit();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'logout', child: Text('Cerrar sesión')),
-            ],
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: const Row(
-                children: [
-                  CircleAvatar(
-                    radius: 15,
-                    backgroundColor: Color(0xFFDBEAFE),
-                    child: Icon(
-                      Icons.person_rounded,
-                      color: adminBlue,
-                      size: 17,
-                    ),
-                  ),
-                  SizedBox(width: 7),
-                  Text(
-                    'Administrador',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
-                  ),
-                  SizedBox(width: 2),
-                  Icon(Icons.keyboard_arrow_down_rounded, size: 17),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -4989,465 +4416,6 @@ class _Header extends StatelessWidget {
   }
 }
 
-enum _MetricTone { blue, green, orange, purple }
-
-class _Metric extends StatelessWidget {
-  final String title;
-  final Object? value;
-  final IconData icon;
-  final bool alert;
-  final _MetricTone tone;
-  final String? footnote;
-
-  const _Metric(
-    this.title,
-    this.value,
-    this.icon, {
-    this.tone = _MetricTone.blue,
-    this.footnote,
-  }) : alert = false;
-
-  Color get _soft {
-    if (alert) return const Color(0xFFFFE7E7);
-    switch (tone) {
-      case _MetricTone.green:
-        return const Color(0xFFDDF8EA);
-      case _MetricTone.orange:
-        return const Color(0xFFFFEED0);
-      case _MetricTone.purple:
-        return const Color(0xFFEDE5FF);
-      case _MetricTone.blue:
-        return const Color(0xFFE1ECFF);
-    }
-  }
-
-  Color get _accent {
-    if (alert) return const Color(0xFFDC2626);
-    switch (tone) {
-      case _MetricTone.green:
-        return const Color(0xFF0F9F68);
-      case _MetricTone.orange:
-        return const Color(0xFFD97706);
-      case _MetricTone.purple:
-        return const Color(0xFF7C3AED);
-      case _MetricTone.blue:
-        return const Color(0xFF2563EB);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 138),
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: _accent.withOpacity(.16)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x120F172A),
-            blurRadius: 22,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            top: -17,
-            right: -17,
-            child: Container(
-              width: 78,
-              height: 78,
-              decoration: BoxDecoration(
-                color: _soft.withOpacity(.72),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: _soft,
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Icon(icon, color: _accent, size: 20),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.trending_up_rounded,
-                          color: _accent,
-                          size: 13,
-                        ),
-                        const SizedBox(width: 3),
-                        const Text(
-                          'HOY',
-                          style: TextStyle(
-                            color: adminMuted,
-                            fontSize: 7,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: .6,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 13),
-              Text(
-                (value ?? 0).toString(),
-                style: const TextStyle(
-                  fontSize: 28,
-                  height: 1,
-                  fontWeight: FontWeight.w900,
-                  color: adminDark,
-                  letterSpacing: -.8,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: adminDark,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (footnote != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  footnote!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: adminMuted, fontSize: 9),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickActions extends StatelessWidget {
-  final VoidCallback onLive;
-  final VoidCallback onDrivers;
-  final VoidCallback onDispatch;
-
-  const _QuickActions({
-    required this.onLive,
-    required this.onDrivers,
-    required this.onDispatch,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final actions = [
-      (
-        'Ver viajes en vivo',
-        'Monitorea la operación en tiempo real',
-        Icons.location_on_outlined,
-        const Color(0xFFCFF3E2),
-        const Color(0xFF129B67),
-        onLive,
-      ),
-      (
-        'Gestionar conductores',
-        'Administra estados, aprobación y flota',
-        Icons.drive_eta_rounded,
-        const Color(0xFFFFE7A8),
-        const Color(0xFFC98000),
-        onDrivers,
-      ),
-      (
-        'Despacho manual',
-        'Asigna conductor a lo que está buscando',
-        Icons.alt_route_rounded,
-        const Color(0xFFD8E5FF),
-        const Color(0xFF246BFD),
-        onDispatch,
-      ),
-    ];
-
-    Widget actionCard(
-      (String, String, IconData, Color, Color, VoidCallback) action,
-    ) {
-      return Material(
-        color: Colors.transparent,
-        child: InkWell(
-        onTap: action.$6,
-        borderRadius: BorderRadius.circular(13),
-        child: Ink(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: action.$4,
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: action.$5.withOpacity(.18)),
-            boxShadow: [
-              BoxShadow(
-                color: action.$5.withOpacity(.08),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 112),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(.72),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(action.$3, color: action.$5, size: 20),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  action.$1,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: adminDark,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  action.$2,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF475467),
-                    height: 1.3,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Icon(Icons.arrow_forward_rounded, color: action.$5, size: 18),
-              ],
-            ),
-          ),
-        ),
-        ),
-      );
-    }
-
-    return _Surface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Acciones rápidas',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: adminDark,
-            ),
-          ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              // Tres mosaicos en fila como en el diseño; apilados solo en pantallas estrechas.
-              if (constraints.maxWidth < 430) {
-                return Column(
-                  children: [
-                    for (final action in actions) ...[
-                      ListTile(
-                        onTap: action.$6,
-                        tileColor: action.$4.withValues(alpha: .45),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-                        leading: Icon(action.$3, color: action.$5),
-                        title: Text(action.$1, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                        subtitle: Text(action.$2, style: const TextStyle(fontSize: 12)),
-                        trailing: Icon(Icons.chevron_right_rounded, color: action.$5),
-                      ),
-                      if (action != actions.last) const SizedBox(height: 10),
-                    ],
-                  ],
-                );
-              }
-
-              // Los tres mosaicos comparten la altura del más alto, sin altura fija que recorte el texto.
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < actions.length; i++) ...[
-                      Expanded(child: actionCard(actions[i])),
-                      if (i != actions.length - 1) const SizedBox(width: 10),
-                    ],
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SystemStatus extends StatelessWidget {
-  final Map<String, dynamic> metrics;
-
-  const _SystemStatus({required this.metrics});
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = [
-      (
-        'Conductores',
-        metrics['drivers_online'],
-        'de ' + (metrics['drivers_total'] ?? 0).toString() + ' conectados',
-        Icons.drive_eta_rounded,
-      ),
-      (
-        'Usuarios',
-        metrics['users_total'],
-        'Registrados',
-        Icons.people_alt_outlined,
-      ),
-      (
-        'Solicitudes',
-        metrics['ride_searching'],
-        'Pendientes',
-        Icons.radar_rounded,
-      ),
-      ('SOS', metrics['open_emergencies'], 'Sin alertas', Icons.sos_rounded),
-    ];
-
-    return _Surface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Estado del sistema',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: adminDark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          for (var i = 0; i < rows.length; i++) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  Container(
-                    width: 31,
-                    height: 31,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF3F6FA),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child: Icon(rows[i].$4, size: 16, color: adminMuted),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          rows[i].$1,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: adminDark,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          rows[i].$3,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: adminMuted,
-                            fontSize: 8,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    (rows[i].$2 ?? 0).toString(),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                      color: adminDark,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF12B76A),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (i != rows.length - 1)
-              const Divider(height: 1, color: Color(0xFFEEF1F5)),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Surface extends StatelessWidget {
-  final Widget child;
-  const _Surface({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: const Color(0xFFDDE6F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x120F172A),
-            blurRadius: 24,
-            offset: Offset(0, 9),
-          ),
-        ],
-      ),
-      child: child,
-    );
-  }
-}
 
 class _LiveSidePanel extends StatefulWidget {
   final List<Map<String, dynamic>> trips;
@@ -7324,206 +6292,6 @@ String _driverStatusLabel(String status) {
   }
 }
 
-class _Activity extends StatelessWidget {
-  final List<Map<String, dynamic>> rows;
-  const _Activity({required this.rows});
-
-  @override
-  Widget build(BuildContext context) {
-    return _Surface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Actividad reciente',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: adminDark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: rows.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Todavía no hay actividad.',
-                      style: TextStyle(color: adminMuted, fontSize: 11),
-                    ),
-                  )
-                : ListView.separated(
-                    padding: EdgeInsets.zero,
-                    itemCount: rows.length > 6 ? 6 : rows.length,
-                    separatorBuilder: (_, __) =>
-                        const Divider(height: 1, color: Color(0xFFEEF1F5)),
-                    itemBuilder: (context, index) {
-                      final row = rows[index];
-                      final alert = row['kind'] == 'emergency';
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 31,
-                              height: 31,
-                              decoration: BoxDecoration(
-                                color: alert
-                                    ? const Color(0xFFFFE8E8)
-                                    : const Color(0xFFEAF2FF),
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: Icon(
-                                _activityIcon(row['kind']?.toString()),
-                                color:
-                                    alert ? const Color(0xFFD92D20) : adminBlue,
-                                size: 16,
-                              ),
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    row['title']?.toString() ?? 'Actividad',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: adminDark,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 1),
-                                  Text(
-                                    friendlyAddress(
-                                      row['subtitle']?.toString() ?? '',
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: adminMuted,
-                                      fontSize: 8,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _formatTime(row['created_at']),
-                              style: const TextStyle(
-                                color: Color(0xFF98A2B3),
-                                fontSize: 8,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DailySummary extends StatelessWidget {
-  final Map<String, dynamic> metrics;
-  const _DailySummary({required this.metrics});
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [
-      (
-        'Total de viajes',
-        metrics['trips_today'],
-        Icons.local_taxi_rounded,
-        const Color(0xFFE5F8F1),
-        const Color(0xFF129B67),
-      ),
-      (
-        'Completados',
-        metrics['completed_today'],
-        Icons.task_alt_rounded,
-        const Color(0xFFF0E8FF),
-        const Color(0xFF7A2CF3),
-      ),
-      (
-        'Viajes activos',
-        metrics['active_trips'],
-        Icons.location_on_outlined,
-        const Color(0xFFE8F0FF),
-        const Color(0xFF246BFD),
-      ),
-      (
-        'Conductores online',
-        metrics['drivers_online'],
-        Icons.drive_eta_rounded,
-        const Color(0xFFFFF3D9),
-        const Color(0xFFD98A00),
-      ),
-    ];
-
-    return _Surface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Resumen del día',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: adminDark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          for (var i = 0; i < items.length; i++) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: items[i].$4,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(items[i].$3, color: items[i].$5, size: 17),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      items[i].$1,
-                      style: const TextStyle(
-                        color: adminDark,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    (items[i].$2 ?? 0).toString(),
-                    style: const TextStyle(
-                      color: adminDark,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (i != items.length - 1)
-              const Divider(height: 1, color: Color(0xFFEEF1F5)),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _Records extends StatefulWidget {
   final String title;
   final String subtitle;
@@ -8116,17 +6884,6 @@ LatLng _center(
   return const LatLng(-20.2208, -70.1431);
 }
 
-IconData _activityIcon(String? kind) {
-  switch (kind) {
-    case 'delivery':
-      return Icons.local_shipping_rounded;
-    case 'emergency':
-      return Icons.sos_rounded;
-    default:
-      return Icons.local_taxi_rounded;
-  }
-}
-
 String _formatDate(Object? raw) {
   final value = zoneParse(raw);
   if (value == null) return '—';
@@ -8143,14 +6900,6 @@ String _formatDate(Object? raw) {
       hour +
       ':' +
       minute;
-}
-
-String _formatTime(Object? raw) {
-  final value = zoneParse(raw);
-  if (value == null) return '';
-  return value.hour.toString().padLeft(2, '0') +
-      ':' +
-      value.minute.toString().padLeft(2, '0');
 }
 
 /// Viajes en espera: el conductor ya aceptó, pero todavía está terminando otro

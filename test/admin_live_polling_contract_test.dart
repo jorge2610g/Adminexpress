@@ -15,7 +15,7 @@ void main() {
   test('el mapa en vivo y el SOS no consultan con la pestaña oculta', () {
     final live = panel.substring(
       panel.indexOf('  void _autoRefreshLive() {'),
-      panel.indexOf('  /// Per-section data filter.'),
+      panel.indexOf('  /// Abre lo que avisó el teléfono'),
     );
     expect(live, contains('!adminPageIsVisible()'));
     expect(

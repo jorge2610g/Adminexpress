@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:adminexpress/admin_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -32,8 +33,6 @@ void main() {
     expect(labels[44], 'Reglas de viajes');
     expect(labels[45], 'Enlaces y redes');
     // Junta Viajes, Envíos, Pedidos y Despacho manual: esas entradas ya no están en el menú.
-    expect(panel, contains("('OPERACIONES', [1, 43, 39, 44, 4, 40, 5, 6]),"));
-    expect(panel, contains("('OPERACIONES', [1, 43, 4, 5, 6]),"));
     expect(panel, contains("39: 'trips'"));
     expect(panel, contains("35: 'benefits'"));
     expect(panel, contains("if (index == 35 && adminAccess['role'] == 'super_admin')"));
@@ -53,25 +52,31 @@ void main() {
     expect(environmentIndices, contains(35));
   });
 
-  test('el menú fusiona Restaurantes con Delivery y conserva Beneficios', () {
-    final moduleGroup = RegExp(r"\('MÓDULOS', \[([^\]]+)\]\)")
-        .firstMatch(panel);
-    expect(moduleGroup, isNotNull);
-    final indices = RegExp(r'\d+')
-        .allMatches(moduleGroup!.group(1)!)
-        .map((match) => int.parse(match.group(0)!))
-        .toList();
-
-    // «Restaurantes y Delivery» (23) reúne lo de Restaurantes (30) y Requisitos (34).
-    expect(indices, [23, 25, 29, 35, 36, 37]);
-    expect(indices, isNot(contains(24)));
-    expect(indices, isNot(contains(26)));
-    expect(indices, isNot(contains(30)));
-    expect(indices, isNot(contains(34)));
+  test('el menú reúne en 18 módulos todas las pantallas y no repite ninguna', () {
+    final items = [for (final group in adminMenu) ...group.$2];
+    expect(items.map((i) => i.label), [
+      'Inicio', 'En vivo', 'Pedidos y viajes', 'Alertas', 'Soporte', 'Conductores', 'Solicitudes', 'Clientes', 'Equipo',
+      'Restaurantes y Súper', 'Servicios y precios', 'Promociones', 'Asesores de ventas', 'Dinero', 'Avisos y tutoriales',
+      'Ciudades', 'Reportes', 'App y pruebas',
+    ]);
+    final sections = [for (final item in items) ...item.sections];
+    expect(sections.toSet().length, sections.length);
+    // Las que faltan viven dentro de otra: 2, 3, 13 y 26 en «Pedidos y viajes»; 17 en Ciudades; 30, 31 y 34 en
+    // Restaurantes; 24, 27, 18 y 19 ya no tienen pantalla propia.
+    expect(
+      {for (var s = 0; s < 46; s++) s}.difference(sections.toSet()),
+      {2, 3, 13, 17, 18, 19, 24, 26, 27, 30, 31, 34},
+    );
+    // Cada pantalla que comparte módulo tiene nombre de pestaña.
+    for (final item in items.where((i) => i.sections.length > 1)) {
+      expect(adminTabLabels.keys, containsAll(item.sections));
+    }
+    expect(adminMenuItemOf(33)!.label, 'Dinero');
   });
 
-  test('Billeteras aparece en el menú, dentro de Finanzas', () {
+  test('un solo selector cambia los datos de todo el panel', () {
     final panel = File('lib/admin_panel.dart').readAsStringSync();
-    expect(panel, contains("('FINANZAS', [9, 38, 8, 22, 33])"));
+    expect(panel, contains('for (final index in _environmentFilteredSections) {\n      _sectionEnvironmentFilters[index] = value;'));
+    expect(panel, contains("? 'Producción y Prueba'"));
   });
 }
