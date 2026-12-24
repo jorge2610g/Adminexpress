@@ -238,7 +238,7 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(busy: saving, child: Text(row == null
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: saving, child: Text(row == null
               ? 'Nueva tarifa por horario'
               : 'Editar tarifa por horario')),
           content: SizedBox(
@@ -457,7 +457,7 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Borrar tarifa por horario')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Borrar tarifa por horario')),
         content: Text(
             '¿Borrar «${row['name']}»? Fuera de sus horarios no cambia nada; '
             'en esos horarios se usará la tarifa normal.'),

@@ -270,7 +270,7 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
     final open = storeOpen(m);
     return AlertDialog(
       insetPadding: const EdgeInsets.all(14),
-      title: AdminDialogHeader(child: Row(children: [
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Row(children: [
         storeIcon(m),
         const SizedBox(width: 11),
         Expanded(

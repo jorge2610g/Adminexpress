@@ -202,7 +202,7 @@ Future<String?> askMoneyNote(BuildContext context, {required String title, requi
   return showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: AdminDialogHeader(child: Text(title)),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(title)),
       content: Form(
         key: formKey,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -255,7 +255,7 @@ Future<void> _showCutReceipt(BuildContext context, String path) async {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Comprobante')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Comprobante')),
         content: SizedBox(
           width: 440,
           child: InteractiveViewer(
@@ -433,7 +433,7 @@ class _ResolvedDialogState extends State<_ResolvedDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: AdminDialogHeader(child: Text(widget.data.withTopups ? 'Retiros y recargas' : 'Retiros')),
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(widget.data.withTopups ? 'Retiros y recargas' : 'Retiros')),
         content: SizedBox(
           width: 560,
           height: 480,

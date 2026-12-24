@@ -24,7 +24,7 @@ Future<void> showBackupFares(BuildContext context, PricingData d) async {
 
       final backup = [for (final f in fares) if (f['scope_type'] != 'zone_service') f];
       return AlertDialog(
-        title: const AdminDialogHeader(child: Text('Tarifas de respaldo')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Tarifas de respaldo')),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
@@ -95,7 +95,7 @@ Future<bool> _editFare(BuildContext context, PricingData d, List<Json> existing,
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setLocal) => AlertDialog(
-        title: AdminDialogHeader(child: Text(row == null ? 'Nueva tarifa' : 'Editar tarifa')),
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Nueva tarifa' : 'Editar tarifa')),
         content: SizedBox(
           width: 480,
           child: SingleChildScrollView(

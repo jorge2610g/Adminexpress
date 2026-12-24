@@ -175,7 +175,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: AdminDialogHeader(child: Text(title)),
+            titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(title)),
             content: Text(detail),
             actions: [
               TextButton(
@@ -212,7 +212,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
     final data = await showDialog<Map<String, String>>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Preparar candidata oficial APK + AAB')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Preparar candidata oficial APK + AAB')),
         content: SizedBox(
           width: 480,
           child: Column(
@@ -290,7 +290,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const AdminDialogHeader(child: Text('Registrar pruebas Android del APK real')),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Registrar pruebas Android del APK real')),
           content: SizedBox(
             width: 480,
             child: Column(
@@ -396,7 +396,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
-          title: AdminDialogHeader(busy: !playConfirmed, child: Text('Registrar actualización en Google Play')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: !playConfirmed, child: Text('Registrar actualización en Google Play')),
           content: SizedBox(
             width: 475,
             child: SingleChildScrollView(
@@ -514,7 +514,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
           final mustConfirm = isCurrent && !confirmedPlay;
           final mustConfirmCritical = isCritical && !confirmedCritical;
           return AlertDialog(
-            title: const AdminDialogHeader(child: Text('Distribución · Google Play Producción')),
+            titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Distribución · Google Play Producción')),
             content: SizedBox(
               width: 510,
               child: SingleChildScrollView(
@@ -694,7 +694,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
         builder: (context, setDialog) {
           final scopedZone = globalScope ? null : widget.zoneId;
           return AlertDialog(
-            title: const AdminDialogHeader(child: Text('Avisar actualización a usuarios')),
+            titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Avisar actualización a usuarios')),
             content: SizedBox(
               width: 485,
               child: SingleChildScrollView(

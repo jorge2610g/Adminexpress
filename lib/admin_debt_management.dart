@@ -259,7 +259,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) => AlertDialog(
-          title: const AdminDialogHeader(child: Text('Ajuste manual de billetera')),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Ajuste manual de billetera')),
           content: SizedBox(
             width: 440,
             child: Form(

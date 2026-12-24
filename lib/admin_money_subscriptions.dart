@@ -284,7 +284,7 @@ class _AdminDriverSubscriptionsPageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text(plan == null ? 'Nuevo plan' : 'Editar plan')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(plan == null ? 'Nuevo plan' : 'Editar plan')),
           content: SizedBox(
             width: 512,
             child: SingleChildScrollView(
@@ -431,7 +431,7 @@ class _AdminDriverSubscriptionsPageState
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Borrar plan')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Borrar plan')),
         content: Text(
           'Se borrará «' +
               (plan['name']?.toString() ?? 'plan') +
@@ -500,7 +500,7 @@ class _AdminDriverSubscriptionsPageState
       final ok = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: AdminDialogHeader(child: Text('Exigir suscripción · ' + groupLabel)),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Exigir suscripción · ' + groupLabel)),
           content: Text(
             'Solo los conductores de ' + groupLabel + ' sin una suscripción vigente '
             'serán puestos offline. Los demás grupos no se modificarán.',

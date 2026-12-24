@@ -483,7 +483,7 @@ class _AddPersonDialogState extends State<_AddPersonDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const AdminDialogHeader(child: Text('Agregar persona')),
+      titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Agregar persona')),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
@@ -633,7 +633,7 @@ class _OperatorEditDialogState extends State<OperatorEditDialog> {
     return AlertDialog(
       insetPadding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 28, vertical: 20),
       contentPadding: EdgeInsets.fromLTRB(narrow ? 14 : 24, 12, narrow ? 14 : 24, 8),
-      title: AdminDialogHeader(
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(widget.title),
           Text(widget.subtitle, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: adminUiMuted)),

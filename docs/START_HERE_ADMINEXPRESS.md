@@ -2,7 +2,7 @@
 
 Punto de partida para cualquier persona o IA que trabaje en el panel. Actualizado el 2026-12-24. Las reglas del propietario están en `CLAUDE.md` y mandan sobre este archivo. Todo se escribe en español.
 
-> **En curso:** el panel igual a su maqueta. Leer [`CONTINUAR_MAQUETA_PANEL.md`](CONTINUAR_MAQUETA_PANEL.md) antes de tocar pantallas.
+> El panel sigue su maqueta. Qué quedó distinto y cómo comparar: [`CONTINUAR_MAQUETA_PANEL.md`](CONTINUAR_MAQUETA_PANEL.md).
 
 ## 1. Qué es
 

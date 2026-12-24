@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import 'admin_module_ui.dart' show AdminDialogHeader, AdminFields;
+import 'admin_module_ui.dart' show AdminDialogHeader, AdminFields, adminTitlePadding;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -166,7 +166,7 @@ class _AdminFreeTripBackgroundDialogState
   Widget build(BuildContext context) => PopScope(
         canPop: !_saving,
         child: AlertDialog(
-          title: AdminDialogHeader(busy: _saving, child: const Text('Fondo de «Tu próximo viaje es gratis»')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: _saving, child: const Text('Fondo de «Tu próximo viaje es gratis»')),
           content: SizedBox(
             width: 512,
             child: SingleChildScrollView(

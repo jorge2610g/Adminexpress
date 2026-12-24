@@ -353,7 +353,7 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: AdminDialogHeader(child: Text(advisor == null ? 'Nuevo asesor' : 'Editar asesor')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(advisor == null ? 'Nuevo asesor' : 'Editar asesor')),
           content: SizedBox(
             width: 420,
             child: Column(
@@ -459,7 +459,7 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
     final approve = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: AdminDialogHeader(child: Text(
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(
           'Foto de ${row['first_name'] ?? 'registro'} · ${row['role'] == 'driver' ? 'Conductor' : 'Pasajero'}',
         )),
         content: SizedBox(
@@ -519,7 +519,7 @@ class _AdminSalesAdvisorsPageState extends State<AdminSalesAdvisorsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: AdminDialogHeader(child: Text('Pagar ${_money(row['amount'])} a ${row['advisor']}')),
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Pagar ${_money(row['amount'])} a ${row['advisor']}')),
         content: TextField(
           controller: reference,
           autofocus: true,

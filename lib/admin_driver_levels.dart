@@ -189,7 +189,7 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const AdminDialogHeader(child: Text('Reglas de los niveles')),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Reglas de los niveles')),
           content: SizedBox(
             width: 600,
             child: SingleChildScrollView(

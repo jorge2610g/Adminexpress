@@ -251,6 +251,24 @@ class AdminFormField extends StatelessWidget {
   }
 }
 
+/// La «X» de las ventanas: mismo color, tamaño y zona de toque en todas.
+class AdminCloseButton extends StatelessWidget {
+  const AdminCloseButton({super.key, required this.tooltip, required this.onPressed});
+
+  final String tooltip;
+
+  /// Nulo mientras se guarda.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: tooltip,
+        color: const Color(0xFF334155),
+        onPressed: onPressed,
+        icon: const Icon(Icons.close_rounded, size: 20),
+      );
+}
+
 /// Ventana del panel (`.dg` de la maqueta): título, «X», un cuerpo que mide lo que mide su contenido
 /// (con desplazamiento si no cabe en la pantalla) y los botones abajo.
 class AdminWindow extends StatelessWidget {
@@ -291,7 +309,8 @@ class AdminWindow extends StatelessWidget {
     final inner = (screen < width + 28 ? screen - 28 : width) - side * 2;
     return AlertDialog(
       insetPadding: const EdgeInsets.all(14),
-      titlePadding: EdgeInsets.fromLTRB(side, phone ? 13 : 16, phone ? 8 : 12, 8),
+      // Mismos márgenes que las fichas con AdminDialogHeader.
+      titlePadding: EdgeInsets.fromLTRB(side, phone ? 15 : 18, phone ? 15 : 20, 8),
       contentPadding: EdgeInsets.fromLTRB(side, 6, side, actions.isEmpty ? 14 : 4),
       actionsPadding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       title: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -305,10 +324,9 @@ class AdminWindow extends StatelessWidget {
               ),
           ]),
         ),
-        IconButton(
+        AdminCloseButton(
           tooltip: 'Cerrar ventana',
           onPressed: closable ? onClose ?? () => Navigator.maybePop(context) : null,
-          icon: const Icon(Icons.close_rounded, size: 20),
         ),
       ]),
       content: SizedBox(width: inner, child: scroll ? SingleChildScrollView(child: child) : child),

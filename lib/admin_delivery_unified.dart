@@ -69,14 +69,14 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
             icon: Icons.fact_check_outlined,
             title: 'Documentos que se le piden a un local',
             subtitle: 'Carné del dueño, permiso y otros',
-            onTap: () => showAdminPageWindow(
-                context,
-                AdminMarketplaceRequirementsPage(
-                  channel: widget.channel,
-                  countryCode: widget.countryCode,
-                  zoneId: widget.zoneId,
-                ),
-                width: 560),
+            onTap: () => showDialog<void>(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => AdminMarketplaceRequirementsPage(
+                      channel: widget.channel,
+                      countryCode: widget.countryCode,
+                      zoneId: widget.zoneId,
+                    )),
             last: widget.zoneId == null || environment != 'preview',
           ),
           if (widget.zoneId != null && environment == 'preview')

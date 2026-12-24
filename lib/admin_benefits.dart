@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'core/admin_responsive.dart';
 
-import 'admin_module_ui.dart' show adminConfirm, AdminDialogHeader, AdminFields, AdminMoreOptions, AdminWide;
+import 'admin_module_ui.dart' show adminConfirm, AdminDialogHeader, AdminFields, AdminMoreOptions, AdminWide, adminTitlePadding;
 import 'admin_gift_coupons.dart';
 import 'benefit_period_dates.dart';
 import 'core/admin_friendly_error.dart';
@@ -674,7 +674,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const AdminDialogHeader(child: Text('Historial de uso del cupón')),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Historial de uso del cupón')),
           content: SizedBox(
             width: MediaQuery.of(dialogContext).size.width < 560
                 ? MediaQuery.of(dialogContext).size.width - 96
@@ -835,7 +835,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                   : '0';
           final boxWidth = width < 620 ? (width - 120) / 2 : 150.0;
           return AlertDialog(
-            title: AdminDialogHeader(child: Row(children: [
+            titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Row(children: [
               Expanded(child: Text('${program['name'] ?? 'Reto'}')),
               Chip(label: Text(isPast ? 'Terminó' : 'En curso')),
             ])),
@@ -1110,7 +1110,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: AdminDialogHeader(child: Text(program['name']?.toString() ?? 'Personas')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(program['name']?.toString() ?? 'Personas')),
           content: SizedBox(
             width: MediaQuery.of(dialogContext).size.width < 560
                 ? MediaQuery.of(dialogContext).size.width - 96

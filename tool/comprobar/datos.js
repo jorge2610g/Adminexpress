@@ -180,11 +180,12 @@ return{...prev(o),
  admin_wallet_debt_limits_get_v1:()=>({currency_code:'CLP',passenger_limit:5000,driver_limit:10000}),
  admin_wallet_withdrawal_settings_v1:()=>({currency_code:'CLP',min_amount:5000,max_amount:200000,fee_percent:0,fee_fixed:200,methods:['cuenta_rut','bank_transfer']}),
  admin_feature_switch_scopes_v1:()=>({switches:[]}),
- admin_subscription_groups_v1:()=>({general:{enabled:true,enforce_access:false,plans:[{id:'s1',code:'dia',name:'Plan Día',amount:1000,currency_code:'CLP',days:1,benefits:['Trabaja hoy'],active:true},{id:'s2',code:'semana',name:'Plan Semanal',amount:5000,currency_code:'CLP',days:7,benefits:['Sin comisión'],active:true},{id:'s3',code:'mes',name:'Plan Mensual',amount:18000,currency_code:'CLP',days:30,benefits:[],active:true}]},partners:[]}),
+ admin_marketplace_restaurant_requirements:()=>[{id:'q1',label:'Carné del dueño',required:true,active:true,sort_order:1},{id:'q2',label:'Permiso municipal',required:false,active:true,sort_order:2}],
+ admin_subscription_groups_v1:()=>({general:{enabled:true,enforce_access:false,plans:[{id:1,code:'dia',name:'Plan Día',amount:1000,currency_code:'CLP',days:1,benefits:['Trabaja hoy'],active:true},{id:2,code:'semana',name:'Plan Semanal',amount:5000,currency_code:'CLP',days:7,benefits:['Sin comisión'],active:true},{id:3,code:'mes',name:'Plan Mensual',amount:18000,currency_code:'CLP',days:30,benefits:[],active:true}]},partners:[]}),
  admin_zone_subscription_settings:()=>({currency_code:'CLP',zone_name:'Iquique',provider_enabled:false}),
  admin_driver_trial_days_get_v1:()=>7,
  admin_driver_welcome_gifts_v1:()=>[{driver_id:'d3',gift_days:7}],
- admin_driver_subscriptions_channel_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',email:'ejemplo1@correo.com',plan_id:'s2',plan_name:'Plan Semanal',subscription_status:'active',remaining_seconds:259200,expires_at:new Date(Date.now()+3*864e5).toISOString()},{driver_id:'d2',name:'Marta Rojas',email:'ejemplo2@correo.com'},{driver_id:'d3',full_name:'Pedro Soto',email:'ejemplo3@correo.com',subscription_status:'active',remaining_seconds:518400,plan_id:'s1',expires_at:new Date(Date.now()+6*864e5).toISOString()}],
+ admin_driver_subscriptions_channel_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',email:'ejemplo1@correo.com',plan_id:2,plan_name:'Plan Semanal',subscription_status:'active',remaining_seconds:259200,expires_at:new Date(Date.now()+3*864e5).toISOString()},{driver_id:'d2',name:'Marta Rojas',email:'ejemplo2@correo.com'},{driver_id:'d3',full_name:'Pedro Soto',email:'ejemplo3@correo.com',subscription_status:'active',remaining_seconds:518400,plan_id:1,expires_at:new Date(Date.now()+6*864e5).toISOString()}],
 };};}
 // Promociones
 {const prev=exports.base;exports.base=o=>{const{h}=o;const f=n=>new Date(Date.now()+n*864e5).toISOString();

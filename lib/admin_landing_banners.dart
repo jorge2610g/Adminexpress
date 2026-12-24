@@ -9,7 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/supabase_client.dart';
 import 'admin_benefits.dart' show PromoAction;
-import 'admin_module_ui.dart' show adminConfirm, AdminDialogHeader, AdminDialogSection, AdminFields;
+import 'admin_module_ui.dart' show adminConfirm, AdminDialogHeader, AdminDialogSection, AdminFields, adminTitlePadding;
 import 'banner_calendar_field.dart';
 import 'banner_form_validation.dart';
 import 'banner_placement_dimensions.dart';
@@ -223,7 +223,7 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: AdminDialogHeader(child: Text('Estadísticas · ${row['title'] ?? 'Banner'}')),
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Estadísticas · ${row['title'] ?? 'Banner'}')),
         content: SizedBox(
           width: 420,
           child: Column(
@@ -266,7 +266,7 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Eliminar banner')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Eliminar banner')),
         content: Text(
           '¿Eliminar “${row['title'] ?? 'Banner'}” y sus estadísticas?',
         ),

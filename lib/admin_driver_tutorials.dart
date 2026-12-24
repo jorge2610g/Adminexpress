@@ -171,7 +171,7 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Borrar tutorial')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Borrar tutorial')),
         content: Text('Se borra «${t['title']}» y su video. Los conductores dejan de verlo.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
@@ -400,7 +400,7 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: AdminDialogHeader(busy: _saving, child: Text(_editing ? 'Editar tutorial' : 'Subir tutorial')),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: _saving, child: Text(_editing ? 'Editar tutorial' : 'Subir tutorial')),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(

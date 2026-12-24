@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'admin_module_ui.dart' show AdminDialogHeader, AdminMoreOptions, AdminWide;
+import 'admin_module_ui.dart' show AdminDialogHeader, AdminMoreOptions, AdminWide, adminTitlePadding;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
@@ -969,7 +969,7 @@ Future<bool> showAdminZonePaymentMethodsEditor(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(
             child: Text('Métodos de pago · ' + (zone['name'] ?? 'Zona').toString()),
           ),
           content: SizedBox(

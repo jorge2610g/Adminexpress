@@ -204,7 +204,7 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: AdminDialogHeader(child: Text(
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(
           'Mercado Pago · ${zone['name'] ?? 'Zona'}',
         )),
         content: SizedBox(
@@ -382,7 +382,7 @@ class _MoneyMethodsTabState extends State<MoneyMethodsTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Conectar VeriPagos')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Conectar VeriPagos')),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(

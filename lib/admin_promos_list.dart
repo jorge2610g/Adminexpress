@@ -288,7 +288,8 @@ class _PromoRow extends StatelessWidget {
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 11),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: adminUiLine))),
+            decoration: BoxDecoration(
+                border: AdminLastRow.of(context) ? null : const Border(bottom: BorderSide(color: adminUiLine))),
             child: Row(children: [
               AdminIconTile(icon: icon, color: color, background: color.withValues(alpha: .1), size: 38),
               const SizedBox(width: 12),

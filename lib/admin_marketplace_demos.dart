@@ -46,7 +46,7 @@ class _AdminMarketplaceDemoSectionState extends State<AdminMarketplaceDemoSectio
     final confirmed=await showDialog<bool>(context:context,
       builder:(dialogContext)=>StatefulBuilder(builder:(context,setLocal)=>
         AlertDialog(
-          title: const AdminDialogHeader(child: Text('Crear restaurante demo')),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Crear restaurante demo')),
           content:ConstrainedBox(
             constraints:const BoxConstraints(maxWidth:460),
             child:Column(mainAxisSize:MainAxisSize.min,
@@ -113,7 +113,7 @@ class _AdminMarketplaceDemoSectionState extends State<AdminMarketplaceDemoSectio
     final accepted=await showDialog<bool>(context:context,
       builder:(dialogContext)=>StatefulBuilder(builder:(context,setLocal)=>
         AlertDialog(
-          title: const AdminDialogHeader(child: Text('Asignar usuario al restaurante')),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Asignar usuario al restaurante')),
           content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:440),
             child:Column(mainAxisSize:MainAxisSize.min,
               crossAxisAlignment:CrossAxisAlignment.start,children:[

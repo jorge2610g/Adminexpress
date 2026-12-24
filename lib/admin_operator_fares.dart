@@ -83,7 +83,7 @@ class _AdminOperatorFaresPageState extends State<AdminOperatorFaresPage> {
         context: context,
         builder: (context) => StatefulBuilder(
           builder: (context, update) => AlertDialog(
-            title: AdminDialogHeader(busy: saving, child: Text(fare == null ? 'Nueva tarifa de ${widget.zoneName}' : 'Editar tarifa de ${widget.zoneName}')),
+            titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: saving, child: Text(fare == null ? 'Nueva tarifa de ${widget.zoneName}' : 'Editar tarifa de ${widget.zoneName}')),
             content: SizedBox(
               width: 480,
               child: SingleChildScrollView(

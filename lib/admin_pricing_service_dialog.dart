@@ -454,7 +454,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
     ];
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
-      title: AdminDialogHeader(busy: saving, 
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: saving, 
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(isNew ? 'Nuevo servicio' : '${row!['name']}'),
           Text([friendlyVehicle('${initial['vehicle_type'] ?? ''}'), d.zoneName].where((t) => t.isNotEmpty).join(' · '),

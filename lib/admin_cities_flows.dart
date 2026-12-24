@@ -75,7 +75,7 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text(
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(
             row == null ? 'Nuevo sindicato · ${zone['name'] ?? 'Zona'}' : 'Editar aliado · ${zone['name'] ?? 'Zona'}',
           )),
           content: SizedBox(
@@ -343,7 +343,7 @@ class _CityFlows {
         context: dialogContext,
         builder: (accessContext) => StatefulBuilder(
           builder: (context, setAccess) => AlertDialog(
-            title: const AdminDialogHeader(child: Text('Asignar acceso al panel')),
+            titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Asignar acceso al panel')),
             content: SizedBox(
               width: 500,
               child: Column(
@@ -460,7 +460,7 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Row(
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Row(
             children: [
               const Icon(Icons.admin_panel_settings_outlined, color: _blue),
               const SizedBox(width: 9),
@@ -691,7 +691,7 @@ class _CityFlows {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const AdminDialogHeader(child: Text('Marcar liquidación como pagada')),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Marcar liquidación como pagada')),
           content: SizedBox(
             width: 460,
             child: Column(
@@ -772,7 +772,7 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Row(
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Row(
             children: [
               const Icon(Icons.dashboard_customize_outlined, color: _blue),
               const SizedBox(width: 10),
@@ -996,7 +996,7 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Row(
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Row(
             children: [
               const Icon(Icons.groups_2_outlined, color: _blue),
               const SizedBox(width: 10),
@@ -1444,9 +1444,13 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
+          // Márgenes de la maqueta: 760 de ventana y casi todo el ancho en el teléfono.
+          insetPadding: const EdgeInsets.all(14),
+          titlePadding: adminTitlePadding(context).copyWith(left: adminNarrow(context) ? 15 : 20),
+          contentPadding: EdgeInsets.fromLTRB(adminNarrow(context) ? 15 : 20, 10, adminNarrow(context) ? 15 : 20, 0),
           title: AdminDialogHeader(child: Text(row == null ? 'Nueva zona' : 'Editar zona · ${row['name'] ?? ''}')),
           content: SizedBox(
-            width: 760,
+            width: 720,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1551,50 +1555,24 @@ class _CityFlows {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(children: [
-                          Icon(Icons.dashboard_customize_outlined, color: _blue),
-                          SizedBox(width: 8),
-                          Expanded(
-                              child: Text(
-                            'Servicios para pasajeros',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          )),
-                        ]),
-                        const SizedBox(height: 6),
+                  AdminDialogSection(
+                    icon: Icons.dashboard_customize_outlined,
+                    title: 'Servicios para pasajeros',
+                    children: [
                         const Text(
                           'Elige qué servicios ofreces en esta zona. '
                           'Se sincronizan con su disponibilidad real al guardar.',
-                          style: TextStyle(
-                            color: _muted,
-                            fontSize: 11,
-                            height: 1.4,
-                          ),
+                          style: TextStyle(color: _muted, fontSize: 12.5, height: 1.4),
                         ),
                         const SizedBox(height: 8),
-                        Text(
+                        SvNote(
                           servicesChannel == 'preview'
                               ? 'Estás configurando los servicios de Prueba. Producción no cambia. '
                                   'Cámbialo arriba en «Mostrar datos».'
                               : 'Estás configurando los servicios de Producción. Prueba no cambia. '
                                   'Cámbialo arriba en «Mostrar datos».',
-                          style: const TextStyle(
-                            color: _blue,
-                            fontSize: 11,
-                            height: 1.4,
-                            fontWeight: FontWeight.w800,
-                          ),
+                          svBlue,
+                          Icons.info_outline_rounded,
                         ),
                         const SizedBox(height: 4),
                         Material(
@@ -1602,6 +1580,7 @@ class _CityFlows {
                             child: CheckboxListTile(
  controlAffinity: ListTileControlAffinity.leading,
                               contentPadding: EdgeInsets.zero,
+                              visualDensity: const VisualDensity(vertical: -4),
                               value: showRides,
                               title: const Text('Viajes · Taxi / mototaxi'),
                               subtitle: const Text('Traslados de pasajeros'),
@@ -1612,6 +1591,7 @@ class _CityFlows {
                             child: CheckboxListTile(
  controlAffinity: ListTileControlAffinity.leading,
                               contentPadding: EdgeInsets.zero,
+                              visualDensity: const VisualDensity(vertical: -4),
                               value: showParcels,
                               title: const Text('Envíos · Paquetería'),
                               subtitle: const Text('Paquetes y documentos'),
@@ -1622,6 +1602,7 @@ class _CityFlows {
                             child: CheckboxListTile(
  controlAffinity: ListTileControlAffinity.leading,
                               contentPadding: EdgeInsets.zero,
+                              visualDensity: const VisualDensity(vertical: -4),
                               value: showMarket,
                               title: const Text('Express Market · Delivery'),
                               subtitle: Text(
@@ -1635,16 +1616,14 @@ class _CityFlows {
                                   ? (value) => setLocal(() => showMarket = value == true)
                                   : null,
                             )),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 10),
                         Text(
                           marketModulesAvailable
-                              ? 'Estado de Restaurante y Supermercado en esta zona (${servicesChannel == 'preview' ? 'Prueba' : 'Producción'}).'
+                              ? 'Estado de Restaurante y Supermercado en esta zona (${servicesChannel == 'preview' ? 'Prueba' : 'Producción'})'
                               : 'Estado de Restaurante y Supermercado no disponible todavía: la base de datos aún no tiene esta función.',
-                          style: const TextStyle(
-                            color: _muted,
-                            fontSize: 11,
-                            height: 1.4,
-                          ),
+                          style: marketModulesAvailable
+                              ? const TextStyle(color: adminUiInk, fontSize: 13, fontWeight: FontWeight.w800, height: 1.4)
+                              : const TextStyle(color: _muted, fontSize: 11, height: 1.4),
                         ),
                         const SizedBox(height: 10),
                         AdminFields([
@@ -1670,20 +1649,23 @@ class _CityFlows {
                                   : null,
                             ),
                         ]),
-                        const Divider(height: 22),
-                        // Barra de la app: orden de los botones de servicio.
-                        const Text('Barra de la app', style: TextStyle(fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 4),
+                    ],
+                  ),
+                  // Barra de la app: orden de los botones de servicio.
+                  AdminDialogSection(
+                    icon: Icons.view_carousel_outlined,
+                    title: 'Barra de la app',
+                    children: [
                         if (!barOrderAvailable || currentZoneId.isEmpty)
                           const Text(
                             'El orden de la barra no está disponible todavía: la base de datos aún no tiene esta función.',
-                            style: TextStyle(color: _muted, fontSize: 11, height: 1.4),
+                            style: TextStyle(color: _muted, fontSize: 12.5, height: 1.4),
                           )
                         else ...[
                           const Text(
                             'En la app solo se ven los servicios activos en la zona, en este orden. '
                             'Si la zona tiene un solo servicio activo, la app muestra Inicio, Historial, Billetera y Perfil.',
-                            style: TextStyle(color: _muted, fontSize: 11, height: 1.4),
+                            style: TextStyle(color: _muted, fontSize: 12.5, height: 1.4),
                           ),
                           const SizedBox(height: 4),
                           for (var i = 0; i < barOrder.length; i++)
@@ -1692,14 +1674,15 @@ class _CityFlows {
                               final label = serviceBarLabels[key] ?? key;
                               final state = barServiceState(key);
                               return Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 9),
                                   decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFEDF1F6)))),
                                   child: Row(children: [
                                 CircleAvatar(
-                                    radius: 12,
+                                    radius: 19,
                                     backgroundColor: const Color(0xFFEAF2FF),
                                     child: Text('${i + 1}',
                                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _blue))),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 12),
                                 Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
                                 if (state != null)
                                   Padding(
@@ -1737,7 +1720,7 @@ class _CityFlows {
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(height: 6),
-                          Wrap(spacing: 8, runSpacing: 4, children: [
+                          AdminSmallButtons(child: Wrap(spacing: 8, runSpacing: 4, children: [
                             FilledButton(
                               onPressed: barOrderSaving
                                   ? null
@@ -1773,7 +1756,7 @@ class _CityFlows {
                                   barOrderSaving ? null : () => setLocal(() => barOrder = [...serviceBarDefaultOrder]),
                               child: const Text('Volver al orden normal'),
                             ),
-                          ]),
+                          ])),
                         ],
                         const Divider(height: 22),
                         Row(children: [
@@ -1792,10 +1775,8 @@ class _CityFlows {
                             ),
                           )),
                         ]),
-                      ],
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 14),
                   AdminZoneCoverageEditor(
                     mode: coverageMode,
                     latitude: lat,
@@ -1840,9 +1821,10 @@ class _CityFlows {
               onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Cancelar'),
             ),
-            FilledButton(
+            FilledButton.icon(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Guardar zona y cobertura'),
+              icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+              label: const Text('Guardar zona y cobertura'),
             ),
           ],
         ),
@@ -2078,7 +2060,7 @@ class _CityFlows {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text(row == null ? 'Crear zona de seguridad' : 'Editar zona de seguridad')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Crear zona de seguridad' : 'Editar zona de seguridad')),
           content: SizedBox(
             width: 640,
             child: SingleChildScrollView(

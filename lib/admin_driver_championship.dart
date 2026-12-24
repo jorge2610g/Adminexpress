@@ -250,7 +250,7 @@ class _AdminDriverChampionshipPageState
     await showDialog<void>(context:context,builder:(dialogContext)=>
       StatefulBuilder(builder:(context,setLocal){
         return AlertDialog(
-          title: AdminDialogHeader(busy: busy, child: Text('Finalizar campeonato')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: busy, child: Text('Finalizar campeonato')),
           content:SizedBox(width:520,child:SingleChildScrollView(child:
             FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,snap){
               if(snap.connectionState!=ConnectionState.done)
@@ -372,7 +372,7 @@ class _AdminDriverChampionshipPageState
       StatefulBuilder(builder:(context,setLocal){
         void both(VoidCallback fn){setState(fn);setLocal((){});}
         return AlertDialog(
-          title: AdminDialogHeader(child: Text(_id==null?'Crear campeonato':'Editar campeonato')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(_id==null?'Crear campeonato':'Editar campeonato')),
           content:SizedBox(width:640,child:SingleChildScrollView(child:Column(
             mainAxisSize:MainAxisSize.min,
             crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -476,7 +476,7 @@ class _AdminDriverChampionshipPageState
       'cash'=>'Efectivo','qr'=>'QR','wallet'=>'Billetera','card'=>'Tarjeta',
       final v when v!=null&&v.isNotEmpty=>v,_=>''};
     await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
-      title: AdminDialogHeader(child: Text('Viajes de '+(row['name']?.toString()??'conductor'))),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Viajes de '+(row['name']?.toString()??'conductor'))),
       content:SizedBox(width:560,height:460,child:FutureBuilder<Map<String,dynamic>>(
         future:future,
         builder:(context,snap){

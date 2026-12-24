@@ -272,7 +272,7 @@ class AdminAvisoDialogState extends State<AdminAvisoDialog> {
         .toList();
     final alreadyPushed = widget.aviso?['with_push'] == true;
     return AlertDialog(
-      title: AdminDialogHeader(busy: saving, child: Text(editing ? 'Editar aviso' : 'Nuevo aviso')),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: saving, child: Text(editing ? 'Editar aviso' : 'Nuevo aviso')),
       content: SizedBox(
         width: 580,
         child: SingleChildScrollView(

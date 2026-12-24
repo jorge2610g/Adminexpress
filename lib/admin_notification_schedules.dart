@@ -333,7 +333,7 @@ class _AdminNotificationSchedulesSectionState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Eliminar programación')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Eliminar programación')),
         content: Text(
           'Se eliminará “${row['label']?.toString().isNotEmpty == true ? row['label'] : row['title']}”. '
           'Los avisos ya enviados se mantienen en el historial.',
@@ -714,7 +714,7 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
     // StatefulBuilder: cada cambio del formulario redibuja el diálogo.
     return StatefulBuilder(
       builder: (context, update) => AlertDialog(
-        title: AdminDialogHeader(busy: saving, child: Text(
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: saving, child: Text(
           '${widget.initial == null ? 'Nueva programación' : 'Editar programación'}'
           ' · ${widget.channel == 'preview' ? 'Prueba' : 'Producción'}',
         )),

@@ -57,7 +57,7 @@ class _AdminCountryCoveragePageState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Preparar países de prueba')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Preparar países de prueba')),
         content: const Text(
           'Se copiarán únicamente nombre, código de país, moneda y prefijo '
           'a la configuración de Prueba. Todos los países y registros de '
@@ -172,7 +172,7 @@ class _AdminCountryCoveragePageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text(row == null ? 'Nuevo país' : 'Editar país')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Nuevo país' : 'Editar país')),
           content: SizedBox(
             width: 590,
             child: SingleChildScrollView(

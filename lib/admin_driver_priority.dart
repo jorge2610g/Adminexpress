@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'core/admin_responsive.dart';
 
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 const _blue = Color(0xFF2563EB);
 const _green = Color(0xFF16A34A);
@@ -153,7 +154,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
             child: SingleChildScrollView(
               child: Column(
                 children: [
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: productionEnabled,
                     onChanged: (value) =>
@@ -163,7 +164,7 @@ class _AdminDriverPriorityPageState extends State<AdminDriverPriorityPage> {
                       'Una sola configuración para todas las cuentas.',
                     ),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: productionEnforcement,
                     onChanged: productionEnabled

@@ -325,7 +325,7 @@ class _WalletDetailDialog extends StatelessWidget {
     }
 
     return AlertDialog(
-      title: AdminDialogHeader(child: Text('Detalle de billetera (${isDriver ? 'Conductor' : 'Cliente'})')),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Detalle de billetera (${isDriver ? 'Conductor' : 'Cliente'})')),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(

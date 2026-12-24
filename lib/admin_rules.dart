@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'admin_module_ui.dart' show AdminDialogHeader, AdminTabsScope;
+import 'admin_module_ui.dart' show AdminDialogHeader, AdminTabsScope, adminTitlePadding;
 
 import 'admin_people_board.dart' show CountTabs;
 import 'core/admin_friendly_error.dart';
@@ -425,7 +425,7 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
   void _showPlaces(String key) => showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: AdminDialogHeader(child: Text(adminRuleTitle(key))),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(adminRuleTitle(key))),
           content: SizedBox(
             width: 420,
             child: ListenableBuilder(

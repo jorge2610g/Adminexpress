@@ -140,7 +140,7 @@ class _AdminDeliverySettlementsPageState
       await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: AdminDialogHeader(child: Text(title)),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(title)),
           content: Text(body),
           actions: [
             TextButton(
@@ -177,7 +177,7 @@ class _AdminDeliverySettlementsPageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const AdminDialogHeader(child: Text('Cuenta para recibir pagos')),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Cuenta para recibir pagos')),
           content: SizedBox(
             width: 480,
             child: SingleChildScrollView(

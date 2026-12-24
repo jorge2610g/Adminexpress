@@ -62,7 +62,7 @@ class _AdminAuditSandboxPageState extends State<AdminAuditSandboxPage> {
     final create = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Nuevo grupo de cuentas de prueba')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Nuevo grupo de cuentas de prueba')),
         content: SizedBox(
           width: 460,
           child: Column(
@@ -182,7 +182,7 @@ class _AdminAuditSandboxPageState extends State<AdminAuditSandboxPage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text('Añadir $roleLabel')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Añadir $roleLabel')),
           content: SizedBox(
             width: 520,
             child: AdminDropdownField<String>(
@@ -253,7 +253,7 @@ class _AdminAuditSandboxPageState extends State<AdminAuditSandboxPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Quitar del entorno')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Quitar del entorno')),
         content: Text(
           '¿Quitar a $label del entorno de prueba? Volverá a la operación normal.',
         ),

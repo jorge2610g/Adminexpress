@@ -243,7 +243,7 @@ class _AdminMarketplacePhase2PageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text('Delivery · ' + (row['zone_name']?.toString() ?? 'Zona'))),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Delivery · ' + (row['zone_name']?.toString() ?? 'Zona'))),
           content: SizedBox(
             width: 680,
             child: SingleChildScrollView(
@@ -436,7 +436,7 @@ class _AdminMarketplacePhase2PageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text('Express Plus · ' + (row['zone_name']?.toString() ?? ''))),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Express Plus · ' + (row['zone_name']?.toString() ?? ''))),
           content: SizedBox(
             width: 520,
             child: SingleChildScrollView(
@@ -576,7 +576,7 @@ class _AdminMarketplacePhase2PageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text('Plus · ' + (merchant['name']?.toString() ?? 'Comercio'))),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Plus · ' + (merchant['name']?.toString() ?? 'Comercio'))),
           content: SizedBox(
             width: 480,
             child: Column(
@@ -685,7 +685,7 @@ class _AdminMarketplacePhase2PageState
     final save = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: AdminDialogHeader(child: Text('Logística · ' + (merchant['name']?.toString() ?? ''))),
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Logística · ' + (merchant['name']?.toString() ?? ''))),
         content: SizedBox(
           width: 560,
           child: SingleChildScrollView(
@@ -822,7 +822,7 @@ class _AdminMarketplacePhase2PageState
           }
 
           return AlertDialog(
-            title: AdminDialogHeader(child: Text(
+            titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(
               'Accesos · ' + (merchant['name']?.toString() ?? 'Comercio'),
             )),
             content: SizedBox(
@@ -905,7 +905,7 @@ class _AdminMarketplacePhase2PageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const AdminDialogHeader(child: Text('Cambiar acceso del restaurante')),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Cambiar acceso del restaurante')),
           content: SizedBox(
             width: 460,
             child: Column(
@@ -972,7 +972,7 @@ class _AdminMarketplacePhase2PageState
           await showDialog<void>(
             context: context,
             builder: (dialogContext) => AlertDialog(
-              title: const AdminDialogHeader(child: Text('Acceso actualizado')),
+              titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Acceso actualizado')),
               content: SelectableText(
                 'Correo: ${data['email'] ?? user['email']}\n' +
                     (password == null
@@ -1092,7 +1092,7 @@ class _AdminMarketplacePhase2PageState
           }
 
           return AlertDialog(
-            title: AdminDialogHeader(child: Text(
+            titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(
               'Pedido · ' + (orderRow['id']?.toString().substring(0, 8) ?? ''),
             )),
             content: SizedBox(
@@ -1375,7 +1375,7 @@ class _AdminMarketplacePhase2PageState
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Locales · beneficios y logística')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Locales · beneficios y logística')),
         content: SizedBox(
           width: 512,
           height: merchants.isEmpty ? 120 : (merchants.length * 84.0).clamp(120.0, 520.0),

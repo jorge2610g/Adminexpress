@@ -359,7 +359,8 @@ class AdminRow extends StatelessWidget {
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 11),
-            decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: adminUiLine))),
+            decoration: BoxDecoration(
+                border: last || AdminLastRow.of(context) ? null : const Border(bottom: BorderSide(color: adminUiLine))),
             child: Row(crossAxisAlignment: narrow && extra.isNotEmpty ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
               if (leading != null || icon != null) ...[
                 leading ?? AdminIconTile(icon: icon!, color: color, background: color.withValues(alpha: .1), size: 38),
@@ -401,6 +402,16 @@ class AdminBoardTab<T> {
   final bool Function(T row) test;
   final bool hideWhenEmpty;
   const AdminBoardTab(this.key, this.label, this.test, {this.hideWhenEmpty = false});
+}
+
+/// Marca la última fila a la vista de una tabla: no lleva línea debajo.
+class AdminLastRow extends InheritedWidget {
+  const AdminLastRow({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AdminLastRow>() != null;
+
+  @override
+  bool updateShouldNotify(AdminLastRow oldWidget) => false;
 }
 
 /// Lista ya cargada con buscador, pestañas con cantidad y «Ver 50 más».
@@ -507,7 +518,10 @@ class _AdminBoardState<T> extends State<AdminBoard<T>> {
         const PeopleSkeleton()
       else if (list.isEmpty)
         PeopleEmpty(q.isEmpty ? widget.empty : 'No hay resultados para tu búsqueda.', icon: widget.emptyIcon),
-      for (final r in list.take(shown)) widget.row(context, r),
+      // Hueco entre las pestañas (o los títulos) y la primera fila.
+      if (widget.error == null && list.isNotEmpty) const SizedBox(height: 10),
+      for (final (i, r) in list.take(shown).indexed)
+        i == list.take(shown).length - 1 ? AdminLastRow(child: widget.row(context, r)) : widget.row(context, r),
       if (list.length > shown)
         Center(child: TextButton(onPressed: () => setState(() => shown += 50), child: const Text('Ver 50 más'))),
     ]);
@@ -534,6 +548,11 @@ Future<bool> adminConfirm(BuildContext context,
     ) ==
     true;
 
+/// Márgenes del título de una ficha: dejan la «X» donde la tiene la maqueta.
+/// Va como `titlePadding` de todo `AlertDialog` que use [AdminDialogHeader].
+EdgeInsets adminTitlePadding(BuildContext context) =>
+    adminNarrow(context) ? const EdgeInsets.fromLTRB(24, 15, 15, 0) : const EdgeInsets.fromLTRB(24, 18, 20, 0);
+
 /// Título de ficha con la «X» de cerrar de la maqueta.
 class AdminDialogHeader extends StatelessWidget {
   final Widget child;
@@ -545,11 +564,7 @@ class AdminDialogHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: child),
-        IconButton(
-          tooltip: 'Cerrar ficha',
-          onPressed: busy ? null : () => Navigator.pop(context),
-          icon: const Icon(Icons.close_rounded, size: 20),
-        ),
+        AdminCloseButton(tooltip: 'Cerrar ficha', onPressed: busy ? null : () => Navigator.pop(context)),
       ]);
 }
 
@@ -646,16 +661,17 @@ class AdminDialogSection extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: double.infinity,
         margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
         decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFEDF1F6)),
+          color: Colors.white,
+          border: Border.all(color: adminUiLine),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(icon, size: 17, color: const Color(0xFF2563EB)),
+            Icon(icon, size: 18, color: adminUiBlue),
             const SizedBox(width: 8),
-            Expanded(child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: adminUiInk))),
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: adminUiInk))),
           ]),
           const SizedBox(height: 10),
           ...children,

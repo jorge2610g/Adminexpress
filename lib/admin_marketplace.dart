@@ -194,7 +194,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const AdminDialogHeader(child: Text('Aprobar restaurante')),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Aprobar restaurante')),
           content: Text(
             'Se creará “${row['restaurant_name'] ?? 'Restaurante'}” '
             'en ${widget.channel == 'preview' ? 'Preview' : 'Producción'} '
@@ -230,7 +230,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Rechazar solicitud')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Rechazar solicitud')),
         content: TextField(
           controller: reason,
           maxLines: 3,
@@ -291,7 +291,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: AdminDialogHeader(child: Text('Documentos · ${row['restaurant_name'] ?? 'Restaurante'}')),
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Documentos · ${row['restaurant_name'] ?? 'Restaurante'}')),
         content: SizedBox(
           width: 560,
           child: SingleChildScrollView(
@@ -767,7 +767,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const AdminDialogHeader(child: Text('Configuración de Express Market')),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Configuración de Express Market')),
           content: SizedBox(
             width: 560,
             child: SingleChildScrollView(
@@ -871,7 +871,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text(row == null ? 'Nueva categoría' : 'Editar categoría')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Nueva categoría' : 'Editar categoría')),
           content: SizedBox(
             width: 512,
             child: SingleChildScrollView(
@@ -1000,7 +1000,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text(row == null ? 'Nuevo banner' : 'Editar banner')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Nuevo banner' : 'Editar banner')),
           content: SizedBox(
             width: 530,
             child: SingleChildScrollView(
@@ -1190,7 +1190,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text(row == null ? 'Nueva sección' : 'Editar sección')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Nueva sección' : 'Editar sección')),
           content: SizedBox(
             width: 480,
             child: SingleChildScrollView(
@@ -1284,7 +1284,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         final ok = await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: const AdminDialogHeader(child: Text('¿Eliminar esta sección?')),
+            titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('¿Eliminar esta sección?')),
             content: Text(
               '"${row['title']}" dejará de aparecer en el inicio de Delivery.',
             ),
@@ -1423,7 +1423,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setLocal) => AlertDialog(
-          title: AdminDialogHeader(child: Text('Servicios y tarifas · ${row['name'] ?? 'Comercio'}')),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Servicios y tarifas · ${row['name'] ?? 'Comercio'}')),
           content: SizedBox(
             width: 520,
             child: SingleChildScrollView(

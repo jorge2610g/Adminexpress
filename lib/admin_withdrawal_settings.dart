@@ -263,7 +263,7 @@ Future<void> showWithdrawalQr(BuildContext context, String path) async {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('QR del conductor')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('QR del conductor')),
         content: SizedBox(
           width: 360,
           child: InteractiveViewer(

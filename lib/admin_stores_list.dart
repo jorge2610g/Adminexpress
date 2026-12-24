@@ -134,7 +134,7 @@ class _AdminStoresListState extends State<AdminStoresList> {
     final name = '${m['name'] ?? 'Local'}';
     const strong = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: svInk);
     const soft = TextStyle(fontSize: 12, color: Color(0xFF64748B));
-    return LayoutBuilder(builder: (_, box) {
+    return LayoutBuilder(builder: (context, box) {
       const cell = TextStyle(fontSize: 13, color: svInk);
       if (box.maxWidth < 760) {
         // `.fr.t`: nombre arriba y los datos en línea debajo.
@@ -147,7 +147,7 @@ class _AdminStoresListState extends State<AdminStoresList> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 11),
             // Línea entre un local y otro; el último no la lleva.
-            decoration: BoxDecoration(border: identical(m, widget.merchants.last) ? null : const Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
+            decoration: BoxDecoration(border: AdminLastRow.of(context) ? null : const Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
                 storeIcon(m),
@@ -177,7 +177,8 @@ class _AdminStoresListState extends State<AdminStoresList> {
         onTap: () => widget.onOpen(m),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
+          decoration: BoxDecoration(
+              border: AdminLastRow.of(context) ? null : const Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
           child: _cells(
             Row(children: [
               storeIcon(m),
@@ -226,10 +227,10 @@ class _AdminStoresListState extends State<AdminStoresList> {
             if (both) AdminBoardTab('super', 'Súper', (m) => storeKind(m) == 'Súper'),
           ],
           header: LayoutBuilder(builder: (_, box) {
-            if (box.maxWidth < 760) return const SizedBox(height: 4);
+            if (box.maxWidth < 760) return const SizedBox.shrink();
             const head = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF64748B));
             return Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              padding: const EdgeInsets.only(top: 14, bottom: 6),
               child: _cells(
                 const Text('Local', style: head),
                 [for (final t in const ['Ahora', 'Nota', 'Hoy', 'Vendido hoy', 'Qué usa']) Text(t, style: head)],

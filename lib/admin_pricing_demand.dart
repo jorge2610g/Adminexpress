@@ -357,7 +357,7 @@ class _DemandDialogState extends State<_DemandDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const AdminDialogHeader(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Precio por demanda'),
           Text('Todas las ciudades', style: TextStyle(fontSize: 12.5, color: adminUiMuted)),
         ])),

@@ -165,7 +165,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const AdminDialogHeader(child: Text('Confirmar prueba de carga en Producción')),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Confirmar prueba de carga en Producción')),
         content: Text(
           'Ciudad de prueba: $selectedCityLabel. '
           'Este escenario será visible dentro del alcance operativo real. '

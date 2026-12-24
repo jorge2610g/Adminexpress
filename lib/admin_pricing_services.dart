@@ -122,7 +122,7 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
     ]);
   }
 
-  Widget _row(Json row, bool wide) {
+  Widget _row(Json row, bool wide, {bool last = false}) {
     final state = d.stateOf(row);
     final vehicle = friendlyVehicle('${row['vehicle_type'] ?? ''}');
     final chip = SvChip(state, serviceStateColors[state]!);
@@ -142,7 +142,8 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
       ]),
     );
     final offer = _rate(row, 'offer'), fixed = _rate(row, 'fixed');
-    final line = BoxDecoration(border: const Border(bottom: BorderSide(color: Color(0xFFEDF1F6))));
+    // El último servicio no lleva línea debajo.
+    final line = BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: Color(0xFFEDF1F6))));
     if (wide) {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -240,9 +241,10 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
                     ],
                     const SizedBox(width: 42),
                   ]),
-                if (wide) const SizedBox(height: 14),
+                // Los títulos, como en las demás tablas: 6 de margen y 10 de hueco.
+                if (wide) const SizedBox(height: 16),
                 if (d.shown.isEmpty) const Text('No hay servicios.'),
-                for (final row in d.shown) _row(row, wide),
+                for (final (i, row) in d.shown.indexed) _row(row, wide, last: i == d.shown.length - 1),
               ]);
             }),
           ]),

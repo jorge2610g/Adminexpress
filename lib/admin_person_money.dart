@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'admin_wallets_helpers.dart';
-import 'admin_module_ui.dart' show adminConfirm, AdminDialogHeader, AdminMoreOptions, AdminWide;
+import 'admin_module_ui.dart' show adminConfirm, AdminDialogHeader, AdminMoreOptions, AdminWide, adminTitlePadding;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/supabase_client.dart';
@@ -285,7 +285,7 @@ Future<bool> assignDriverPlan(BuildContext context, {required String channel, re
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setLocal) => AlertDialog(
-        title: AdminDialogHeader(
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(
           child: Text(
             'Plan de ' +
                 (driver['full_name']?.toString().trim().isNotEmpty == true

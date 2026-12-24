@@ -61,7 +61,7 @@ class _AdminOperatorSubscriptionsPageState extends State<AdminOperatorSubscripti
         context: context,
         builder: (context) => StatefulBuilder(
           builder: (context, update) => AlertDialog(
-            title: AdminDialogHeader(busy: saving, child: Text(plan == null ? 'Nuevo plan de ${widget.zoneName}' : 'Editar plan de ${widget.zoneName}')),
+            titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: saving, child: Text(plan == null ? 'Nuevo plan de ${widget.zoneName}' : 'Editar plan de ${widget.zoneName}')),
             content: SizedBox(
               width: 480,
               child: SingleChildScrollView(

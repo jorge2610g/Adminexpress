@@ -243,7 +243,7 @@ class _PlaceDialogState extends State<_PlaceDialog> {
     final valid = points.length >= 3 && (numOf(fare.text) ?? 0) > 0 && name.text.trim().isNotEmpty;
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
-      title: AdminDialogHeader(child: Text(row == null ? 'Nuevo lugar con precio propio' : 'Editar lugar')),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Nuevo lugar con precio propio' : 'Editar lugar')),
       content: SizedBox(
         width: 640,
         child: SingleChildScrollView(

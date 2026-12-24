@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'admin_module_ui.dart' show AdminDialogSection;
+import 'core/admin_ui.dart';
+
 /// Pick exactly ONE authoritative geographic mode for the whole operating zone.
 /// The DB RPC enforces the same invariant transactionally.
 class AdminZoneCoverageEditor extends StatelessWidget {
@@ -36,28 +39,26 @@ class AdminZoneCoverageEditor extends StatelessWidget {
     final center = isPolygon && polygonPoints.isNotEmpty
         ? polygonPoints.first
         : LatLng(_lat ?? -18, _lng ?? -66);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AdminDialogSection(
+      icon: Icons.radar_rounded,
+      title: 'Tipo de cobertura',
       children: [
-        const Text('Tipo de cobertura', style: TextStyle(
-          fontSize: 15, fontWeight: FontWeight.w800,
-        )),
-        const SizedBox(height: 5),
         const Text('Selecciona un solo método. El otro no tendrá efecto.',
-          style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+          style: TextStyle(color: adminUiMuted, fontSize: 12.5),
         ),
-        const SizedBox(height: 12),
-        SegmentedButton<String>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: 'radius', icon: Icon(Icons.radar_rounded),
-              label: Text('Radio')),
-            ButtonSegment(value: 'polygon', icon: Icon(Icons.polyline_rounded),
-              label: Text('Polígono')),
-          ],
-          selected: {mode},
-          onSelectionChanged: (s) => onModeChanged(s.first),
-        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (value, icon, label) in const [
+            ('radius', Icons.radar_rounded, 'Radio'),
+            ('polygon', Icons.polyline_rounded, 'Polígono'),
+          ])
+            AdminPillChoice(
+              icon: icon,
+              label: label,
+              selected: mode == value,
+              onSelected: (_) => onModeChanged(value),
+            ),
+        ]),
         const SizedBox(height: 12),
         Text(
           isPolygon
