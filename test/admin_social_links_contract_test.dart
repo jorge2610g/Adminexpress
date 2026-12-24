@@ -6,10 +6,8 @@ void main() {
   final settings = File('lib/admin_control_sections.dart').readAsStringSync();
   final panel = File('lib/admin_panel.dart').readAsStringSync();
 
-  test('Configuración tiene la pestaña Redes sociales con su tarjeta', () {
-    expect(settings, contains("'Redes sociales',\n      'Asesores de ventas',\n      'Enlaces de descarga',\n    ];"));
-    expect(settings, contains('case 8:\n        content = AdminSocialLinksSettingsCard('));
-    expect(settings, contains("settingsTab == 7 || settingsTab == 8 || settingsTab == 9"));
+  test('Enlaces y redes muestra la tarjeta de redes sociales', () {
+    expect(File('lib/admin_config_pages.dart').readAsStringSync(), contains('AdminSocialLinksSettingsCard(canEdit: canEdit)'));
     expect(settings, contains("title: 'Redes sociales'"));
   });
 
@@ -23,7 +21,7 @@ void main() {
   });
 
   test('solo el super admin edita; el resto ve los campos en solo lectura', () {
-    expect(panel, contains("canEditSocialLinks:\n              adminAccess['role'] == 'super_admin' && !_readOnly"));
+    expect(panel, contains("return AdminLinksPage(\n          canEdit: adminAccess['role'] == 'super_admin' && !_readOnly"));
     expect(settings, contains('enabled: widget.canEdit'));
     expect(settings, contains('!widget.canEdit || saving'));
   });

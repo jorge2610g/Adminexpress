@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final panel = File('lib/admin_gift_coupons.dart').readAsStringSync();
   final benefits = File('lib/admin_benefits.dart').readAsStringSync();
-  final switches = File('lib/admin_feature_switches_card.dart').readAsStringSync();
+  final switches = File('lib/admin_rules.dart').readAsStringSync();
 
   test('el panel genera, lista e imprime cupones de regalo con el logo de Express', () {
     expect(panel, contains("'admin_gift_coupons_generate_v1'"));

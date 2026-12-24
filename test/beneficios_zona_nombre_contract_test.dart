@@ -16,11 +16,11 @@ void main() {
     expect(
       panel,
       contains(
-        '        return AdminBenefitsPage(\n'
-        '          channel: _sectionChannel(35),\n'
-        '          zoneId: adminZoneId,\n'
-        '          countryCode: adminCountryCode,\n'
-        '        );',
+        '          return AdminBenefitsPage(\n'
+        '            channel: _sectionChannel(35),\n'
+        '            zoneId: adminZoneId,\n'
+        '            countryCode: adminCountryCode,\n'
+        '          );',
       ),
     );
   });

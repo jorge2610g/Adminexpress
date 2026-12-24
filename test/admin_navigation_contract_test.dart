@@ -18,7 +18,7 @@ void main() {
         .map((match) => match.group(1)!)
         .toList();
 
-    expect(labels, hasLength(44));
+    expect(labels, hasLength(46));
     expect(labels[24], 'Delivery Fase 2 / Express Plus');
     expect(labels[35], 'Beneficios Express');
     expect(labels[36], 'Banners publicitarios');
@@ -29,15 +29,17 @@ void main() {
     expect(labels[41], 'Soporte');
     expect(labels[42], 'Tutoriales');
     expect(labels[43], 'Pedidos y viajes');
+    expect(labels[44], 'Reglas de viajes');
+    expect(labels[45], 'Enlaces y redes');
     // Junta Viajes, Envíos, Pedidos y Despacho manual: esas entradas ya no están en el menú.
-    expect(panel, contains("('OPERACIONES', [1, 43, 39, 4, 40, 5, 6]),"));
+    expect(panel, contains("('OPERACIONES', [1, 43, 39, 44, 4, 40, 5, 6]),"));
     expect(panel, contains("('OPERACIONES', [1, 43, 4, 5, 6]),"));
     expect(panel, contains("39: 'trips'"));
     expect(panel, contains("35: 'benefits'"));
     expect(panel, contains("if (index == 35 && adminAccess['role'] == 'super_admin')"));
     expect(panel, contains("36: 'passenger_ads'"));
     expect(panel, contains("if (index == 36 && adminAccess['role'] == 'super_admin')"));
-    expect(panel, contains('case 35:\n        return AdminBenefitsPage('));
+    expect(panel, contains('case 35:\n        return _moduleWithRules(35,'));
     expect(panel, contains('_sectionChannel(35)'));
 
     final environmentBlock = RegExp(

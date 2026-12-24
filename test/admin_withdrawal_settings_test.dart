@@ -15,7 +15,7 @@ void main() {
     expect(wallets, contains('AdminWithdrawalSettingsCard('));
     final card = File('lib/admin_withdrawal_settings.dart').readAsStringSync();
     expect(card, contains('admin_set_wallet_withdrawal_settings_v1'));
-    final sw = File('lib/admin_feature_switches_card.dart').readAsStringSync();
+    final sw = File('lib/admin_rules.dart').readAsStringSync();
     expect(sw, contains("'driver_withdrawals_enabled'"));
   });
 

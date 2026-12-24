@@ -11,7 +11,7 @@ void main() {
   });
 
   test('Funciones de la app ya no trae los interruptores sueltos', () {
-    final src = File('lib/admin_feature_switches_card.dart').readAsStringSync();
+    final src = File('lib/admin_rules.dart').readAsStringSync();
     expect(src, isNot(contains('auto_coming_soon_enabled')));
     expect(src, isNot(contains('motocar_coming_soon_enabled')));
   });

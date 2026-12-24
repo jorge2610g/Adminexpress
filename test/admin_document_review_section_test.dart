@@ -22,6 +22,12 @@ Map<String, dynamic> _case(String id, {String status = 'pending', bool blocks = 
 
 Widget _host(Widget child) => MaterialApp(home: Scaffold(body: SingleChildScrollView(child: child)));
 
+Future<void> _more(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const ValueKey('document-review-more')));
+  await tester.tap(find.byKey(const ValueKey('document-review-more')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   test('textos de motivos, estado y cuenta vinculada', () {
     expect(documentReviewReasonsText(['number_duplicate', 'expired']),
@@ -57,7 +63,7 @@ void main() {
       },
     )));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Modo sombra'), findsWidgets);
+    await _more(tester);
     expect(find.textContaining('Lecturas este mes: 4 de 300'), findsOneWidget);
     expect(find.textContaining('US\$ 0.0036'), findsOneWidget);
     expect(find.textContaining('termina en …789'), findsNWidgets(2));
@@ -105,14 +111,21 @@ void main() {
     expect(asked, ['pending', 'approved']);
   });
 
-  testWidgets('apagado: los botones de lectura quedan deshabilitados', (tester) async {
+  testWidgets('con el nombre se puede abrir la ficha; en solo lectura no se resuelve', (tester) async {
+    final opened = <String>[];
     await tester.pumpWidget(_host(AdminDocumentReviewSection(
-      loader: (status) async => {'shadow_enabled': false, 'cases': <dynamic>[]},
+      canEdit: false,
+      loader: (status) async => {'cases': [_case('c1')]},
+      people: (cases, decisions) async => {
+        for (final c in cases) c: {'driver_id': 'd1', 'name': 'Conductor Uno'},
+      },
+      onOpenDriver: opened.add,
     )));
     await tester.pumpAndSettle();
-    final button = tester.widget<OutlinedButton>(find.byKey(const ValueKey('document-review-drain')));
-    expect(button.onPressed, isNull);
-    expect(find.textContaining('Apagado'), findsOneWidget);
+    expect(find.text('Conductor Uno'), findsOneWidget);
+    expect(find.byKey(const ValueKey('document-review-approve-c1')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('document-review-open-c1')));
+    expect(opened, ['d1']);
   });
 
   testWidgets('relleno y búsqueda muestran el resultado', (tester) async {
@@ -123,9 +136,11 @@ void main() {
       drain: () async => {'ok': true, 'processed': 0},
     )));
     await tester.pumpAndSettle();
+    await _more(tester);
     await tester.tap(find.byKey(const ValueKey('document-review-backfill')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Quedaron 4'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('document-review-scan')));
     await tester.tap(find.byKey(const ValueKey('document-review-scan')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Se crearon 1'), findsOneWidget);
@@ -134,15 +149,8 @@ void main() {
     expect(find.textContaining('Se leyeron 0 de 0'), findsOneWidget);
   });
 
-  test('los interruptores nuevos están en el panel y la sección montada', () {
-    final card = File('lib/admin_feature_switches_card.dart').readAsStringSync();
-    expect(card, contains("'doc_review_shadow_enabled'"));
-    expect(card, contains("'doc_review_enforce_enabled'"));
-    expect(card, contains('Leer carnets y licencias de conductores (modo sombra)'));
-    expect(card, contains('Mandar duplicados a revisión'));
-    expect(File('lib/admin_control_sections.dart').readAsStringSync(), contains('AdminDocumentReviewSection()'));
+  test('no pide el número completo del documento', () {
     final section = File('lib/admin_document_review_section.dart').readAsStringSync();
-    expect(section, isNot(contains('full_name')));
     expect(section, isNot(contains('number_hmac')));
   });
 }
