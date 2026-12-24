@@ -90,6 +90,7 @@ class AdminDocumentReviewSection extends StatefulWidget {
     this.onOpenDriver,
     this.canEdit = true,
     this.showTools = true,
+    this.toolsOnly = false,
   });
 
   final DocumentReviewLoader? loader;
@@ -103,6 +104,9 @@ class AdminDocumentReviewSection extends StatefulWidget {
 
   /// Lecturas y búsquedas de todas las ciudades: solo para el administrador central.
   final bool showTools;
+
+  /// Solo las herramientas de lectura: los casos están en la bandeja de Solicitudes.
+  final bool toolsOnly;
 
   @override
   State<AdminDocumentReviewSection> createState() => _AdminDocumentReviewSectionState();
@@ -285,9 +289,9 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Expanded(
-              child: Text('Documentos por revisar',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Expanded(
+              child: Text(widget.toolsOnly ? 'Lectura de documentos' : 'Documentos por revisar',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             ),
             IconButton(
               tooltip: 'Actualizar',
@@ -295,7 +299,7 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
               icon: const Icon(Icons.refresh_rounded),
             ),
           ]),
-          const Text('El sistema tuvo dudas. Lo demás ya se aprobó solo.'),
+          if (!widget.toolsOnly) const Text('El sistema tuvo dudas. Lo demás ya se aprobó solo.'),
           const SizedBox(height: 8),
           if (_loading && _data.isEmpty)
             const Padding(
@@ -305,6 +309,7 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
           else if (_error != null)
             Text('No se pudieron cargar los casos: $_error')
           else ...[
+            if (!widget.toolsOnly) ...[
             Wrap(spacing: 8, children: [
               for (final f in _filters.entries)
                 ChoiceChip(
@@ -391,6 +396,7 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
                       ),
                   ]),
                 ),
+            ],
             const SizedBox(height: 8),
             if (widget.showTools) Material(type: MaterialType.transparency, child: ExpansionTile(
               key: const ValueKey('document-review-more'),

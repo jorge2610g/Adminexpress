@@ -1,9 +1,8 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'core/admin_responsive.dart';
 
 import 'admin_csv_download.dart';
+import 'admin_person_money.dart';
 import 'admin_wallets_helpers.dart';
 import 'admin_withdrawal_settings.dart';
 import 'core/admin_friendly_error.dart';
@@ -96,16 +95,6 @@ class _AdminWalletsPageState extends State<AdminWalletsPage>
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(date.day)}/${two(date.month)}/${date.year} '
         '${two(date.hour)}:${two(date.minute)}';
-  }
-
-  String _idempotencyKey() {
-    final random = Random.secure();
-    String part(int length) => List.generate(
-          length,
-          (_) => random.nextInt(16).toRadixString(16),
-        ).join();
-    return '${part(8)}-${part(4)}-4${part(3)}-'
-        '${(8 + random.nextInt(4)).toRadixString(16)}${part(3)}-${part(12)}';
   }
 
   void _toast(String message) => ScaffoldMessenger.of(context)
@@ -559,119 +548,10 @@ class _AdminWalletsPageState extends State<AdminWalletsPage>
 
   Future<void> _adjust(Map<String, dynamic> data) async {
     final user = _map(data['user']);
-    final userId = user['id']?.toString() ?? '';
-    final code = (data['currency_code'] ?? currency).toString();
-    final amountController = TextEditingController();
-    final reasonController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    var direction = 'credit';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          title: const Text('Ajustar saldo manualmente'),
-          content: SizedBox(
-            width: 420,
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${user['full_name'] ?? 'Usuario'} · saldo actual '
-                      '${_money(data['balance'], code)}'),
-                  const SizedBox(height: 12),
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(
-                          value: 'credit',
-                          icon: Icon(Icons.add),
-                          label: Text('Abonar')),
-                      ButtonSegment(
-                          value: 'debit',
-                          icon: Icon(Icons.remove),
-                          label: Text('Descontar')),
-                    ],
-                    selected: {direction},
-                    onSelectionChanged: (v) => update(() => direction = v.first),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: amountController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                        labelText: 'Monto ($code)',
-                        border: const OutlineInputBorder()),
-                    validator: (raw) {
-                      final v = double.tryParse(
-                          (raw ?? '').trim().replaceAll(',', '.'));
-                      if (v == null || v <= 0) return 'Ingresa un monto mayor a 0';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: reasonController,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                        labelText: 'Comentario / justificación (requerido)',
-                        border: OutlineInputBorder()),
-                    validator: (raw) => (raw ?? '').trim().length < 3
-                        ? 'Escribe al menos 3 caracteres'
-                        : null,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancelar')),
-            FilledButton(
-              style: direction == 'debit'
-                  ? FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFB3261E))
-                  : null,
-              onPressed: () {
-                if (formKey.currentState?.validate() == true) {
-                  Navigator.pop(dialogContext, true);
-                }
-              },
-              child: Text(direction == 'credit' ? 'Abonar' : 'Descontar'),
-            ),
-          ],
-        ),
-      ),
-    );
-    final amount =
-        double.tryParse(amountController.text.trim().replaceAll(',', '.'));
-    final reason = reasonController.text.trim();
-    amountController.dispose();
-    reasonController.dispose();
-    if (confirmed != true || amount == null || userId.isEmpty) return;
-    setState(() => busyIds.add(userId));
-    try {
-      final result = await supabase.rpc('admin_finance_adjust_wallet_v1',
-          params: {
-            'p_zone_id': widget.zoneId,
-            'p_user_id': userId,
-            'p_direction': direction,
-            'p_amount': amount,
-            'p_reason': reason,
-            'p_idempotency_key': _idempotencyKey(),
-          });
-      final response = _map(result);
-      if (!mounted) return;
-      _toast('Ajuste aplicado. Saldo nuevo: '
-          '${_money(response['balance_after'], code)}.');
-      await _loadAll();
-    } catch (e) {
-      if (mounted) _toast(friendlyError(e));
-    } finally {
-      if (mounted) setState(() => busyIds.remove(userId));
-    }
+    final done = await adjustPersonWallet(context,
+        zoneId: widget.zoneId, userId: user['id']?.toString() ?? '', name: (user['full_name'] ?? 'Usuario').toString(),
+        balance: data['balance'], currency: (data['currency_code'] ?? currency).toString());
+    if (done && mounted) await _loadAll();
   }
 
   // ---------------------------------------------------------------- retiros

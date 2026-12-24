@@ -10,16 +10,13 @@ void main() {
     panel = File('lib/admin_panel.dart').readAsStringSync();
   });
 
-  test('conductores abre en pendientes y pide la lista filtrada por estado', () {
-    expect(panel, contains("String driverStatus = 'pending';"));
-    expect(panel, contains("'admin_driver_list_v5',"));
-    expect(panel, contains("'admin_driver_count_v2',"));
-    expect(panel, contains("'p_status': driverStatus,"));
-    expect(panel, contains("label: 'Pendientes'"));
-    expect(panel, contains("label: 'Activos'"));
-    expect(panel, contains("label: 'Rechazados'"));
-    expect(panel, contains("label: 'Suspendidos'"));
-    expect(panel, contains("'No hay conductores pendientes.'"));
+  test('conductores usa la lista nueva y conserva todos los estados', () {
+    final board = File('lib/admin_drivers_board.dart').readAsStringSync();
+    expect(panel, contains('AdminDriversBoard('));
+    expect(board, contains("'admin_drivers_board_v1'"));
+    for (final tab in ['Todos', 'Conectados', 'Por aprobar', 'Con un problema', 'Activos', 'Suspendidos', 'Rechazados', 'Modo pasajero']) {
+      expect(board, contains("'$tab'"), reason: tab);
+    }
   });
 
   test('usuarios muestra todos por defecto y ofrece rechazados y bloqueados', () {
@@ -31,7 +28,7 @@ void main() {
   });
 
   test('cambiar de filtro reinicia la lista con una clave nueva', () {
-    expect(panel, contains("ValueKey('drivers-' + revision.toString() + driverStatus)"));
+    expect(panel, contains(r"ValueKey('drivers-${_sectionChannel(4)}-$adminZoneId-$_driversTab')"));
     expect(panel, contains("ValueKey('users-' + revision.toString() + (userStatus ?? 'all'))"));
   });
 }

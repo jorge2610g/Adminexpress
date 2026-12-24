@@ -1,3 +1,11 @@
+## 2026-12-24 · Rediseño del panel, parte 2: Conductores y Solicitudes (#NNC)
+
+- Conductores (`lib/admin_drivers_board.dart`): lista con buscador, pestañas con cantidad y qué hace cada uno ahora, servicios, nota, plan, saldo y si algo le impide recibir pedidos. Los operadores no ven dinero.
+- Ficha del conductor con pestañas: Resumen («¿Puede recibir pedidos?»), Documentos, Servicios, Datos y vehículo, Viajes, Dinero e Historial.
+- Solicitudes (`lib/admin_driver_requests.dart`): una sola bandeja con conductores nuevos, documentos con dudas, servicios y cambios de perfil; al lado, Respondidas y Aprobación automática (con la lectura de documentos).
+- Las reglas de la app del conductor están en Conductores → Ajustes.
+- Necesita la migración de solo lectura `admin_conductores_y_clientes_resumen` (repositorio Expressdelivery).
+
 ## 2026-12-24 · Rediseño del panel, parte 1: menú, selector e Inicio (#382)
 
 - El menú pasa de 30 entradas a 18 módulos (`lib/admin_shell.dart`). Ninguna pantalla se quitó: las que comparten módulo son pestañas en una sola fila, con sus reglas al lado.
