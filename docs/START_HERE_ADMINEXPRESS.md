@@ -30,6 +30,8 @@ Panel de administración de Express. Hay **una sola web**: `https://admin.expres
 | `lib/admin_restaurant_panel_access.dart`, `lib/restaurant_panel_*.dart` | «Ir al panel del restaurante»: acceso temporal de 30 minutos, en el entorno elegido arriba |
 | `lib/admin_marketplace*.dart`, `lib/admin_delivery_*.dart` | Market: locales, pedidos, liquidaciones y comisiones |
 | `lib/admin_driver_*.dart` | Conductores: documentos, solicitudes, tutoriales, prioridad, niveles y suscripciones |
+| `lib/admin_shell.dart`, `lib/admin_home.dart` | Menú de 18 módulos e Inicio |
+| `lib/admin_people_board.dart`, `lib/admin_drivers_board.dart`, `lib/admin_person_money.dart` | Lista de personas (Conductores; falta Clientes), y saldo y planes de una persona |
 | `lib/admin_benefits.dart`, `lib/admin_gift_coupons.dart` | Beneficios y cupones |
 | `lib/admin_single_app_release.dart` | Builds y actualizaciones de la app (`app_releases`) |
 | `lib/admin_environment_*.dart` | Entorno de la cuenta y reportes por entorno |
@@ -55,7 +57,7 @@ Panel de administración de Express. Hay **una sola web**: `https://admin.expres
 ## 6. Estado (2026-12-24)
 
 - **Versión 1.1.4 (52)**, web y Android: «Pedidos y viajes», liquidaciones por país, PIN del cliente, zona predeterminada, Configuración ordenada, operador de ciudad y panel del restaurante por entorno.
-- **En marcha (aprobado):** el rediseño completo (grupo R de la maqueta), por partes; la 1 es menú, selector e Inicio.
+- **En marcha (aprobado):** el rediseño completo (grupo R de la maqueta), por partes. Hechas la 1 (menú, selector e Inicio) y la 2 (Conductores y Solicitudes). **Lo que falta y cómo seguir: `docs/REDISENO_PANEL_PENDIENTE.md`.**
 - **Esperando al propietario:** las reglas de Demanda.
 - **Operadores:** 10 de los 21 módulos se pueden marcar pero todavía no dan acceso; el panel lo dice en cada uno.
 - Los pendientes del proyecto entero están en `Expressdelivery/docs/ESTADO_ACTUAL.md`.
@@ -65,6 +67,7 @@ Panel de administración de Express. Hay **una sola web**: `https://admin.expres
 | Archivo | Tema |
 |---|---|
 | `docs/CHANGELOG_ACTIVE.md` | Registro de cambios del panel (lo más nuevo arriba) |
+| `docs/REDISENO_PANEL_PENDIENTE.md` | **Qué falta del rediseño y cómo terminarlo** |
 | `docs/maquetas/flujo-panel/LEEME.md` | Maqueta completa del panel y rediseño propuesto |
 | `docs/admin-central-access.md` | Acceso por usuario |
 | `docs/PREVIEW_PRODUCTION_PARITY_RULE.md` | Paridad entre Prueba y Producción |

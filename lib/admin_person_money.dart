@@ -337,4 +337,3 @@ Future<bool> assignDriverPlan(BuildContext context, {required String channel, re
     return false;
   }
 }
-
