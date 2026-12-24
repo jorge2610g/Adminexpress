@@ -1,3 +1,9 @@
+## 2026-12-24 · Inicio con los 4 servicios en «General» y listas que abren en lo pendiente (PR #392)
+
+- **«Portada y categorías › General»** edita el inicio de la app debajo del mapa: ordenar, encender, editar, agregar y eliminar secciones de banners, categorías, locales y productos (`admin_home_sections_list/save/order/delete`, por ciudad y entorno). La app lo muestra solo con los 4 servicios activos. Los tipos de local y «Nombre y textos de la portada» pasan a «Ajustes».
+- **Listas (pedido del propietario):** Conductores abre en «Por aprobar», Clientes en «Nuevos» y Locales en «Pendientes»; «Todos» va al final. Al buscar se pasa sola a «Todos» y al borrar vuelve.
+- La lista de locales ya no pide lo de la portada. Maqueta igual.
+
 ## 2026-12-24 · Editar zona: Restaurante y Supermercado mandan sobre Market (PR #391)
 
 - **Corregido:** al editar una ciudad de un país distinto del elegido arriba, el formulario mostraba y guardaba el país equivocado.

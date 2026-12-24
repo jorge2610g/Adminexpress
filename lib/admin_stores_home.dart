@@ -5,37 +5,39 @@ import 'admin_services_dialogs.dart' show SvChip;
 import 'admin_services_model.dart';
 import 'core/admin_ui.dart';
 
-/// Pestaña «Portada y categorías»: banners y carruseles de la app y las categorías.
+/// Pestaña «Portada y categorías»: en General, las secciones del inicio; en cada servicio,
+/// sus banners, carruseles y categorías.
 class AdminStoresHome extends StatelessWidget {
-  final List<Map<String, dynamic>> banners, sections, categories, merchants;
+  final List<Map<String, dynamic>> banners, sections, merchants;
 
   /// Disponible en el entorno que se está viendo.
   final bool Function(Map<String, dynamic> row) visible;
   final Future<void> Function() onRefresh;
-  final VoidCallback onSettings, onNewBanner, onNewSection, onNewCategory;
-  final void Function(Map<String, dynamic>) onBanner, onSection, onCategory;
+  final VoidCallback onSettings, onNewBanner, onNewSection;
+  final void Function(Map<String, dynamic>) onBanner, onSection;
 
   /// Selector de servicio y, si hay uno elegido, sus categorías.
   final Widget scope;
   final Widget? serviceCategories;
 
+  /// Lo que se ve con «General» elegido (sin servicio).
+  final Widget? general;
+
   const AdminStoresHome({
     super.key,
     required this.banners,
     required this.sections,
-    required this.categories,
     required this.merchants,
     required this.visible,
     required this.onRefresh,
     required this.onSettings,
     required this.onNewBanner,
     required this.onNewSection,
-    required this.onNewCategory,
     required this.onBanner,
     required this.onSection,
-    required this.onCategory,
     required this.scope,
     this.serviceCategories,
+    this.general,
   });
 
   bool _on(Map<String, dynamic> row) => row['active'] == true && visible(row);
@@ -66,56 +68,77 @@ class AdminStoresHome extends StatelessWidget {
         children: [
           scope,
           const SizedBox(height: 12),
-          AdminCard(
-            title: 'Portada de la app',
-            subtitle: 'Lo que ve el cliente al entrar.',
-            trailing: PopupMenuButton<String>(
-              tooltip: 'Agregar',
-              onSelected: (v) => v == 'banner'
-                  ? onNewBanner()
-                  : v == 'section'
-                      ? onNewSection()
-                      : onSettings(),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'banner', child: Text('Banner')),
-                PopupMenuItem(value: 'section', child: Text('Carrusel')),
-                PopupMenuItem(value: 'texts', child: Text('Nombre y textos de la portada')),
-              ],
-              child: IgnorePointer(
-                child: OutlinedButton.icon(onPressed: () {}, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Agregar')),
-              ),
-            ),
-            children: [
-              const Divider(height: 1, color: adminUiLine),
-              for (final b in banners) _row(Icons.campaign_outlined, b, 'Banner', _bannerKind(b), () => onBanner(b)),
-              for (final s in sections)
-                _row(Icons.view_carousel_outlined, s, 'Sección', 'Carrusel · orden ${s['sort_order'] ?? ''}', () => onSection(s)),
-              if (banners.isEmpty && sections.isEmpty) const Text('Todavía no hay banners ni carruseles.'),
-            ],
-          ),
-          if (serviceCategories != null)
-            serviceCategories!
-          else
+          if (general != null)
+            general!
+          else ...[
             AdminCard(
-              title: 'Categorías',
-              trailing: OutlinedButton.icon(
-                  onPressed: onNewCategory, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Agregar')),
+              title: 'Portada de la app',
+              subtitle: 'Lo que ve el cliente al entrar.',
+              trailing: PopupMenuButton<String>(
+                tooltip: 'Agregar',
+                onSelected: (v) => v == 'banner'
+                    ? onNewBanner()
+                    : v == 'section'
+                        ? onNewSection()
+                        : onSettings(),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'banner', child: Text('Banner')),
+                  PopupMenuItem(value: 'section', child: Text('Carrusel')),
+                  PopupMenuItem(value: 'texts', child: Text('Nombre y textos de la portada')),
+                ],
+                child: IgnorePointer(
+                  child: OutlinedButton.icon(onPressed: () {}, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Agregar')),
+                ),
+              ),
               children: [
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final c in categories)
-                    ActionChip(
-                      shape: const StadiumBorder(),
-                      label: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text('${c['name'] ?? 'Categoría'}${_on(c) ? '' : ' · apagada'}'),
-                        const SizedBox(width: 7),
-                        const Icon(Icons.edit_outlined, size: 14, color: adminUiInk),
-                      ]),
-                      onPressed: () => onCategory(c),
-                    ),
-                ]),
-                if (categories.isEmpty) const Text('Todavía no hay categorías.'),
+                const Divider(height: 1, color: adminUiLine),
+                for (final b in banners) _row(Icons.campaign_outlined, b, 'Banner', _bannerKind(b), () => onBanner(b)),
+                for (final s in sections)
+                  _row(Icons.view_carousel_outlined, s, 'Sección', 'Carrusel · orden ${s['sort_order'] ?? ''}', () => onSection(s)),
+                if (banners.isEmpty && sections.isEmpty) const Text('Todavía no hay banners ni carruseles.'),
               ],
             ),
+            if (serviceCategories != null) serviceCategories!,
+          ],
+        ],
+      );
+}
+
+/// Los tipos de local de la app (Restaurantes, Mercados…); va en «Ajustes».
+class AdminStoreTypesCard extends StatelessWidget {
+  final List<Map<String, dynamic>> categories;
+  final bool Function(Map<String, dynamic> row) visible;
+
+  /// `null` en solo lectura.
+  final VoidCallback? onNew;
+  final void Function(Map<String, dynamic>)? onEdit;
+
+  const AdminStoreTypesCard({super.key, required this.categories, required this.visible, this.onNew, this.onEdit});
+
+  bool _on(Map<String, dynamic> row) => row['active'] == true && visible(row);
+
+  @override
+  Widget build(BuildContext context) => AdminCard(
+        title: 'Tipos de local',
+        trailing: onNew == null
+            ? null
+            : OutlinedButton.icon(onPressed: onNew, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Agregar')),
+        children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final c in categories)
+              ActionChip(
+                shape: const StadiumBorder(),
+                label: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('${c['name'] ?? 'Categoría'}${_on(c) ? '' : ' · apagada'}'),
+                  if (onEdit != null) ...[
+                    const SizedBox(width: 7),
+                    const Icon(Icons.edit_outlined, size: 14, color: adminUiInk),
+                  ],
+                ]),
+                onPressed: onEdit == null ? null : () => onEdit!(c),
+              ),
+          ]),
+          if (categories.isEmpty) const Text('Todavía no hay categorías.'),
         ],
       );
 }

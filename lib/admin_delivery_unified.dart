@@ -64,6 +64,14 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
       ));
 
   List<Widget> _extras(BuildContext context, AdminRulesController rules, String environment) => [
+        AdminMarketplacePage(
+          key: ValueKey('store-types-$environment-${widget.zoneId}'),
+          channel: environment,
+          zoneId: widget.zoneId,
+          countryCode: widget.countryCode,
+          readOnly: widget.readOnly,
+          settingsOnly: true,
+        ),
         AdminCard(children: [
           AdminRow(
             icon: Icons.fact_check_outlined,

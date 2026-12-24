@@ -109,7 +109,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
   // Estado de los viajes en la lista y en la exportación: null = todos.
   /// Lista con la que abre Conductores cuando se llega desde un aviso.
-  String _driversTab = 'todos';
+  String _driversTab = 'por_aprobar';
 
   String? usersZoneId;
   String? usersCity;
@@ -1184,7 +1184,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         _servicesTab = 'Por atender';
         _servicesFocus = target.ref.isEmpty ? null : target.ref;
       }
-      _driversTab = target.kind == 'document' ? 'problema' : 'todos';
+      _driversTab = target.kind == 'document' ? 'problema' : 'por_aprobar';
       selectedLiveTripId = null;
       _moduleTabs.remove(value);
       _localServices = null;
@@ -1229,7 +1229,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       if (value == 1 && section != 1 && _scopeReady) {
         _liveFuture = _liveState();
       }
-      _driversTab = 'todos';
+      _driversTab = 'por_aprobar';
       _moduleTabs.remove(value);
       section = value;
     });

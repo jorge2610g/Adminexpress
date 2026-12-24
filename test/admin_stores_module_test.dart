@@ -40,6 +40,11 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('2 locales · 14 pedidos hoy · CLP 98.000 vendidos'), findsOneWidget);
+    // Al entrar se ve lo que está por aprobar, no todos los locales.
+    expect(find.text('No hay locales por aprobar.'), findsOneWidget);
+    expect(find.text('Pizzería Demo'), findsNothing);
+    await tester.tap(find.text('Todos'));
+    await tester.pumpAndSettle();
     for (final t in ['Nuevo local', 'Buscar local', 'Qué usa', 'Menú + repartidor', '★ 4,7', '14 pedidos']) {
       expect(find.text(t), findsWidgets, reason: t);
     }
