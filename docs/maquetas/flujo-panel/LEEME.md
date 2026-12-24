@@ -6,7 +6,8 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 ## Cómo se lee
 
 - Las pantallas con etiqueta **«Como está hoy»** (grupos A a J) copian los textos, botones y ventanas del código actual de `lib/`.
-- Las pantallas con etiqueta **«Propuesta»** (grupos P y Q) se diseñaron aquí primero; **ya están en el panel**.
+- Los grupos **P y Q** («Propuesta») se diseñaron aquí primero; **ya están en el panel**.
+- El grupo **R** («Propuesta») es el rediseño completo del panel. **Todavía no está en el panel**: espera la aprobación del propietario.
 - «Servicios activos en la zona» quita de la propuesta los servicios apagados. «Listas: Vacías» enseña los textos sin datos.
 - El botón del administrador permite ver el panel como administrador, operador de zona o aliado.
 
@@ -14,6 +15,7 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 
 | Grupo | Contenido | Código (`lib/`) |
 |---|---|---|
+| R | Rediseño: el panel completo | — (pendiente de aprobar) |
 | P | Propuesta «Pedidos y viajes» | — |
 | Q | Configuración ordenada: cada ajuste en su módulo | `admin_config_pages.dart`, `admin_rules.dart`, `admin_panel.dart` |
 | A, B | Entrada, Dashboard y Operaciones | `main.dart` y archivos `admin_*` de viajes, conductores, clientes y seguridad |
@@ -24,6 +26,15 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 | H | Servicios, Zonas, Builds, Demanda, Operadores | `admin_zone_coverage_editor` y otros |
 | I | Cuentas de prueba y Prueba de carga | sus archivos `admin_*` |
 | J | Express Aliados | `partner_panel.dart` |
+
+## Rediseño completo (R): pendiente de aprobar
+
+- El menú baja de 33 entradas a 18. R33 dice dónde quedó cada pantalla de antes.
+- Todos los módulos usan el estilo de «Pedidos y viajes»: buscar, pestañas con número, filas y una ficha por persona, local o servicio.
+- La ciudad y Producción/Prueba se eligen arriba, en un solo botón. En el teléfono hay barra inferior.
+- R5 a R8 Conductores («¿Puede recibir pedidos?» dice qué le falta), R9 y R10 Solicitudes, R11 y R12 Clientes, R18 a R20 Servicios y precios.
+- R28 y R29: permisos por módulo (Nada, Ver, Todo) y lo que ve un operador.
+- **R34 separa lo que ya existe de lo que necesita servidor nuevo.** Leerla antes de programar.
 
 ## La propuesta: un solo lugar para los cuatro servicios
 
@@ -63,5 +74,5 @@ Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciu
 
 Se edita en `generador/`, nunca en `proyecto/index.html`:
 
-- `propuesta.js` (P), `config.js` (Q), `hoy_a.js` (A y B), `hoy_b.js` (C y D), `hoy_c.js` (E a J), `interruptores.js` (lista de funciones), `datos.js`, `piezas.js`, `marco.js`, `estilos.css`.
+- `rediseno_a.js` y `rediseno_b.js` (R), `propuesta.js` (P), `config.js` (Q), `hoy_a.js` (A y B), `hoy_b.js` (C y D), `hoy_c.js` (E a J), `interruptores.js` (lista de funciones), `datos.js`, `piezas.js`, `marco.js`, `estilos.css`.
 - `python3 -I armar.py` genera la página. Si se usa un icono nuevo: `python3 iconos.py <carpeta de Flutter>` antes (necesita `fonttools` y `brotli`).

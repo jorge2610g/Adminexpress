@@ -1,7 +1,7 @@
 // Piezas comunes, con las medidas y colores de lib/core/admin_ui.dart, admin_hero.dart y admin_panel.dart.
 const h=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mil=n=>String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
-const $m=n=>(n<0?'-':'')+'CLP '+mil(n);
+const $m=n=>S.red&&S.zona==='Trinidad'?(n<0?'-':'')+'Bs '+String(Math.round(Math.abs(n)/50)/2).replace('.',','):(n<0?'-':'')+'CLP '+mil(n);
 const ic=(n,z,c)=>`<i class="ic" aria-hidden="true" style="${z?`font-size:${z}px;`:''}${c?`color:${c}`:''}">${IC[n]?`&#${IC[n]};`:'?'}</i>`;
 let W=true;                                   // true = dibujando la vista web
 const act=(a,d)=>` data-a="${h(a)}"${d?' disabled':''}`;
