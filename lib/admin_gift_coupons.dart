@@ -9,6 +9,7 @@ import 'package:printing/printing.dart';
 import 'admin_csv_download.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_zone_clock.dart';
 
 const _blue = Color(0xFF155EEF);
 const _ink = Color(0xFF101828);
@@ -286,7 +287,7 @@ class _AdminGiftCouponsPanelState extends State<AdminGiftCouponsPanel> {
         'p_discount_type': _type,
         'p_value': spec.value,
         'p_max_discount': _type == 'percent' ? spec.maxDiscount : null,
-        'p_ends_at': end.toUtc().toIso8601String(),
+        'p_ends_at': zoneInstant(end).toIso8601String(),
         'p_message': _message.text.trim(),
       });
       final codes = ((raw as Map)['codes'] as List).map((c) => c.toString()).toList();
@@ -422,7 +423,7 @@ class _AdminGiftCouponsPanelState extends State<AdminGiftCouponsPanel> {
         discountType: (r['discount_type'] ?? 'percent').toString(),
         value: double.tryParse((r['value'] ?? '0').toString()) ?? 0,
         maxDiscount: double.tryParse((r['max_discount'] ?? '').toString()),
-        endsAt: DateTime.tryParse((r['ends_at'] ?? '').toString())?.toLocal() ?? _endsAt,
+        endsAt: zoneParse(r['ends_at']) ?? _endsAt,
         message: _message.text,
         currency: widget.currency,
         zoneLabel: widget.zoneLabel,

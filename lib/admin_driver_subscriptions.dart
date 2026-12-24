@@ -7,6 +7,7 @@ import 'core/admin_dropdown_field.dart';
 
 import 'admin_control_sections.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_zone_clock.dart';
 
 int _adminSubscriptionInt(Object? raw) {
   if (raw is num) return raw.toInt();
@@ -215,8 +216,8 @@ class _AdminDriverSubscriptionsPageState
           'admin_subscription_payment_list_channel_v1',
           params: {
             'p_zone_key': zoneKey,
-            'p_from': range.from.toUtc().toIso8601String(),
-            'p_to': range.to.toUtc().toIso8601String(),
+            'p_from': zoneInstant(range.from).toIso8601String(),
+            'p_to': zoneInstant(range.to).toIso8601String(),
             'p_status': null,
             'p_limit': 100,
             'p_offset': 0,
@@ -262,7 +263,7 @@ class _AdminDriverSubscriptionsPageState
   }
 
   ({DateTime from, DateTime to}) _paymentBounds() {
-    final now = DateTime.now();
+    final now = zoneNow();
     final today = DateTime(now.year, now.month, now.day);
     switch (paymentPeriod) {
       case 'week':

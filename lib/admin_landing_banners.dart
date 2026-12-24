@@ -12,6 +12,7 @@ import 'banner_calendar_field.dart';
 import 'banner_form_validation.dart';
 import 'banner_placement_dimensions.dart';
 import 'banner_slides_editor.dart';
+import 'core/admin_zone_clock.dart';
 
 /// Scoped advertising management for passenger and driver app surfaces.
 /// Market's own store promotions remain separate.
@@ -273,10 +274,10 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
       text: banner?['sort_order']?.toString() ?? '100',
     );
     final start = TextEditingController(
-      text: banner?['starts_at']?.toString() ?? '',
+      text: zoneParse(banner?['starts_at'])?.toIso8601String() ?? '',
     );
     final end = TextEditingController(
-      text: banner?['ends_at']?.toString() ?? '',
+      text: zoneParse(banner?['ends_at'])?.toIso8601String() ?? '',
     );
     String target = banner?['target_module']?.toString() ?? '';
     String color = banner?['style_key']?.toString() ?? 'blue';
@@ -401,8 +402,8 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
           'p_style_key': color,
           'p_active': active,
           'p_sort_order': int.tryParse(order.text.trim()) ?? 100,
-          'p_starts_at': startsAt?.toUtc().toIso8601String(),
-          'p_ends_at': endsAt?.toUtc().toIso8601String(),
+          'p_starts_at': startsAt == null ? null : zoneInstant(startsAt).toIso8601String(),
+          'p_ends_at': endsAt == null ? null : zoneInstant(endsAt).toIso8601String(),
           'p_media_type': slides.first.mediaType,
           'p_media_url':
               slides.first.mediaType == 'video' ? slides.first.videoUrl : null,

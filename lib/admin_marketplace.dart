@@ -12,6 +12,7 @@ import 'admin_service_home.dart';
 import 'admin_marketplace_demos.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'admin_marketplace_requirements.dart';
+import 'core/admin_zone_clock.dart';
 
 const _blue = Color(0xFF2563EB);
 const _ink = Color(0xFF0F172A);
@@ -1056,9 +1057,9 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     final merchantKnown = merchantId == null ||
         merchants.any((m) => m['id']?.toString() == merchantId);
     DateTime? startsAt =
-        DateTime.tryParse(row?['starts_at']?.toString() ?? '')?.toLocal();
+        zoneParse(row?['starts_at']);
     DateTime? endsAt =
-        DateTime.tryParse(row?['ends_at']?.toString() ?? '')?.toLocal();
+        zoneParse(row?['ends_at']);
     bool active = row?['active'] != false;
     bool visible = _envFlag(row, 'visible');
 
@@ -1201,8 +1202,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                     : bannerService,
             'p_image_url': image.text.trim(),
             'p_merchant_id': merchantId,
-            'p_starts_at': startsAt?.toUtc().toIso8601String(),
-            'p_ends_at': endsAt?.toUtc().toIso8601String(),
+            'p_starts_at': startsAt == null ? null : zoneInstant(startsAt!).toIso8601String(),
+            'p_ends_at': endsAt == null ? null : zoneInstant(endsAt!).toIso8601String(),
             'p_id': row?['id'],
             'p_title': title.text.trim(),
             'p_subtitle': subtitle.text.trim(),

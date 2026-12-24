@@ -29,6 +29,7 @@ import 'admin_live_meeting.dart';
 import 'core/admin_zone_coverage_label.dart';
 import 'core/admin_zone_passenger_services.dart';
 import 'core/admin_service_bar_order.dart';
+import 'core/admin_zone_clock.dart';
 
 const Color _blue = Color(0xFF2563EB);
 const Color _dark = Color(0xFF0F172A);
@@ -6060,7 +6061,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
   }
 
   ({DateTime from, DateTime to}) _paymentBounds() {
-    final now = DateTime.now();
+    final now = zoneNow();
     final today = DateTime(now.year, now.month, now.day);
     switch (paymentPeriod) {
       case 'week':
@@ -6143,7 +6144,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
       final recent = allRecent.where((row) {
         final created = DateTime.tryParse(row['created_at']?.toString() ?? '');
         if (created == null) return true;
-        final local = created.toLocal();
+        final local = zoneLocal(created);
         return !local.isBefore(range.from) && local.isBefore(range.to);
       }).where((row) {
         if (selectedPaymentZoneId == null) return true;
@@ -6217,8 +6218,8 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
       supabase.rpc(
         'admin_payment_overview_v2',
         params: {
-          'p_from': range.from.toUtc().toIso8601String(),
-          'p_to': range.to.toUtc().toIso8601String(),
+          'p_from': zoneInstant(range.from).toIso8601String(),
+          'p_to': zoneInstant(range.to).toIso8601String(),
           'p_zone_id': selectedPaymentZoneId,
           'p_limit': 150,
           'p_offset': 0,

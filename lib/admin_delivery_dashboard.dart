@@ -4,6 +4,7 @@ import 'core/admin_responsive.dart';
 
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_zone_clock.dart';
 
 /// Resumen de Restaurantes y Delivery: pedidos de restaurantes, envíos, envíos directos y
 /// liquidaciones de un periodo (semana, 30 días o el mes actual).
@@ -55,7 +56,7 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
   Future<Map<String, dynamic>> _load() async {
     final zone = widget.zoneId;
     if (zone == null || zone.isEmpty) return {};
-    final now = DateTime.now();
+    final now = zoneNow();
     final from = _period == 'month'
         ? DateTime(now.year, now.month, 1)
         : now.subtract(Duration(days: int.parse(_period) - 1));
