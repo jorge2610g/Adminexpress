@@ -1715,7 +1715,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
   // Pantallas que ya traen sus reglas en pestañas.
   static const _alertSections = {6, 39};
-  static const _withRules = {4, 5, 8, 20, 23, 35, 38, 40, 42, 44, 45};
+  static const _withRules = {4, 5, 8, 20, 35, 38, 40, 42, 44, 45};
 
   /// Todas las pestañas del módulo en una sola fila: sus pantallas y las reglas de cada una.
   Widget _module(int value) {
@@ -2096,20 +2096,19 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                 zoneId: adminZoneId!,
               );
       case 23:
-        return _moduleWithRules(23, 'Módulo', Icons.storefront_rounded, () {
-          return AdminDeliveryUnifiedPage(
-            onOpenServices: () => _openServices(tab: 'Todos'),
-            channel: _sectionChannel(23),
-            countryCode: adminCountryCode,
-            zoneId: adminZoneId,
-            readOnly: _readOnly,
-          );
-        }, [
-          AdminModuleTab('Reglas de pedidos', Icons.tune_rounded, (_) => AdminRulesPage(
+        return AdminDeliveryUnifiedPage(
+          onOpenServices: () => _openServices(tab: 'Todos'),
+          onOpenOrder: (id) => _openServices(tab: 'Todos', id: id),
+          channel: _sectionChannel(23),
+          countryCode: adminCountryCode,
+          zoneId: adminZoneId,
+          readOnly: _readOnly,
+          settings: (extras) => AdminRulesPage(
             icon: Icons.tune_rounded,
             title: 'Reglas de pedidos',
             subtitle: 'Restaurante, súper y envíos.',
             channel: _sectionChannel(23), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
+            after: extras,
             groups: const [
               AdminRuleGroup('El local', [
                 'marketplace_courier_live_map_enabled',
@@ -2119,8 +2118,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                 'service_arrival_radius_enabled',
               ]),
             ],
-          )),
-        ]);
+          ),
+        );
       case 24:
         return AdminMarketplacePhase2Page(
           channel: _sectionChannel(24),
