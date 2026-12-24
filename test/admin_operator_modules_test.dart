@@ -1,97 +1,35 @@
-import 'package:adminexpress/admin_operators.dart';
+import 'package:adminexpress/admin_operator_permissions.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+OperatorPermission _p(String key, {bool ready = true}) =>
+    OperatorPermission(key: key, moduleKey: key.split('.').first, group: key, label: key, ready: ready);
+
 void main() {
-  final keys = operatorSelectorModules.map((m) => m.key).toList();
-
-  test('Usuarios siempre va incluido como base del operador', () {
-    expect(operatorBaseModule, 'users');
-    expect(keys, contains(operatorBaseModule));
-  });
-
-  test('ningún módulo aparece dos veces en el selector', () {
-    expect(keys.toSet().length, keys.length);
-  });
+  final catalog = [
+    for (final key in [
+      'dashboard.view', 'live_operations.view', 'drivers.view', 'safety_sos.view', 'safety_sos.resolve',
+      'delivery.view', 'payments.view', 'users.view',
+    ])
+      _p(key),
+    _p('reports.view', ready: false),
+  ];
 
   test('las funciones solo de administrador central no se pueden dar', () {
-    for (final key in [
-      'operators',
-      'builds',
-      'settings',
-      'advanced_settings',
-      'audit',
-      'test_environments',
-      'qa_load',
-    ]) {
-      expect(keys, isNot(contains(key)), reason: key);
-    }
+    const central = ['operators', 'builds', 'settings', 'advanced_settings', 'audit', 'test_environments', 'qa_load'];
+    expect(operatorCentralOnlyModules, containsAll(central));
+    expect(operatorRows([for (final m in central) _p('$m.view')]), isEmpty);
   });
 
-  test('finanzas locales habilitadas y análisis global pendiente', () {
-    expect(
-        keys, containsAll(['payments', 'fares', 'subscriptions', 'reports']));
-    expect(
-      operatorSelectorModules.firstWhere((m) => m.key == 'payments').ready,
-      isTrue,
-    );
-    expect(
-      operatorSelectorModules.firstWhere((m) => m.key == 'reports').ready,
-      isFalse,
-    );
+  test('solo se ofrece lo que el servidor marca como listo y ningún módulo se repite', () {
+    final modules = [for (final row in operatorRows(catalog)) ...row.modules];
+    expect(modules.toSet().length, modules.length);
+    expect(modules, containsAll(['dashboard', 'drivers', 'delivery', 'payments', 'users']));
+    expect(modules, isNot(contains('reports')));
   });
 
-  test('habilitaciones de producción respetan las dependencias del mapa', () {
-    expect(
-      operatorNormalizedModules({'live_operations'}),
-      containsAll(['users', 'live_operations', 'dashboard', 'drivers']),
-    );
-    final reduced = operatorToggledModules(
-      {'users', 'live_operations', 'dashboard', 'drivers'},
-      'drivers',
-      false,
-    );
-    expect(reduced, isNot(contains('live_operations')));
-    expect(reduced, contains('dashboard'));
-    expect(reduced, isNot(contains('drivers')));
-  });
-
-  test('Delivery de lectura está disponible pero funciones sensibles no', () {
-    expect(
-      operatorNormalizedModules(
-          {'users', 'delivery', 'manual_dispatch', 'payments'}),
-      {'users', 'delivery', 'manual_dispatch', 'payments'},
-    );
-    expect(operatorSelectorModules.firstWhere((m) => m.key == 'delivery').ready,
-        isTrue);
-    expect(
-        operatorSelectorModules
-            .firstWhere((m) => m.key == 'manual_dispatch')
-            .ready,
-        isFalse);
-    expect(operatorNormalizedModules({'safety_sos'}),
-        containsAll(['safety_sos', 'dashboard', 'drivers']));
-    final revoked = operatorToggledModules(
-        {'users', 'safety_sos', 'dashboard', 'drivers'}, 'dashboard', false);
-    expect(revoked, isNot(contains('safety_sos')));
-  });
-
-  test(
-      'solo los módulos ya permitidos por el servidor están marcados como listos',
-      () {
-    final ready =
-        operatorSelectorModules.where((m) => m.ready).map((m) => m.key).toSet();
-    expect(ready, {
-      'dashboard',
-      'live_operations',
-      'trips',
-      'drivers',
-      'users',
-      'delivery',
-      'safety_sos',
-      'payments',
-      'fares',
-      'subscriptions',
-      'notifications',
-    });
+  test('En vivo y SOS respetan las dependencias del servidor', () {
+    final sos = operatorPermissionsToggled({}, 'safety_sos.resolve', true);
+    expect(sos, {'safety_sos.resolve', 'safety_sos.view', 'dashboard.view', 'drivers.view'});
+    expect(operatorPermissionsToggled(sos, 'drivers.view', false), {'dashboard.view'});
   });
 }

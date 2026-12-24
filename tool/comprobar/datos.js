@@ -37,3 +37,24 @@ return{...prev(o),
 return{...prev(o),
  admin_support_tickets_v1:b=>({open_count:3,closed_count:14,tickets:b.p_status==='closed'?[]:[t(1,'Camila Vera','passenger','¿Dónde va mi pedido?',.2,2,'k1'),t(2,'Julio Araya','driver','No me llega el aviso',.7,0,'d1'),t(3,'Valeria Pinto','passenger','Cancelaron y no me devolvieron',.5,1,'k10')]}),
  admin_support_ticket_messages_v1:()=>({ticket:{},messages:[{sender_role:'user',body:'¿Dónde va mi pedido?',created_at:h(.2)},{sender_role:'admin',body:'Lo estamos revisando.',created_at:h(.1)}]})};};}
+
+// Equipo.
+{const prev=exports.base;exports.base=o=>{const{h,iq,tr}=o;
+const cat=[];const P=(m,ready,...ks)=>ks.forEach(([k,label,sensitive])=>cat.push({key:m+'.'+k,module_key:m,group_label:m,label,sensitive:!!sensitive,ready}));
+P('dashboard',true,['view','Ver dashboard'],['edit_social_links','Editar enlaces de redes sociales de la app']);
+P('live_operations',true,['view','Ver operación en vivo']);
+P('trips',true,['view','Ver viajes'],['cancel','Cancelar viajes'],['reassign','Reasignar conductor'],['release','Liberar viaje'],['start','Iniciar viaje'],['complete','Completar viaje']);
+P('drivers',true,['view','Ver conductores'],['view_documents','Ver cédula, licencia y fotos del vehículo',1],['edit','Editar ficha del conductor'],['approve','Aprobar conductores'],['suspend','Suspender / marcar pendiente']);
+P('users',true,['view','Ver usuarios'],['edit','Editar usuarios'],['suspend','Suspender / activar cuentas']);
+P('safety_sos',true,['view','Ver seguridad y SOS'],['resolve','Resolver emergencias SOS']);
+P('payments',true,['view','Ver pagos y billeteras'],['adjust_wallet','Ajustar saldo de billeteras',1],['withdrawals','Pagar o rechazar retiros',1]);
+P('fares',true,['view','Ver tarifas'],['edit','Crear y editar tarifas']);
+P('subscriptions',true,['view','Ver suscripciones'],['edit_plans','Crear y editar planes']);
+P('notifications',true,['view','Ver notificaciones y avisos'],['send','Enviar avisos y notificaciones'],['support','Responder y cerrar conversaciones de soporte']);
+P('reports',false,['view','Ver reportes']);
+const A=(id,name,role,active,zone,perms)=>({user_id:id,full_name:name,email:'persona'+id+'@ejemplo.com',access_role:role,active,zone_id:zone===tr?tr:iq,zone_name:zone===tr?'Trinidad':'Iquique',country:zone===tr?'Bolivia':'Chile',allowed_modules:[...new Set(perms.map(k=>k.split('.')[0]))],allowed_permissions:perms});
+return{...prev(o),
+ admin_permission_catalog_v1:()=>cat,
+ admin_panel_access_list:()=>[A('o1','Operador Demo','operator',true,tr,['dashboard.view','live_operations.view','drivers.view','trips.view','trips.cancel','users.view','notifications.view','notifications.send','notifications.support']),A('o2','Operadora Demo','operator',false,iq,['users.view']),A('s1','Administrador Demo','super_admin',true,iq,[])],
+ admin_country_list_scoped:()=>[{country_code:'CL',country:'Chile'}],
+ admin_user_list_v4:()=>[{user_id:'k1',full_name:'Camila Vera',email:'ejemplo1@correo.com',account_status:'active'}]};};}
