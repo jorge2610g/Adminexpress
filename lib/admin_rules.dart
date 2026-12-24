@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart' show AdminDialogHeader, AdminTabsScope, adminTitlePadding;
+
 import 'admin_people_board.dart' show CountTabs;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_ui.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 /// Nombre y explicación de cada función que se enciende por ciudad o para Prueba.
 /// Cada una se muestra en el módulo al que pertenece.
@@ -190,19 +193,19 @@ class AdminRuleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 13 : 16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: adminUiLine),
+          borderRadius: BorderRadius.circular(MediaQuery.sizeOf(context).width < 700 ? 16 : 18),
+          border: Border.all(color: const Color(0xFFDDE6F0)),
         ),
         child: Material(
           type: MaterialType.transparency,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (title.isNotEmpty || trailing != null) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Text(title,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adminUiInk)),
+                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: adminUiInk)),
               ),
               if (trailing != null) trailing!,
             ]),
@@ -287,19 +290,22 @@ class AdminRuleSwitchRow extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 10),
-          Semantics(label: title, child: Switch(value: value, onChanged: onChanged)),
+          Semantics(label: title, child: AdminSwitch(value: value, onChanged: onChanged)),
         ]),
       );
 }
 
 class AdminRuleGroup {
-  const AdminRuleGroup(this.title, this.items, {this.subtitle = ''});
+  const AdminRuleGroup(this.title, this.items, {this.subtitle = '', this.head});
 
   final String title;
   final String subtitle;
 
   /// Claves de [adminRuleTexts] o piezas propias del módulo.
   final List<Object> items;
+
+  /// Controles que van primero en la misma tarjeta.
+  final AdminRuleExtras? head;
 }
 
 typedef AdminRuleExtras = List<Widget> Function(
@@ -323,7 +329,11 @@ class AdminRulesPage extends StatefulWidget {
     this.allowPreview = true,
     this.controller,
     this.embedded = false,
+    this.showPlaceNote = true,
   });
+
+  /// La maqueta no lleva la nota de «cambian solo…» en algunas pantallas.
+  final bool showPlaceNote;
 
   /// Dentro de otra pantalla: sin título ni desplazamiento propio.
   final bool embedded;
@@ -415,7 +425,7 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
   void _showPlaces(String key) => showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(adminRuleTitle(key)),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(adminRuleTitle(key))),
           content: SizedBox(
             width: 420,
             child: ListenableBuilder(
@@ -463,7 +473,7 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
               if (!widget.embedded && widget.title.isNotEmpty) Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: adminUiInk)),
+                  Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: adminUiInk)),
                   if (widget.subtitle.isNotEmpty)
                     Text(widget.subtitle, style: const TextStyle(fontSize: 13, color: adminUiMuted)),
                 ]),
@@ -492,12 +502,15 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
                   ),
                 ])
               else ...[
-                if (!all) AdminRuleNote('Los interruptores cambian solo $_place.'),
+                if (!all && widget.showPlaceNote) AdminRuleNote('Los interruptores cambian solo $_place.'),
                 if (!widget.canEdit)
                   const AdminRuleNote('Solo el administrador central puede cambiarlos.', icon: Icons.lock_outline_rounded),
                 ...?widget.before?.call(context, rules, environment),
                 for (final g in widget.groups)
-                  AdminRuleCard(title: g.title, subtitle: g.subtitle, children: g.items.map(_item).toList()),
+                  AdminRuleCard(title: g.title, subtitle: g.subtitle, children: [
+                    ...?g.head?.call(context, rules, environment),
+                    ...g.items.map(_item),
+                  ]),
                 ...?widget.after?.call(context, rules, environment),
               ],
           ];
@@ -510,7 +523,7 @@ class _AdminRulesPageState extends State<AdminRulesPage> {
 }
 
 class AdminModuleTab {
-  const AdminModuleTab(this.label, this.icon, this.builder, {this.count});
+  const AdminModuleTab(this.label, this.icon, this.builder, {this.count, this.header = false});
 
   final String label;
   final IconData icon;
@@ -518,11 +531,17 @@ class AdminModuleTab {
 
   /// Lo que espera respuesta en esa pestaña.
   final int? count;
+
+  /// Su página tiene cabecera y va encima de las pestañas.
+  final bool header;
 }
 
 /// Pestañas de un módulo: la primera es su pantalla de siempre y luego sus reglas.
 class AdminModuleTabs extends StatelessWidget {
-  const AdminModuleTabs({super.key, required this.tabs, required this.selected, required this.onSelected});
+  const AdminModuleTabs({super.key, required this.tabs, required this.selected, required this.onSelected, this.atTop = false});
+
+  /// La barra es lo primero de la pantalla: lleva el margen de arriba de la página.
+  final bool atTop;
 
   final List<AdminModuleTab> tabs;
   final int selected;
@@ -534,16 +553,19 @@ class AdminModuleTabs extends StatelessWidget {
     final page = KeyedSubtree(key: ValueKey('module-tab-$current'), child: tabs[current].builder(context));
     if (tabs.length == 1) return page;
     final narrow = MediaQuery.sizeOf(context).width < 700;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: EdgeInsets.fromLTRB(narrow ? 12 : 22, 6, narrow ? 12 : 22, 0),
-        child: CountTabs(
-          tabs: [for (final (i, t) in tabs.indexed) ('$i', t.label, t.count)],
-          value: '$current',
-          onChanged: (v) => onSelected(int.parse(v)),
-        ),
+    final header = tabs[current].header;
+    final bar = Padding(
+      padding: EdgeInsets.fromLTRB(narrow ? 12 : 22, !header && atTop ? (narrow ? 12 : 20) : 6, narrow ? 12 : 22, 0),
+      child: CountTabs(
+        tabs: [for (final (i, t) in tabs.indexed) ('$i', t.label, t.count)],
+        value: '$current',
+        onChanged: (v) => onSelected(int.parse(v)),
       ),
-      Expanded(child: page),
+    );
+    if (header) return AdminTabsScope(bar: bar, child: page);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      bar,
+      Expanded(child: AdminTabsScope(child: page)),
     ]);
   }
 }

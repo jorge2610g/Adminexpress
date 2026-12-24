@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart';
+
+import 'core/admin_controls.dart';
 import 'admin_csv_download.dart';
 import 'admin_debt_management.dart';
 import 'admin_money_common.dart';
@@ -171,9 +174,9 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
         insetPadding: const EdgeInsets.all(14),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720, maxHeight: 760),
+          constraints: const BoxConstraints(maxWidth: 680, maxHeight: 760),
           child: Column(children: [
-            Expanded(child: AdminDebtManagementPage(zoneId: widget.zoneId, zoneName: widget.zoneName, initialSearch: search, canAdjust: widget.canAdjust, canSettle: widget.canSettle, rpc: widget.rpc)),
+            Expanded(child: AdminDebtManagementPage(zoneId: widget.zoneId, zoneName: widget.zoneName, initialSearch: search, canAdjust: widget.canAdjust, canSettle: widget.canSettle, rpc: widget.rpc, onClose: () => Navigator.pop(ctx))),
             Padding(
               padding: const EdgeInsets.all(8),
               child: Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar'))),
@@ -191,13 +194,14 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
         name: _name(r),
         detail: [
           r['role'] == 'driver' ? 'Conductor' : 'Cliente',
-          svText(r['phone']).isNotEmpty ? svText(r['phone']) : svText(r['email']),
           if (moneyNum(r['pending_withdrawals']) > 0) 'Retiros pendientes: ${r['pending_withdrawals']}',
         ].where((e) => e.isNotEmpty).join(' · '),
       );
 
   Widget _balance(ServiceRow r) => moneyAmount(
       adminMoney(r['balance'], svText(r['currency_code'])), moneyNum(r['balance']) < 0 ? svRed : svInk);
+
+  Widget _balanceCell(ServiceRow r) => Align(alignment: Alignment.centerRight, child: _balance(r));
 
   List<PeopleAction> _actions(ServiceRow r) {
     final id = svText(r['user_id']);
@@ -223,8 +227,14 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
   Widget build(BuildContext context) => AdminPeopleBoard(
         title: '',
         subtitle: _summary,
+        summaryBelow: true,
         headerActions: [
-          OutlinedButton.icon(onPressed: _openDebts, icon: const Icon(Icons.receipt_long_outlined, size: 18), label: const Text('Deudas y ajustes')),
+          Builder(
+            builder: (context) => AdminSmallButtons(child: OutlinedButton.icon(
+                onPressed: _openDebts,
+                icon: const Icon(Icons.account_balance_outlined, size: 17),
+                label: const Text('Deudas y ajustes'))),
+          ),
         ],
         searchHint: 'Buscar persona',
         tabs: moneyBalanceTabs,
@@ -234,10 +244,13 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
         onOpen: (r) => _openDetail(svText(r['user_id'])),
         onExport: _export,
         actions: _actions,
-        narrowRow: (r, _) => Row(children: [Expanded(child: _person(r)), const SizedBox(width: 8), _balance(r)]),
+        // El hueco de la derecha es el del menú de la fila.
+        narrowRow: (r, _) => Padding(
+            padding: const EdgeInsets.only(right: 34),
+            child: Row(children: [Expanded(child: _person(r)), const SizedBox(width: 8), _balance(r)])),
         columns: [
-          PeopleColumn('Persona', 0, (r, _) => _person(r)),
-          PeopleColumn('Saldo', 150, (r, _) => _balance(r)),
+          PeopleColumn('', 0, (r, _) => _person(r)),
+          PeopleColumn('', 150, (r, _) => _balanceCell(r)),
         ],
       );
 }
@@ -312,7 +325,7 @@ class _WalletDetailDialog extends StatelessWidget {
     }
 
     return AlertDialog(
-      title: Text('Detalle de billetera (${isDriver ? 'Conductor' : 'Cliente'})'),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Detalle de billetera (${isDriver ? 'Conductor' : 'Cliente'})')),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'admin_benefits.dart' show PromoAction;
+import 'admin_driver_championship.dart' show championshipDay;
 import 'admin_module_ui.dart';
 import 'admin_money_common.dart' show MoneyRpc, moneyError, moneyMap, moneyRows, moneyRpc;
 import 'admin_people_board.dart';
 import 'admin_services_dialogs.dart';
 import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
+import 'core/admin_ui.dart';
+import 'core/admin_zone_clock.dart';
 
 // Todas: cupones, premios, retos, banners y campeonatos de la ciudad en una lista.
 
@@ -72,6 +75,30 @@ List<Promo> promosFromGifts(List<Map<String, dynamic>> codes) {
             state: rows.any((r) => const {'available', 'claimed', 'reserved'}.contains(r['status'])) ? 'active' : 'closed');
       }(),
   ];
+}
+
+/// «Metas de 120, 90 y 60 viajes», solo con las que mande el servidor.
+String _goals(Map<String, dynamic> r) {
+  final goals = [
+    for (final k in const ['goal_first', 'goal_second', 'goal_third'])
+      if (r[k] != null) '${r[k]}',
+  ];
+  if (goals.isEmpty) return '';
+  final last = goals.removeLast();
+  return 'Metas de ${goals.isEmpty ? last : '${goals.join(', ')} y $last'} viajes';
+}
+
+/// «Termina en 8 días», contando en la hora de la ciudad.
+String _endsIn(Object? raw) {
+  final end = championshipDay(raw, end: true);
+  if (end == null) return '';
+  final now = zoneNow();
+  final left = DateTime.utc(end.year, end.month, end.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+  return left < 0
+      ? 'Terminó'
+      : left == 0
+          ? 'Termina hoy'
+          : 'Termina en $left ${left == 1 ? 'día' : 'días'}';
 }
 
 class AdminPromosList extends StatefulWidget {
@@ -146,6 +173,8 @@ class _AdminPromosListState extends State<AdminPromosList> {
               for (final r in moneyRows(await widget.rpc(
                   'admin_driver_championship_list', {'p_zone_id': widget.zoneId, 'p_channel': widget.championshipChannel})))
                 Promo('championship', '${r['id']}', '${r['title'] ?? 'Campeonato'}',
+                    detail: _goals(r),
+                    usage: r['finalized_at'] != null ? '' : _endsIn(r['ends_at']),
                     state: r['finalized_at'] != null ? 'closed' : '${r['state'] ?? 'draft'}', drivers: true),
             ]),
       if (widget.banners)
@@ -154,7 +183,7 @@ class _AdminPromosListState extends State<AdminPromosList> {
                   'admin_landing_banners_list_v2', {'p_zone_id': widget.zoneId, 'p_channel': widget.bannersChannel})))
                 Promo('banner', '${r['id']}', '${r['title'] ?? 'Banner'}',
                     detail: '${r['subtitle'] ?? ''}',
-                    usage: '${r['impressions'] ?? 0} vistas · ${r['clicks'] ?? 0} clics',
+                    usage: '${r['impressions'] ?? 0} vistas · ${r['clicks'] ?? 0} toques',
                     state: r['active'] == true ? 'active' : 'draft'),
             ]),
     ]);
@@ -176,16 +205,16 @@ class _AdminPromosListState extends State<AdminPromosList> {
     final edit = _canEdit(p);
     final championship = p.type == 'championship';
     if (p.type == 'gift') {
-      return AdminRow(
+      return _PromoRow(
+        promo: p,
         icon: Icons.card_giftcard_outlined,
-        title: p.name,
-        badge: SvChip(p.label, p.running ? svBlue : svGray),
-        subtitle: '${p.detail} · ${p.usage}',
+        label: p.label,
         onTap: () => _act(p, PromoAction.open),
         actions: [PeopleAction(Icons.history_rounded, 'Ver códigos y quién los usó', () => _act(p, PromoAction.open))],
       );
     }
-    return AdminRow(
+    return _PromoRow(
+      promo: p,
       icon: switch (p.type) {
         'banner' => Icons.view_carousel_outlined,
         'championship' => Icons.emoji_events_outlined,
@@ -196,10 +225,7 @@ class _AdminPromosListState extends State<AdminPromosList> {
         'referral' || 'referral_commission' => Icons.group_add_outlined,
         _ => Icons.card_giftcard_rounded,
       },
-      color: p.drivers ? svPurple : svBlue,
-      title: p.name,
-      badge: SvChip(p.state == 'scheduled' ? '${p.label} · programada' : p.label, p.running ? svBlue : svGray),
-      subtitle: [p.detail, p.usage].where((e) => e.isNotEmpty).join(' · '),
+      label: p.state == 'scheduled' ? '${p.label} · programada' : p.label,
       onTap: () => _act(p, edit ? PromoAction.edit : PromoAction.open),
       actions: [
         PeopleAction(edit ? Icons.edit_outlined : Icons.visibility_outlined, edit ? 'Editar' : 'Ver',
@@ -240,4 +266,50 @@ class _AdminPromosListState extends State<AdminPromosList> {
           ),
         ],
       );
+}
+
+/// Fila de «Todas»: el uso va a la derecha en computadora y en una tercera línea en el teléfono.
+class _PromoRow extends StatelessWidget {
+  const _PromoRow(
+      {required this.promo, required this.icon, required this.label, required this.onTap, required this.actions});
+
+  final Promo promo;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final List<PeopleAction> actions;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
+        final narrow = box.maxWidth < 560;
+        final color = promo.drivers ? svPurple : svBlue;
+        const grey = TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: adminUiMuted, height: 1.35);
+        return InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            decoration: BoxDecoration(
+                border: AdminLastRow.of(context) ? null : const Border(bottom: BorderSide(color: adminUiLine))),
+            child: Row(children: [
+              AdminIconTile(icon: icon, color: color, background: color.withValues(alpha: .1), size: 38),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Wrap(spacing: 7, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Text(promo.name,
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: adminUiInk)),
+                    SvChip(label, const Color(0xFF475467)),
+                  ]),
+                  if (promo.detail.isNotEmpty)
+                    Padding(padding: const EdgeInsets.only(top: 2), child: Text(promo.detail, style: grey)),
+                  if (narrow && promo.usage.isNotEmpty)
+                    Text(promo.usage, style: grey.copyWith(fontWeight: FontWeight.w800)),
+                ]),
+              ),
+              if (!narrow && promo.usage.isNotEmpty) ...[const SizedBox(width: 10), Text(promo.usage, style: grey)],
+              AdminRowMenu(actions),
+            ]),
+          ),
+        );
+      });
 }

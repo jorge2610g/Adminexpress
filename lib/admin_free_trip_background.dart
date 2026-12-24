@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import 'admin_module_ui.dart' show AdminDialogHeader, AdminFields, adminTitlePadding;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -164,9 +166,9 @@ class _AdminFreeTripBackgroundDialogState
   Widget build(BuildContext context) => PopScope(
         canPop: !_saving,
         child: AlertDialog(
-          title: const Text('Fondo de «Tu próximo viaje es gratis»'),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: _saving, child: const Text('Fondo de «Tu próximo viaje es gratis»')),
           content: SizedBox(
-            width: 460,
+            width: 512,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -186,7 +188,7 @@ class _AdminFreeTripBackgroundDialogState
                             ? Icons.radio_button_checked
                             : Icons.radio_button_off),
                         title: Text(name),
-                        subtitle: Text(help),
+                        subtitle: _style == key ? Text(help) : null,
                         onTap: () => setState(() {
                           _style = key;
                           _error = null;
@@ -217,15 +219,16 @@ class _AdminFreeTripBackgroundDialogState
                     ],
                     if (_style != 'blue') ...[
                       const SizedBox(height: 14),
-                      BannerCalendarField(
-                          label: 'Desde (opcional)',
-                          value: _start,
-                          onChanged: (value) => setState(() => _start = value)),
-                      const SizedBox(height: 10),
-                      BannerCalendarField(
-                          label: 'Hasta, incluido (opcional)',
-                          value: _end,
-                          onChanged: (value) => setState(() => _end = value)),
+                      AdminFields([
+                        BannerCalendarField(
+                            label: 'Desde (opcional)',
+                            value: _start,
+                            onChanged: (value) => setState(() => _start = value)),
+                        BannerCalendarField(
+                            label: 'Hasta, incluido (opcional)',
+                            value: _end,
+                            onChanged: (value) => setState(() => _end = value)),
+                      ]),
                       const SizedBox(height: 6),
                       const Text('Fuera de esas fechas se ve el azul.'),
                     ],

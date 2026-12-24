@@ -146,6 +146,15 @@ String serviceClock(DateTime at, [DateTime? now]) {
   return today ? hour : '${two(at.day)}/${two(at.month)} $hour';
 }
 
+/// «Hoy 09:40», «Ayer 19:20» o «22/12 18:02».
+String serviceDayClock(DateTime at, [DateTime? now]) {
+  final n = now ?? zoneNow(), text = serviceClock(at, n);
+  if (text.length == 5) return 'Hoy $text';
+  final y = DateTime(n.year, n.month, n.day - 1);
+  if (at.year == y.year && at.month == y.month && at.day == y.day) return 'Ayer ${text.substring(text.length - 5)}';
+  return text;
+}
+
 /// «hace 6 min» en lo que está abierto; fecha y hora en lo programado y en lo cerrado.
 String serviceWhen(ServiceRow p, [DateTime? now]) {
   final n = now ?? zoneNow();

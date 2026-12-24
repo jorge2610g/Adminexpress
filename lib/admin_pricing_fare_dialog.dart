@@ -6,6 +6,7 @@ import 'admin_pricing_page.dart';
 import 'admin_pricing_service_dialog.dart' show showPricingError;
 import 'core/admin_dropdown_field.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 /// Tarifas generales y por servicio: se usan cuando la ciudad no tiene una propia.
 Future<void> showBackupFares(BuildContext context, PricingData d) async {
@@ -23,7 +24,7 @@ Future<void> showBackupFares(BuildContext context, PricingData d) async {
 
       final backup = [for (final f in fares) if (f['scope_type'] != 'zone_service') f];
       return AlertDialog(
-        title: const Text('Tarifas de respaldo'),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Tarifas de respaldo')),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
@@ -94,7 +95,7 @@ Future<bool> _editFare(BuildContext context, PricingData d, List<Json> existing,
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setLocal) => AlertDialog(
-        title: Text(row == null ? 'Nueva tarifa' : 'Editar tarifa'),
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Nueva tarifa' : 'Editar tarifa')),
         content: SizedBox(
           width: 480,
           child: SingleChildScrollView(
@@ -146,7 +147,7 @@ Future<bool> _editFare(BuildContext context, PricingData d, List<Json> existing,
                   decoration: InputDecoration(labelText: labels[e.key]),
                 ),
               ],
-              SwitchListTile(
+              AdminSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 value: active,
                 onChanged: (v) => setLocal(() => active = v),

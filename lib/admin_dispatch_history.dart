@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'core/admin_money.dart';
-import 'core/admin_responsive.dart';
+import 'admin_module_ui.dart';
+import 'admin_people_board.dart';
+import 'admin_services_board.dart' show SvPills;
+import 'admin_services_dialogs.dart';
+import 'admin_services_model.dart';
 
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
@@ -8,7 +12,6 @@ import 'core/supabase_client.dart';
 import 'core/admin_zone_clock.dart';
 
 /// Registro de despachos: solicitudes que terminaron sin conductor y cómo respondió cada conductor.
-const Color _blue = Color(0xFF2563EB);
 const Color _muted = Color(0xFF64748B);
 const Color _line = Color(0xFFE7ECF3);
 const Color _red = Color(0xFFB42318);
@@ -124,19 +127,42 @@ class _PeriodBar extends StatelessWidget {
   const _PeriodBar({required this.period, required this.onChanged});
 
   @override
+  Widget build(BuildContext context) => SvPills(
+        options: const [('today', 'Hoy', null), ('7d', '7 días', null), ('30d', '30 días', null)],
+        value: period,
+        onChanged: onChanged,
+      );
+}
+
+/// Aviso, periodo y contenido: el mismo arranque en las tres pestañas, sin repetir el título.
+class _DispatchPage extends StatelessWidget {
+  final String note;
+  final _PeriodBar period;
+  final Widget child;
+  const _DispatchPage({required this.note, required this.period, required this.child});
+
+  @override
   Widget build(BuildContext context) {
-    return SegmentedButton<String>(
-      showSelectedIcon: false,
-      segments: const [
-        ButtonSegment(value: 'today', label: Text('Hoy')),
-        ButtonSegment(value: '7d', label: Text('7 días')),
-        ButtonSegment(value: '30d', label: Text('30 días')),
+    final pad = adminNarrow(context) ? 12.0 : 22.0;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(pad, 0, pad, 44),
+      children: [
+        SvNote(note, svGray, Icons.info_outline_rounded),
+        const SizedBox(height: 14),
+        period,
+        const SizedBox(height: 14),
+        child,
       ],
-      selected: {period},
-      onSelectionChanged: (v) => onChanged(v.first),
     );
   }
 }
+
+Widget _empty(String text) => AdminCard(children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: _muted, fontSize: 12.5)),
+      ),
+    ]);
 
 class _SummaryTab extends StatefulWidget {
   final String channel;
@@ -169,27 +195,17 @@ class _SummaryTabState extends State<_SummaryTab> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(22),
-      children: [
-        const Text('Resumen de despachos',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 6),
-        const Text(
-          'Cuántas solicitudes entran, cuántas se concretan y qué hacen los conductores con ellas. '
+    return _DispatchPage(
+      note: 'Cuántas solicitudes entran, cuántas se concretan y qué hacen los conductores con ellas. '
           'Sirve para saber si los usuarios piden y los conductores no aceptan.',
-          style: TextStyle(color: _muted, fontSize: 12),
-        ),
-        const SizedBox(height: 12),
-        _PeriodBar(
-          period: period,
-          onChanged: (v) => setState(() {
-            period = v;
-            revision++;
-          }),
-        ),
-        const SizedBox(height: 14),
-        FutureBuilder<Map<String, dynamic>>(
+      period: _PeriodBar(
+        period: period,
+        onChanged: (v) => setState(() {
+          period = v;
+          revision++;
+        }),
+      ),
+      child: FutureBuilder<Map<String, dynamic>>(
           key: ValueKey('summary-$period-$revision'),
           future: _load(),
           builder: (context, snap) {
@@ -204,98 +220,48 @@ class _SummaryTabState extends State<_SummaryTab> {
                 : <String, dynamic>{};
             int n(String k) => (t[k] as num?)?.toInt() ?? 0;
             final requests = n('requests');
-            if (requests == 0) {
-              return const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                    child: Text('No hubo solicitudes en este periodo.',
-                        style: TextStyle(color: _muted))),
-              );
-            }
+            if (requests == 0) return _empty('No hubo solicitudes en este periodo.');
             final notifs = n('notificaciones');
             final days = _rows(data['days']);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AdminTileWrap(spacing: 10, runSpacing: 10, children: [
-                  _Kpi('Solicitudes', '$requests', _blue),
-                  _Kpi(
-                      'Concretadas',
-                      '${n('concretadas')} · ${AdminDispatchRpc.percent(n('concretadas'), requests)}',
-                      _green),
-                  _Kpi(
-                      'Sin concretar',
-                      '${n('sin_concretar') + n('buscando')} · ${AdminDispatchRpc.percent(n('sin_concretar') + n('buscando'), requests)}',
-                      _red),
-                  _Kpi(
-                      'Sin ningún conductor notificado',
-                      '${n('sin_notificados')}',
-                      n('sin_notificados') > 0 ? _red : _muted),
-                  _Kpi('Conductores notificados',
-                      '${n('conductores_notificados')}', _blue),
-                  _Kpi('Conductores en línea ahora',
-                      '${data['online_now'] ?? '—'}', _green),
-                  _Kpi('Notificaciones enviadas', '$notifs', _blue),
-                  _Kpi(
-                      'Vistas',
-                      '${n('vistas')} · ${AdminDispatchRpc.percent(n('vistas'), notifs)}',
-                      _muted),
-                  _Kpi(
-                      'Respondieron',
-                      '${n('respuestas')} · ${AdminDispatchRpc.percent(n('respuestas'), notifs)}',
-                      _green),
-                  _Kpi(
-                      'La vieron y no respondieron',
-                      '${n('ignoradas')} · ${AdminDispatchRpc.percent(n('ignoradas'), notifs)}',
-                      _red),
-                  _Kpi('No la abrieron', '${n('sin_abrir')}', _muted),
+                AdminCard(children: [
+                  AdminFigures([
+                    ('Solicitudes', '$requests', null),
+                    ('Concretadas', '${n('concretadas')} · ${AdminDispatchRpc.percent(n('concretadas'), requests)}', _green),
+                    ('Sin concretar',
+                        '${n('sin_concretar') + n('buscando')} · ${AdminDispatchRpc.percent(n('sin_concretar') + n('buscando'), requests)}', _red),
+                    ('Sin ningún conductor notificado', '${n('sin_notificados')}', n('sin_notificados') > 0 ? _red : null),
+                  ], inCard: true, margin: const EdgeInsets.only(bottom: 8)),
+                  AdminFigures([
+                    ('Conductores notificados', '${n('conductores_notificados')}', null),
+                    ('Conductores en línea ahora', '${data['online_now'] ?? '—'}', _green),
+                    ('Notificaciones enviadas', '$notifs', null),
+                    ('Vistas', '${n('vistas')} · ${AdminDispatchRpc.percent(n('vistas'), notifs)}', null),
+                  ], inCard: true, margin: const EdgeInsets.only(bottom: 8)),
+                  AdminFigures([
+                    ('Respondieron', '${n('respuestas')} · ${AdminDispatchRpc.percent(n('respuestas'), notifs)}', _green),
+                    ('La vieron y no respondieron', '${n('ignoradas')} · ${AdminDispatchRpc.percent(n('ignoradas'), notifs)}', _red),
+                    ('No la abrieron', '${n('sin_abrir')}', null),
+                  ], inCard: true, margin: EdgeInsets.zero),
                 ]),
-                const SizedBox(height: 16),
                 for (final alert in AdminDispatchRpc.alerts(t))
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: _red.withValues(alpha: 0.08),
-                      border: Border.all(color: _red.withValues(alpha: 0.4)),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.warning_amber_rounded,
-                            color: _red, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(alert,
-                              style: const TextStyle(
-                                  color: _red,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13)),
-                        ),
-                      ],
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: SvNote(alert, svRed, Icons.warning_amber_rounded),
                   ),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    border: Border.all(color: _line),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: SvNote(
                     'De cada 100 notificaciones, ${AdminDispatchRpc.percent(n('vistas'), notifs)} fueron vistas y '
                     '${AdminDispatchRpc.percent(n('respuestas'), notifs)} recibieron respuesta. '
                     '${AdminDispatchRpc.percent(n('concretadas'), requests)} de las solicitudes terminó en viaje.',
-                    style: const TextStyle(fontSize: 13),
+                    svGray,
+                    Icons.insights_rounded,
                   ),
                 ),
-                const SizedBox(height: 16),
-                const Text('Por día',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 8),
+                AdminCard(title: 'Por día', children: [
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: DataTable(
@@ -333,11 +299,11 @@ class _SummaryTabState extends State<_SummaryTab> {
                     ],
                   ),
                 ),
+                ]),
               ],
             );
           },
         ),
-      ],
     );
   }
 }
@@ -347,34 +313,6 @@ String _day(Object? raw) {
   if (d == null) return '—';
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(d.day)}/${two(d.month)}';
-}
-
-class _Kpi extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  const _Kpi(this.label, this.value, this.color);
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 190,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: _line),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(value,
-                style: TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w900, color: color)),
-            const SizedBox(height: 4),
-            Text(label, style: const TextStyle(color: _muted, fontSize: 11)),
-          ],
-        ),
-      );
 }
 
 class _UnservedTab extends StatefulWidget {
@@ -417,27 +355,17 @@ class _UnservedTabState extends State<_UnservedTab> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(22),
-      children: [
-        const Text('Solicitudes no concretadas',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 6),
-        const Text(
-          'Todo lo que se pidió y no llegó a ser un viaje: cancelado, vencido o todavía buscando conductor. Toca uno para ver quién fue '
+    return _DispatchPage(
+      note: 'Todo lo que se pidió y no llegó a ser un viaje: cancelado, vencido o todavía buscando conductor. Toca uno para ver quién fue '
           'notificado, quién la vio, quién respondió y a qué distancia estaba.',
-          style: TextStyle(color: _muted, fontSize: 12),
-        ),
-        const SizedBox(height: 12),
-        _PeriodBar(
-          period: period,
-          onChanged: (v) => setState(() {
-            period = v;
-            revision++;
-          }),
-        ),
-        const SizedBox(height: 14),
-        FutureBuilder<Map<String, dynamic>>(
+      period: _PeriodBar(
+        period: period,
+        onChanged: (v) => setState(() {
+          period = v;
+          revision++;
+        }),
+      ),
+      child: FutureBuilder<Map<String, dynamic>>(
           key: ValueKey('unserved-$period-$revision'),
           future: _load(),
           builder: (context, snap) {
@@ -450,126 +378,52 @@ class _UnservedTabState extends State<_UnservedTab> {
             final rows = _rows(data['rows']);
             final total = (data['total'] as num?)?.toInt() ?? 0;
             final none = (data['without_notified'] as num?)?.toInt() ?? 0;
-            if (rows.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                  child: Text(
-                      'No hubo solicitudes sin concretar en este periodo.',
-                      style: TextStyle(color: _muted)),
-                ),
-              );
-            }
+            if (rows.isEmpty) return _empty('No hubo solicitudes sin concretar en este periodo.');
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  _Pill('$total no concretadas', _blue),
-                  _Pill('$none sin ningún conductor notificado',
-                      none > 0 ? _red : _muted),
-                ]),
-                const SizedBox(height: 12),
-                for (final r in rows)
-                  _UnservedCard(row: r, onTap: () => _open(r)),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Wrap(spacing: 8, runSpacing: 8, children: [
+                    SvChip('$total no concretadas', svBlue),
+                    SvChip('$none sin ningún conductor notificado', none > 0 ? svRed : svGray),
+                  ]),
+                ),
+                AdminCard(children: [for (final r in rows) _unservedRow(r, () => _open(r))]),
               ],
             );
           },
         ),
-      ],
     );
   }
 }
 
-class _Pill extends StatelessWidget {
-  final String text;
-  final Color color;
-  const _Pill(this.text, this.color);
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(text,
-            style: TextStyle(
-                color: color, fontSize: 11, fontWeight: FontWeight.w800)),
-      );
-}
-
-class _UnservedCard extends StatelessWidget {
-  final Map<String, dynamic> row;
-  final VoidCallback onTap;
-  const _UnservedCard({required this.row, required this.onTap});
-
-  int _n(String k) => (row[k] as num?)?.toInt() ?? 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final notified = _n('notified');
-    final ignored = _n('ignored');
-    final fare = row['proposed_fare'];
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: _line),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(_fmt(row['created_at']),
-                          style: const TextStyle(fontWeight: FontWeight.w900)),
-                      _Pill(friendlyService(row['category']?.toString() ?? ''), _blue),
-                      _Pill(friendlyStatus(row['status']?.toString() ?? ''), _muted),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(adminMoney(fare, row['currency']?.toString()),
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
-              ]),
-              const SizedBox(height: 6),
-              Text(friendlyAddress(row['pickup_address']?.toString() ?? ''),
-                  maxLines: 2, overflow: TextOverflow.ellipsis),
-              Text('Pasajero: ${row['passenger_name'] ?? '—'}',
-                  style: const TextStyle(color: _muted, fontSize: 12)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: 6, children: [
-                _Pill(
-                    notified == 0
-                        ? 'Ningún conductor notificado'
-                        : '$notified notificados',
-                    notified == 0 ? _red : _blue),
-                _Pill('${_n('viewed')} la vieron', _muted),
-                _Pill('${_n('responded')} respondieron', _green),
-                if (ignored > 0)
-                  _Pill('$ignored la vieron y no respondieron', _red),
-                if (_n('unopened') > 0)
-                  _Pill('${_n('unopened')} no la abrieron', _muted),
-                if (row['min_km'] != null)
-                  _Pill('El más cercano: ${_km(row['min_km'])}', _amber),
-              ]),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+AdminRow _unservedRow(Map<String, dynamic> row, VoidCallback onTap) {
+  int n(String k) => (row[k] as num?)?.toInt() ?? 0;
+  final category = row['category']?.toString() ?? '';
+  final parcel = category.contains('parcel');
+  final notified = n('notified');
+  final status = row['status']?.toString() ?? '';
+  return AdminRow(
+    icon: parcel ? Icons.inventory_2_outlined : Icons.local_taxi_rounded,
+    color: parcel ? svPurple : svBlue,
+    title: '${friendlyAddress(row['pickup_address']?.toString() ?? '')} · '
+        '${adminMoney(row['proposed_fare'], row['currency']?.toString())}',
+    subtitle: [
+      'Pasajero: ${row['passenger_name'] ?? '—'}',
+      notified == 0 ? 'Ningún conductor notificado' : '$notified notificados',
+      // Los ceros no se escriben: el detalle cabe en una línea.
+      if (n('viewed') > 0) '${n('viewed')} la vieron',
+      if (n('responded') > 0) '${n('responded')} respondieron',
+      if (n('ignored') > 0) '${n('ignored')} la vieron y no respondieron',
+      if (n('unopened') > 0) '${n('unopened')} no la abrieron',
+      if (row['min_km'] != null) 'El más cercano: ${_km(row['min_km'])}',
+      friendlyService(category),
+      _fmt(row['created_at']),
+    ].join(' · '),
+    value: SvChip(friendlyStatus(status), status.contains('cancel') ? svRed : svAmber),
+    onTap: onTap,
+  );
 }
 
 class _RequestDriversDialog extends StatelessWidget {
@@ -655,7 +509,7 @@ class _DriverRow extends StatelessWidget {
               child: Text(d['name']?.toString() ?? 'Conductor',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
-            _Pill(AdminDispatchRpc.outcomeLabel(outcome), color),
+            SvChip(AdminDispatchRpc.outcomeLabel(outcome), color),
           ]),
           SelectableText(d['phone']?.toString() ?? '',
               style: const TextStyle(color: _muted, fontSize: 11)),
@@ -704,26 +558,16 @@ class _DriversTabState extends State<_DriversTab> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(22),
-      children: [
-        const Text('Respuesta de los conductores',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 6),
-        const Text(
-          'Quién recibe, ve y responde las solicitudes. Ordenado por los que más veces la vieron y no respondieron.',
-          style: TextStyle(color: _muted, fontSize: 12),
-        ),
-        const SizedBox(height: 12),
-        _PeriodBar(
-          period: period,
-          onChanged: (v) => setState(() {
-            period = v;
-            revision++;
-          }),
-        ),
-        const SizedBox(height: 14),
-        FutureBuilder<List<Map<String, dynamic>>>(
+    return _DispatchPage(
+      note: 'Quién recibe, ve y responde las solicitudes. Ordenado por los que más veces la vieron y no respondieron.',
+      period: _PeriodBar(
+        period: period,
+        onChanged: (v) => setState(() {
+          period = v;
+          revision++;
+        }),
+      ),
+      child: FutureBuilder<List<Map<String, dynamic>>>(
           key: ValueKey('stats-$period-$revision'),
           future: _load(),
           builder: (context, snap) {
@@ -733,72 +577,34 @@ class _DriversTabState extends State<_DriversTab> {
             }
             if (snap.hasError) return Text(friendlyError(snap.error));
             final rows = snap.data ?? const <Map<String, dynamic>>[];
-            if (rows.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                    child: Text('Sin datos en este periodo.',
-                        style: TextStyle(color: _muted))),
-              );
-            }
-            return Column(
-                children: [for (final r in rows) _DriverStatCard(row: r)]);
+            if (rows.isEmpty) return _empty('Sin datos en este periodo.');
+            return AdminCard(children: [for (final r in rows) _driverRow(r)]);
           },
         ),
-      ],
     );
   }
 }
 
-class _DriverStatCard extends StatelessWidget {
-  final Map<String, dynamic> row;
-  const _DriverStatCard({required this.row});
-
-  int _n(String k) => (row[k] as num?)?.toInt() ?? 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final online = row['online'] == 'online';
-    final rate = row['response_rate'];
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: _line),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Icon(Icons.circle, size: 10, color: online ? _green : _muted),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(row['name']?.toString() ?? 'Conductor',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 15)),
-            ),
-            Text(rate == null ? '' : '$rate% responde',
-                style: const TextStyle(fontWeight: FontWeight.w800)),
-          ]),
-          SelectableText(row['phone']?.toString() ?? '',
-              style: const TextStyle(color: _muted, fontSize: 11)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 6, children: [
-            _Pill('${_n('notified')} notificado', _blue),
-            _Pill('${_n('viewed')} la vio', _muted),
-            _Pill('${_n('took')} tomó', _green),
-            if (_n('declined') > 0) _Pill('${_n('declined')} rechazó', _amber),
-            if (_n('ignored') > 0)
-              _Pill('${_n('ignored')} la vio y no respondió', _red),
-            if (_n('unopened') > 0)
-              _Pill('${_n('unopened')} no la abrió', _muted),
-            if (row['avg_km'] != null)
-              _Pill('Distancia media ${_km(row['avg_km'])}', _amber),
-          ]),
-        ],
-      ),
-    );
-  }
+AdminRow _driverRow(Map<String, dynamic> row) {
+  int n(String k) => (row[k] as num?)?.toInt() ?? 0;
+  final name = row['name']?.toString() ?? 'Conductor';
+  final rate = row['response_rate'];
+  final phone = row['phone']?.toString() ?? '';
+  return AdminRow(
+    leading: PersonAvatar(name, dot: row['online'] == 'online' ? svGreen : const Color(0xFFCBD5E1)),
+    title: name,
+    subtitle: [
+      '${n('notified')} notificado',
+      '${n('viewed')} la vio',
+      '${n('took')} tomó',
+      '${n('declined')} rechazó',
+      if (n('ignored') > 0) '${n('ignored')} la vio y no respondió',
+      if (n('unopened') > 0) '${n('unopened')} no la abrió',
+      if (row['avg_km'] != null) 'Distancia media ${_km(row['avg_km'])}',
+      if (phone.isNotEmpty) phone,
+    ].join(' · '),
+    value: rate == null
+        ? null
+        : SvChip('$rate% responde', (num.tryParse('$rate') ?? 0) >= 40 ? svGreen : svAmber),
+  );
 }

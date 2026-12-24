@@ -75,7 +75,7 @@ AdminModuleTabs adminNoticeTabs({
         builder: builder,
       );
 
-  return AdminModuleTabs(selected: selected, onSelected: onSelected, tabs: [
+  return AdminModuleTabs(atTop: true, selected: selected, onSelected: onSelected, tabs: [
     // Sin permiso para enviar no hay formulario: solo las listas.
     if (canSend)
       AdminModuleTab(

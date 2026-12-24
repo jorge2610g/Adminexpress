@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'admin_services_board.dart' show adminServicesAttention;
@@ -94,11 +96,11 @@ class AdminCountBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         constraints: const BoxConstraints(minWidth: 18),
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(9)),
         child: Text(count > 99 ? '99+' : '$count',
             textAlign: TextAlign.center,
-            style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w900)),
+            style: TextStyle(color: ink, fontSize: 11, height: 1, fontWeight: FontWeight.w800)),
       );
 }
 
@@ -114,27 +116,28 @@ class AdminScopePill extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: const Color(0xFFF8FAFC),
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFDDE6F0))),
+            borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFD6DFEB))),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 42),
+            padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 700 ? 8 : 11, vertical: 3),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.location_on_rounded, size: 18, color: preview ? const Color(0xFFB54708) : adminUiBlue),
+              Icon(Icons.location_on_rounded, size: 17, color: preview ? const Color(0xFFB54708) : adminUiBlue),
               const SizedBox(width: 7),
               Flexible(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(city,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5, height: 1.15, fontWeight: FontWeight.w900, color: adminUiInk)),
+                      style: TextStyle(fontSize: MediaQuery.sizeOf(context).width < 700 ? 12 : 13, height: 1.15, fontWeight: FontWeight.w800, color: adminUiInk)),
                   Text(detail,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: 10.5,
-                          height: 1.2,
+                          height: 1.15,
                           fontWeight: FontWeight.w700,
                           color: preview ? const Color(0xFFB54708) : adminUiMuted)),
                 ]),
@@ -191,9 +194,9 @@ class AdminTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 66),
-        margin: const EdgeInsets.fromLTRB(18, 14, 18, 4),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        height: 66,
+        margin: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
@@ -205,16 +208,26 @@ class AdminTopBar extends StatelessWidget {
             child: Text(title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: adminUiInk)),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: adminUiInk)),
           ),
-          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: scope),
+          const SizedBox(width: 9),
+          ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: math.min(260, MediaQuery.sizeOf(context).width * .36)), child: scope),
           if (onNewTrip != null) ...[
-            const SizedBox(width: 10),
+            const SizedBox(width: 9),
+            // `.bt.f.s`: la versión chica del botón.
             FilledButton.icon(
-                onPressed: onNewTrip, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Nuevo viaje')),
+                onPressed: onNewTrip,
+                style: const ButtonStyle(
+                  minimumSize: WidgetStatePropertyAll(Size(0, 34)),
+                  padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Nuevo viaje', style: TextStyle(fontSize: 12))),
           ],
-          const SizedBox(width: 6),
+          const SizedBox(width: 9),
           IconButton(tooltip: 'Actualizar', onPressed: onRefresh, icon: const Icon(Icons.refresh_rounded, size: 20)),
+          const SizedBox(width: 9),
           account,
         ]),
       );
@@ -237,6 +250,7 @@ class AdminBottomBar extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Container(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
             decoration: const BoxDecoration(border: Border(top: BorderSide(color: adminUiLine))),
             child: ListenableBuilder(
               listenable: Listenable.merge([adminPending, adminServicesAttention]),
@@ -266,18 +280,18 @@ class AdminBottomBar extends StatelessWidget {
     final color = on ? adminUiBlue : adminUiMuted;
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 50),
+        child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
           Stack(clipBehavior: Clip.none, children: [
             Icon(icon, size: 22, color: color),
-            if (count > 0) Positioned(left: 13, top: -6, child: AdminCountBadge(count)),
+            if (count > 0) Positioned(left: 16, top: -6, child: AdminCountBadge(count)),
           ]),
-          const SizedBox(height: 3),
+          const SizedBox(height: 2),
           Text(label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10.5, color: color, fontWeight: on ? FontWeight.w900 : FontWeight.w700)),
+              style: TextStyle(fontSize: 11, height: 1.3, color: color, fontWeight: on ? FontWeight.w800 : FontWeight.w700)),
         ]),
       ),
     );

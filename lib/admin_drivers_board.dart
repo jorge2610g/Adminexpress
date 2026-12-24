@@ -134,8 +134,10 @@ class AdminDriversBoard extends StatelessWidget {
 
   Widget _issue(ServiceRow r) {
     final list = driverIssues(r);
+    final at = serviceDate(r['location_updated_at']);
     return list.isEmpty
-        ? Text(driverDot(r) == null ? driverLastSeen(r) : 'Todo en orden', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: svGray))
+        ? Text(svText(r['now_state']).isNotEmpty ? 'Ahora' : at == null ? 'Nunca' : serviceClock(at),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: svGray))
         : Tooltip(
             message: list.map(driverIssueName).join(' · '),
             child: SvChip('${driverIssueName(list.first)}${list.length > 1 ? ' +${list.length - 1}' : ''}', driverIssueColor(list.first)));
@@ -144,20 +146,45 @@ class AdminDriversBoard extends StatelessWidget {
   Widget _balance(ServiceRow r, Map<String, dynamic> data) => Text(adminMoney(r['balance'], svText(data['currency_code'])),
       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: (num.tryParse(svText(r['balance'])) ?? 0) < 0 ? svRed : svInk));
 
+  /// El punto es gris cuando no está conectado.
+  static Color _dot(Map row) => driverDot(row) ?? const Color(0xFFCBD5E1);
+
+  /// «Semanal» (el nombre del plan sin repetir «Plan»).
+  static String _plan(Map row) => svText(row['plan']).replaceFirst(RegExp(r'^Plan\s+', caseSensitive: false), '');
+
+  /// «4 días» o «vence hoy».
+  static String _planLeft(Map row) {
+    final at = DateTime.tryParse(svText(row['plan_expires_at']))?.toLocal();
+    if (at == null) return '';
+    final now = DateTime.now();
+    if (at.isBefore(now)) return 'Vencido';
+    if (at.difference(now).inHours >= 24) {
+      final days = at.difference(now).inDays;
+      return '$days ${days == 1 ? 'día' : 'días'}';
+    }
+    return at.day == now.day ? 'vence hoy' : driverPlanLeft(row['plan_expires_at']);
+  }
+
+  static Widget _bold(String text) => Text(text, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: svInk));
+
   Widget _narrow(ServiceRow r, Map<String, dynamic> data) {
     final (now, color) = driverNow(r);
-    final money = data['money'] == true, plan = svText(r['plan']);
-    return PersonName(name: _name(r), detail: driverVehicle(r), dot: driverDot(r), below: [
-      const SizedBox(height: 6),
-      Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+    final money = data['money'] == true, plan = _plan(r);
+    return PersonName(name: _name(r), detail: driverVehicle(r), dot: _dot(r), below: [
+      Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
         SvChip(now, color),
+        PeoplePair('Nota', RatingText(r['rating'], strong: true, none: r['completed_trips'] == 0)),
+        if (money) ...[
+          PeoplePair('Plan', Row(mainAxisSize: MainAxisSize.min, children: [
+            _bold(plan.isEmpty ? '—' : plan),
+            if (plan.isNotEmpty)
+              Padding(padding: const EdgeInsets.only(left: 5),
+                  child: Text(_planLeft(r), style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w600))),
+          ])),
+          PeoplePair('Saldo', _balance(r, data)),
+        ],
         if (driverIssues(r).isNotEmpty) _issue(r),
-        _services(r),
-        RatingText(r['rating'], none: r['completed_trips'] == 0),
-        if (money) _balance(r, data),
       ]),
-      if (money && plan.isNotEmpty)
-        Padding(padding: const EdgeInsets.only(top: 4), child: Text('$plan · ${driverPlanLeft(r['plan_expires_at'])}', style: const TextStyle(fontSize: 12, color: svGray))),
     ]);
   }
 
@@ -181,7 +208,7 @@ class AdminDriversBoard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPeopleBoard(
-      title: 'Conductores',
+      title: '',
       subtitle: (d) => '${d['counts']?['todos'] ?? 0} en $zoneName · ${d['counts']?['conectados'] ?? 0} conectados ahora',
       headerActions: [
         if (onSettings != null) OutlinedButton.icon(onPressed: onSettings, icon: const Icon(Icons.tune_rounded, size: 18), label: const Text('Ajustes')),
@@ -199,18 +226,18 @@ class AdminDriversBoard extends StatelessWidget {
       actions: (r) => _actions(context, r),
       narrowRow: _narrow,
       columns: [
-        PeopleColumn('Conductor', 0, (r, _) => PersonName(name: _name(r), detail: driverVehicle(r), dot: driverDot(r))),
-        PeopleColumn('Ahora', 124, (r, _) { final (t, c) = driverNow(r); return SvChip(t, c); }),
-        PeopleColumn('Servicios', 82, (r, _) => _services(r)),
-        PeopleColumn('Nota', 60, (r, _) => RatingText(r['rating'], none: r['completed_trips'] == 0)),
+        PeopleColumn('Conductor', 0, (r, _) => PersonName(name: _name(r), detail: driverVehicle(r), dot: _dot(r))),
+        PeopleColumn('Ahora', 134, (r, _) { final (t, c) = driverNow(r); return SvChip(t, c); }),
+        PeopleColumn('Servicios', 100, (r, _) => _services(r)),
+        PeopleColumn('Nota', 70, (r, _) => RatingText(r['rating'], none: r['completed_trips'] == 0)),
         if (showMoney) ...[
-          PeopleColumn('Plan', 128, (r, _) => svText(r['plan']).isEmpty
+          PeopleColumn('Plan', 96, (r, _) => svText(r['plan']).isEmpty
               ? const Text('—', style: TextStyle(color: svGray))
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(svText(r['plan']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                  Text(driverPlanLeft(r['plan_expires_at']), style: const TextStyle(fontSize: 11.5, color: svGray)),
+                  Text(_plan(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                  Text(_planLeft(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: svGray)),
                 ])),
-          PeopleColumn('Saldo', 104, _balance),
+          PeopleColumn('Saldo', 112, _balance),
         ],
         PeopleColumn('Atención', 0, (r, _) => _issue(r)),
       ],

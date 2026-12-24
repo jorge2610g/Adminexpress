@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/admin_controls.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
 import 'admin_module_ui.dart';
@@ -249,7 +250,7 @@ class _AdminDriverChampionshipPageState
     await showDialog<void>(context:context,builder:(dialogContext)=>
       StatefulBuilder(builder:(context,setLocal){
         return AlertDialog(
-          title:const Text('Finalizar campeonato'),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: busy, child: Text('Finalizar campeonato')),
           content:SizedBox(width:520,child:SingleChildScrollView(child:
             FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,snap){
               if(snap.connectionState!=ConnectionState.done)
@@ -265,7 +266,7 @@ class _AdminDriverChampionshipPageState
               return Column(mainAxisSize:MainAxisSize.min,
                 crossAxisAlignment:CrossAxisAlignment.start,children:[
                 Text(d['title']?.toString()??'',style:const TextStyle(
-                  fontWeight:FontWeight.w900,fontSize:16)),
+                  fontWeight:FontWeight.w800,fontSize:16)),
                 const SizedBox(height:10),
                 Wrap(spacing:10,runSpacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
                   Text('Cierre: '+(closeAt==null?'ahora (':'')
@@ -293,7 +294,7 @@ class _AdminDriverChampionshipPageState
                   'Metas: 1.º ${goals['first']} · 2.º ${goals['second']} · 3.º ${goals['third']} viajes.',
                   style:const TextStyle(color:Color(0xFF667085),fontSize:12)),
                 const SizedBox(height:12),
-                const Text('Ganadores',style:TextStyle(fontWeight:FontWeight.w900)),
+                const Text('Ganadores',style:TextStyle(fontWeight:FontWeight.w800)),
                 if(winners.isEmpty)
                   const Text('Nadie alcanzó la meta de ningún puesto con esta hora de cierre.',
                     style:TextStyle(color:Color(0xFFB42318))),
@@ -303,7 +304,7 @@ class _AdminDriverChampionshipPageState
                     '${w['name']} · ${w['rides']} viajes · premio: '
                     '${(w['prize']??'').toString().isEmpty?'—':w['prize']}')),
                 const SizedBox(height:12),
-                const Text('Clasificación al cierre',style:TextStyle(fontWeight:FontWeight.w900)),
+                const Text('Clasificación al cierre',style:TextStyle(fontWeight:FontWeight.w800)),
                 for(final r in top.take(6))
                   Text('${r['position']}. ${r['name']} · ${r['rides']} viajes'),
                 const SizedBox(height:12),
@@ -371,12 +372,13 @@ class _AdminDriverChampionshipPageState
       StatefulBuilder(builder:(context,setLocal){
         void both(VoidCallback fn){setState(fn);setLocal((){});}
         return AlertDialog(
-          title:Text(_id==null?'Crear campeonato':'Editar campeonato'),
-          content:SizedBox(width:520,child:SingleChildScrollView(child:Column(
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(_id==null?'Crear campeonato':'Editar campeonato')),
+          content:SizedBox(width:640,child:SingleChildScrollView(child:Column(
             mainAxisSize:MainAxisSize.min,
             crossAxisAlignment:CrossAxisAlignment.start,children:[
             _input('Nombre del campeonato',_title),
-            const SizedBox(height:12),
+            const SizedBox(height:14),
+            AdminFields([
             AdminDropdownField<String>(
               initialValue:_service,
               decoration:const InputDecoration(labelText:'Servicio'),
@@ -389,18 +391,6 @@ class _AdminDriverChampionshipPageState
                 DropdownMenuItem(value:'comfort',child:Text('Auto Comfort')),
                 DropdownMenuItem(value:'xl',child:Text('Auto XL')),
               ],onChanged:(v)=>both(()=>_service=v??'*')),
-            const SizedBox(height:12),
-            Wrap(spacing:12,runSpacing:10,children:[
-              OutlinedButton.icon(
-                onPressed:()async{await _pick(true);setLocal((){});},
-                icon:const Icon(Icons.calendar_month_outlined),
-                label:Text('Inicio: '+_format(_starts))),
-              OutlinedButton.icon(
-                onPressed:()async{await _pick(false);setLocal((){});},
-                icon:const Icon(Icons.calendar_month_outlined),
-                label:Text('Fin: '+_format(_ends))),
-            ]),
-            const SizedBox(height:12),
             AdminDropdownField<String>(
               initialValue:_state,
               decoration:const InputDecoration(labelText:'Estado'),
@@ -409,29 +399,30 @@ class _AdminDriverChampionshipPageState
                 DropdownMenuItem(value:'active',child:Text('Activo · visible durante las fechas')),
                 DropdownMenuItem(value:'closed',child:Text('Cerrado · no visible')),
               ],onChanged:(v)=>both(()=>_state=v??'draft')),
-            const SizedBox(height:17),
-            const Text('Premios para los 3 ganadores',
-              style:TextStyle(fontWeight:FontWeight.w900)),
-            const SizedBox(height:9),
-            _input('🥇 Primer lugar (ej. 50.000 CLP + bono)',_first),
-            const SizedBox(height:9),
-            _input('🥈 Segundo lugar',_second),
-            const SizedBox(height:9),
-            _input('🥉 Tercer lugar',_third),
-            const SizedBox(height:17),
-            const Text('Metas de viajes para ganar cada puesto',
-              style:TextStyle(fontWeight:FontWeight.w900)),
-            const SizedBox(height:4),
-            const Text('Cada puesto se entrega solo si el conductor llega a su meta. '
-              'Los conductores ven estas metas en la app.',
-              style:TextStyle(color:Color(0xFF667085),fontSize:12)),
-            const SizedBox(height:9),
-            Row(children:[
-              Expanded(child:_numberInput('🥇 1.er lugar',_goal1)),
-              const SizedBox(width:9),
-              Expanded(child:_numberInput('🥈 2.º lugar',_goal2)),
-              const SizedBox(width:9),
-              Expanded(child:_numberInput('🥉 3.er lugar',_goal3)),
+            for(final (label,start,date) in [('Inicio',true,_starts),('Fin',false,_ends)])
+              InkWell(
+                onTap:()async{await _pick(start);setLocal((){});},
+                child:InputDecorator(
+                  decoration:InputDecoration(labelText:label),
+                  child:Text(_format(date)))),
+            ]),
+            AdminDialogSection(icon:Icons.emoji_events_outlined,title:'Premios para los 3 ganadores',children:[
+              AdminFields([
+                _input('🥇 Primer lugar (ej. 50.000 CLP + bono)',_first),
+                _input('🥈 Segundo lugar',_second),
+                _input('🥉 Tercer lugar',_third),
+              ]),
+            ]),
+            AdminDialogSection(icon:Icons.flag_outlined,title:'Metas de viajes para ganar cada puesto',children:[
+              const Text('Cada puesto se entrega solo si el conductor llega a su meta. '
+                'Los conductores ven estas metas en la app.',
+                style:TextStyle(color:Color(0xFF667085),fontSize:12)),
+              const SizedBox(height:12),
+              AdminFields([
+                _numberInput('🥇 1.er lugar',_goal1),
+                _numberInput('🥈 2.º lugar',_goal2),
+                _numberInput('🥉 3.er lugar',_goal3),
+              ], min:150),
             ]),
             const SizedBox(height:13),
             _input('Reglas y condiciones',_rules,maxLines:3),
@@ -485,7 +476,7 @@ class _AdminDriverChampionshipPageState
       'cash'=>'Efectivo','qr'=>'QR','wallet'=>'Billetera','card'=>'Tarjeta',
       final v when v!=null&&v.isNotEmpty=>v,_=>''};
     await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
-      title:Text('Viajes de '+(row['name']?.toString()??'conductor')),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Viajes de '+(row['name']?.toString()??'conductor'))),
       content:SizedBox(width:560,height:460,child:FutureBuilder<Map<String,dynamic>>(
         future:future,
         builder:(context,snap){
@@ -529,7 +520,7 @@ class _AdminDriverChampionshipPageState
                     maxLines:4,overflow:TextOverflow.ellipsis),
                   trailing:Row(mainAxisSize:MainAxisSize.min,children:[
                     Text(money(t['fare'],t['currency']),
-                      style:const TextStyle(fontWeight:FontWeight.w900)),
+                      style:const TextStyle(fontWeight:FontWeight.w800)),
                     const SizedBox(width:6),
                     const Icon(Icons.chevron_right_rounded,size:20),
                   ]),
@@ -557,7 +548,9 @@ class _AdminDriverChampionshipPageState
     final left=days(to),wait=days(from);
     final note=row['finalized_at']!=null?'':wait>0?' · empieza en $wait ${wait==1?'día':'días'}'
       :left<0?' · terminó':left==0?' · termina hoy':' · termina en $left ${left==1?'día':'días'}';
-    return '${_format(from)} al ${_format(to)}$note';
+    final range=from.year==to.year&&from.month==to.month
+      ?'${from.day} al ${to.day} de ${_months[to.month-1]}':'${_format(from)} al ${_format(to)}';
+    return '$range$note';
   }
 
   String _nextLabel(Map<String,dynamic> row){
@@ -573,7 +566,7 @@ class _AdminDriverChampionshipPageState
         const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(row['title']?.toString()??'Campeonato',
-            style:const TextStyle(fontSize:16,fontWeight:FontWeight.w900)),
+            style:const TextStyle(fontSize:16,fontWeight:FontWeight.w800)),
           Text(_period(row),style:const TextStyle(fontSize:12.5,color:Color(0xFF667085))),
           Text(_serviceName(row['service_key']?.toString()??'*')+' · '+_championshipStateOf(row)
             +' · metas '+(row['goal_first']??50).toString()+'/'+(row['goal_second']??30).toString()
@@ -581,8 +574,8 @@ class _AdminDriverChampionshipPageState
             style:const TextStyle(fontSize:12.5,color:Color(0xFF667085))),
         ])),
         if(widget.canEdit)...[
-          if(open)OutlinedButton.icon(onPressed:()=>_showEditor(item:row),
-            icon:const Icon(Icons.edit_outlined,size:18),label:const Text('Editar')),
+          if(open)AdminSmallButtons(child:OutlinedButton.icon(onPressed:()=>_showEditor(item:row),
+            icon:const Icon(Icons.edit_outlined,size:18),label:const Text('Editar'))),
           PopupMenuButton<String>(
             tooltip:'Más',
             onSelected:(v)=>v=='next'?_showEditor(nextFrom:row):_finalize(row),
@@ -611,7 +604,8 @@ class _AdminDriverChampionshipPageState
         ])),
       AdminCard(title:'Los 10 mejores',
         trailing:IconButton(tooltip:'Actualizar ranking',
-          onPressed:()=>setState(_loadRanking),icon:const Icon(Icons.refresh_rounded)),
+          constraints:const BoxConstraints.tightFor(width:40,height:24),padding:EdgeInsets.zero,
+          onPressed:()=>setState(_loadRanking),icon:const Icon(Icons.refresh_rounded,size:20)),
         children:[FutureBuilder<Map<String,dynamic>>(
           future:_rankFuture,
           builder:(context,snap){
@@ -633,22 +627,23 @@ class _AdminDriverChampionshipPageState
   Widget _rankRow(Map<String,dynamic> r,int goal){
     final position=(r['position'] as num?)?.toInt()??0;
     final rides=(r['rides'] as num?)?.toInt()??0;
-    final medal=switch(position){1=>const Color(0xFFF2C14E),2=>const Color(0xFFCBD5E1),
-      3=>const Color(0xFFE7A978),_=>const Color(0xFFF1F5F9)};
-    return InkWell(onTap:()=>_showDriverTrips(r),child:Padding(
-      padding:const EdgeInsets.symmetric(vertical:8),
+    final medal=switch(position){1=>const Color(0xFFFDE68A),2=>const Color(0xFFE2E8F0),
+      3=>const Color(0xFFFED7AA),_=>const Color(0xFFEEF2F7)};
+    return InkWell(onTap:()=>_showDriverTrips(r),child:Container(
+      padding:const EdgeInsets.symmetric(vertical:11),
+      decoration:const BoxDecoration(border:Border(top:BorderSide(color:Color(0xFFE7ECF3)))),
       child:Row(children:[
         CircleAvatar(radius:14,backgroundColor:medal,child:Text('$position',
-          style:const TextStyle(fontSize:12,fontWeight:FontWeight.w900,color:Color(0xFF101828)))),
+          style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800,color:Color(0xFF101828)))),
         const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(r['name']?.toString()??'Conductor',style:const TextStyle(fontWeight:FontWeight.w700)),
           const SizedBox(height:4),
           LinearProgressIndicator(value:goal>0?(rides/goal).clamp(0,1).toDouble():0,
-            minHeight:6,borderRadius:BorderRadius.circular(6)),
+            minHeight:7,borderRadius:BorderRadius.circular(7),backgroundColor:const Color(0xFFEEF2F7)),
         ])),
         const SizedBox(width:12),
-        Text('$rides',style:const TextStyle(fontWeight:FontWeight.w900)),
+        Text('$rides',style:const TextStyle(fontWeight:FontWeight.w800)),
         const SizedBox(width:4),
         Text('de $goal',style:const TextStyle(fontSize:12,color:Color(0xFF667085))),
       ])));

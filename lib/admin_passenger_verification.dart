@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'admin_rules.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 /// Interruptores de verificación de pasajeros: foto de perfil, carnet de
 /// identidad (frente y reverso) y selfie de reconocimiento facial.
@@ -91,7 +92,7 @@ class _AdminPassengerVerificationSettingsState
             child: LinearProgressIndicator(),
           )
         else ...[
-          SwitchListTile.adaptive(
+          AdminSwitchTile(
             contentPadding: EdgeInsets.zero,
             value: _profilePhoto,
             onChanged: _saving ? null : (value) => setState(() => _profilePhoto = value),
@@ -100,7 +101,7 @@ class _AdminPassengerVerificationSettingsState
               'Al pedir un viaje, el pasajero se toma su foto de perfil una vez por día.',
             ),
           ),
-          SwitchListTile.adaptive(
+          AdminSwitchTile(
             contentPadding: EdgeInsets.zero,
             value: _identity,
             onChanged: _saving ? null : (value) => setState(() => _identity = value),
@@ -109,7 +110,7 @@ class _AdminPassengerVerificationSettingsState
               'Apagado: no se piden documentos. Encendido: al pedir un viaje, si aún no los tiene. Solo los ve el administrador.',
             ),
           ),
-          SwitchListTile.adaptive(
+          AdminSwitchTile(
             contentPadding: EdgeInsets.zero,
             value: _selfie,
             onChanged: _saving ? null : (value) => setState(() => _selfie = value),
@@ -127,10 +128,11 @@ class _AdminPassengerVerificationSettingsState
               ),
             ),
           Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
               onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Guardando…' : 'Guardar requisitos'),
+              icon: const Icon(Icons.save_rounded, size: 17),
+              label: Text(_saving ? 'Guardando…' : 'Guardar'),
             ),
           ),
         ],

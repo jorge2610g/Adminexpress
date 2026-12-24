@@ -1,3 +1,10 @@
+## 2026-12-24 · El panel, igual a su maqueta (#386)
+
+- Los 18 módulos, sus pestañas, fichas y ventanas, en computadora y teléfono, siguen la maqueta: colores, letra, tarjetas, tablas, interruptores, botones y textos. No cambian llamadas al servidor, permisos ni dinero.
+- Piezas comunes nuevas: `AdminWindow`, `AdminSwitch`, `AdminFields`, `AdminMoreOptions`. Los campos poco usados quedan en «Más opciones» de su ventana.
+- Comparador de maqueta y panel: `tool/comprobar/comparar.sh` y `maqventanas.js`.
+- Lo que quedó distinto y por qué: informe al final de `docs/CONTINUAR_MAQUETA_PANEL.md`.
+
 ## 2026-12-24 · Rediseño del panel, partes 3 y 4: todos los módulos (#385)
 
 - Pantallas nuevas, con las mismas funciones: Clientes, Alertas, Soporte, Restaurantes y Súper, Servicios y precios, Promociones, Asesores de ventas, Dinero, Avisos y tutoriales, Equipo, Ciudades, Reportes, y App y pruebas.

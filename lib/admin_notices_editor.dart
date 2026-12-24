@@ -272,16 +272,18 @@ class AdminAvisoDialogState extends State<AdminAvisoDialog> {
         .toList();
     final alreadyPushed = widget.aviso?['with_push'] == true;
     return AlertDialog(
-      title: Text(editing ? 'Editar aviso' : 'Nuevo aviso'),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: saving, child: Text(editing ? 'Editar aviso' : 'Nuevo aviso')),
       content: SizedBox(
-        width: 520,
+        width: 580,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              AdminFields([
               AdminDropdownField<String>(
                 initialValue: category,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Categoría'),
                 items: [
                   for (final e in AdminCommRpc.announcementCategories.entries)
@@ -291,7 +293,6 @@ class AdminAvisoDialogState extends State<AdminAvisoDialog> {
                   if (v != null) setState(() => category = v);
                 },
               ),
-              const SizedBox(height: 10),
               TextField(
                 controller: title,
                 maxLength: 120,
@@ -300,9 +301,11 @@ class AdminAvisoDialogState extends State<AdminAvisoDialog> {
                   hintText: 'Ej. Invitación a la fiesta de aniversario',
                 ),
               ),
+              ]),
+              const SizedBox(height: 4),
               TextField(
                 controller: body,
-                minLines: 5,
+                minLines: 3,
                 maxLines: 12,
                 maxLength: 8000,
                 decoration: const InputDecoration(
@@ -407,8 +410,10 @@ class AdminAvisoDialogState extends State<AdminAvisoDialog> {
                   ),
                 ),
               const SizedBox(height: 10),
+              AdminFields([
               AdminDropdownField<String>(
                 initialValue: audience,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Destinatarios'),
                 items: [
                   for (final e in AdminCommRpc.audienceLabels.entries)
@@ -423,6 +428,15 @@ class AdminAvisoDialogState extends State<AdminAvisoDialog> {
                   }
                 },
               ),
+              TextField(
+                controller: days,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Se borra solo a los (días)',
+                  helperText: '0 = no caduca nunca. Por defecto 30 días.',
+                ),
+              ),
+              ]),
               const SizedBox(height: 8),
               Text(
                 'Zona: ${widget.zoneName ?? 'la zona seleccionada'}',
@@ -449,15 +463,6 @@ class AdminAvisoDialogState extends State<AdminAvisoDialog> {
                   onChanged: (v) => setState(() => partnerId = v),
                 ),
               ],
-              const SizedBox(height: 10),
-              TextField(
-                controller: days,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Se borra solo a los (días)',
-                  helperText: '0 = no caduca nunca. Por defecto 30 días.',
-                ),
-              ),
               const SizedBox(height: 6),
               if (alreadyPushed)
                 const Text(

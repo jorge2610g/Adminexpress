@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'core/admin_controls.dart';
 
 import 'admin_services_model.dart';
 import 'core/admin_page_visibility.dart';
@@ -161,17 +162,22 @@ class _AdminAlertsFrameState extends State<AdminAlertsFrame> {
     final on = _alertSoundUnlocked && !_alertSoundMuted;
     const icon = Icon(Icons.volume_up_rounded, size: 18);
     return Padding(
-      padding: EdgeInsets.fromLTRB(side, 8, side, 0),
-      child: Row(children: [
-        Expanded(
-          child: Text(
-              switch (n) { null => '', 0 => 'Sin emergencias', 1 => '1 emergencia abierta', _ => '$n emergencias abiertas' },
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
-        ),
-        on
-            ? TextButton.icon(onPressed: _toggleSound, icon: icon, label: const Text('Sonido activado'))
-            : OutlinedButton.icon(onPressed: _toggleSound, icon: icon, label: const Text('Activar sonido')),
-      ]),
+      padding: EdgeInsets.fromLTRB(side, side < 22 ? 12 : 20, side, 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 42),
+        child: Row(children: [
+          Expanded(
+            child: Text(
+                switch (n) { null => '', 0 => 'Sin emergencias', 1 => '1 emergencia abierta', _ => '$n emergencias abiertas' },
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+          ),
+          AdminSmallButtons(
+            child: on
+                ? TextButton.icon(onPressed: _toggleSound, icon: icon, label: const Text('Sonido activado'))
+                : OutlinedButton.icon(onPressed: _toggleSound, icon: icon, label: const Text('Activar sonido')),
+          ),
+        ]),
+      ),
     );
   }
 

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart';
+
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 /// Texto del método de cobro que eligió el conductor.
 String withdrawalMethodLabel(String? raw) => switch (raw) {
@@ -41,6 +44,7 @@ class _AdminWithdrawalSettingsCardState
   bool _feeEnabled = false;
   String _feeType = 'fixed';
   String _currency = '';
+  bool _open = false;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -170,13 +174,16 @@ class _AdminWithdrawalSettingsCardState
       key: const ValueKey('withdrawal-settings-card'),
       child: ExpansionTile(
         initiallyExpanded: false,
+        onExpansionChanged: (v) => setState(() => _open = v),
+        trailing: Icon(_open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
+            size: 20, color: const Color(0xFF64748B)),
         title: const Text('Reglas de retiro de los conductores',
             style: TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(_loading
             ? 'Cargando…'
             : _error != null
             ? 'No se pudo cargar'
-            : 'Mínimo $_currency ${_min.text} · comisión ${_feeEnabled ? 'sí' : 'no'}'),
+            : 'Mínimo ${adminMoney(num.tryParse(_min.text) ?? 0, _currency)} · comisión ${_feeEnabled ? 'sí' : 'no'}'),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -201,7 +208,7 @@ class _AdminWithdrawalSettingsCardState
               _field('Retiros por mes', _month, hint: 'Sin límite'),
             ]),
             const SizedBox(height: 8),
-            SwitchListTile(
+            AdminSwitchTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Cobrar comisión por retiro'),
               value: _feeEnabled,
@@ -210,6 +217,7 @@ class _AdminWithdrawalSettingsCardState
             ),
             Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
               SegmentedButton<String>(
+                showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(value: 'fixed', label: Text('Monto fijo')),
                   ButtonSegment(value: 'percent', label: Text('Porcentaje')),
@@ -255,7 +263,7 @@ Future<void> showWithdrawalQr(BuildContext context, String path) async {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('QR del conductor'),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('QR del conductor')),
         content: SizedBox(
           width: 360,
           child: InteractiveViewer(

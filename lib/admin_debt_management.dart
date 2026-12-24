@@ -7,7 +7,11 @@ import 'core/admin_money.dart';
 
 /// Deudas y ajustes de la zona. Lecturas y escrituras se autorizan en RPC.
 class AdminDebtManagementPage extends StatefulWidget {
+  /// Cierra la ventana; sin valor cuando es pantalla.
+  final VoidCallback? onClose;
+
   const AdminDebtManagementPage({
+    this.onClose,
     super.key,
     required this.zoneId,
     required this.zoneName,
@@ -255,7 +259,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) => AlertDialog(
-          title: const Text('Ajuste manual de billetera'),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Ajuste manual de billetera')),
           content: SizedBox(
             width: 440,
             child: Form(
@@ -413,115 +417,65 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
     final isOpen = debt['status'] == 'pending';
     final id = debt['debt_id']?.toString() ?? '';
     final roleLabel = debt['role'] == 'driver' ? 'Conductor' : 'Pasajero';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.receipt_long_outlined,
-                  color: Color(0xFF2458C6),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        debt['full_name']?.toString().trim().isNotEmpty == true
-                            ? debt['full_name'].toString()
-                            : roleLabel,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                      Text(
-                        [
-                          roleLabel,
-                          if ((debt['email'] ?? '').toString().isNotEmpty)
-                            debt['email'].toString(),
-                          if ((debt['phone'] ?? '').toString().isNotEmpty)
-                            debt['phone'].toString(),
-                        ].join(' · '),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  _money(debt['amount'], debt['currency_code']?.toString()),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${debt['debt_type'] == 'admin_adjustment' ? 'Ajuste: ' : ''}${debt['reason'] ?? 'Deuda por cancelación'} · ${_date(debt['created_at'])}',
-            ),
-            Text(
-              'Viaje: ${debt['trip_id'] ?? '—'} · ${isOpen ? 'Pendiente' : 'Liquidada'}',
-            ),
-            if (!isOpen &&
-                (debt['resolution_reason'] ?? '').toString().isNotEmpty)
-              Text('Motivo de liquidación: ${debt['resolution_reason']}'),
-            if (!isOpen && debt['resolved_by_name'] != null)
-              Text(
-                'Liquidada por ${debt['resolved_by_name']} · ${_date(debt['resolved_at'])}',
-              ),
-            if (isOpen && widget.canSettle) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.tonalIcon(
-                  onPressed: busyIds.contains(id) ? null : () => _settle(debt),
-                  icon: busyIds.contains(id)
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.check_circle_outline),
-                  label: const Text('Liquidar manualmente'),
-                ),
-              ),
-            ],
-          ],
-        ),
+    return _line(
+      leading: const CircleAvatar(
+        radius: 17,
+        backgroundColor: Color(0xFFEAF2FF),
+        child: Icon(Icons.receipt_long_outlined, size: 18, color: Color(0xFF2458C6)),
       ),
+      title:
+          '${debt['full_name']?.toString().trim().isNotEmpty == true ? debt['full_name'] : roleLabel} · ${_money(debt['amount'], debt['currency_code']?.toString())}',
+      detail: [
+        '${debt['debt_type'] == 'admin_adjustment' ? 'Ajuste: ' : ''}${debt['reason'] ?? 'Deuda por cancelación'} · ${_date(debt['created_at'])} · ${isOpen ? 'Pendiente' : 'Liquidada'}',
+        [
+          roleLabel,
+          if ((debt['email'] ?? '').toString().isNotEmpty) debt['email'].toString(),
+          if ((debt['phone'] ?? '').toString().isNotEmpty) debt['phone'].toString(),
+          'Viaje: ${debt['trip_id'] ?? '—'}',
+        ].join(' · '),
+        if (!isOpen && (debt['resolution_reason'] ?? '').toString().isNotEmpty)
+          'Motivo de liquidación: ${debt['resolution_reason']}',
+        if (!isOpen && debt['resolved_by_name'] != null)
+          'Liquidada por ${debt['resolved_by_name']} · ${_date(debt['resolved_at'])}',
+      ].join('\n'),
+      trailing: isOpen && widget.canSettle
+          ? OutlinedButton(
+              onPressed: busyIds.contains(id) ? null : () => _settle(debt),
+              child: busyIds.contains(id)
+                  ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Liquidar manualmente'),
+            )
+          : null,
     );
   }
 
+  Widget _line({Widget? leading, required String title, required String detail, Widget? trailing}) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFEDF1F6)))),
+        child: Row(children: [
+          if (leading != null) ...[leading, const SizedBox(width: 12)],
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              Text(detail, style: const TextStyle(fontSize: 11.5, color: Color(0xFF667085))),
+            ]),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 10), trailing],
+        ]),
+      );
+
   Widget _targetCard(Map<String, dynamic> target) {
     final id = target['user_id']?.toString() ?? '';
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          child: Icon(
-            target['role'] == 'driver'
-                ? Icons.local_taxi
-                : Icons.person_outline,
-          ),
-        ),
-        title: Text(
-          target['full_name']?.toString().trim().isNotEmpty == true
-              ? target['full_name'].toString()
-              : 'Usuario',
-        ),
-        subtitle: Text(
+    return _line(
+      title: target['full_name']?.toString().trim().isNotEmpty == true ? target['full_name'].toString() : 'Usuario',
+      detail:
           '${target['role'] == 'driver' ? 'Conductor' : 'Pasajero'} · ${(target['email'] ?? 'Sin correo').toString()} · ${(target['phone'] ?? 'Sin teléfono').toString()}\nSaldo: ${_money(target['balance'], target['currency_code']?.toString())}',
-        ),
-        isThreeLine: true,
-        trailing: !widget.canAdjust
-            ? null
-            : FilledButton.tonal(
-                onPressed: busyIds.contains(id) ? null : () => _adjust(target),
-                child: const Text('Ajustar'),
-              ),
-      ),
+      trailing: !widget.canAdjust
+          ? null
+          : OutlinedButton(
+              onPressed: busyIds.contains(id) ? null : () => _adjust(target),
+              child: const Text('Ajustar'),
+            ),
     );
   }
 
@@ -534,36 +488,25 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
         : (before < 0
               ? 'Deuda saldada'
               : (added ? 'Saldo asignado' : 'Saldo descontado'));
-    return Card(
-      child: ListTile(
-        leading: Icon(
-          added ? Icons.add_circle_outline : Icons.remove_circle_outline,
-          color: added ? Colors.green : Colors.deepOrange,
-        ),
-        title: Text('${row['full_name'] ?? 'Usuario'} · $label'),
-        subtitle: Text(
-          [
-            if ((row['email'] ?? '').toString().isNotEmpty)
-              row['email'].toString(),
-            _date(row['created_at']),
-            (row['reason'] ?? '').toString(),
-          ].join('\n'),
-        ),
-        isThreeLine: true,
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              _money(row['amount'], row['currency_code']?.toString()),
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            Text(
-              '${_money(row['balance_before'], row['currency_code']?.toString())} → ${_money(row['balance_after'], row['currency_code']?.toString())}',
-              style: const TextStyle(fontSize: 11),
-            ),
-          ],
-        ),
+    return _line(
+      title: '${row['full_name'] ?? 'Usuario'} · $label',
+      detail: [
+        (row['reason'] ?? '').toString(),
+        _date(row['created_at']),
+        if ((row['email'] ?? '').toString().isNotEmpty) row['email'].toString(),
+      ].join(' · '),
+      trailing: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            _money(row['amount'], row['currency_code']?.toString()),
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          Text(
+            '${_money(row['balance_before'], row['currency_code']?.toString())} → ${_money(row['balance_after'], row['currency_code']?.toString())}',
+            style: const TextStyle(fontSize: 11),
+          ),
+        ],
       ),
     );
   }
@@ -577,56 +520,37 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
         children: [
           Row(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Deudas y ajustes',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      '${widget.zoneName} · Deudas de pasajeros y conductores',
-                    ),
-                  ],
-                ),
+              const Expanded(
+                child: Text('Deudas y ajustes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               ),
               IconButton(
                 onPressed: loading ? null : _load,
                 icon: const Icon(Icons.refresh),
                 tooltip: 'Actualizar',
               ),
+              if (widget.onClose != null)
+                IconButton(onPressed: widget.onClose, icon: const Icon(Icons.close_rounded), tooltip: 'Cerrar ficha'),
             ],
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Las liquidaciones y ajustes requieren motivo y quedan registrados con el operador, zona y saldo anterior y nuevo.',
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           TextField(
             controller: searchController,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _load(),
             decoration: InputDecoration(
               labelText: 'Buscar usuario, teléfono o viaje',
-              prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
                 onPressed: _load,
                 icon: const Icon(Icons.arrow_forward),
               ),
-              border: const OutlineInputBorder(),
             ),
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            children: [
-              DropdownButton<String>(
-                value: status,
+          const SizedBox(height: 14),
+          AdminFields([
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: status,
+                decoration: const InputDecoration(labelText: 'Estado de la deuda'),
                 items: const [
                   DropdownMenuItem(
                     value: 'pending',
@@ -650,8 +574,10 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
                   }
                 },
               ),
-              DropdownButton<String>(
-                value: role,
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: role,
+                decoration: const InputDecoration(labelText: 'Quién'),
                 items: const [
                   DropdownMenuItem(
                     value: 'all',
@@ -672,8 +598,7 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
                   }
                 },
               ),
-            ],
-          ),
+          ]),
           if (loading)
             const Padding(
               padding: EdgeInsets.all(32),
@@ -729,6 +654,10 @@ class _AdminDebtManagementPageState extends State<AdminDebtManagementPage> {
               ),
             for (final row in adjustments) _adjustmentCard(row),
           ],
+          const AdminMoreOptions([
+            AdminWide(Text(
+                'Las liquidaciones y ajustes requieren motivo y quedan registrados con el operador, zona y saldo anterior y nuevo.')),
+          ]),
         ],
       ),
     );
@@ -885,15 +814,14 @@ class _AdminDebtLimitsCardState extends State<AdminDebtLimitsCard> {
               setState(() { error = null; loading = true; });
               _load();
             }),
-          Row(children: [
-            Expanded(child: _field(labelText: 'Tope pasajero', passengerDebtLimitController)),
-            const SizedBox(width: 10),
-            Expanded(child: _field(labelText: 'Tope conductor', driverDebtLimitController)),
+          AdminFields([
+            _field(labelText: 'Tope pasajero', passengerDebtLimitController),
+            _field(labelText: 'Tope conductor', driverDebtLimitController),
           ]),
           if (widget.canEdit) ...[
             const SizedBox(height: 10),
             Align(
-              alignment: Alignment.centerRight,
+              alignment: Alignment.centerLeft,
               child: FilledButton.icon(
                 onPressed: loading || savingDebtLimits || error != null ? null : _saveDebtLimits,
                 icon: const Icon(Icons.save_outlined),

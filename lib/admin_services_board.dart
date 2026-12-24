@@ -53,17 +53,7 @@ class SvPills extends StatelessWidget {
           for (final (key, label, icon) in options)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                avatar: icon == null ? null : Icon(icon, size: 16, color: value == key ? adminUiBlue : svInk),
-                label: Text(label),
-                labelStyle: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: value == key ? adminUiBlue : svInk),
-                selected: value == key,
-                showCheckmark: false,
-                selectedColor: adminUiBlueSoft,
-                backgroundColor: Colors.white,
-                shape: StadiumBorder(side: BorderSide(color: value == key ? adminUiBlueLine : const Color(0xFFE4E7EC))),
-                onSelected: (_) => onChanged(key),
-              ),
+              child: AdminPillChoice(label: label, icon: icon, selected: value == key, onSelected: (_) => onChanged(key)),
             ),
         ]),
       );
@@ -188,19 +178,9 @@ class _AdminServicesBoardState extends State<AdminServicesBoard> {
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 700;
     final header = Padding(
-      padding: EdgeInsets.fromLTRB(narrow ? 12 : 22, narrow ? 12 : 18, narrow ? 12 : 22, 10),
+      padding: EdgeInsets.fromLTRB(narrow ? 12 : 22, narrow ? 12 : 20, narrow ? 12 : 22, view == 'Pedidos' ? 14 : 2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Pedidos y viajes', style: TextStyle(fontSize: narrow ? 18 : 22, fontWeight: FontWeight.w900, color: svInk)),
-              const Text('Todos los servicios de la zona en una sola lista.', style: TextStyle(fontSize: 12.5, color: svGray)),
-            ]),
-          ),
-          IconButton(tooltip: 'Actualizar', onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
-        ]),
         if (widget.showDispatch) ...[
-          const SizedBox(height: 8),
           SvPills(
             options: const [('Pedidos', 'Pedidos', null), ('Resumen', 'Resumen', null), ('No concretadas', 'No concretadas', null), ('Por conductor', 'Por conductor', null)],
             value: view,
@@ -263,6 +243,7 @@ class _AdminServicesBoardState extends State<AdminServicesBoard> {
           ]),
         ),
         const Divider(height: 1, color: Color(0xFFE2E8F0)),
+        const SizedBox(height: 6),
         if (serviceDatedTabs.contains(tab)) ...[
           const SizedBox(height: 10),
           SvPills(
@@ -292,8 +273,9 @@ class _AdminServicesBoardState extends State<AdminServicesBoard> {
             ]),
           )
         else ...[
-          for (final p in list.take(shown))
-            ServiceRowTile(row: p, narrow: narrow, onOpen: widget.readOnly ? null : () => _open(svText(p['id'])), onAction: (a) => _run(p, a)),
+          for (final (i, p) in list.take(shown).indexed)
+            ServiceRowTile(row: p, narrow: narrow, onOpen: widget.readOnly ? null : () => _open(svText(p['id'])), onAction: (a) => _run(p, a),
+                last: i == list.take(shown).length - 1 && list.length <= shown),
           if (list.length > shown)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -375,12 +357,15 @@ class ServiceRowTile extends StatelessWidget {
   final bool narrow;
   final VoidCallback? onOpen;
   final ValueChanged<String> onAction;
-  const ServiceRowTile({super.key, required this.row, required this.narrow, required this.onOpen, required this.onAction});
+  final bool last;
+  const ServiceRowTile({super.key, required this.row, required this.narrow, required this.onOpen, required this.onAction, this.last = false});
 
   @override
   Widget build(BuildContext context) {
     final p = row, refund = serviceRefund(p), alert = svText(p['alert']), when = serviceWhen(p);
     final (label, color) = serviceState(p);
+    // El aviso dice desde cuándo («Sin repartidor hace 6 min»).
+    final notice = when.startsWith('hace') && !alert.contains('hace') ? '$alert $when' : alert;
     const small = TextStyle(fontSize: 12, color: svGray);
     final driver = svText(p['driver_name']), customer = svText(p['customer_name']);
     final people = [if (customer.isNotEmpty) customer, if (driver.isNotEmpty) '${serviceWhoTitle(p)}: $driver'].join(' · ');
@@ -388,7 +373,7 @@ class ServiceRowTile extends StatelessWidget {
       onTap: onOpen,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
+        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: Color(0xFFEDF1F6)))),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ServiceIcon(serviceKindOf(p)),
           const SizedBox(width: 11),
@@ -398,7 +383,7 @@ class ServiceRowTile extends StatelessWidget {
                 Text('#${p['ref']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                 SvChip(label, color),
                 if (refund != null) SvChip(refund.$1, refund.$2)
-                else if (alert.isNotEmpty) SvChip(alert, svRed, icon: Icons.warning_amber_rounded),
+                else if (alert.isNotEmpty) SvChip(notice, svRed, icon: Icons.warning_amber_rounded),
               ]),
               const SizedBox(height: 3),
               Text('${serviceFrom(p)} → ${serviceTo(p)}', maxLines: 2, overflow: TextOverflow.ellipsis,

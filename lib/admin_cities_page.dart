@@ -9,10 +9,14 @@ import 'admin_environment_store.dart';
 import 'admin_module_ui.dart';
 import 'admin_people_board.dart';
 import 'admin_polygon_editor.dart';
+import 'admin_services_dialogs.dart' show SvChip, SvNote;
+import 'admin_services_model.dart';
 import 'admin_zone_coverage_editor.dart';
+import 'core/admin_controls.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_service_bar_order.dart';
+import 'core/admin_ui.dart';
 import 'core/admin_zone_coverage_label.dart';
 import 'core/admin_zone_passenger_services.dart';
 import 'core/supabase_client.dart';
@@ -134,7 +138,7 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
   }
 
   Future<void> _countries() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => AdminCountryCoveragePage(channel: widget.channel)));
+    await showAdminPageWindow(context, AdminCountryCoveragePage(channel: widget.channel), width: 620);
     if (mounted) await _load();
   }
 
@@ -148,25 +152,23 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
     }
     final side = adminNarrow(context) ? 12.0 : 22.0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // La cabecera va encima de las pestañas.
+      AdminHeaderLine(actions: [
+        if (tab == 0)
+          FilledButton.icon(
+            onPressed: () => _run((f) => f.edit()),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Nueva ciudad'),
+          )
+        else
+          FilledButton.icon(
+            onPressed: () => _run((f) => f.editSafety()),
+            icon: const Icon(Icons.add_moderator_outlined, size: 18),
+            label: const Text('Nueva zona'),
+          ),
+      ]),
       Padding(
-        padding: EdgeInsets.fromLTRB(side, 10, side, 0),
-        child: Wrap(alignment: WrapAlignment.end, children: [
-          if (tab == 0)
-            FilledButton.icon(
-              onPressed: () => _run((f) => f.edit()),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Nueva ciudad'),
-            )
-          else
-            FilledButton.icon(
-              onPressed: () => _run((f) => f.editSafety()),
-              icon: const Icon(Icons.add_moderator_outlined),
-              label: const Text('Nueva zona'),
-            ),
-        ]),
-      ),
-      Padding(
-        padding: EdgeInsets.fromLTRB(side, 4, side, 0),
+        padding: EdgeInsets.fromLTRB(side, 6, side, 0),
         child: CountTabs(
           tabs: [('0', 'Ciudades', d.zones.length), ('1', 'Zonas de riesgo', d.safety.length)],
           value: '$tab',
@@ -174,7 +176,8 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
         ),
       ),
       Expanded(
-        child: tab == 0
+        child: AdminTabsScope(
+          child: tab == 0
             ? _CitiesTab(
                 key: ValueKey('cities-$revision'),
                 zones: d.zones,
@@ -198,6 +201,7 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
                 onEdit: (row) => _run((f) => f.editSafety(row)),
                 onToggle: (row, active) => _run((f) => f.setSafetyActive(row, active)),
               ),
+        ),
       ),
     ]);
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'admin_services_dialogs.dart';
 import 'admin_services_model.dart';
+import 'core/admin_controls.dart';
 import 'core/admin_money.dart';
 import 'core/supabase_client.dart';
 
@@ -29,14 +30,17 @@ String moneyByCurrency(Map<String, num> totals) =>
     totals.entries.map((e) => adminMoney(e.value, e.key)).join(' · ');
 
 /// Botón de una fila; en rojo lo que rechaza.
-Widget moneyReject(String label, VoidCallback? onPressed) => OutlinedButton(
-      style: OutlinedButton.styleFrom(foregroundColor: svRed, side: const BorderSide(color: Color(0xFFFECDCA))),
-      onPressed: onPressed,
-      child: Text(label),
-    );
+Widget moneyReject(String label, VoidCallback? onPressed, {bool small = false}) {
+  final button = OutlinedButton(
+    style: OutlinedButton.styleFrom(foregroundColor: svRed, side: const BorderSide(color: Color(0xFFFECDCA))),
+    onPressed: onPressed,
+    child: Text(label),
+  );
+  return small ? AdminSmallButtons(child: button) : button;
+}
 
 Widget moneyAmount(String text, [Color color = svInk]) =>
-    Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color));
+    Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: color));
 
 /// Lo que no se pudo cargar, con su botón para volver a intentarlo.
 Widget moneyError(String text, VoidCallback onRetry) => Padding(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart';
 import 'admin_money_approvals.dart';
 import 'admin_money_balances.dart';
 import 'admin_money_common.dart';
@@ -176,14 +177,9 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
           final tabs = _tabs();
           final selected = tabs.indexWhere((t) => t.$1 == tab);
           final data = approvals;
-          final side = MediaQuery.sizeOf(context).width < 700 ? 12.0 : 22.0;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (data != null && data.complete)
-              Padding(
-                padding: EdgeInsets.fromLTRB(side, 12, side, 0),
-                child: Text(data.count == 0 ? 'Nada por aprobar' : '${data.count} por aprobar · ${data.total}',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
-              ),
+              AdminHeaderLine(summary: data.count == 0 ? 'Nada por aprobar' : '${data.count} por aprobar · ${data.total}'),
             Expanded(
               child: AdminModuleTabs(
                 tabs: [for (final t in tabs) t.$2],

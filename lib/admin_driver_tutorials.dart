@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/admin_controls.dart';
 import 'admin_module_ui.dart';
 import 'admin_people_board.dart' show PeopleAction;
 import 'core/admin_friendly_error.dart';
@@ -170,7 +171,7 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Borrar tutorial'),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Borrar tutorial')),
         content: Text('Se borra «${t['title']}» y su video. Los conductores dejan de verlo.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
@@ -200,12 +201,12 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
   Widget build(BuildContext context) => AdminCard(
         title: 'Videos para conductores',
         subtitle: 'Cada conductor ve los de su zona en la app.',
-        trailing: OutlinedButton.icon(
+        trailing: AdminSmallButtons(child: OutlinedButton.icon(
           key: const ValueKey('tutorial-new'),
           onPressed: _loading || _error != null ? null : () => _edit(),
           icon: const Icon(Icons.upload_rounded, size: 18),
           label: const Text('Subir video'),
-        ),
+        )),
         children: [
           if (_loading)
             const LinearProgressIndicator()
@@ -228,7 +229,7 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
       key: ValueKey('tutorial-row-${t['id']}'),
       icon: Icons.play_circle_outline_rounded,
       title: '${t['title']}',
-      subtitle: '${dur.isEmpty ? '' : '$dur · '}${t['completed'] ?? 0} de ${t['views'] ?? 0} lo vieron completo\n'
+      subtitle: '${dur.isEmpty ? '' : '$dur · '}${t['completed'] ?? 0} de ${t['views'] ?? 0} lo vieron completo · '
           '${tutorialCategoryLabels['${t['category']}'] ?? 'General'} · ${tutorialZonesLabel(zoneIds, _zones)} · orden ${t['sort_order']}',
       last: last,
       chips: [
@@ -399,7 +400,7 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(_editing ? 'Editar tutorial' : 'Subir tutorial'),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: _saving, child: Text(_editing ? 'Editar tutorial' : 'Subir tutorial')),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
@@ -407,13 +408,14 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              AdminFields([
               TextField(
                 key: const ValueKey('tutorial-title'),
                 controller: _title,
                 decoration: const InputDecoration(labelText: 'Título'),
               ),
-              const SizedBox(height: 8),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _category,
                 decoration: const InputDecoration(labelText: 'Categoría'),
                 items: [
@@ -422,6 +424,7 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
                 ],
                 onChanged: (v) => setState(() => _category = v ?? 'general'),
               ),
+              ]),
               const SizedBox(height: 8),
               TextField(
                 controller: _desc,
@@ -439,6 +442,7 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
                 ),
               ),
               const SizedBox(height: 12),
+              Wrap(spacing: 10, runSpacing: 8, children: [
               OutlinedButton.icon(
                 key: const ValueKey('tutorial-pick-video'),
                 onPressed: _saving ? null : _pickVideo,
@@ -447,29 +451,22 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
                     ? (_editing ? 'Cambiar el video (opcional)' : 'Elegir video (MP4, hasta 200 MB)')
                     : '${_video!.name} · ${(_videoBytes / 1048576).toStringAsFixed(1)} MB'),
               ),
-              const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _saving ? null : _pickThumb,
                 icon: const Icon(Icons.image_rounded),
                 label: Text(_thumb == null ? 'Miniatura (opcional)' : _thumb!.name),
               ),
-              const SizedBox(height: 8),
-              Row(children: [
-                Expanded(
-                  child: TextField(
-                    controller: _duration,
-                    decoration: const InputDecoration(
-                        labelText: 'Duración (2:40, opcional)'),
-                  ),
+              ]),
+              const SizedBox(height: 14),
+              AdminFields([
+                TextField(
+                  controller: _duration,
+                  decoration: const InputDecoration(labelText: 'Duración (2:40, opcional)'),
                 ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 110,
-                  child: TextField(
-                    controller: _order,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Orden'),
-                  ),
+                TextField(
+                  controller: _order,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Orden'),
                 ),
               ]),
               const SizedBox(height: 12),
@@ -490,13 +487,13 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
                     }),
                   ),
               ]),
-              SwitchListTile(
+              AdminSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Publicado'),
                 value: _published,
                 onChanged: (v) => setState(() => _published = v),
               ),
-              SwitchListTile(
+              AdminSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Obligatorio'),
                 subtitle: const Text(

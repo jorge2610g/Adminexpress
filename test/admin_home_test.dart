@@ -22,8 +22,40 @@ void main() {
     expect(hours.first, (9, 2));
     expect(hours.last, (23, 1));
     expect(hours.length, 15);
-    expect(adminOrdersPerHour(const [], DateTime(2026)), isEmpty);
   });
+
+  test('sin pedidos quedan 8 horas en cero', () {
+    expect(adminOrdersPerHour(const [], DateTime(2026, 12, 24, 15, 30)), [for (var h = 8; h <= 15; h++) (h, 0)]);
+    expect(adminOrdersPerHour(const [], DateTime(2026, 12, 24, 3)), [for (var h = 0; h <= 7; h++) (h, 0)]);
+  });
+
+  for (final width in [390.0, 1400.0]) {
+    testWidgets('sin pedidos el gráfico sale y no desborda a $width', (tester) async {
+      tester.view.physicalSize = Size(width, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: AdminHomePage(
+            tasks: const [],
+            rows: const [],
+            kinds: const ['viaje', 'envio', 'rest', 'super'],
+            metrics: const {},
+            onRefresh: () async {},
+          ),
+        ),
+      ));
+      final bars = adminOrdersPerHour(const [], zoneNow());
+      expect(bars.length, 8);
+      for (final (h, _) in bars) {
+        final size = tester.getSize(find.byKey(ValueKey('hora-$h')));
+        expect(size.height, closeTo(3.6, .01));
+        expect(size.width, greaterThan(0));
+      }
+      expect(find.text('Pedidos por hora'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   test('saluda según la hora', () {
     expect([3, 9, 15, 21].map(adminGreeting), ['Buenas noches', 'Buenos días', 'Buenas tardes', 'Buenas noches']);

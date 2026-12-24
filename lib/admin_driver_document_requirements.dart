@@ -4,6 +4,7 @@ import 'core/admin_dropdown_field.dart';
 
 import 'admin_environment_store.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 class AdminDriverDocumentRequirementsPanel extends StatefulWidget {
   final String channel;
@@ -258,31 +259,31 @@ class _AdminDriverDocumentRequirementsPanelState
                       ),
                     ],
                     const SizedBox(height: 12),
-                    SwitchListTile.adaptive(
+                    AdminSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       value: required,
                       onChanged: (value) => setLocal(() => required = value),
                       title: const Text('Documento obligatorio'),
                     ),
-                    SwitchListTile.adaptive(
+                    AdminSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       value: requireNumber,
                       onChanged: (value) => setLocal(() => requireNumber = value),
                       title: const Text('Solicitar número del documento'),
                     ),
-                    SwitchListTile.adaptive(
+                    AdminSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       value: requireFront,
                       onChanged: (value) => setLocal(() => requireFront = value),
                       title: const Text('Solicitar foto del frente'),
                     ),
-                    SwitchListTile.adaptive(
+                    AdminSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       value: requireBack,
                       onChanged: (value) => setLocal(() => requireBack = value),
                       title: const Text('Solicitar foto del reverso'),
                     ),
-                    SwitchListTile.adaptive(
+                    AdminSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       value: requireSelfie,
                       onChanged: (value) => setLocal(() => requireSelfie = value),
@@ -291,7 +292,7 @@ class _AdminDriverDocumentRequirementsPanelState
                         'La selfie queda disponible para revisión manual o proveedor automático.',
                       ),
                     ),
-                    SwitchListTile.adaptive(
+                    AdminSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       value: active,
                       onChanged: (value) => setLocal(() => active = value),
@@ -515,7 +516,7 @@ class _AdminDriverDocumentRequirementsPanelState
                         children: [
                           Text(
                             'Documentos requeridos para conductores',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                           ),
                           SizedBox(height: 3),
                           Text(
@@ -565,7 +566,7 @@ class _AdminDriverDocumentRequirementsPanelState
                               children: [
                                 Text(
                                   (row['label'] ?? 'Documento').toString(),
-                                  style: const TextStyle(fontWeight: FontWeight.w900),
+                                  style: const TextStyle(fontWeight: FontWeight.w800),
                                 ),
                                 const SizedBox(height: 3),
                                 Wrap(

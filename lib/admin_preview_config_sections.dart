@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'core/admin_friendly_error.dart';
 
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 const _previewBlue = Color(0xFF2563EB);
 const _previewInk = Color(0xFF0F172A);
@@ -164,7 +165,7 @@ class _AdminPreviewModulePageState extends State<AdminPreviewModulePage> {
                   final key = entry.key;
                   final value = values[key];
                   if (value is bool) {
-                    return SwitchListTile.adaptive(
+                    return AdminSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       value: value,
                       onChanged: (next) => setLocal(() => values[key] = next),
@@ -355,7 +356,7 @@ class _AdminPreviewModulePageState extends State<AdminPreviewModulePage> {
                       ),
                       title: Text(
                         _recordTitle(row),
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                       subtitle: Text(
                         _summary(row),

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'admin_alerts_module.dart';
 import 'admin_drivers_board.dart' show driverVehicleName;
 import 'admin_module_ui.dart';
+import 'core/admin_controls.dart';
 import 'admin_people_board.dart';
 import 'admin_services_dialogs.dart' show SvNote;
 import 'admin_services_model.dart';
@@ -201,13 +202,13 @@ class _AdminEmergenciesTabState extends State<AdminEmergenciesTab> {
               ('Vehículo', [_text(driver['vehicle'], ''), _text(driver['plate'], '')].where((e) => e.isNotEmpty).join(' · ')),
             ]),
           const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
+          AdminSmallButtons(child: Wrap(spacing: 8, runSpacing: 8, children: [
             if (personPhoneDigits(driverPhone).isNotEmpty)
               OutlinedButton.icon(onPressed: () => callPerson(driverPhone), icon: const Icon(Icons.call_outlined, size: 18), label: const Text('Llamar al conductor')),
             if (located)
               OutlinedButton.icon(onPressed: () => openEmergencyMap(context, lat, lng), icon: const Icon(Icons.map_outlined, size: 18), label: const Text('Abrir en Google Maps')),
             OutlinedButton.icon(onPressed: () => widget.onOpen(id), icon: const Icon(Icons.visibility_outlined, size: 18), label: const Text('Ver todo')),
-          ]),
+          ])),
         ]);
         final map = ClipRRect(
           borderRadius: BorderRadius.circular(12),
@@ -229,7 +230,7 @@ class _AdminEmergenciesTabState extends State<AdminEmergenciesTab> {
                               child: const Icon(Icons.sos_rounded, size: 18, color: Colors.white),
                             )),
                       ]),
-                      const SimpleAttributionWidget(source: Text('OpenStreetMap contributors', style: TextStyle(fontSize: 10))),
+                      const AdminMapAttribution(),
                     ],
                   ),
           ),
@@ -243,7 +244,7 @@ class _AdminEmergenciesTabState extends State<AdminEmergenciesTab> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adminUiInk)),
+                    Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: adminUiInk)),
                     Text(subtitle, style: const TextStyle(fontSize: 12.5, color: adminUiMuted)),
                   ]),
                 ),
@@ -326,44 +327,45 @@ class _AdminEmergencyDetailDialogState extends State<AdminEmergencyDetailDialog>
 
   String _tripStatus(String raw) => raw == 'emergency' ? 'En emergencia' : friendlyStatus(raw);
 
-  /// Tarjeta de una persona o de una sección del detalle.
+  /// Tarjeta de una persona o de una sección del detalle (`.sec`).
   Widget _panel(String title, IconData icon, List<Widget> rows) => Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: adminUiLine)),
+        padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: adminUiLine)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Icon(icon, size: 18, color: adminUiBlue),
             const SizedBox(width: 8),
-            Text(title, style: const TextStyle(color: adminUiInk, fontWeight: FontWeight.w900)),
+            Text(title, style: const TextStyle(fontSize: 13.5, color: adminUiInk, fontWeight: FontWeight.w800)),
           ]),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           ...rows,
         ]),
       );
 
-  Widget _section(String title, IconData icon, List<Widget> rows) =>
-      Padding(padding: const EdgeInsets.only(bottom: 14), child: _panel(title, icon, rows));
+  /// Datos en columnas, con la etiqueta arriba (`.ig`): 3 en la computadora, 2 en el teléfono.
+  Widget _grid(List<(String, String)> items) => LayoutBuilder(builder: (context, box) {
+        final columns = box.maxWidth < 450 ? 2 : 3;
+        final width = ((box.maxWidth - 14.0 * (columns - 1)) / columns).floorToDouble();
+        return Wrap(spacing: 14, runSpacing: 11, children: [
+          for (final (label, value) in items)
+            SizedBox(
+              width: width,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: const TextStyle(fontSize: 11, color: adminUiMuted)),
+                Text(value, style: const TextStyle(fontSize: 13, color: adminUiInk, fontWeight: FontWeight.w800)),
+              ]),
+            ),
+        ]);
+      });
 
-  Widget _label(String label) => SizedBox(width: 124, child: Text(label, style: const TextStyle(color: adminUiMuted)));
-
-  Widget _line(String label, String value) => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [_label(label), Expanded(child: Text(value))]),
+  Widget _copyLink(String phone) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: TextButton.icon(
+            onPressed: () => _copyPhone(phone),
+            icon: const Icon(Icons.copy_rounded, size: 16),
+            label: const Text('Copiar teléfono')),
       );
-
-  Widget _phoneLine(String label, Object? raw) {
-    final phone = _text(raw, '');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(children: [
-        _label(label),
-        Expanded(child: Text(phone.isEmpty ? 'Sin teléfono' : phone)),
-        if (phone.isNotEmpty)
-          IconButton(tooltip: 'Copiar teléfono', icon: const Icon(Icons.copy_rounded, size: 18), onPressed: () => _copyPhone(phone)),
-      ]),
-    );
-  }
 
   Widget _errorBlock(Object? error) => Column(
         mainAxisSize: MainAxisSize.min,
@@ -377,7 +379,7 @@ class _AdminEmergencyDetailDialogState extends State<AdminEmergencyDetailDialog>
         ],
       );
 
-  Widget _body(Map<String, dynamic> detail, bool wide) {
+  Widget _body(Map<String, dynamic> detail) {
     final emergency = _map(detail['emergency']);
     final passenger = _map(detail['passenger']);
     final driver = _map(detail['driver']);
@@ -388,50 +390,85 @@ class _AdminEmergencyDetailDialogState extends State<AdminEmergencyDetailDialog>
     final lat = _toDouble(emergency['latitude']);
     final lng = _toDouble(emergency['longitude']);
     final passengerPhone = _text(passenger['phone'], '');
-    final samePhone = passengerPhone.isNotEmpty && passengerPhone == _text(driver['phone'], '');
+    final driverPhone = _text(driver['phone'], '');
+    final samePhone = passengerPhone.isNotEmpty && passengerPhone == driverPhone;
+    final vehicleType = _text(driver['vehicle_type'], '');
+    final rating = _text(driver['rating'], '');
 
-    final passengerPanel = _panel('Pasajero', Icons.person_outline_rounded, [
-      _line('Nombre', _text(passenger['name'], 'Usuario Express')),
-      _phoneLine('Teléfono', passenger['phone']),
-      _line('Correo', _text(passenger['email'], 'Sin correo registrado')),
-      _line('Zona', _text(emergency['zone_name'], 'Sin zona')),
-      _line('Estado de cuenta', friendlyStatus(_text(passenger['account_status'], 'Sin dato'))),
-    ]);
-
-    final driverPanel = driver.isEmpty
-        ? _panel('Conductor', Icons.drive_eta_outlined, [_line('Asignado', 'Sin conductor asignado')])
-        : _panel('Conductor', Icons.drive_eta_outlined, [
-            _line('Nombre', _text(driver['name'], 'Sin nombre')),
-            _phoneLine('Teléfono', driver['phone']),
-            _line('Correo', _text(driver['email'], 'Sin correo registrado')),
-            _line('Vehículo', _text(driver['vehicle'], 'No registrado')),
-            _line('Placa', _text(driver['plate'], 'No registrada')),
-            _line('Calificación', driver['rating'] == null ? 'Sin calificación' : '${driver['rating']} / 5'),
-            _line('Estado de cuenta', friendlyStatus(_text(driver['account_status'], 'Sin dato'))),
-            _line('Conexión', friendlyStatus(_text(driver['online_status'], 'Sin dato'))),
-          ]);
-
-    final people = wide
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: passengerPanel),
-              const SizedBox(width: 14),
-              Expanded(child: driverPanel),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              passengerPanel,
-              const SizedBox(height: 12),
-              driverPanel,
-            ],
-          );
+    final sections = <Widget>[
+      _panel('Pasajero', Icons.person_outline_rounded, [
+        _grid([
+          ('Nombre', _text(passenger['name'], 'Usuario Express')),
+          ('Teléfono', passengerPhone.isEmpty ? 'Sin teléfono' : passengerPhone),
+          ('Correo', _text(passenger['email'], 'Sin correo registrado')),
+          ('Zona', _text(emergency['zone_name'], 'Sin zona')),
+          ('Estado de cuenta', friendlyStatus(_text(passenger['account_status'], 'Sin dato'))),
+        ]),
+        if (passengerPhone.isNotEmpty) _copyLink(passengerPhone),
+      ]),
+      _panel('Conductor', Icons.drive_eta_outlined, [
+        if (driver.isEmpty)
+          _grid(const [('Asignado', 'Sin conductor asignado')])
+        else ...[
+          _grid([
+            ('Nombre', _text(driver['name'], 'Sin nombre')),
+            ('Teléfono', driverPhone.isEmpty ? 'Sin teléfono' : driverPhone),
+            ('Vehículo', [if (vehicleType.isNotEmpty) driverVehicleName(vehicleType), _text(driver['vehicle'], vehicleType.isEmpty ? 'No registrado' : '')].where((e) => e.isNotEmpty).join(' · ')),
+            ('Placa', _text(driver['plate'], 'No registrada')),
+            ('Calificación', rating.isEmpty ? 'Sin calificación' : '${rating.replaceAll('.', ',')} / 5'),
+            ('Conexión', friendlyStatus(_text(driver['online_status'], 'Sin dato'))),
+            ('Correo', _text(driver['email'], 'Sin correo registrado')),
+            ('Estado de cuenta', friendlyStatus(_text(driver['account_status'], 'Sin dato'))),
+          ]),
+          if (driverPhone.isNotEmpty) _copyLink(driverPhone),
+        ],
+      ]),
+      if (trip.isNotEmpty)
+        _panel('Viaje', Icons.route_outlined, [
+          _grid([
+            ('Estado', _tripStatus(_text(trip['status'], 'Sin estado'))),
+            ('Servicio', trip['category'] == null ? '—' : friendlyService(_text(trip['category'], ''))),
+            ('Origen', friendlyAddress(_text(trip['origin'], '—'))),
+            ('Destino', friendlyAddress(_text(trip['destination'], '—'))),
+            ('Tarifa final',
+                trip['final_fare'] == null ? 'Sin tarifa final' : adminMoney(trip['final_fare'], _text(trip['currency'], ''))),
+          ]),
+        ])
+      else if (delivery.isNotEmpty)
+        _panel('Envío', Icons.local_shipping_outlined, [
+          _grid([
+            ('Estado', friendlyStatus(_text(delivery['status'], 'Sin estado'))),
+            ('Origen', friendlyAddress(_text(delivery['origin'], '—'))),
+            ('Destino', friendlyAddress(_text(delivery['destination'], '—'))),
+            ('Paquete', friendlyPackage(_text(delivery['package_type'], ''))),
+            ('Tarifa', delivery['fare'] == null ? 'Sin tarifa' : adminMoney(delivery['fare'], _text(delivery['currency'], ''))),
+          ]),
+        ])
+      else
+        _panel('Viaje o envío', Icons.info_outline_rounded, [_grid(const [('Asociado', 'Sin viaje asociado')])]),
+      _panel('Alerta', Icons.sos_rounded, [
+        _grid([
+          ('Hora', _date(emergency['created_at'])),
+          ('Estado', friendlyStatus(_text(emergency['status'], 'Sin estado'))),
+        ]),
+      ]),
+      _panel('Ubicación', Icons.place_outlined, [
+        if (lat != null && lng != null) ...[
+          _grid([('Coordenadas', '${lat.toStringAsFixed(6)}, ${lng.toStringAsFixed(6)}')]),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => openEmergencyMap(context, lat, lng),
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('Abrir en mapa'),
+          ),
+        ] else
+          _grid(const [('Ubicación', 'Sin ubicación enviada')]),
+      ]),
+    ];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (samePhone)
           const Padding(
@@ -439,56 +476,24 @@ class _AdminEmergencyDetailDialogState extends State<AdminEmergencyDetailDialog>
             child: Text('Mismo teléfono en ambas cuentas: revisa la cuenta de prueba.',
                 style: TextStyle(color: Color(0xFFB54708), fontSize: 12, fontWeight: FontWeight.w800)),
           ),
-        people,
-        const SizedBox(height: 14),
-        if (trip.isNotEmpty)
-          _section('Viaje', Icons.route_outlined, [
-            _line('Estado', _tripStatus(_text(trip['status'], 'Sin estado'))),
-            _line('Servicio', friendlyCategory(_text(trip['category'], '—'))),
-            _line('Origen', friendlyAddress(_text(trip['origin'], '—'))),
-            _line('Destino', friendlyAddress(_text(trip['destination'], '—'))),
-            _line('Tarifa final',
-                trip['final_fare'] == null ? 'Sin tarifa final' : adminMoney(trip['final_fare'], _text(trip['currency'], ''))),
-          ])
-        else if (delivery.isNotEmpty)
-          _section('Envío', Icons.local_shipping_outlined, [
-            _line('Estado', friendlyStatus(_text(delivery['status'], 'Sin estado'))),
-            _line('Origen', friendlyAddress(_text(delivery['origin'], '—'))),
-            _line('Destino', friendlyAddress(_text(delivery['destination'], '—'))),
-            _line('Paquete', friendlyPackage(_text(delivery['package_type'], ''))),
-            _line('Tarifa', delivery['fare'] == null ? 'Sin tarifa' : adminMoney(delivery['fare'], _text(delivery['currency'], ''))),
-          ])
-        else
-          _section('Viaje o envío', Icons.info_outline_rounded, [_line('Asociado', 'Sin viaje asociado')]),
-        _section('Alerta', Icons.sos_rounded, [
-          _line('Hora', _date(emergency['created_at'])),
-          _line('Estado', friendlyStatus(_text(emergency['status'], 'Sin estado'))),
-        ]),
-        _section('Ubicación', Icons.place_outlined, [
-          if (lat != null && lng != null) ...[
-            _line('Coordenadas', '${lat.toStringAsFixed(6)}, ${lng.toStringAsFixed(6)}'),
-            const SizedBox(height: 6),
-            OutlinedButton.icon(
-              onPressed: () => openEmergencyMap(context, lat, lng),
-              icon: const Icon(Icons.map_outlined),
-              label: const Text('Abrir en mapa'),
-            ),
-          ] else
-            _line('Ubicación', 'Sin ubicación enviada'),
-        ]),
+        for (var i = 0; i < sections.length; i++) ...[if (i > 0) const SizedBox(height: 12), sections[i]],
       ],
     );
   }
 
   @override
-  Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final wide = screenWidth >= 900;
-    final contentWidth = wide ? 940.0 : (screenWidth - 96).clamp(260.0, 520.0).toDouble();
-    return AlertDialog(
-      title: const Text('Detalle de alerta SOS'),
-      content: SizedBox(
-        width: contentWidth,
+  Widget build(BuildContext context) => AdminWindow(
+        title: 'Detalle de alerta SOS',
+        width: 700,
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cerrar')),
+          if (widget.canResolve)
+            FilledButton.icon(
+              onPressed: _resolving ? null : _resolve,
+              icon: const Icon(Icons.check_circle_outline_rounded),
+              label: const Text('Resolver'),
+            ),
+        ],
         child: FutureBuilder<Map<String, dynamic>>(
           future: _future,
           builder: (context, snapshot) {
@@ -498,19 +503,8 @@ class _AdminEmergencyDetailDialogState extends State<AdminEmergencyDetailDialog>
             if (snapshot.hasError) return _errorBlock(snapshot.error);
             final detail = snapshot.data ?? const <String, dynamic>{};
             if (detail.isEmpty) return _errorBlock(null);
-            return SingleChildScrollView(child: _body(detail, wide));
+            return _body(detail);
           },
         ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cerrar')),
-        if (widget.canResolve)
-          FilledButton.icon(
-            onPressed: _resolving ? null : _resolve,
-            icon: const Icon(Icons.check_circle_outline_rounded),
-            label: const Text('Resolver'),
-          ),
-      ],
-    );
-  }
+      );
 }

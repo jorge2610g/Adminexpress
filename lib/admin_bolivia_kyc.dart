@@ -412,7 +412,7 @@ class _AdminBoliviaKycPanelState extends State<AdminBoliviaKycPanel> {
         return Card(child:Padding(padding:const EdgeInsets.all(16),
           child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             const Text('Verificación manual de identidad',
-              style:TextStyle(fontWeight:FontWeight.w900,fontSize:18)),
+              style:TextStyle(fontWeight:FontWeight.w800,fontSize:18)),
             const SizedBox(height:8),
             const Text('Revisa cada fotografía del carné y la selfie '
               'por separado. Puedes reactivar rechazos por error.'),

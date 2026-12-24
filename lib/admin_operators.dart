@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'core/admin_controls.dart';
 import 'admin_module_ui.dart';
 import 'admin_operator_permissions.dart';
 import 'admin_people_board.dart';
@@ -267,13 +268,7 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
     final selected = _permissionsOf(row, catalog);
     final count = rows.where((r) => operatorLevel(selected, r) != OperatorLevel.none).length;
     final open = busy || !operator ? null : () => _openEditor(row);
-    return AdminRow(
-      leading: PersonAvatar(_userName(row)),
-      title: _userName(row),
-      subtitle: [_zoneLabel(row), (row['email'] ?? '').toString()].where((v) => v.isNotEmpty).join(' · '),
-      last: last,
-      onTap: open,
-      chips: [
+    final chips = <Widget>[
         if (!operator)
           SvChip(_roleLabel((row['access_role'] ?? '').toString()), svBlue)
         else if (!active || (catalog.isNotEmpty && count == 0))
@@ -281,16 +276,38 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
         else if (catalog.isNotEmpty)
           SvChip(count == 1 ? '1 módulo' : '$count módulos', svBlue),
         SvChip(active ? 'Activo' : 'Apagado', active ? svGreen : adminUiMuted),
-      ],
-      buttons: [
-        if (operator)
-          OutlinedButton.icon(
-            onPressed: open,
-            icon: const Icon(Icons.edit_outlined, size: 16),
-            label: const Text('Permisos'),
-          ),
-      ],
-    );
+    ];
+    final buttons = <Widget>[
+      if (operator)
+        AdminSmallButtons(child: OutlinedButton.icon(
+          onPressed: open,
+          icon: const Icon(Icons.edit_outlined, size: 16),
+          label: const Text('Permisos'),
+        )),
+    ];
+    Widget line({required bool wide, required bool last}) => AdminRow(
+          leading: PersonAvatar(_userName(row)),
+          title: _userName(row),
+          subtitle: [_zoneLabel(row), (row['email'] ?? '').toString()].where((v) => v.isNotEmpty).join(' · '),
+          last: last,
+          onTap: open,
+          chips: wide ? chips : const [],
+          buttons: wide ? buttons : const [],
+          // Sin flecha si el botón «Permisos» de abajo ya abre lo mismo.
+          value: !wide && buttons.isNotEmpty ? const SizedBox.shrink() : null,
+        );
+    // En el teléfono las etiquetas y el botón empiezan en el borde de la tarjeta.
+    return LayoutBuilder(builder: (_, box) {
+      if (box.maxWidth >= 560) return line(wide: true, last: last);
+      return Container(
+        padding: const EdgeInsets.only(bottom: 11),
+        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: adminUiLine))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          line(wide: false, last: true),
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [...chips, ...buttons]),
+        ]),
+      );
+    });
   }
 }
 
@@ -466,7 +483,7 @@ class _AddPersonDialogState extends State<_AddPersonDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Agregar persona'),
+      titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Agregar persona')),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
@@ -616,10 +633,12 @@ class _OperatorEditDialogState extends State<OperatorEditDialog> {
     return AlertDialog(
       insetPadding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 28, vertical: 20),
       contentPadding: EdgeInsets.fromLTRB(narrow ? 14 : 24, 12, narrow ? 14 : 24, 8),
-      title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.title),
-        Text(widget.subtitle, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: adminUiMuted)),
-      ]),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.title),
+          Text(widget.subtitle, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: adminUiMuted)),
+        ]),
+      ),
       content: SizedBox(
         width: 720,
         child: SingleChildScrollView(
@@ -627,7 +646,7 @@ class _OperatorEditDialogState extends State<OperatorEditDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SwitchListTile(
+              AdminSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Puede entrar al panel'),
                 subtitle: Text(active ? 'Sí' : 'No', style: const TextStyle(fontSize: 12, color: adminUiMuted)),
@@ -639,7 +658,7 @@ class _OperatorEditDialogState extends State<OperatorEditDialog> {
                 const SvNote('No se pudieron leer los permisos. Cierra y vuelve a intentar.', svAmber, Icons.cloud_off_rounded),
               if ((active || !widget.initialActive) && rows.isNotEmpty) ...[
                 Row(children: [
-                  const Expanded(child: Text('Qué puede hacer', style: TextStyle(fontWeight: FontWeight.w900, color: adminUiInk))),
+                  const Expanded(child: Text('Qué puede hacer', style: TextStyle(fontWeight: FontWeight.w800, color: adminUiInk))),
                   TextButton(onPressed: () => _all(rows, OperatorLevel.all), child: const Text('Todo')),
                   TextButton(onPressed: () => _all(rows, OperatorLevel.none), child: const Text('Nada')),
                 ]),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'admin_module_ui.dart' show AdminDialogHeader, AdminMoreOptions, AdminWide, adminTitlePadding;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
@@ -8,6 +9,7 @@ import 'core/admin_ui.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 import 'admin_environment_store.dart';
 import 'admin_driver_document_requirements.dart';
 
@@ -606,7 +608,7 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
                   const Divider(height: 26),
                   const Text(
                     'Cambios registrados',
-                    style: TextStyle(fontWeight: FontWeight.w900),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 8),
                   ...lines.map(
@@ -683,7 +685,7 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
                         const Icon(Icons.history_rounded, color: _blue),
                     title: Text(
                       _actionLabel(row['action'], row['entity_type']),
-                      style: const TextStyle(fontWeight: FontWeight.w900),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     subtitle: Text(
                       _entityLabel(row['entity_type']) +
@@ -833,7 +835,7 @@ class _AdminHero extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 19,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -872,7 +874,7 @@ class _AdminHero extends StatelessWidget {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
@@ -967,13 +969,14 @@ Future<bool> showAdminZonePaymentMethodsEditor(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(
-            'Métodos de pago · ' + (zone['name'] ?? 'Zona').toString(),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(
+            child: Text('Métodos de pago · ' + (zone['name'] ?? 'Zona').toString()),
           ),
           content: SizedBox(
-            width: 720,
-            height: 590,
-            child: Column(
+            width: 640,
+            child: SingleChildScrollView(
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const _AdminPaymentNotice(
@@ -981,11 +984,10 @@ Future<bool> showAdminZonePaymentMethodsEditor(
                       'Puedes habilitar varios métodos en una misma zona y decidir si cada uno se usa en Viajes, Delivery, Suscripciones y/o Billetera. “Principal” mantiene compatibilidad con la app móvil publicada.',
                 ),
                 const SizedBox(height: 12),
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: catalog.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
+                for (var index = 0; index < catalog.length; index++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Builder(builder: (context) {
                       final provider = catalog[index];
                       final key = provider['provider_key']?.toString() ?? '';
                       final row = state[key]!;
@@ -1020,6 +1022,7 @@ Future<bool> showAdminZonePaymentMethodsEditor(
                           children: [
                             Material(type: MaterialType.transparency, child: CheckboxListTile(
                               dense: true,
+                              controlAffinity: ListTileControlAffinity.leading,
                               contentPadding: EdgeInsets.zero,
                               value: selected,
                               onChanged: (value) {
@@ -1033,7 +1036,7 @@ Future<bool> showAdminZonePaymentMethodsEditor(
                               title: Text(
                                 provider['display_name']?.toString() ?? key,
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                               subtitle: Text(
@@ -1043,12 +1046,6 @@ Future<bool> showAdminZonePaymentMethodsEditor(
                                     (provider['credential_scope'] ?? 'zone')
                                         .toString(),
                                 style: const TextStyle(fontSize: 10),
-                              ),
-                              secondary: Switch(
-                                value: row['enabled'] == true,
-                                onChanged: selected
-                                    ? (value) => setFlag('enabled', value)
-                                    : null,
                               ),
                             )),
                             if (selected)
@@ -1115,10 +1112,22 @@ Future<bool> showAdminZonePaymentMethodsEditor(
                           ],
                         ),
                       );
-                    },
+                    }),
                   ),
-                ),
+                // Lo que la maqueta no dibuja: encender o apagar cada método elegido.
+                AdminMoreOptions([
+                  for (final provider in catalog)
+                    if (state[provider['provider_key']?.toString() ?? '']?['selected'] == true)
+                      AdminWide(AdminSwitchTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('${provider['display_name'] ?? provider['provider_key']} activo'),
+                        value: state[provider['provider_key'].toString()]!['enabled'] == true,
+                        onChanged: (value) =>
+                            setLocal(() => state[provider['provider_key'].toString()]!['enabled'] = value),
+                      )),
+                ]),
               ],
+            ),
             ),
           ),
           actions: [
@@ -1287,7 +1296,7 @@ class _Header extends StatelessWidget {
           title,
           style: const TextStyle(
             fontSize: 23,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
             color: Colors.white,
             letterSpacing: -.35,
           ),
@@ -1423,83 +1432,30 @@ class _SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 700;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(narrow ? 13 : 16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D101828),
-            blurRadius: 20,
-            offset: Offset(0, 8),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(narrow ? 16 : 18),
+        border: Border.all(color: const Color(0xFFDDE6F0)),
       ),
       child: Material(type: MaterialType.transparency, child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEAF2FF),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(_settingsIcon(title), color: _blue, size: 20),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: _dark,
-                      ),
-                    ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle!,
-                        style: const TextStyle(
-                          color: _muted,
-                          fontSize: 10,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const Divider(height: 1, color: Color(0xFFEEF1F5)),
-          const SizedBox(height: 8),
+          Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: _dark)),
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(subtitle!, style: const TextStyle(color: _muted, fontSize: 12.5, height: 1.35)),
+            ),
+          const Divider(height: 20),
           ...children,
         ],
       )),
     );
   }
-}
-
-IconData _settingsIcon(String title) {
-  final value = title.toLowerCase();
-  if (value.contains('pago')) return Icons.account_balance_wallet_outlined;
-  if (value.contains('servicio') || value.contains('módulo')) return Icons.apps_rounded;
-  if (value.contains('operación') || value.contains('dispatch')) return Icons.alt_route_rounded;
-  if (value.contains('tarifa') || value.contains('alcance')) return Icons.payments_outlined;
-  if (value.contains('soporte') || value.contains('localización')) return Icons.support_agent_rounded;
-  return Icons.tune_rounded;
 }
 
 class _ReadOnlyRow extends StatelessWidget {
@@ -1665,7 +1621,7 @@ class _MiniStatus extends StatelessWidget {
         style: TextStyle(
           color: fg,
           fontSize: 9,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -1701,7 +1657,7 @@ class _Loading extends StatelessWidget {
           title,
           style: const TextStyle(
             fontSize: 25,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 18),
@@ -1945,7 +1901,7 @@ class _AdminSocialLinksSettingsCardState
             ),
           ),
           const SizedBox(width: 8),
-          FilledButton(
+          AdminSmallButtons(child: FilledButton(
             onPressed: !widget.canEdit || saving
                 ? null
                 : () => _saveField(audience, network),
@@ -1955,7 +1911,7 @@ class _AdminSocialLinksSettingsCardState
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Text('Guardar'),
-          ),
+          )),
         ],
       ),
     );
@@ -1984,7 +1940,7 @@ class _AdminSocialLinksSettingsCardState
             padding: const EdgeInsets.only(top: 6, bottom: 8),
             child: Text(
               audience.value,
-              style: const TextStyle(fontWeight: FontWeight.w900),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
           for (final network in _networks.keys)

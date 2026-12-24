@@ -180,11 +180,12 @@ return{...prev(o),
  admin_wallet_debt_limits_get_v1:()=>({currency_code:'CLP',passenger_limit:5000,driver_limit:10000}),
  admin_wallet_withdrawal_settings_v1:()=>({currency_code:'CLP',min_amount:5000,max_amount:200000,fee_percent:0,fee_fixed:200,methods:['cuenta_rut','bank_transfer']}),
  admin_feature_switch_scopes_v1:()=>({switches:[]}),
- admin_subscription_groups_v1:()=>({general:{enabled:true,enforce_access:false,plans:[{id:'s1',code:'dia',name:'Plan Día',amount:1000,currency_code:'CLP',days:1,benefits:['Trabaja hoy'],active:true},{id:'s2',code:'semana',name:'Plan Semanal',amount:5000,currency_code:'CLP',days:7,benefits:['Sin comisión'],active:true},{id:'s3',code:'mes',name:'Plan Mensual',amount:18000,currency_code:'CLP',days:30,benefits:[],active:true}]},partners:[]}),
+ admin_marketplace_restaurant_requirements:()=>[{id:'q1',label:'Carné del dueño',required:true,active:true,sort_order:1},{id:'q2',label:'Permiso municipal',required:false,active:true,sort_order:2}],
+ admin_subscription_groups_v1:()=>({general:{enabled:true,enforce_access:false,plans:[{id:1,code:'dia',name:'Plan Día',amount:1000,currency_code:'CLP',days:1,benefits:['Trabaja hoy'],active:true},{id:2,code:'semana',name:'Plan Semanal',amount:5000,currency_code:'CLP',days:7,benefits:['Sin comisión'],active:true},{id:3,code:'mes',name:'Plan Mensual',amount:18000,currency_code:'CLP',days:30,benefits:[],active:true}]},partners:[]}),
  admin_zone_subscription_settings:()=>({currency_code:'CLP',zone_name:'Iquique',provider_enabled:false}),
  admin_driver_trial_days_get_v1:()=>7,
  admin_driver_welcome_gifts_v1:()=>[{driver_id:'d3',gift_days:7}],
- admin_driver_subscriptions_channel_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',email:'ejemplo1@correo.com',plan_id:'s2',plan_name:'Plan Semanal',subscription_status:'active',remaining_seconds:259200,expires_at:new Date(Date.now()+3*864e5).toISOString()},{driver_id:'d2',name:'Marta Rojas',email:'ejemplo2@correo.com'},{driver_id:'d3',full_name:'Pedro Soto',email:'ejemplo3@correo.com',subscription_status:'active',remaining_seconds:518400,plan_id:'s1',expires_at:new Date(Date.now()+6*864e5).toISOString()}],
+ admin_driver_subscriptions_channel_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',email:'ejemplo1@correo.com',plan_id:2,plan_name:'Plan Semanal',subscription_status:'active',remaining_seconds:259200,expires_at:new Date(Date.now()+3*864e5).toISOString()},{driver_id:'d2',name:'Marta Rojas',email:'ejemplo2@correo.com'},{driver_id:'d3',full_name:'Pedro Soto',email:'ejemplo3@correo.com',subscription_status:'active',remaining_seconds:518400,plan_id:1,expires_at:new Date(Date.now()+6*864e5).toISOString()}],
 };};}
 // Promociones
 {const prev=exports.base;exports.base=o=>{const{h}=o;const f=n=>new Date(Date.now()+n*864e5).toISOString();
@@ -208,4 +209,36 @@ return{...prev(o),
  admin_zone_list_scoped:b=>[...p.admin_zone_list_scoped(b),{id:tr,name:'Trinidad',city:'Trinidad',country:'Bolivia',country_code:'BO',zone_key:'trinidad',currency_code:'BOB'}],
  admin_operator_payment_overview:()=>({paid_count:2,pending_count:1,paid_by_currency:{BOB:45.5},recent:[{id:'p1',amount:25,currency:'BOB',status:'paid',method:'cash',created_at:h(2),trip_id:'t1'},{id:'p2',amount:20.5,currency:'BOB',status:'paid',method:'veripagos_qr',created_at:h(4),delivery_id:'e1'},{id:'p3',amount:12,currency:'BOB',status:'pending',method:'cash',created_at:h(6),trip_id:'t2'}]}),
  admin_operator_subscription_overview:()=>({currency_code:'BOB',plans:[{id:'s1',code:'semana',name:'Plan Semanal',amount:30,days:7,active:true}],payments:[{amount:30,currency_code:'BOB',status:'paid',created_at:h(20)}]}),
+};};}
+// Pedidos y viajes: registro de despachos.
+{const antes=exports.base;exports.base=x=>({...antes(x),
+ admin_dispatch_summary_v1:()=>({totals:{requests:52,concretadas:31,sin_concretar:20,buscando:1,sin_notificados:5,conductores_notificados:12,notificaciones:140,vistas:96,respuestas:58,ignoradas:30,sin_abrir:44},online_now:9,days:[{day:'2026-12-24',requests:52,concretadas:31,sin_concretar:20,buscando:1,sin_notificados:5,conductores_notificados:12,notificaciones:140,vistas:96,respuestas:58,ignoradas:30}]}),
+ admin_dispatch_unserved_v1:()=>({total:2,without_notified:1,rows:[{id:'r1',created_at:x.h(3),category:'moto',status:'expired',pickup_address:'Vivar 900',proposed_fare:2600,currency:'CLP',passenger_name:'Diego Ruiz',notified:4,viewed:3,responded:0,ignored:0,unopened:0,min_km:0.8},{id:'r2',created_at:x.h(5),category:'parcel',status:'cancelled',pickup_address:'Orella 505',proposed_fare:2700,currency:'CLP',passenger_name:'Carla Núñez',notified:0,viewed:0,responded:0,ignored:0,unopened:0}]}),
+ admin_dispatch_driver_stats_v1:()=>['Julio Araya','Marta Rojas','Pedro Soto','Iván Lagos'].map((n,i)=>({name:n,online:i<2?'online':'offline',notified:30-i*4,viewed:22-i*3,took:6+i,declined:i,response_rate:22+i*9}))});}
+
+// Fichas y ventanas: pedido, documentos, decisiones, prueba de teléfono y ciudades de los interruptores.
+{const antes=exports.base;exports.base=x=>{const p=antes(x),{h,iq}=x;
+ const parte=(n)=>({path:'x/'+n+'.jpg',status:'approved'});
+ return{...p,
+ admin_feature_switch_scopes_v1:()=>({rules:[{switch_key:'call_normal_enabled',environment:'production',zone_id:iq,enabled:true}],zones:[{id:iq,name:'Iquique',country_code:'CL'},{id:x.tr,name:'Trinidad',country_code:'BO'}],rows:[],switches:[],log:[]}),
+ admin_driver_detail_v2:b=>{const r=p.admin_driver_detail_v2(b);return{...r,
+  vehicles:[{...r.vehicles[0],model:'CB125',color:'Negro',photo_paths:['x/vehicle/1.jpg','x/vehicle/2.jpg']}],
+  documents:r.driver.approval_status==='pending'?r.documents:[
+   {id:'k0',document_type:'identity_card',verification_method:'manual',status:'verified',review_parts:{profile:parte('profile'),front:parte('cf'),back:parte('cr'),selfie:parte('selfie')}},
+   {id:'k1',document_type:'driver_license',status:'verified',front_object_path:'x/lf.jpg',back_object_path:'x/lr.jpg',review_parts:{front:parte('lf'),back:parte('lr')}}]}},
+ admin_driver_document_reads_v1:()=>[{document_id:'k0',kind:'identity_card',read_number:'12.345.678-9',expiry_date:'2029-05-14',birth_date:'1994-03-02'},{document_id:'k1',kind:'driver_license',read_number:'12.345.678-9',expiry_date:'2028-08-01'}],
+ admin_driver_work_permission_list:()=>['ride','parcel','market'].map(k=>({service_key:k,status:'approved'})),
+ admin_service_detail_v1:()=>({id:'s1',ref:'4821',service:'rest',kind:'order',state:'busca',since:h(.1),created_at:h(.4),alert:'Sin repartidor hace 6 min',can:['assign','cancel'],total:12900,delivery_fee:2000,driver_payout:2000,currency:'CLP',payment_method:'mercado_pago',payment_status:'paid',origin:'Baquedano 820',destination:'Los Molles 2310',merchant_name:'Pizzería Demo',merchant:{name:'Pizzería Demo',phone:'+56 9 5550 0301'},customer_id:'k1',customer_name:'Camila Vera',customer_phone:'+56 9 5550 0201',items:[{quantity:1,name:'Pizza familiar',total:9900},{quantity:1,name:'Bebida 1,5 L',total:1000}],points:{pickup_lat:-20.214,pickup_lng:-70.152,drop_lat:-20.23,drop_lng:-70.14},log:[{at:h(.1),text:'Pedido listo · se busca repartidor',who:'Pizzería Demo'},{at:h(.3),text:'Aceptó el pedido',who:'Pizzería Demo'},{at:h(.33),text:'Hizo el pedido y pagó con Mercado Pago',who:'Cliente'}]}),
+ admin_auto_approval_overview_v1:()=>({metrics:{evaluated:6,would_approve:4,would_review:2},luxand_calls_this_month:12,luxand_monthly_cap:120,waiting_for_data:1,decisions:[{id:'a1',decision:'would_approve',mode:'shadow',created_at:h(5),reasons:[],face_similarity:.94,face_liveness:.97,name_ratio:1,identity_confidence:.9,license_confidence:.88,account_code:'A1B2',human_outcome:'approved'}]}),
+ admin_driver_phone_tests_v1:()=>({summary:{total:2,heard:1,not_heard:1},rows:[{name:'Julio Araya',phone:'+56 9 5550 0101',created_at:h(2),state:'heard',has_push_token:true},{name:'Marta Rojas',phone:'+56 9 5550 0102',created_at:h(26),state:'not_heard',has_push_token:true}]}),
+};};}
+{const antes=exports.base;exports.base=x=>({...antes(x),admin_country_list_scoped:()=>[{country_code:'BO',country:'Bolivia'},{country_code:'CL',country:'Chile'}]});}
+
+// Restaurantes, reglas y dinero: datos que otros bloques pisan.
+// Restaurantes: cortes con historial y ciudades de las reglas (los bloques de Dinero los pisan).
+{const prev=exports.base;exports.base=o=>{const{h,iq,tr}=o;const p=prev(o);const c=(id,n,st,a,ws='2026-12-14',we='2026-12-20',x={})=>({id,merchant_id:'m1',merchant_name:n,status:st,amount:a,commission:a,currency_code:'CLP',week_start:ws,week_end:we,reference:st==='under_review'?'TRX-123':null,orders:[],...x});
+return{...p,
+ admin_marketplace_settlements_v1:()=>({currency:'CLP',can_review:true,cuts:[c('k1','Pizzería Demo','under_review',48200),c('k2','Sushi Demo','pending',21500),c('k3','Pizzería Demo','paid',131000,'2026-12-07','2026-12-13',{reviewed_at:h(2)})],open_week:[{merchant_name:'Sushi Demo',amount:12400,orders:3}],payable:[]}),
+ admin_settings_get:()=>({maintenance_mode:false,maintenance_message:'Estamos actualizando Express. Vuelve en unos minutos.',currency:'CLP',dispatch_mode:'broadcast',search_timeout_seconds:180,max_driver_request_radius_km:15,fixed_dispatch_seconds:30,offer_timeout_seconds:20,request_visible_seconds:180,max_visible_requests_driver:10,min_driver_offer:0,max_driver_offer:0,scheduled_rides_enabled:true,scheduled_publish_before_minutes:10,share_trip_enabled:true,ratings_enabled:true,rating_comment_enabled:true,extra_moto_trips_max:3}),
+ admin_feature_switch_scopes_v1:()=>({switches:[],rules:[],zones:[{id:iq,name:'Iquique',country_code:'CL'},{id:tr,name:'Trinidad',country_code:'BO'}],log:[]}),
 };};}

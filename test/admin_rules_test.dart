@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:adminexpress/core/admin_controls.dart';
 import 'package:adminexpress/admin_config_pages.dart';
 import 'package:adminexpress/admin_rules.dart';
 import 'package:flutter/material.dart';
@@ -80,11 +81,11 @@ void main() {
           groups: const [AdminRuleGroup('G', ['driver_withdrawals_enabled'])],
         ));
     expect(find.textContaining('Iquique · Producción'), findsOneWidget);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(AdminSwitch));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Otras ciudades'));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(Switch)).at(1));
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(AdminSwitch)).at(1));
     await tester.pumpAndSettle();
     expect(saved, ['driver_withdrawals_enabled|production|iq|true', 'driver_withdrawals_enabled|production|tr|true']);
     expect(tester.takeException(), isNull);
@@ -98,7 +99,7 @@ void main() {
           controller: _rules([]),
           groups: const [AdminRuleGroup('G', ['driver_withdrawals_enabled'])],
         ));
-    expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
+    expect(tester.widget<AdminSwitch>(find.byType(AdminSwitch)).onChanged, isNull);
   });
 
   test('guardar manda solo lo tocado y conserva el resto', () async {
@@ -138,7 +139,7 @@ void main() {
         AdminConfigurationPage(canEdit: true, showLog: true, settings: AdminGlobalSettings(s.call), rules: _rules([])));
     expect(find.text('¿Dónde está cada ajuste?'), findsNothing);
     expect(find.text('Retiro de saldo del conductor'), findsOneWidget);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(AdminSwitch));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('settings-save')));
     await tester.pumpAndSettle();

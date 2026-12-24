@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'core/admin_controls.dart';
 import 'admin_environment_store.dart';
 import 'admin_module_ui.dart';
 import 'admin_money_common.dart';
@@ -9,6 +10,7 @@ import 'admin_services_model.dart';
 import 'admin_withdrawal_settings.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
+import 'core/admin_ui.dart';
 import 'core/supabase_client.dart';
 
 // Por aprobar: retiros, recargas y cortes de locales que esperan respuesta.
@@ -200,7 +202,7 @@ Future<String?> askMoneyNote(BuildContext context, {required String title, requi
   return showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(title),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(title)),
       content: Form(
         key: formKey,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -253,7 +255,7 @@ Future<void> _showCutReceipt(BuildContext context, String path) async {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Comprobante'),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Comprobante')),
         content: SizedBox(
           width: 440,
           child: InteractiveViewer(
@@ -290,7 +292,7 @@ class MoneyApprovalsTab extends StatelessWidget {
             for (final w in data.withdrawals!) {
               final busy = data.busy.contains('${w['id']}');
               final qr = withdrawalQrPath(w['destination_details']);
-              add((last) => AdminRow(
+              add((last) => _ApprovalRow(
                     icon: Icons.arrow_upward_rounded,
                     color: svAmber,
                     title: 'Retiro · ${w['full_name'] ?? 'Usuario'}',
@@ -299,12 +301,12 @@ class MoneyApprovalsTab extends StatelessWidget {
                     buttons: [
                       if (qr != null) KeyedSubtree(key: const ValueKey('withdrawal-view-qr'), child: _eye('Ver QR', () => showWithdrawalQr(context, qr))),
                       if (canWithdraw) ...[
-                        FilledButton.icon(
+                        AdminSmallButtons(child: FilledButton.icon(
                           onPressed: busy ? null : () => data.resolveWithdrawal(context, w, 'pay'),
                           icon: const Icon(Icons.check_rounded, size: 17),
                           label: const Text('Ya lo pagué'),
-                        ),
-                        moneyReject('Rechazar', busy ? null : () => data.resolveWithdrawal(context, w, 'reject')),
+                        )),
+                        moneyReject('Rechazar', busy ? null : () => data.resolveWithdrawal(context, w, 'reject'), small: true),
                       ],
                     ],
                     last: last,
@@ -312,7 +314,7 @@ class MoneyApprovalsTab extends StatelessWidget {
             }
             for (final t in data.topups!) {
               final busy = data.busy.contains('${t['id']}');
-              add((last) => AdminRow(
+              add((last) => _ApprovalRow(
                     icon: Icons.arrow_downward_rounded,
                     color: svGreen,
                     title: 'Recarga · ${t['full_name'] ?? 'Usuario'}',
@@ -320,12 +322,12 @@ class MoneyApprovalsTab extends StatelessWidget {
                     value: moneyAmount(adminMoney(t['amount'], '${t['currency'] ?? t['currency_code'] ?? ''}')),
                     buttons: [
                       if (canEdit) ...[
-                        FilledButton.icon(
+                        AdminSmallButtons(child: FilledButton.icon(
                           onPressed: busy ? null : () => data.resolveTopup(context, t, 'approved'),
                           icon: const Icon(Icons.check_rounded, size: 17),
                           label: const Text('Confirmar'),
-                        ),
-                        moneyReject('Rechazar', busy ? null : () => data.resolveTopup(context, t, 'rejected')),
+                        )),
+                        moneyReject('Rechazar', busy ? null : () => data.resolveTopup(context, t, 'rejected'), small: true),
                       ],
                     ],
                     last: last,
@@ -334,7 +336,7 @@ class MoneyApprovalsTab extends StatelessWidget {
             for (final c in data.cuts!) {
               final busy = data.busy.contains('${c['id']}');
               final receipt = '${c['receipt_path'] ?? ''}';
-              add((last) => AdminRow(
+              add((last) => _ApprovalRow(
                     icon: Icons.storefront_rounded,
                     color: svGreen,
                     title: 'Corte de local · ${c['merchant_name'] ?? 'Local'}',
@@ -347,12 +349,12 @@ class MoneyApprovalsTab extends StatelessWidget {
                     buttons: [
                       if (receipt.isNotEmpty) _eye('Ver comprobante', () => _showCutReceipt(context, receipt)),
                       if (canEdit) ...[
-                        FilledButton.icon(
+                        AdminSmallButtons(child: FilledButton.icon(
                           onPressed: busy ? null : () => data.reviewCut(context, c, true),
                           icon: const Icon(Icons.check_rounded, size: 17),
                           label: const Text('Confirmar'),
-                        ),
-                        moneyReject('Rechazar', busy ? null : () => data.reviewCut(context, c, false)),
+                        )),
+                        moneyReject('Rechazar', busy ? null : () => data.reviewCut(context, c, false), small: true),
                       ],
                     ],
                     last: last,
@@ -371,7 +373,8 @@ class MoneyApprovalsTab extends StatelessWidget {
                 else
                   ...rows,
               ]),
-              Center(
+              Align(
+                alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   onPressed: () => showDialog<void>(context: context, builder: (_) => _ResolvedDialog(data: data)),
                   icon: const Icon(Icons.history_rounded, size: 18),
@@ -430,16 +433,20 @@ class _ResolvedDialogState extends State<_ResolvedDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.data.withTopups ? 'Retiros y recargas' : 'Retiros'),
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(widget.data.withTopups ? 'Retiros y recargas' : 'Retiros')),
         content: SizedBox(
           width: 560,
           height: 480,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (widget.data.withTopups) CountTabs(
-              tabs: const [('withdrawals', 'Retiros', null), ('topups', 'Recargas', null)],
-              value: kind,
-              onChanged: (v) { kind = v; status = states[v]!.first.$1; _load(); },
-            ),
+            if (widget.data.withTopups)
+              Wrap(spacing: 8, children: [
+                for (final (key, label) in const [('withdrawals', 'Retiros'), ('topups', 'Recargas')])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: kind == key,
+                    onSelected: (_) { kind = key; status = states[key]!.first.$1; _load(); },
+                  ),
+              ]),
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final (key, label) in states[kind]!)
@@ -477,4 +484,43 @@ class _ResolvedDialogState extends State<_ResolvedDialog> {
       buttons: [if (qr != null) _eye('Ver QR', () => showWithdrawalQr(context, qr))],
     );
   }
+}
+
+/// Fila por aprobar. En el teléfono el importe va bajo el texto, en la misma línea que sus botones.
+class _ApprovalRow extends StatelessWidget {
+  const _ApprovalRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.buttons,
+    required this.last,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title, subtitle;
+  final Widget value;
+  final List<Widget> buttons;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
+        if (box.maxWidth >= 560) {
+          return AdminRow(
+              icon: icon, color: color, title: title, subtitle: subtitle, value: value, buttons: buttons, last: last);
+        }
+        return Container(
+          padding: const EdgeInsets.only(bottom: 11),
+          decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: adminUiLine))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            AdminRow(icon: icon, color: color, title: title, subtitle: subtitle, last: true),
+            Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              value,
+              Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: buttons),
+            ]),
+          ]),
+        );
+      });
 }

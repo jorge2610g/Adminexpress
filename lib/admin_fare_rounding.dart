@@ -125,59 +125,40 @@ class _AdminFareRoundingEditorState extends State<AdminFareRoundingEditor> {
             const SizedBox(height: 8),
             Text(
               'Moneda $_currency. Se aplica al monto guardado y las ganancias, no solo a la pantalla.',
-              style: const TextStyle(fontSize: 12),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 12),
             if (_loading)
               const LinearProgressIndicator()
             else
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final dropdown = AdminDropdownField<String>(
-                    key: ValueKey('fare-round-$_currency-${widget.channel}'),
-                    initialValue: _increment,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'El precio termina en',
-                    ),
-                    items: _increments.entries
-                        .map((entry) => DropdownMenuItem(
-                              value: entry.key,
-                              child: Text(entry.value),
-                            ))
-                        .toList(),
-                    onChanged: _saving
-                        ? null
-                        : (value) {
-                            if (value != null) setState(() => _increment = value);
-                          },
-                  );
-                  final save = FilledButton.icon(
-                    onPressed: (_saving || _loadFailed) ? null : _save,
-                    icon: const Icon(Icons.save_outlined),
-                    label: Text(_saving ? 'Guardando...' : 'Guardar redondeo'),
-                  );
-                  if (constraints.maxWidth < 480) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [dropdown, const SizedBox(height: 10), save],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: dropdown),
-                      const SizedBox(width: 12),
-                      save,
-                    ],
-                  );
-                },
+              AdminDropdownField<String>(
+                key: ValueKey('fare-round-$_currency-${widget.channel}'),
+                initialValue: _increment,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'El precio termina en'),
+                items: _increments.entries
+                    .map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value)))
+                    .toList(),
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value != null) setState(() => _increment = value);
+                      },
               ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(
               'Ejemplo: 8,59 $_currency → $example $_currency. '
               'Los viajes anteriores mantienen su tarifa.',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),
             ),
+            if (!_loading) ...[
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: (_saving || _loadFailed) ? null : _save,
+                icon: const Icon(Icons.save_outlined),
+                label: Text(_saving ? 'Guardando...' : 'Guardar redondeo'),
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 9),
               Text(_error!, style: const TextStyle(

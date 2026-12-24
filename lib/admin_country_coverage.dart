@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+
+import 'admin_module_ui.dart';
 import 'core/admin_friendly_error.dart';
 
 import 'admin_environment_store.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 const Color _countryBlue = Color(0xFF2563EB);
 const Color _countryMuted = Color(0xFF64748B);
@@ -54,7 +57,7 @@ class _AdminCountryCoveragePageState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Preparar países de prueba'),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Preparar países de prueba')),
         content: const Text(
           'Se copiarán únicamente nombre, código de país, moneda y prefijo '
           'a la configuración de Prueba. Todos los países y registros de '
@@ -169,7 +172,7 @@ class _AdminCountryCoveragePageState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(row == null ? 'Nuevo país' : 'Editar país'),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Nuevo país' : 'Editar país')),
           content: SizedBox(
             width: 590,
             child: SingleChildScrollView(
@@ -231,7 +234,7 @@ class _AdminCountryCoveragePageState
                     ),
                   ),
                   const SizedBox(height: 8),
-                  SwitchListTile(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: active,
                     onChanged: (value) => setLocal(() => active = value),
@@ -240,7 +243,7 @@ class _AdminCountryCoveragePageState
                       'Si está apagado, ninguna ciudad de este país queda disponible para la app.',
                     ),
                   ),
-                  SwitchListTile(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: driverRegistration,
                     onChanged: active
@@ -376,7 +379,7 @@ class _AdminCountryCoveragePageState
               ? const Color(0xFF14804A)
               : const Color(0xFF667085),
           fontSize: 10,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -394,6 +397,15 @@ class _AdminCountryCoveragePageState
         ),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
+        automaticallyImplyLeading: false,
+        actions: [
+          IconButton(
+            tooltip: 'Cerrar',
+            onPressed: () => Navigator.maybePop(context),
+            icon: const Icon(Icons.close_rounded),
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         key: ValueKey(revision),
@@ -428,8 +440,8 @@ class _AdminCountryCoveragePageState
                         Text(
                           'Países de operación',
                           style: TextStyle(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w900,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         SizedBox(height: 4),
@@ -494,7 +506,7 @@ class _AdminCountryCoveragePageState
                       title: Text(
                         (row['name'] ?? row['country_code'] ?? 'País')
                             .toString(),
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                       subtitle: Text(
                         (row['country_code'] ?? '—').toString() +

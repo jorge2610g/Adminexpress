@@ -16,13 +16,13 @@ void main() {
     final record = File('lib/admin_detail_dialogs.dart').readAsStringSync();
     expect(record, contains("if (_tab == 'Identidad') AdminPassengerIdentity(userId: widget.userId)"));
     expect(panel, contains('showAdminUserEditor('));
-    for (final label in ['Nombre en el carnet', 'Vencimiento', 'Carnet, frente', 'Carnet, reverso', 'Selfie comparada', 'Foto verificada de referencia']) {
+    for (final label in ['Nombre en el carnet', 'Vencimiento', 'Carné, frente', 'Carné, reverso', "'Selfie'", 'Foto de perfil']) {
       expect(screen, contains(label));
     }
     expect(screen, contains("'admin_passenger_identity_get_v1'"));
     expect(screen, contains("'admin_passenger_identity_set_v1'"));
     expect(screen, contains("createSignedUrl(path, 300)"));
-    expect(screen, contains("child: const Text('Aprobar')"));
+    expect(screen, contains("label: const Text('Aprobar')"));
     expect(screen, contains("child: const Text('Pedir de nuevo')"));
   });
 

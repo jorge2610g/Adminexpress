@@ -73,9 +73,9 @@ class AdminRuleNumber {
 
 const adminSearchNumbers = [
   AdminRuleNumber('search_timeout_seconds', 'Búsqueda · segundos',
-      'Tiempo máximo. Después se le avisa al pasajero que no hubo conductor.', 30, 1800),
+      '', 30, 1800),
   AdminRuleNumber('max_driver_request_radius_km', 'Distancia · km',
-      'Al conductor más lejano. Más allá no le llega la solicitud.', 1, 100, decimals: true),
+      '', 1, 100, decimals: true),
 ];
 const adminProgressiveNumbers = [
   AdminRuleNumber('dispatch_radius_km', 'Empieza a · km', '', 1, 100, decimals: true),
@@ -83,14 +83,14 @@ const adminProgressiveNumbers = [
 ];
 const adminFixedNumbers = [
   AdminRuleNumber('fixed_dispatch_seconds', 'Segundos para aceptar',
-      'Entre 10 y 120. Si no acepta, pasa al siguiente.', 10, 120),
+      'Entre 10 y 120.', 10, 120),
 ];
 const adminOfferNumbers = [
-  AdminRuleNumber('request_visible_seconds', 'Solicitud · segundos', 'Cuánto la ve el conductor.', 30, 1800),
-  AdminRuleNumber('offer_timeout_seconds', 'Oferta · segundos', 'Cuánto dura la del conductor.', 10, 600),
-  AdminRuleNumber('max_visible_requests_driver', 'Solicitudes a la vez', 'Cuántas ve el conductor.', 1, 100),
+  AdminRuleNumber('request_visible_seconds', 'Solicitud · segundos', '', 30, 1800),
+  AdminRuleNumber('offer_timeout_seconds', 'Oferta · segundos', '', 10, 600),
+  AdminRuleNumber('max_visible_requests_driver', 'Solicitudes a la vez', '', 1, 100),
   AdminRuleNumber('min_driver_offer', 'Oferta mínima', '', 0, 100000000, decimals: true),
-  AdminRuleNumber('max_driver_offer', 'Oferta máxima', 'En Chile no se aplica: los pesos son más altos.', 0, 100000000,
+  AdminRuleNumber('max_driver_offer', 'Oferta máxima', 'No se aplica en Chile.', 0, 100000000,
       decimals: true),
 ];
 const adminScheduledNumbers = [
@@ -237,7 +237,7 @@ class _AdminSettingsFormState extends State<AdminSettingsForm> {
       );
 
   Widget numbers(List<AdminRuleNumber> items) => LayoutBuilder(builder: (context, box) {
-        final columns = box.maxWidth < 420 ? 1 : box.maxWidth < 820 ? 2 : 3;
+        final columns = items.length == 1 || box.maxWidth < 420 ? 1 : box.maxWidth < 820 ? 2 : 3;
         final width = (box.maxWidth - 12 * (columns - 1)) / columns;
         return Wrap(spacing: 12, runSpacing: 14, children: [
           for (final n in items)
@@ -281,8 +281,8 @@ class _AdminSettingsFormState extends State<AdminSettingsForm> {
 
   Widget saveButton() => Padding(
         padding: const EdgeInsets.only(top: 14),
-        child: SizedBox(
-          width: double.infinity,
+        child: Align(
+          alignment: Alignment.centerLeft,
           child: FilledButton.icon(
             key: const ValueKey('settings-save'),
             onPressed: editable ? save : null,
@@ -471,8 +471,7 @@ class AdminSearchRulesPage extends StatelessWidget {
               subtitle: 'Se ofrece a un conductor a la vez.',
               children: [form.numbers(adminFixedNumbers)],
             ),
-            AdminRuleCard(title: 'Con ofertas', children: [form.numbers(adminOfferNumbers)]),
-            form.saveButton(),
+            AdminRuleCard(title: 'Con ofertas', children: [form.numbers(adminOfferNumbers), form.saveButton()]),
           ],
         ),
       ]);
@@ -528,17 +527,15 @@ class _AdminExtraTripsMaxState extends State<AdminExtraTripsMax> {
   @override
   Widget build(BuildContext context) => _max == null
       ? const SizedBox.shrink()
-      : Row(children: [
-          const Expanded(
-            child: Text('Viajes a la vez por pasajero (todas las ciudades)',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-          ),
-          DropdownButton<int>(
-            value: _max!.clamp(2, 5),
+      : Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: AdminDropdownField<int>(
+            initialValue: _max!.clamp(2, 5),
+            decoration: const InputDecoration(labelText: 'Viajes a la vez por pasajero (todas las ciudades)'),
             items: [for (final v in const [2, 3, 4, 5]) DropdownMenuItem(value: v, child: Text('$v'))],
             onChanged: widget.canEdit && !_saving ? (v) => v == null ? null : _save(v) : null,
           ),
-        ]);
+        );
 }
 
 List<Widget> adminScheduledForm({required bool canEdit}) => [
@@ -610,14 +607,19 @@ class _AdminTripRulesPageState extends State<AdminTripRulesPage> {
         canEdit: widget.canEdit,
         allowPreview: widget.allowPreview,
         controller: _rules,
+        showPlaceNote: false,
         groups: [
-          const AdminRuleGroup('Contacto', ['zego_calls_enabled', 'call_normal_enabled', 'call_whatsapp_enabled'],
-              subtitle: 'Lo que aparece en la ventana Llamar.'),
-          AdminRuleGroup('Viaje', [
-            'auto_trip_messages_enabled',
-            'extra_moto_trips_enabled',
-            AdminExtraTripsMax(rules: _rules, canEdit: widget.canEdit),
-          ]),
+          AdminRuleGroup(
+              'Durante el viaje',
+              [
+                'zego_calls_enabled',
+                'call_normal_enabled',
+                'call_whatsapp_enabled',
+                'auto_trip_messages_enabled',
+                'extra_moto_trips_enabled',
+                AdminExtraTripsMax(rules: _rules, canEdit: widget.canEdit),
+              ],
+              subtitle: 'Cómo se hablan pasajero y conductor, y qué pueden hacer.'),
         ],
         after: (_, __, ___) => adminTripForm(canEdit: widget.canEdit),
       );
@@ -631,8 +633,11 @@ class AdminApprovalModeCard extends StatelessWidget {
     required this.environment,
     required this.zoneId,
     required this.canEdit,
+    this.reader = false,
   });
 
+  /// true: quién lee el carné; false: qué hace con un conductor nuevo.
+  final bool reader;
   final AdminRulesController rules;
   final String environment;
   final String? zoneId;
@@ -654,13 +659,13 @@ class AdminApprovalModeCard extends StatelessWidget {
     }
 
     final editable = canEdit && !rules.busy;
-    return AdminRuleCard(title: 'Cómo decide', children: [
-      AdminDropdownField<String>(
+    if (!reader) {
+      return AdminDropdownField<String>(
         key: ValueKey('approval-$mode-$environment-$zoneId'),
         initialValue: mode,
         decoration: const InputDecoration(
           labelText: 'Qué hace el sistema con un conductor nuevo',
-          helperText: 'Con cualquier duda lo deja en «Por revisar». Nunca rechaza solo. Necesita «Leer carnés y licencias».',
+          helperText: 'Con cualquier duda lo deja aquí, en Pendientes. Nunca rechaza solo. Necesita «Leer carnés y licencias».',
           helperMaxLines: 3,
         ),
         items: const [
@@ -671,12 +676,13 @@ class AdminApprovalModeCard extends StatelessWidget {
         onChanged: editable
             ? (v) => set({'auto_approval_shadow_enabled': v != 'none', 'auto_approval_real_enabled': v == 'real'})
             : null,
-      ),
-      const SizedBox(height: 14),
+      );
+    }
+    return AdminRuleCard(title: 'Quién lee el carné', children: [
       AdminDropdownField<bool>(
         key: ValueKey('reader-${on('didit_id_reader_enabled')}-$environment-$zoneId'),
         initialValue: on('didit_id_reader_enabled'),
-        decoration: const InputDecoration(labelText: 'Quién lee el carné', helperText: 'Si Didit falla, lee Gemini.'),
+        decoration: const InputDecoration(helperText: 'Si Didit falla, lee Gemini.'),
         items: const [
           DropdownMenuItem(value: true, child: Text('Didit')),
           DropdownMenuItem(value: false, child: Text('Gemini')),
@@ -704,18 +710,22 @@ class AdminAutoApprovalPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AdminRulesPage(
         icon: Icons.verified_user_outlined,
-        title: 'Aprobación automática',
-        subtitle: 'El sistema lee el carné y Luxand compara la cara.',
+        // Como la maqueta: sin título (ya lo dice la pestaña) ni nota.
+        title: '',
+        subtitle: '',
+        showPlaceNote: false,
         channel: channel,
         zoneId: zoneId,
         canEdit: canEdit,
-        before: (context, rules, environment) => [
-          AdminApprovalModeCard(rules: rules, environment: environment, zoneId: zoneId, canEdit: canEdit),
+        groups: [
+          AdminRuleGroup('', const ['doc_review_shadow_enabled', 'doc_review_enforce_enabled'],
+              head: (context, rules, environment) => [
+                    AdminApprovalModeCard(rules: rules, environment: environment, zoneId: zoneId, canEdit: canEdit),
+                    const SizedBox(height: 8),
+                  ]),
         ],
-        groups: const [
-          AdminRuleGroup('Lectura de documentos', ['doc_review_shadow_enabled', 'doc_review_enforce_enabled']),
-        ],
-        after: (_, __, ___) => [
+        after: (context, rules, environment) => [
+          AdminApprovalModeCard(rules: rules, environment: environment, zoneId: zoneId, canEdit: canEdit, reader: true),
           AdminAutoApprovalSection(onOpenDriver: onOpenDriver),
           AdminDocumentReviewSection(toolsOnly: true, canEdit: canEdit),
         ],
@@ -731,7 +741,6 @@ class AdminLinksPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AdminModulePage(children: [
         AdminSocialLinksSettingsCard(canEdit: canEdit),
-        const SizedBox(height: 14),
         AdminAppDownloadLinksCard(canEdit: canEdit),
       ]);
 }

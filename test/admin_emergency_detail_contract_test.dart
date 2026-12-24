@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Contrato de la sección SOS del panel: detalle en dos columnas, resolución
+/// Contrato de la sección SOS del panel: detalle en tarjetas apiladas, resolución
 /// con admin_resolve_emergency_v3 y aviso de alertas nuevas. Son comprobaciones
 /// de fuente; la autorización real está en las RPC de Supabase.
 void main() {
@@ -90,20 +90,10 @@ void main() {
       expect(load, contains("'p_channel': _sectionChannel(6)"));
     });
 
-    test('pasajero a la izquierda y conductor a la derecha en pantalla ancha', () {
-      expect(dialog, contains('final wide = screenWidth >= 900;'));
-      final row = between(dialog, 'final people = wide', '\n        : Column(');
-      expect(row.indexOf('passengerPanel'), lessThan(row.indexOf('driverPanel')));
-      expect(row, contains('Row('));
-    });
-
-    test('en pantalla pequeña se apilan con el pasajero primero', () {
-      final from = dialog.indexOf(
-        ': Column(\n            crossAxisAlignment: CrossAxisAlignment.stretch,',
-      );
-      expect(from, isNonNegative, reason: 'falta la versión apilada');
-      final stacked = dialog.substring(from, from + 220);
-      expect(stacked.indexOf('passengerPanel'), lessThan(stacked.indexOf('driverPanel')));
+    test('las tarjetas van una debajo de otra, el pasajero primero', () {
+      final body = between(dialog, 'final sections = <Widget>[', 'sections[i]');
+      expect(body.indexOf("_panel('Pasajero'"), lessThan(body.indexOf("_panel('Conductor'")));
+      expect(body.indexOf("_panel('Conductor'"), lessThan(body.indexOf("_panel('Alerta'")));
     });
 
     test('muestra los datos pedidos de pasajero y conductor', () {

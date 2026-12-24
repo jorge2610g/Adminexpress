@@ -303,14 +303,14 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
     final kinds = requestKinds.keys.where((k) => (all ?? const []).any((r) => r.kind == k)).toList();
     final rows = (all ?? const <AdminRequest>[]).where((r) => kind.isEmpty || !kinds.contains(kind) || r.kind == kind).toList();
     final header = Padding(
-      padding: EdgeInsets.fromLTRB(side, narrow ? 12 : 18, side, 0),
+      padding: EdgeInsets.fromLTRB(side, narrow ? 12 : 20, side, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PeopleHeader(
-          title: 'Solicitudes',
+          title: '',
           subtitle: pending == null ? 'Cargando…' : pending!.isEmpty ? 'Todo respondido'
               : pending!.length == 1 ? '1 espera tu respuesta' : '${pending!.length} esperan tu respuesta',
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
         CountTabs(
           tabs: [
             ('pendientes', 'Pendientes', pending?.length),
@@ -331,15 +331,15 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
       child: ListView(padding: const EdgeInsets.only(bottom: 26), children: [
         header,
         Padding(
-          padding: EdgeInsets.fromLTRB(side, 12, side, 0),
+          padding: EdgeInsets.fromLTRB(side, 14, side, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (kinds.length > 1) ...[
               SvPills(
-                options: [const ('', 'Todas', null), for (final k in kinds) (k, requestKinds[k]!.$1, requestKinds[k]!.$2)],
+                options: [const ('', 'Todas', null), for (final k in kinds) (k, requestKinds[k]!.$1, null)],
                 value: kinds.contains(kind) ? kind : '',
                 onChanged: (v) => setState(() { kind = v; selected = null; }),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
             ],
             if (error != null) SvNote(all == null ? friendlyError(error) : 'No se pudo actualizar. Se reintenta solo en unos segundos.', svRed, Icons.cloud_off_rounded),
             if (all == null && error == null)
@@ -363,15 +363,16 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
   Widget _list(List<AdminRequest> rows, bool wide) {
     final current = rows.firstWhere((r) => r.key == selected, orElse: () => rows.first);
     final list = _card(Column(children: [
-      for (final r in rows)
+      for (final (i, r) in rows.indexed) ...[
+        if (i > 0) const Divider(height: 1, color: adminUiLine),
         _RequestTile(r, selected: wide && r == current, onTap: () => wide ? setState(() => selected = r.key) : _openDialog(r)),
+      ],
     ]));
     if (!wide) return list;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(flex: 5, child: list),
+      SizedBox(width: 330, child: list),
       const SizedBox(width: 14),
       Expanded(
-        flex: 6,
         child: _card(Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: KeyedSubtree(key: ValueKey(current.key), child: _detail(current)))),
       ),
     ]);
@@ -407,7 +408,7 @@ class _RequestTile extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              if (at != null) Text(serviceClock(at), style: const TextStyle(fontSize: 12, color: svGray)),
+              if (at != null) Text(serviceDayClock(at), style: const TextStyle(fontSize: 11.5, color: svGray)),
               if (r.result != null) SvChip(r.result!, r.result == 'Rechazada' || r.result == 'Rechazado' ? svRed : svGreen)
               else if (r.kind == 'documento') const Icon(Icons.warning_amber_rounded, size: 17, color: svAmber),
             ]),
@@ -429,20 +430,20 @@ class RequestDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = request, row = r.row, at = serviceDate(r.at);
-    final (label, icon, color) = requestKinds[r.kind]!;
+    final (label, _, color) = requestKinds[r.kind]!;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         PersonAvatar(r.name, size: 46),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(r.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: svInk)),
-            Text('${r.title}${at == null ? '' : ' · ${serviceClock(at)}'}', style: const TextStyle(fontSize: 12.5, color: svGray)),
+            Text(r.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: svInk)),
+            Text('${r.title}${at == null ? '' : ' · ${serviceDayClock(at)}'}', style: const TextStyle(fontSize: 12.5, color: svGray)),
           ]),
         ),
+        const SizedBox(width: 8),
+        SvChip(label, color),
       ]),
-      const SizedBox(height: 10),
-      Align(alignment: Alignment.centerLeft, child: SvChip(label, color, icon: icon)),
       ...switch (r.kind) { 'alta' => _driver(row), 'documento' => _document(row), 'servicio' => _service(row), _ => _profile(row) },
       if (r.result != null)
         SvNote(_answer(r), r.result == 'Rechazada' || r.result == 'Rechazado' ? svRed : svGreen, Icons.history_rounded),
@@ -473,14 +474,18 @@ class RequestDetail extends StatelessWidget {
 
   static String _answer(AdminRequest r) {
     final at = serviceDate(r.row['reviewed_at']), by = svText(r.row['reviewed_by_name']), reason = svText(r.row['reject_reason']);
-    return '${r.result}${by.isEmpty ? '' : ' por $by'}${at == null ? '' : ' · ${serviceClock(at)}'}${reason.isEmpty ? '' : '. Motivo: $reason'}';
+    return '${r.result}${by.isEmpty ? '' : ' por $by'}${at == null ? '' : ' · ${serviceDayClock(at)}'}${reason.isEmpty ? '' : '. Motivo: $reason'}';
   }
 
   Widget _facts(List<(String, String)> items) => Padding(
         padding: const EdgeInsets.only(top: 14),
-        child: Wrap(spacing: 18, runSpacing: 12, children: [
-          for (final (label, value) in items) if (value.isNotEmpty) AdminDetailCell(label: label, value: value, width: 180),
-        ]),
+        child: LayoutBuilder(builder: (_, box) {
+          final columns = box.maxWidth >= 420 ? 3 : 2;
+          final width = ((box.maxWidth - 14 * (columns - 1)) / columns).floorToDouble();
+          return Wrap(spacing: 14, runSpacing: 12, children: [
+            for (final (label, value) in items) if (value.isNotEmpty) AdminDetailCell(label: label, value: value, width: width),
+          ]);
+        }),
       );
 
   List<Widget> _driver(Map<String, dynamic> r) => [
@@ -522,7 +527,7 @@ class RequestDetail extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontSize: 11.5, color: svGray, fontWeight: FontWeight.w700)),
               const SizedBox(height: 3),
-              Text(value.isEmpty ? '—' : value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: svInk)),
+              Text(value.isEmpty ? '—' : value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: svInk)),
             ]),
           ),
         );

@@ -261,7 +261,7 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
         if (widget.canEditBanners)
           AdminCard(children: [
             AdminRow(
-              icon: Icons.image_outlined,
+              icon: Icons.card_giftcard_rounded,
               title: 'Fondo de «Tu próximo viaje es gratis»',
               subtitle: 'La imagen que ve el pasajero',
               onTap: () async {
@@ -282,19 +282,8 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
   Widget build(BuildContext context) {
     final tabs = _tabs();
     final selected = tabs.indexWhere((t) => t.$1 == tab);
-    final side = MediaQuery.sizeOf(context).width < 700 ? 12.0 : 22.0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: EdgeInsets.fromLTRB(side, 12, side, 0),
-        child: Row(children: [
-          const Expanded(
-            child: Text('Cupones, premios, retos, campeonato y banners',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
-          ),
-          const SizedBox(width: 10),
-          _createMenu(),
-        ]),
-      ),
+      AdminHeaderLine(summary: 'Cupones, premios, retos, campeonato y banners', actions: [_createMenu()]),
       Expanded(
         child: AdminModuleTabs(
           tabs: [for (final t in tabs) t.$2],

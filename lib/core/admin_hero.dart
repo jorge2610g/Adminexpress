@@ -62,7 +62,7 @@ class AdminHero extends StatelessWidget {
                       title,
                       style: const TextStyle(
                         fontSize: 23,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         color: Colors.white,
                         letterSpacing: -.4,
                       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'admin_module_ui.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 /// Tarifas editables solo dentro de la zona asignada al operador.
 class AdminOperatorFaresPage extends StatefulWidget {
@@ -82,7 +83,7 @@ class _AdminOperatorFaresPageState extends State<AdminOperatorFaresPage> {
         context: context,
         builder: (context) => StatefulBuilder(
           builder: (context, update) => AlertDialog(
-            title: Text(fare == null ? 'Nueva tarifa de ${widget.zoneName}' : 'Editar tarifa de ${widget.zoneName}'),
+            titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: saving, child: Text(fare == null ? 'Nueva tarifa de ${widget.zoneName}' : 'Editar tarifa de ${widget.zoneName}')),
             content: SizedBox(
               width: 480,
               child: SingleChildScrollView(
@@ -106,7 +107,7 @@ class _AdminOperatorFaresPageState extends State<AdminOperatorFaresPage> {
                       decoration: InputDecoration(labelText: labels[entry.key]),
                     ),
                   ),
-                  SwitchListTile(
+                  AdminSwitchTile(
                     title: const Text('Tarifa activa'),
                     value: enabled,
                     onChanged: saving ? null : (v) => update(() => enabled = v),

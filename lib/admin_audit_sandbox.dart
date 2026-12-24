@@ -6,6 +6,7 @@ import 'core/supabase_client.dart';
 import 'admin_config_pages.dart' show AdminSettingsRpc;
 import 'admin_module_ui.dart';
 import 'core/admin_ui.dart';
+import 'core/admin_controls.dart';
 
 const Color _auditDark = Color(0xFF0F172A);
 
@@ -61,7 +62,7 @@ class _AdminAuditSandboxPageState extends State<AdminAuditSandboxPage> {
     final create = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Nuevo grupo de cuentas de prueba'),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Nuevo grupo de cuentas de prueba')),
         content: SizedBox(
           width: 460,
           child: Column(
@@ -181,7 +182,7 @@ class _AdminAuditSandboxPageState extends State<AdminAuditSandboxPage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text('Añadir $roleLabel'),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Añadir $roleLabel')),
           content: SizedBox(
             width: 520,
             child: AdminDropdownField<String>(
@@ -252,7 +253,7 @@ class _AdminAuditSandboxPageState extends State<AdminAuditSandboxPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Quitar del entorno'),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Quitar del entorno')),
         content: Text(
           '¿Quitar a $label del entorno de prueba? Volverá a la operación normal.',
         ),
@@ -300,6 +301,22 @@ class _AdminAuditSandboxPageState extends State<AdminAuditSandboxPage> {
           final groups = _auditMaps(snapshot.data?['groups']);
           final candidates = _auditMaps(snapshot.data?['candidates']);
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(color: const Color(0xFFE8F8EE), borderRadius: BorderRadius.circular(12)),
+              child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.verified_user_rounded, size: 18, color: Color(0xFF067647)),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Aislamiento activo: viajes, ofertas, avisos y delivery solo se cruzan entre cuentas de prueba '
+                    'del mismo entorno. Las cuentas sin entorno continúan operando normalmente en producción.',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF067647)),
+                  ),
+                ),
+              ]),
+            ),
             AdminCard(
               title: 'Cuentas de prueba',
               subtitle: 'Sus viajes, ofertas, avisos y pedidos solo se cruzan entre cuentas de prueba del mismo grupo. '
@@ -325,40 +342,72 @@ class _AdminAuditSandboxPageState extends State<AdminAuditSandboxPage> {
   Widget _groupCard(Map<String, dynamic> group, List<Map<String, dynamic>> candidates) {
     final active = group['active'] == true;
     final members = _auditMaps(group['members']);
-    List<Widget> role(String key, String title, String empty, String add) {
+    Widget role(String key, IconData icon, String title, String empty, String add) {
       final list = members.where((m) => m['role'] == key).toList();
-      return [
-        Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: Text('$title · ${list.length}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-        ),
-        if (list.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(empty, style: const TextStyle(fontSize: 12.5, color: adminUiMuted)),
-          ),
-        for (final m in list) _member(m),
-        if (widget.canEdit)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => _addMember(group, candidates, key),
-              icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
-              label: Text(add),
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(border: Border.all(color: adminUiLine), borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(icon, size: 17, color: adminUiBlue),
+            const SizedBox(width: 8),
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+          ]),
+          const SizedBox(height: 4),
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(empty, style: const TextStyle(fontSize: 12.5, color: adminUiMuted)),
             ),
-          ),
-      ];
+          for (final m in list) _member(m),
+          if (widget.canEdit)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AdminSmallButtons(
+                child: OutlinedButton.icon(
+                  onPressed: () => _addMember(group, candidates, key),
+                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
+                  label: Text(add),
+                ),
+              ),
+            ),
+        ]),
+      );
     }
 
-    return AdminCard(
-      title: (group['name'] ?? 'Entorno de prueba').toString(),
-      subtitle: active ? 'Aislado · activo' : 'Pausado · aislado',
-      trailing: Switch.adaptive(value: active, onChanged: widget.canEdit ? (v) => _toggleGroup(group, v) : null),
-      children: [
-        ...role('passenger', 'Pasajeros de prueba', 'Sin pasajero asignado', 'Añadir pasajero'),
-        ...role('driver', 'Conductores de prueba', 'Sin conductor asignado', 'Añadir conductor'),
-      ],
-    );
+    final passengers = role('passenger', Icons.person_outline_rounded, 'Pasajeros de prueba',
+        'Sin pasajero asignado', 'Añadir pasajero');
+    final drivers = role('driver', Icons.directions_car_filled_outlined, 'Conductores de prueba',
+        'Sin conductor asignado', 'Añadir conductor');
+    return AdminCard(children: [
+      Row(children: [
+        const AdminIconTile(icon: Icons.science_rounded, color: adminUiBlue, background: Color(0xFFEAF1FF), size: 38),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text((group['name'] ?? 'Entorno de prueba').toString(),
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: adminUiInk)),
+            Text(active ? 'Aislado · activo' : 'Pausado · aislado',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: adminUiMuted)),
+          ]),
+        ),
+        AdminSwitch(value: active, onChanged: widget.canEdit ? (v) => _toggleGroup(group, v) : null),
+      ]),
+      const SizedBox(height: 12),
+      LayoutBuilder(
+        builder: (_, box) => box.maxWidth < 560
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                passengers,
+                const SizedBox(height: 10),
+                drivers,
+              ])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: passengers),
+                const SizedBox(width: 10),
+                Expanded(child: drivers),
+              ]),
+      ),
+    ]);
   }
 
   Widget _member(Map<String, dynamic> member) {

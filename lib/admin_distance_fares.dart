@@ -229,7 +229,7 @@ class _AdminDistanceFaresEditorState extends State<AdminDistanceFaresEditor> {
                     color: Color(0xFF2563EB)),
                 SizedBox(width: 10),
                 Expanded(child: Text('Tarifa escalonada por distancia',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17))),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
               ],
             ),
             if (_environment.isPreview) ...[

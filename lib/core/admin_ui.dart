@@ -50,6 +50,7 @@ class AdminPillChoice extends StatelessWidget {
     required this.onSelected,
     this.dotColor,
     this.showCheck = false,
+    this.icon,
   });
 
   final String label;
@@ -57,10 +58,14 @@ class AdminPillChoice extends StatelessWidget {
   final ValueChanged<bool> onSelected;
   final Color? dotColor;
   final bool showCheck;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
       color: selected ? adminUiBlueSoft : Colors.white,
       shape: StadiumBorder(
         side: BorderSide(
@@ -71,7 +76,7 @@ class AdminPillChoice extends StatelessWidget {
         customBorder: const StadiumBorder(),
         onTap: () => onSelected(true),
         child: SizedBox(
-          height: 32,
+          height: MediaQuery.sizeOf(context).width < 700 ? 38 : 34,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 13),
             child: Row(
@@ -80,6 +85,10 @@ class AdminPillChoice extends StatelessWidget {
                 if (showCheck && selected) ...[
                   const Icon(Icons.check_rounded, size: 15, color: adminUiBlue),
                   const SizedBox(width: 6),
+                ],
+                if (icon != null) ...[
+                  Icon(icon, size: 16, color: selected ? adminUiBlue : adminUiInk),
+                  const SizedBox(width: 7),
                 ],
                 if (dotColor != null) ...[
                   Container(
@@ -105,11 +114,12 @@ class AdminPillChoice extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
 
-/// Pastilla de estado con punto de color, como en las tablas de la referencia.
+/// Pastilla de estado (.ch).
 class AdminStatusPill extends StatelessWidget {
   const AdminStatusPill({super.key, required this.label, required this.color});
 
@@ -119,33 +129,16 @@ class AdminStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
+        color: color.withValues(alpha: .11),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: color,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800),
       ),
     );
   }
@@ -180,10 +173,9 @@ class AdminDetailCell extends StatelessWidget {
               style: const TextStyle(
                 color: adminUiMuted,
                 fontSize: 11,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w500,
               ),
             ),
-            const SizedBox(height: 2),
           ],
           Text(
             value,
@@ -191,8 +183,8 @@ class AdminDetailCell extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: adminUiInk,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],
@@ -255,6 +247,90 @@ class AdminFormField extends StatelessWidget {
         const SizedBox(height: 5),
         child,
       ],
+    );
+  }
+}
+
+/// La «X» de las ventanas: mismo color, tamaño y zona de toque en todas.
+class AdminCloseButton extends StatelessWidget {
+  const AdminCloseButton({super.key, required this.tooltip, required this.onPressed});
+
+  final String tooltip;
+
+  /// Nulo mientras se guarda.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: tooltip,
+        color: const Color(0xFF334155),
+        onPressed: onPressed,
+        icon: const Icon(Icons.close_rounded, size: 20),
+      );
+}
+
+/// Ventana del panel (`.dg` de la maqueta): título, «X», un cuerpo que mide lo que mide su contenido
+/// (con desplazamiento si no cabe en la pantalla) y los botones abajo.
+class AdminWindow extends StatelessWidget {
+  const AdminWindow({
+    super.key,
+    required this.title,
+    this.subtitle = '',
+    required this.child,
+    this.actions = const [],
+    this.width = 460,
+    this.closable = true,
+    this.onClose,
+    this.scroll = true,
+  });
+
+  final String title;
+  final String subtitle;
+  final Widget child;
+  final List<Widget> actions;
+
+  /// Ancho de la ventana en la computadora.
+  final double width;
+
+  /// En falso, la «X» queda apagada (se está guardando).
+  final bool closable;
+
+  /// Por defecto solo cierra la ventana.
+  final VoidCallback? onClose;
+
+  /// En falso, el cuerpo trae su propio desplazamiento.
+  final bool scroll;
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context).width;
+    final phone = screen < 700;
+    final side = phone ? 15.0 : 20.0;
+    final inner = (screen < width + 28 ? screen - 28 : width) - side * 2;
+    return AlertDialog(
+      insetPadding: const EdgeInsets.all(14),
+      // Mismos márgenes que las fichas con AdminDialogHeader.
+      titlePadding: EdgeInsets.fromLTRB(side, phone ? 15 : 18, phone ? 15 : 20, 8),
+      contentPadding: EdgeInsets.fromLTRB(side, 6, side, actions.isEmpty ? 14 : 4),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      title: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(color: adminUiInk, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -.3)),
+            if (subtitle.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(subtitle, style: const TextStyle(color: adminUiMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+              ),
+          ]),
+        ),
+        AdminCloseButton(
+          tooltip: 'Cerrar ventana',
+          onPressed: closable ? onClose ?? () => Navigator.maybePop(context) : null,
+        ),
+      ]),
+      content: SizedBox(width: inner, child: scroll ? SingleChildScrollView(child: child) : child),
+      actions: actions.isEmpty ? null : actions,
     );
   }
 }

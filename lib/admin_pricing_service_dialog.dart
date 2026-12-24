@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'admin_module_ui.dart';
+
 import 'admin_distance_fares.dart';
 import 'admin_environment_store.dart';
 import 'admin_people_board.dart';
@@ -14,6 +16,7 @@ import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
 import 'core/admin_ui.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 void showPricingError(BuildContext context, Object error) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is String ? error : friendlyError(error))));
@@ -281,7 +284,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(border: Border.all(color: adminUiLine), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(b.mode == 'offer' ? 'Con ofertas' : 'Precio fijo', style: const TextStyle(fontWeight: FontWeight.w900)),
+        Text(b.mode == 'offer' ? 'Con ofertas' : 'Precio fijo', style: const TextStyle(fontWeight: FontWeight.w800)),
         if (b.note.isNotEmpty) Text(b.note, style: const TextStyle(fontSize: 12, color: adminUiMuted)),
         for (final f in main) _number(b.fields[f]!, _fareFields[f]!.$2),
         ExpansionTile(
@@ -291,7 +294,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
           title: const Text('Más opciones', style: TextStyle(fontSize: 13)),
           children: [
             for (final f in ['minute', 'surge']) _number(b.fields[f]!, _fareFields[f]!.$2),
-            SwitchListTile.adaptive(
+            AdminSwitchTile(
               contentPadding: EdgeInsets.zero,
               value: b.active,
               onChanged: (v) => setState(() => b.active = v),
@@ -303,7 +306,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
           Text.rich(TextSpan(text: '${numText(kilometers)} km = ', children: [
             TextSpan(
                 text: adminMoney(price, d.currency),
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: adminUiBlue)),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: adminUiBlue)),
           ])),
       ]),
     );
@@ -364,7 +367,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
         ],
       ]);
 
-  Widget _switch(String field, String title, {String? help, bool fallback = false}) => SwitchListTile.adaptive(
+  Widget _switch(String field, String title, {String? help, bool fallback = false}) => AdminSwitchTile(
         contentPadding: EdgeInsets.zero,
         value: fallback ? draft[field] != false : draft[field] == true,
         onChanged: (v) => setState(() => draft[field] = v),
@@ -404,16 +407,13 @@ class _ServiceDialogState extends State<_ServiceDialog> {
   Widget _nameTab() {
     final vehicle = '${draft['vehicle_type'] ?? 'motorcycle'}';
     const vehicles = {'motorcycle': 'Moto', 'car': 'Auto', 'xl': 'XL', 'any': 'Cualquiera'};
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final fields = <Widget>[
       TextField(controller: name, decoration: const InputDecoration(labelText: 'Nombre', hintText: 'Ej. Moto Express')),
-      if (isNew) ...[
-        const SizedBox(height: 10),
+      if (isNew)
         TextField(
             controller: keyCtrl,
             decoration: const InputDecoration(
                 labelText: 'Clave (no se puede cambiar después)', hintText: 'motorcycle')),
-      ],
-      const SizedBox(height: 10),
       AdminDropdownField<String>(
         initialValue: vehicle,
         decoration: const InputDecoration(labelText: 'Vehículo'),
@@ -427,18 +427,21 @@ class _ServiceDialogState extends State<_ServiceDialog> {
         ],
         onChanged: catalogLocked ? null : (v) => setState(() => draft['vehicle_type'] = v),
       ),
-      const SizedBox(height: 10),
       TextField(
           controller: description,
           enabled: !catalogLocked,
           maxLines: 3,
           decoration: const InputDecoration(labelText: 'Descripción')),
-      const SizedBox(height: 10),
       TextField(
           controller: order,
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(labelText: 'Orden en la app')),
-    ]);
+    ];
+    // En la computadora, de tres en tres.
+    return LayoutBuilder(builder: (_, box) {
+      final width = box.maxWidth >= 560 ? (box.maxWidth - 20) / 3 : box.maxWidth;
+      return Wrap(spacing: 10, runSpacing: 10, children: [for (final f in fields) SizedBox(width: width, child: f)]);
+    });
   }
 
   @override
@@ -451,11 +454,13 @@ class _ServiceDialogState extends State<_ServiceDialog> {
     ];
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
-      title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(isNew ? 'Nuevo servicio' : '${row!['name']}'),
-        Text([friendlyVehicle('${initial['vehicle_type'] ?? ''}'), d.zoneName].where((t) => t.isNotEmpty).join(' · '),
-            style: const TextStyle(fontSize: 12.5, color: adminUiMuted)),
-      ]),
+      titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: saving, 
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(isNew ? 'Nuevo servicio' : '${row!['name']}'),
+          Text([friendlyVehicle('${initial['vehicle_type'] ?? ''}'), d.zoneName].where((t) => t.isNotEmpty).join(' · '),
+              style: const TextStyle(fontSize: 12.5, color: adminUiMuted)),
+        ]),
+      ),
       content: SizedBox(
         width: 660,
         child: SingleChildScrollView(

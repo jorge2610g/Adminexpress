@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'admin_module_ui.dart';
 import 'admin_services_dialogs.dart' show SvChip;
 import 'admin_services_model.dart';
+import 'core/admin_ui.dart';
 
 /// Pestaña «Portada y categorías»: banners y carruseles de la app y las categorías.
 class AdminStoresHome extends StatelessWidget {
@@ -52,7 +53,10 @@ class AdminStoresHome extends StatelessWidget {
         title: '${row['title'] ?? fallback}',
         subtitle: subtitle,
         badge: _on(row) ? null : const SvChip('Apagado', svGray),
-        value: IconButton(tooltip: 'Editar ${row['title'] ?? fallback}', icon: const Icon(Icons.edit_outlined, size: 19), onPressed: onTap),
+        value: IconButton(
+            tooltip: 'Editar ${row['title'] ?? fallback}',
+            icon: const Icon(Icons.edit_outlined, size: 20, color: adminUiInk),
+            onPressed: onTap),
         onTap: onTap,
       );
 
@@ -82,6 +86,7 @@ class AdminStoresHome extends StatelessWidget {
               ),
             ),
             children: [
+              const Divider(height: 1, color: adminUiLine),
               for (final b in banners) _row(Icons.campaign_outlined, b, 'Banner', _bannerKind(b), () => onBanner(b)),
               for (final s in sections)
                 _row(Icons.view_carousel_outlined, s, 'Sección', 'Carrusel · orden ${s['sort_order'] ?? ''}', () => onSection(s)),
@@ -99,8 +104,12 @@ class AdminStoresHome extends StatelessWidget {
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final c in categories)
                     ActionChip(
-                      avatar: const Icon(Icons.edit_outlined, size: 14),
-                      label: Text('${c['name'] ?? 'Categoría'}${_on(c) ? '' : ' · apagada'}'),
+                      shape: const StadiumBorder(),
+                      label: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text('${c['name'] ?? 'Categoría'}${_on(c) ? '' : ' · apagada'}'),
+                        const SizedBox(width: 7),
+                        const Icon(Icons.edit_outlined, size: 14, color: adminUiInk),
+                      ]),
                       onPressed: () => onCategory(c),
                     ),
                 ]),

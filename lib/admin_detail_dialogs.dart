@@ -7,6 +7,7 @@ import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
 import 'core/admin_ui.dart';
+import 'core/admin_zone_clock.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
@@ -24,12 +25,12 @@ import 'admin_document_read_info.dart';
 import 'admin_driver_document_viewer.dart';
 import 'admin_environment_store.dart';
 import 'core/driver_license_review_state.dart';
+import 'core/admin_controls.dart';
 
 const Color _detailBlue = Color(0xFF2563EB);
 const Color _detailDark = Color(0xFF0F172A);
 const Color _detailMuted = Color(0xFF64748B);
 const Color _detailBorder = Color(0xFFE2E8F0);
-const Color _detailSoft = Color(0xFFF8FAFC);
 
 /// Extensión permitida para fotos del conductor (jpg, png o webp), o null.
 String? _driverPhotoExtension(String fileName) {
@@ -181,108 +182,6 @@ Future<void> showAdminTripDetail(
   );
 }
 
-class _DialogFrame extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final Widget child;
-  final List<Widget> actions;
-  // Elementos opcionales de la cabecera: avatar a la izquierda y estado a la derecha.
-  final Widget? leading;
-  final Widget? trailing;
-
-  /// Alto fijo: la ventana no cambia de tamaño al pasar de una pestaña a otra.
-  final bool fill;
-
-  const _DialogFrame({
-    required this.title,
-    required this.subtitle,
-    required this.child,
-    required this.actions,
-    this.leading,
-    this.trailing,
-    this.fill = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final maxWidth = width < 900 ? width - 28 : 860.0;
-    final base = Theme.of(context);
-    return AlertDialog(
-      insetPadding: const EdgeInsets.all(14),
-      titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 14),
-      contentPadding: const EdgeInsets.fromLTRB(24, 6, 24, 6),
-      actionsPadding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
-      title: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (leading != null) ...[
-            leading!,
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: _detailDark,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.3,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: _detailMuted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: 12),
-            trailing!,
-          ],
-        ],
-      ),
-      content: Theme(
-        // Etiquetas de campo un poco mayores dentro de las fichas.
-        data: base.copyWith(
-          inputDecorationTheme: base.inputDecorationTheme.copyWith(
-            labelStyle: const TextStyle(
-              color: _detailMuted,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-            floatingLabelStyle: const TextStyle(
-              color: _detailMuted,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        child: SizedBox(
-          width: maxWidth,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: fill ? MediaQuery.sizeOf(context).height * .74 : 0,
-              maxHeight: MediaQuery.sizeOf(context).height * .74,
-            ),
-            child: child,
-          ),
-        ),
-      ),
-      actions: actions,
-    );
-  }
-}
-
 class _Section extends StatelessWidget {
   final String title;
   final IconData icon;
@@ -301,7 +200,7 @@ class _Section extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _detailSoft,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _detailBorder),
       ),
@@ -315,8 +214,8 @@ class _Section extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
                   color: _detailDark,
                 ),
               ),
@@ -330,6 +229,24 @@ class _Section extends StatelessWidget {
   }
 }
 
+/// Campos de una ficha en 4 columnas (`.fs`); menos si no caben.
+Widget _fieldGrid(List<Widget> fields) => LayoutBuilder(builder: (_, c) {
+      final columns = c.maxWidth < 440 ? 1 : c.maxWidth < 660 ? 2 : 4;
+      final width = ((c.maxWidth - 12.0 * (columns - 1)) / columns).floorToDouble();
+      return Wrap(spacing: 12, runSpacing: 14, children: [
+        for (final field in fields) SizedBox(width: width, child: field),
+      ]);
+    });
+
+/// El correo no se edita aquí: gris, como `.fl input:disabled`.
+Widget _emailField(String email, {Key? key}) => TextFormField(
+      key: key,
+      initialValue: email,
+      readOnly: true,
+      style: const TextStyle(fontSize: 13.5, color: Color(0xFF667085)),
+      decoration: const InputDecoration(labelText: 'Correo', fillColor: Color(0xFFF6F7F9)),
+    );
+
 class _InfoGrid extends StatelessWidget {
   final List<(String, String)> items;
 
@@ -339,16 +256,14 @@ class _InfoGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (_, constraints) {
-        // Tres columnas en diálogos anchos, como en la referencia; una en pantallas angostas.
-        final columns = constraints.maxWidth < 480
-            ? 1
-            : constraints.maxWidth < 680
-                ? 2
-                : 3;
-        final itemWidth = (constraints.maxWidth - 16.0 * (columns - 1)) / columns;
+        // `.ig`: columnas de 150 como mínimo; en el teléfono, dos.
+        final columns = MediaQuery.sizeOf(context).width < 700
+            ? 2
+            : ((constraints.maxWidth + 14) / 164).floor().clamp(1, 8);
+        final itemWidth = ((constraints.maxWidth - 14.0 * (columns - 1)) / columns).floorToDouble();
         return Wrap(
-          spacing: 16,
-          runSpacing: 12,
+          spacing: 14,
+          runSpacing: 11,
           children: items
               .map(
                 (item) => SizedBox(
@@ -361,16 +276,15 @@ class _InfoGrid extends StatelessWidget {
                         style: const TextStyle(
                           color: _detailMuted,
                           fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 3),
                       SelectableText(
                         item.$2,
                         style: const TextStyle(
                           color: _detailDark,
                           fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
@@ -384,37 +298,35 @@ class _InfoGrid extends StatelessWidget {
   }
 }
 
-// Círculo con las iniciales del nombre, como en la cabecera de la referencia.
-class _InitialsAvatar extends StatelessWidget {
-  final String name;
-  const _InitialsAvatar(this.name);
+/// `.fcab`: foto, chips con el teléfono debajo y los iconos de contacto a la derecha.
+class _PersonHead extends StatelessWidget {
+  const _PersonHead({required this.avatar, required this.chips, required this.line, required this.icons});
+
+  final Widget avatar;
+  final List<Widget> chips;
+  final String line;
+  final List<Widget> icons;
 
   @override
   Widget build(BuildContext context) {
-    final words = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .toList();
-    final initials =
-        words.isEmpty ? '?' : words.take(2).map((word) => word[0].toUpperCase()).join();
-    return Container(
-      width: 42,
-      height: 42,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: adminUiBlueSoft,
-        shape: BoxShape.circle,
-      ),
-      child: Text(
-        initials,
-        style: const TextStyle(
-          color: _detailBlue,
-          fontSize: 14,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 6, runSpacing: 6, children: chips),
+      const SizedBox(height: 6),
+      Text(line, style: const TextStyle(fontSize: 12.5, color: _detailMuted, fontWeight: FontWeight.w600)),
+    ]);
+    final row = Row(children: [
+      avatar,
+      const SizedBox(width: 12),
+      Expanded(child: text),
+      if (!narrow) ...icons,
+    ]);
+    // En el teléfono los iconos de contacto van en su propia línea, debajo.
+    if (!narrow) return row;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      row,
+      Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 4, children: icons)),
+    ]);
   }
 }
 
@@ -450,8 +362,6 @@ class _DriverEditorDialog extends StatefulWidget {
 }
 
 class _DriverEditorDialogState extends State<_DriverEditorDialog> {
-  String? _viewerPath;
-  String _viewerTitle = '';
   List<Map<String, dynamic>> workPermissions = const [];
   List<Map<String, dynamic>> parcelVehicleGrants = const [];
   String? parcelGrantError;
@@ -660,16 +570,12 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
   Widget _workPermissionPanel() {
     final active = summary['services_active'];
     final keys = [for (final k in driverServiceNames.keys) if (active is! List || active.contains(k)) k];
-    return _Section(
-      title: 'Servicios autorizados al conductor',
+    return Column(children: [_Section(
+      title: 'Qué puede recibir',
       icon: Icons.fact_check_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Solo recibe pedidos de los servicios encendidos.',
-            style: TextStyle(fontSize: 12.5, color: _detailMuted),
-          ),
           if (workPermissionsError != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -677,29 +583,27 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                   style: const TextStyle(color: Colors.red, fontSize: 12)),
             ),
           for (final key in keys) _permissionRow(key),
-          if (keys.contains('parcel')) ...[
-          const Divider(height: 28),
-          const Text(
-            'Tamaños de paquete por vehículo',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          _parcelVehiclePermissionsPanel(),
-          ],
         ],
       ),
-    );
+    ),
+      if (keys.contains('parcel'))
+        _Section(
+          title: 'Tamaño máximo de paquete',
+          icon: Icons.inventory_2_outlined,
+          child: _parcelVehiclePermissionsPanel(),
+        ),
+    ]);
   }
 
   Widget _permissionRow(String key) {
-    final (name, icon, color) = driverServiceNames[key]!;
+    final (name, icon, _) = driverServiceNames[key]!;
     final row = workPermissions.where((r) => r['service_key']?.toString() == key);
     final status = row.isEmpty ? 'not_requested' : row.first['status']?.toString() ?? 'not_requested';
     final on = status == 'approved';
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(children: [
-        Icon(icon, size: 21, color: color),
+        Icon(icon, size: 20, color: const Color(0xFF667085)),
         const SizedBox(width: 11),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -714,7 +618,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         ),
         Semantics(
           label: name,
-          child: Switch(
+          child: AdminSwitch(
             value: on,
             onChanged: workPermissionSaving || workPermissionsError != null || !widget.can('drivers.work_permissions')
                 ? null
@@ -784,23 +688,20 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
               ),
             ),
           ),
-        const Text('Selecciona el tamaño máximo autorizado por vehículo. '
-          'Auto también admite solicitudes Moto; Carga admite Auto y Moto. '
-          'Moto no puede recibir Auto ni Carga. '
-          'Sin ninguna selección, Envíos no se ofrece al conductor. '
-          'No modifica los permisos de Taxi.',
-          style: TextStyle(fontSize: 11, color: _detailMuted)),
         if (vehicles.isEmpty)
           const Text('No hay vehículo activo.')
         else
           for (final vehicle in vehicles) ...[
-            const SizedBox(height: 10),
-            Text('Vehículo: ' +
-              (vehicle['brand']?.toString() ?? '') + ' ' +
-              (vehicle['model']?.toString() ?? '') + ' · ' +
-              (vehicle['plate']?.toString() ?? ''),
-              style: const TextStyle(fontWeight: FontWeight.bold)),
-            Wrap(spacing: 8, runSpacing: 5, children: [
+            if (vehicles.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                    '${vehicle['brand']?.toString() ?? ''} ${vehicle['model']?.toString() ?? ''} · ${vehicle['plate']?.toString() ?? ''}',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Wrap(spacing: 8, runSpacing: 6, children: [
               for (final kind in const [
                 ('moto', 'Moto', 1),
                 ('auto', 'Auto', 2),
@@ -815,17 +716,26 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                     grant['vehicle_id']?.toString() == id &&
                     grant['parcel_kind']?.toString() == kind.$1 &&
                     grant['enabled'] == true);
-                  return FilterChip(
-                    label: Text(kind.$2), selected: selected,
-                    onSelected: eligible && !parcelGrantSaving &&
-                      parcelGrantError == null
-                      ? (checked) => _setParcelVehicleGrant(
-                          id,kind.$1,checked)
-                      : null,
+                  final enabled = eligible && !parcelGrantSaving && parcelGrantError == null;
+                  return Semantics(
+                    enabled: enabled,
+                    child: IgnorePointer(
+                      ignoring: !enabled,
+                      child: Opacity(
+                        opacity: eligible ? 1 : .45,
+                        child: AdminPillChoice(
+                          label: kind.$2,
+                          selected: selected,
+                          onSelected: (_) => _setParcelVehicleGrant(id, kind.$1, !selected),
+                        ),
+                      ),
+                    ),
                   );
                 }),
-            ]),
+            ])),
           ],
+        const Text('Auto también recibe paquetes de moto. Carga recibe todos.',
+            style: TextStyle(fontSize: 12.5, color: _detailMuted)),
         if (parcelGrantError != null)
           Text(parcelGrantError!,style: const TextStyle(color: Colors.red)),
       ]);
@@ -1038,23 +948,12 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     });
   }
 
-  bool get _wideDocumentLayout => MediaQuery.sizeOf(context).width >= 900;
-
   Future<void> _openDriverAsset(String? path, {String? title}) async {
     final value = path?.trim() ?? '';
     if (value.isEmpty || !mounted) return;
     final name = (title == null || title.isEmpty)
         ? 'Vista previa del documento'
         : title;
-    // En escritorio el archivo se ve a un lado de la lista; en pantallas
-    // angostas se abre en un diálogo, sin salir de la ficha.
-    if (_wideDocumentLayout) {
-      setState(() {
-        _viewerPath = value;
-        _viewerTitle = name;
-      });
-      return;
-    }
     await showDialog<void>(
       context: context,
       barrierColor: Colors.black87,
@@ -1198,9 +1097,9 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
   }
 
   String _identityPartLabel(String slot) => switch (slot) {
-        'front' => 'Frente del carné',
-        'back' => 'Reverso del carné',
-        'selfie' => 'Fotografía facial',
+        'front' => 'Carné, frente',
+        'back' => 'Carné, reverso',
+        'selfie' => 'Selfie',
         'profile' => 'Foto de perfil',
         _ => 'Fotografía',
       };
@@ -1335,135 +1234,14 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
 
     final status = _text(entry['status'], 'pending').toLowerCase();
     final reason = _text(entry['reason'], '');
-    final tone = status == 'approved'
-        ? const Color(0xFF067647)
-        : status == 'rejected'
-            ? const Color(0xFFB42318)
-            : const Color(0xFFB54708);
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: status == 'rejected'
-            ? const Color(0xFFFFF7F6)
-            : status == 'approved'
-                ? const Color(0xFFF6FEF9)
-                : Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: tone.withOpacity(.28)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              AdminDocumentThumbnail(
-                path: path,
-                onTap: () => _openDriverAsset(
-                  path,
-                  title: _identityPartLabel(slot),
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  _identityPartLabel(slot),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-              Chip(
-                label: Text(_friendlyDocumentStatus(status)),
-                side: BorderSide(color: tone.withOpacity(.28)),
-              ),
-            ],
-          ),
-          if (status == 'rejected' && reason.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Motivo: $reason',
-                style: const TextStyle(
-                  color: Color(0xFFB42318),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          const SizedBox(height: 7),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => _openDriverAsset(
-                  path,
-                  title: _identityPartLabel(slot),
-                ),
-                icon: const Icon(Icons.visibility_outlined, size: 16),
-                label: const Text('Ver'),
-              ),
-              OutlinedButton.icon(
-                onPressed: saving ? null : () => _updateDocumentPart(document, slot),
-                icon: const Icon(Icons.upload_file_outlined, size: 16),
-                label: const Text('Actualizar'),
-              ),
-              if (status != 'approved')
-                FilledButton.icon(
-                  onPressed: saving
-                      ? null
-                      : () => _reviewIdentityPart(
-                            document,
-                            slot,
-                            'approved',
-                          ),
-                  icon: const Icon(Icons.check_circle_outline, size: 16),
-                  label: const Text('Aprobar'),
-                ),
-              if (status != 'rejected')
-                OutlinedButton.icon(
-                  onPressed: saving
-                      ? null
-                      : () => _reviewIdentityPart(
-                            document,
-                            slot,
-                            'rejected',
-                          ),
-                  icon: const Icon(Icons.cancel_outlined, size: 16),
-                  label: const Text('Rechazar'),
-                ),
-              if (status != 'pending')
-                TextButton.icon(
-                  onPressed: saving
-                      ? null
-                      : () => _reviewIdentityPart(
-                            document,
-                            slot,
-                            'pending',
-                          ),
-                  icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                  label: const Text('Reabrir'),
-                ),
-            ],
-          ),
-          if (status == 'approved')
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text(
-                'Aprobado · el conductor no tendrá que volver a cargar esta evidencia.',
-                style: TextStyle(
-                  color: Color(0xFF067647),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-        ],
-      ),
+    return _photoCard(
+      label: _identityPartLabel(slot),
+      path: path,
+      status: status,
+      reason: reason,
+      onView: () => _openDriverAsset(path, title: _identityPartLabel(slot)),
+      onUpdate: () => _updateDocumentPart(document, slot),
+      onReview: (to) => _reviewIdentityPart(document, slot, to),
     );
   }
 
@@ -1581,118 +1359,80 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         ? _text(entry['status'], 'pending').toLowerCase()
         : driverLicensePartStatus(document, slot);
     final label = generic
-        ? switch (slot) {
-            'front' => 'Frente',
-            'back' => 'Reverso',
-            _ => 'Fotografía facial',
-          }
-        : front ? 'Frente de la licencia' : 'Reverso de la licencia';
-    final tone = status == 'approved'
-        ? const Color(0xFF067647)
-        : status == 'rejected'
-            ? const Color(0xFFB42318)
-            : const Color(0xFFB54708);
+        ? (slot == 'selfie' ? 'Selfie' : '${_friendlyDriverDocumentType(document['document_type'])}, ${front ? 'frente' : 'reverso'}')
+        : front ? 'Licencia, frente' : 'Licencia, reverso';
     final reason = _text(entry['reason'], '');
 
+    return _photoCard(
+      label: label,
+      path: path,
+      status: status,
+      reason: reason,
+      onView: () => _openDriverAsset(path, title: label),
+      onUpdate: () => _updateDocumentPart(document, slot),
+      onReview: (to) => _reviewLicensePart(document, slot, to, generic: generic),
+    );
+  }
+
+  /// `.dc`: la foto, su nombre, el estado y lo que se puede hacer con ella.
+  Widget _photoCard({
+    required String label,
+    required String path,
+    required String status,
+    required String reason,
+    required VoidCallback onView,
+    VoidCallback? onUpdate,
+    ValueChanged<String>? onReview,
+    bool reviewWithoutPhoto = false,
+    String? updateTip,
+  }) {
+    Widget action(String tip, IconData icon, Color color, VoidCallback? onPressed) => IconButton(
+          tooltip: tip,
+          onPressed: onPressed,
+          icon: Icon(icon, size: 19, color: color),
+          constraints: const BoxConstraints.tightFor(width: 30, height: 32),
+          padding: EdgeInsets.zero,
+        );
     return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: status == 'approved'
-            ? const Color(0xFFF6FEF9)
-            : status == 'rejected'
-                ? const Color(0xFFFFF7F6)
-                : Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: tone.withValues(alpha: .3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              AdminDocumentThumbnail(
-                path: path,
-                onTap: () => _openDriverAsset(path, title: label),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(label,
-                  style: const TextStyle(fontSize: 12,
-                      fontWeight: FontWeight.w800)),
-              ),
-              Chip(
-                label: Text(_friendlyDocumentStatus(status)),
-                side: BorderSide(color: tone.withValues(alpha: .3)),
-              ),
-            ],
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: _detailBorder)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          height: 78,
+          width: double.infinity,
+          child: path.isEmpty
+              ? const ColoredBox(color: Color(0xFFEEF2F7), child: Icon(Icons.badge_outlined, size: 34, color: Color(0xFFD5DBE7)))
+              : AdminDocumentThumbnail(path: path, size: double.infinity, height: 78, onTap: onView),
+        ),
+        const SizedBox(height: 7),
+        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _detailDark)),
+        if (status.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: SvChip(status == 'missing' ? 'Falta' : _friendlyDocumentStatus(status),
+                status == 'approved' ? svGreen : status == 'rejected' ? svRed : status == 'missing' ? svGray : svAmber),
           ),
-          if (reason.isNotEmpty && status == 'rejected')
-            Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Text('Motivo: $reason',
-                style: const TextStyle(color: Color(0xFFB42318),
-                    fontSize: 11, fontWeight: FontWeight.w700)),
-            ),
-          if (path.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('Fotografía no cargada',
-                  style: TextStyle(color: _detailMuted, fontSize: 11)),
-            )
-          else ...[
-            const SizedBox(height: 7),
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => _openDriverAsset(path, title: label),
-                  icon: const Icon(Icons.visibility_outlined, size: 16),
-                  label: const Text('Ver'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: saving ? null : () => _updateDocumentPart(document, slot),
-                  icon: const Icon(Icons.upload_file_outlined, size: 16),
-                  label: const Text('Actualizar'),
-                ),
-                if (status != 'approved')
-                  FilledButton.icon(
-                    onPressed: saving ? null
-                         : () => _reviewLicensePart(document, slot, 'approved',
-                            generic: generic),
-                    icon: const Icon(Icons.check_circle_outline, size: 16),
-                    label: const Text('Aprobar'),
-                  ),
-                if (status != 'rejected')
-                  OutlinedButton.icon(
-                    onPressed: saving ? null
-                         : () => _reviewLicensePart(document, slot, 'rejected',
-                            generic: generic),
-                    icon: const Icon(Icons.cancel_outlined, size: 16),
-                    label: const Text('Rechazar'),
-                  ),
-                if (status != 'pending')
-                  TextButton.icon(
-                    onPressed: saving ? null
-                         : () => _reviewLicensePart(document, slot, 'pending',
-                            generic: generic),
-                    icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                    label: const Text('Reabrir'),
-                  ),
-              ],
-            ),
-            if (status == 'approved')
-              const Padding(
-                padding: EdgeInsets.only(top: 5),
-                child: Text('Aprobado · esta cara conserva su aprobación.',
-                  style: TextStyle(color: Color(0xFF067647),
-                    fontSize: 10, fontWeight: FontWeight.w700)),
-              ),
+        if (reason.isNotEmpty && status == 'rejected')
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Motivo: $reason', style: const TextStyle(color: Color(0xFFB42318), fontSize: 11, fontWeight: FontWeight.w700)),
+          ),
+        const SizedBox(height: 6),
+        if (path.isEmpty && status != 'missing')
+          const Text('Fotografía no cargada', style: TextStyle(color: _detailMuted, fontSize: 11)),
+        Wrap(children: [
+          if (path.isNotEmpty) action('Ver', Icons.visibility_outlined, _detailDark, onView),
+          if (onUpdate != null && (path.isNotEmpty || status == 'missing'))
+            updateTip == null
+                ? action('Actualizar', Icons.upload_file_outlined, _detailBlue, saving ? null : onUpdate)
+                : action(updateTip, Icons.upload_file_outlined, _detailBlue, saving ? null : onUpdate),
+          if (onReview != null && (path.isNotEmpty || reviewWithoutPhoto)) ...[
+            if (status != 'approved') action('Aprobar', Icons.check_circle_outline, svGreen, saving ? null : () => onReview('approved')),
+            if (status != 'rejected') action('Rechazar', Icons.cancel_outlined, svRed, saving ? null : () => onReview('rejected')),
+            if (status != 'pending') action('Reabrir', Icons.restart_alt_rounded, _detailDark, saving ? null : () => onReview('pending')),
           ],
-        ],
-      ),
+        ]),
+      ]),
     );
   }
 
@@ -1730,21 +1470,23 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
       void run() => danger ? confirmDriverStatus(context, _driverName, to, () => _setApproval(to)) : _setApproval(to);
       return main
           ? FilledButton.icon(onPressed: saving ? null : run, icon: Icon(icon, size: 18), label: Text(label))
-          : OutlinedButton.icon(
-              style: danger ? OutlinedButton.styleFrom(foregroundColor: svRed) : null,
-              onPressed: saving ? null : run, icon: Icon(icon, size: 18), label: Text(label));
+          : danger
+              ? OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(foregroundColor: svRed),
+                  onPressed: saving ? null : run, icon: Icon(icon, size: 18), label: Text(label))
+              : TextButton.icon(onPressed: saving ? null : run, icon: Icon(icon, size: 18), label: Text(label));
     }
 
     return [
-      Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        SvChip(now, color),
-        if (_levelName(level['level']).isNotEmpty) SvChip('Nivel ${_levelName(level['level'])}', svPurple),
-        for (final i in driverIssues(_row)) SvChip(driverIssueName(i), driverIssueColor(i)),
-      ]),
-      const SizedBox(height: 8),
-      Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text('${phoneText.isEmpty ? 'Sin teléfono' : phoneText} · desde ${_date(user['created_at']).split(' ').first}',
-            style: const TextStyle(fontSize: 12.5, color: _detailMuted, fontWeight: FontWeight.w600)),
+      _PersonHead(
+        avatar: PersonAvatar(_driverName, dot: driverDot(_row), size: 56),
+        chips: [
+          SvChip(now, color),
+          if (_levelName(level['level']).isNotEmpty) SvChip('Nivel ${_levelName(level['level'])}', svPurple),
+          for (final i in driverIssues(_row)) SvChip(driverIssueName(i), driverIssueColor(i)),
+        ],
+        line: '${phoneText.isEmpty ? 'Sin teléfono' : phoneText} · desde ${_date(user['created_at']).split(' ').first}',
+        icons: [
         if (hasPhone) ...[
           IconButton(tooltip: 'Llamar', onPressed: () => callPerson(phoneText), icon: const Icon(Icons.call_outlined, size: 20, color: svBlue)),
           IconButton(tooltip: 'WhatsApp', onPressed: () => openPersonWhatsApp(phoneText), icon: const Icon(Icons.chat_outlined, size: 20, color: svGreen)),
@@ -1756,7 +1498,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
             icon: const Icon(Icons.support_agent_rounded, size: 20, color: svBlue),
           ),
       ]),
-      const SizedBox(height: 6),
+      const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         if (status != 'approved' && widget.can('drivers.approve'))
           act(status == 'pending' ? 'Aprobar conductor' : 'Volver a activar', status == 'pending' ? Icons.check_rounded : Icons.replay_rounded, 'approved', main: true),
@@ -1766,10 +1508,10 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
       ]),
       const SizedBox(height: 12),
       PersonFigures([
-        ('Nota', RatingText(rating['average'], none: (num.tryParse(_text(rating['count'], '0')) ?? 0) == 0)),
+        ('Nota', RatingText(rating['average'], figure: true, none: (num.tryParse(_text(rating['count'], '0')) ?? 0) == 0)),
         ('Pedidos', PersonFigures.text(_text(summary['done'], '—'))),
         ('Responde', PersonFigures.text(metrics['response_rate'] == null ? '—' : '${_percent(metrics['response_rate'])} %')),
-        if (money) ('Plan', PersonFigures.text(_text(_row['plan'], '—'))),
+        if (money) ('Plan', PersonFigures.text(_text(_row['plan'], '—').replaceFirst(RegExp('^Plan '), ''))),
         if (money) ('Saldo', PersonFigures.text(adminMoney(_row['balance'], code), (num.tryParse(_text(_row['balance'], '0')) ?? 0) < 0 ? svRed : svInk)),
       ]),
       const SizedBox(height: 8),
@@ -1789,11 +1531,31 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
 
   static String _levelName(Object? key) => switch ('$key') { 'inicio' => 'Inicio', 'pro' => 'Pro', 'elite' => 'Élite', _ => '' };
 
-  Widget _check(bool? ok, String title, String text, {String? action, String? tab}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+  /// `.dcs`: columnas de 132 como mínimo que llenan el ancho.
+  Widget _photos(List<Widget> cards) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: LayoutBuilder(builder: (_, box) {
+          final columns = ((box.maxWidth + 10) / 142).floor().clamp(1, 8);
+          final width = ((box.maxWidth - 10.0 * (columns - 1)) / columns).floorToDouble();
+          return Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final card in cards) SizedBox(width: width, child: card),
+          ]);
+        }),
+      );
+
+  Widget _check(bool? ok, String title, String text, {String? action, String? tab}) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: adminUiLine))),
         child: Row(children: [
-          Icon(ok == true ? Icons.check_circle_rounded : ok == null ? Icons.remove_circle_outline_rounded : Icons.cancel_rounded,
-              size: 21, color: ok == true ? svGreen : ok == null ? svGray : svRed),
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+                color: ok == true ? const Color(0xFFDDF8EA) : ok == null ? const Color(0xFFFFEED0) : const Color(0xFFFEE4E2),
+                shape: BoxShape.circle),
+            child: Icon(ok == true ? Icons.check_rounded : ok == null ? Icons.schedule_rounded : Icons.close_rounded,
+                size: 16, color: ok == true ? svGreen : ok == null ? svAmber : svRed),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1861,7 +1623,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                           child: const Icon(Icons.two_wheeler_rounded, size: 18, color: Colors.white),
                         )),
                   ]),
-                  const SimpleAttributionWidget(source: Text('OpenStreetMap contributors', style: TextStyle(fontSize: 10))),
+                  const AdminMapAttribution(),
                 ]),
               ),
             ),
@@ -1887,9 +1649,11 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         if (money) ('Cobrado este mes', PersonFigures.text(adminMoney(_map(summary['earned'])['month'], code))),
       ]),
       const SizedBox(height: 8),
-      for (final r in rows)
-        PersonServiceTile(r, onOpen: !widget.can('trips.view') ? null : () => showServiceDialog(context,
-            channel: widget.channel, id: _text(r['id']), superAdmin: widget.canChangeEmail, onChanged: _load)),
+      PersonServiceTile.box([
+        for (final r in rows)
+          PersonServiceTile(r, last: r == rows.last, onOpen: !widget.can('trips.view') ? null : () => showServiceDialog(context,
+              channel: widget.channel, id: _text(r['id']), superAdmin: widget.canChangeEmail, onChanged: _load)),
+      ]),
       if (rows.length >= 30)
         const Padding(padding: EdgeInsets.only(top: 10), child: Text('Se muestran los 30 más recientes.', style: TextStyle(fontSize: 12, color: _detailMuted))),
     ];
@@ -1930,24 +1694,31 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
       _Section(
         title: 'Suscripción',
         icon: Icons.workspace_premium_outlined,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(plan.isEmpty ? 'Sin plan' : plan, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: _detailDark)),
-          Text(plan.isEmpty ? 'No tiene plan vigente.' : '${driverPlanLeft(_row['plan_expires_at'])} · ${_date(_row['plan_expires_at'])}',
-              style: const TextStyle(fontSize: 12.5, color: _detailMuted)),
-          if (widget.canChangeEmail) ...[
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              FilledButton(onPressed: saving ? null : () => _choosePlan(person), child: Text(plan.isEmpty ? 'Asignar plan' : 'Cambiar plan')),
-              if (plan.isEmpty)
-                OutlinedButton.icon(
-                  onPressed: () async { if (await grantDriverGift(context, channel: widget.channel, driver: person)) await _load(); },
-                  icon: const Icon(Icons.card_giftcard_rounded, size: 18), label: const Text('Dar regalo'))
-              else
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(foregroundColor: svRed),
-                  onPressed: () async { if (await removeDriverSubscription(context, channel: widget.channel, driver: person)) await _load(); },
-                  child: const Text('Quitar')),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(plan.isEmpty ? 'Sin plan' : plan, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _detailDark)),
+              Text(plan.isEmpty ? 'No tiene plan vigente.' : '${driverPlanLeft(_row['plan_expires_at'])} · ${_date(_row['plan_expires_at'])}',
+                  style: const TextStyle(fontSize: 12.5, color: _detailMuted)),
             ]),
+          ),
+          if (widget.canChangeEmail) ...[
+            const SizedBox(width: 8),
+            OutlinedButton(
+              style: _smallButton,
+              onPressed: saving ? null : () => _choosePlan(person),
+              child: Text(plan.isEmpty ? 'Asignar plan' : 'Cambiar')),
+            const SizedBox(width: 6),
+            if (plan.isEmpty)
+              TextButton.icon(
+                style: _smallButton,
+                onPressed: () async { if (await grantDriverGift(context, channel: widget.channel, driver: person)) await _load(); },
+                icon: const Icon(Icons.card_giftcard_rounded, size: 17), label: const Text('Dar regalo'))
+            else
+              TextButton(
+                style: _smallButton,
+                onPressed: () async { if (await removeDriverSubscription(context, channel: widget.channel, driver: person)) await _load(); },
+                child: const Text('Quitar')),
           ],
         ]),
       ),
@@ -1956,22 +1727,24 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         icon: Icons.receipt_long_rounded,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (movements.isEmpty) const Text('Sin movimientos.', style: TextStyle(fontSize: 12.5, color: _detailMuted)),
-          for (final m in movements) PersonMovementTile(m, adminMoney(m['amount'], code)),
-          if (widget.canChangeEmail && widget.can('payments.adjust_wallet') && _zoneRow['id'] != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    if (await adjustPersonWallet(context, zoneId: _text(_zoneRow['id']), userId: widget.userId, name: _driverName, balance: balance ?? 0, currency: code)) await _load();
-                  },
-                  icon: const Icon(Icons.tune_rounded, size: 18), label: const Text('Ajustar saldo'))),
-            ),
+          for (final m in movements) PersonMovementTile(m, adminMoney(m['amount'], code), last: m == movements.last),
         ]),
       ),
+      if (widget.canChangeEmail && widget.can('payments.adjust_wallet') && _zoneRow['id'] != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              if (await adjustPersonWallet(context, zoneId: _text(_zoneRow['id']), userId: widget.userId, name: _driverName, balance: balance ?? 0, currency: code)) await _load();
+            },
+            icon: const Icon(Icons.tune_rounded, size: 18), label: const Text('Ajustar saldo')),
+        ),
     ];
   }
+
+  static const _smallButton = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(0, 36)),
+      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)));
 
   Widget _historyTab() {
     final rows = _maps(summary['log']);
@@ -1982,16 +1755,30 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Padding(padding: EdgeInsets.only(top: 5), child: Icon(Icons.circle, size: 9, color: svBlue)),
-            const SizedBox(width: 11),
+            const SizedBox(width: 12),
+            SizedBox(
+                width: 84,
+                child: Text(_logDay(r['created_at']), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _detailDark))),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(driverLogText(r), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _detailDark)),
-                Text('${_text(r['actor'], 'Sistema')} · ${_date(r['created_at'])}', style: const TextStyle(fontSize: 12, color: _detailMuted)),
+                Text(driverLogText(r), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: _detailDark)),
+                Text(_text(r['actor'], 'Sistema'), style: const TextStyle(fontSize: 11.5, color: _detailMuted)),
               ]),
             ),
           ]),
         ),
     ]);
+  }
+
+  /// «Hoy 10:12» o «22/12/2026».
+  String _logDay(Object? raw) {
+    final at = serviceDate(raw);
+    if (at == null) return '—';
+    final now = zoneNow();
+    String two(int n) => n.toString().padLeft(2, '0');
+    if (at.year == now.year && at.month == now.month && at.day == now.day) return 'Hoy ${two(at.hour)}:${two(at.minute)}';
+    return '${two(at.day)}/${two(at.month)}/${at.year}';
   }
 
   @override
@@ -2049,264 +1836,95 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     final qa = _map(detail['qa']);
     final partner = _map(detail['partner']);
 
-    final List<Widget> documentCards = documents.map((doc) {
-                                final status =
-                                    (doc['status'] ?? 'pending').toString();
-                                final rejectionNote = _text(
-                                  doc['rejection_reason'] ?? doc['notes'],
-                                  '',
-                                );
-                                final manualIdentity =
-                                    _isManualIdentityDocument(doc);
+    // Una sola rejilla, en el orden de la maqueta: perfil, carné, licencia y selfie.
+    const slots = ['front', 'back', 'selfie'];
+    const slotOrder = {'profile': 0, 'front': 1, 'back': 2, 'selfie': 5};
+    final photoCards = <(int, Widget)>[];
+    final notes = <String>[];
+    var hasProfileCard = false;
+    for (final doc in documents) {
+      final type = _text(doc['document_type'], '').toLowerCase();
+      final manual = _isManualIdentityDocument(doc);
+      final parts = _map(doc['review_parts']);
+      if (type == 'driver_license') {
+        photoCards.add((3, _licensePartReviewCard(doc, 'front')));
+        photoCards.add((4, _licensePartReviewCard(doc, 'back')));
+      } else if (!manual && _text(doc['requirement_id'], '').isNotEmpty &&
+          const <String>['front', 'back', 'selfie'].any((slot) => parts.containsKey(slot))) {
+        for (final slot in slots) {
+          if (parts.containsKey(slot)) photoCards.add((slotOrder[slot]!, _licensePartReviewCard(doc, slot, generic: true)));
+        }
+      } else if (manual) {
+        for (final slot in const ['profile', ...slots]) {
+          final card = _identityPartReviewCard(doc, slot);
+          if (card is SizedBox) continue;
+          if (slot == 'profile') hasProfileCard = true;
+          photoCards.add((slotOrder[slot]!, card));
+        }
+      } else {
+        // Documento sin revisión por foto: cada imagen, y se revisa el documento entero.
+        final status = _text(doc['status'], 'pending').toLowerCase();
+        final name = _friendlyDriverDocumentType(doc['document_type']);
+        final images = [
+          for (final slot in slots)
+            if (_text(doc['${slot}_object_path'], '').isNotEmpty) (slot, _text(doc['${slot}_object_path'], '')),
+        ];
+        for (final (slot, path) in images.isEmpty ? [('front', '')] : images) {
+          final label = '$name, ${switch (slot) { 'front' => 'frente', 'back' => 'reverso', _ => 'selfie' }}';
+          photoCards.add((6, _photoCard(
+            label: label,
+            path: path,
+            status: status == 'verified' ? 'approved' : status,
+            reason: '',
+            onView: () => _openDriverAsset(path, title: label),
+            onReview: (to) => _reviewDocument(doc, to == 'approved' ? 'verified' : to),
+            reviewWithoutPhoto: true,
+          )));
+        }
+      }
+      final note = _text(doc['rejection_reason'] ?? doc['notes'], '');
+      if (!manual && doc['status']?.toString() == 'rejected' && note.isNotEmpty) {
+        notes.add('${_friendlyDriverDocumentType(doc['document_type'])}: $note');
+      }
+    }
+    if (!hasProfileCard && !loading) {
+      photoCards.add((0, _photoCard(
+        label: 'Foto de perfil',
+        path: profilePhotoPath,
+        status: profilePhotoPath.isEmpty ? 'missing' : '',
+        reason: '',
+        onView: () => _openDriverAsset(profilePhotoPath, title: 'Foto de perfil'),
+        onUpdate: _changeProfilePhoto,
+        updateTip: profilePhotoPath.isEmpty ? 'Agregar foto de perfil' : 'Actualizar foto de perfil',
+      )));
+    }
+    final orderedCards = [
+      for (var i = 0; i <= 6; i++)
+        for (final card in photoCards)
+          if (card.$1 == i) card.$2,
+    ];
+    final readInfo = [
+      for (final doc in documents)
+        AdminDocumentReadInfo(document: doc, read: readForDocument(documentReads, doc['id'])),
+    ].where((info) => info.hasData).toList();
 
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 9),
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: _detailSoft,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: _detailBorder),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Wrap(
-                                        spacing: 9,
-                                        runSpacing: 7,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: [
-                                          Text(
-                                            _friendlyDriverDocumentType(
-                                              doc['document_type'],
-                                            ),
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                          Chip(
-                                            label: Text(
-                                              _friendlyDocumentStatus(status),
-                                            ),
-                                          ),
-                                          if (manualIdentity)
-                                            const Chip(
-                                              avatar: Icon(
-                                                Icons.photo_library_outlined,
-                                                size: 15,
-                                              ),
-                                              label: Text(
-                                                'Revisión por fotografía',
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      AdminDocumentReadInfo(
-                                        document: doc,
-                                        read: readForDocument(
-                                          documentReads,
-                                          doc['id'],
-                                        ),
-                                      ),
-                                      if (!manualIdentity &&
-                                          status == 'rejected' &&
-                                          rejectionNote.isNotEmpty)
-                                        Text(
-                                          rejectionNote,
-                                          style: const TextStyle(
-                                            color: Color(0xFFB42318),
-                                            fontSize: 11,
-                                          ),
-                                        ),
-                                      if (_text(doc['document_type'], '')
-                                          .toLowerCase() == 'driver_license') ...[
-                                        const SizedBox(height: 5),
-                                        const Text(
-                                          'Revisa frente y reverso por separado. '
-                                          'Una cara aprobada conserva su estado.',
-                                          style: TextStyle(
-                                            color: _detailMuted,
-                                            fontSize: 11,
-                                            height: 1.35,
-                                          ),
-                                        ),
-                                        _licensePartReviewCard(doc, 'front'),
-                                        _licensePartReviewCard(doc, 'back'),
-                                      ] else if (!manualIdentity &&
-                                          _text(doc['requirement_id'], '').isNotEmpty &&
-                                          const <String>['front', 'back', 'selfie'].any(
-                                            (slot) => _map(doc['review_parts']).containsKey(slot)) &&
-                                          _text(doc['document_type'], '').toLowerCase() != 'driver_license') ...[
-                                        const SizedBox(height: 5),
-                                        const Text('Revisa por foto sin alterar las otras evidencias aprobadas.',
-                                          style: TextStyle(color: _detailMuted, fontSize: 11)),
-                                        for (final slot in const <String>['front', 'back', 'selfie'])
-                                          if (_map(doc['review_parts']).containsKey(slot))
-                                            _licensePartReviewCard(doc, slot, generic: true),
-                                      ] else if (manualIdentity) ...[
-                                        const SizedBox(height: 5),
-                                        const Text(
-                                          'Aprueba o rechaza cada fotografía por separado. '
-                                          'Una evidencia aprobada permanece aprobada aunque otra se rechace.',
-                                          style: TextStyle(
-                                            color: _detailMuted,
-                                            fontSize: 11,
-                                            height: 1.35,
-                                          ),
-                                        ),
-                                        for (final slot in const <String>[
-                                          'front',
-                                          'back',
-                                          'selfie',
-                                          'profile',
-                                        ])
-                                          _identityPartReviewCard(doc, slot),
-                                      ] else ...[
-                                        const SizedBox(height: 9),
-                                        Wrap(
-                                          spacing: 7,
-                                          runSpacing: 8,
-                                          children: [
-                                            if (_text(
-                                              doc['front_object_path'],
-                                              '',
-                                            ).isNotEmpty)
-                                              OutlinedButton.icon(
-                                                onPressed: () =>
-                                                    _openDriverAsset(
-                                                  doc['front_object_path']
-                                                      ?.toString(),
-                                                ),
-                                                icon: const Icon(
-                                                  Icons.credit_card_rounded,
-                                                  size: 16,
-                                                ),
-                                                label: const Text('Ver frente'),
-                                              ),
-                                            if (_text(
-                                              doc['back_object_path'],
-                                              '',
-                                            ).isNotEmpty)
-                                              OutlinedButton.icon(
-                                                onPressed: () =>
-                                                    _openDriverAsset(
-                                                  doc['back_object_path']
-                                                      ?.toString(),
-                                                ),
-                                                icon: const Icon(
-                                                  Icons.flip_to_back_rounded,
-                                                  size: 16,
-                                                ),
-                                                label:
-                                                    const Text('Ver reverso'),
-                                              ),
-                                            if (_text(
-                                              doc['selfie_object_path'],
-                                              '',
-                                            ).isNotEmpty)
-                                              OutlinedButton.icon(
-                                                onPressed: () =>
-                                                    _openDriverAsset(
-                                                  doc['selfie_object_path']
-                                                      ?.toString(),
-                                                ),
-                                                icon: const Icon(
-                                                  Icons.face_rounded,
-                                                  size: 16,
-                                                ),
-                                                label: const Text(
-                                                  'Ver foto facial',
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 9),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 7,
-                                          children: [
-                                            if (status != 'verified')
-                                              FilledButton.icon(
-                                                onPressed: saving
-                                                    ? null
-                                                    : () => _reviewDocument(
-                                                          doc,
-                                                          'verified',
-                                                        ),
-                                                icon: const Icon(
-                                                  Icons
-                                                      .check_circle_outline,
-                                                  size: 17,
-                                                ),
-                                                label:
-                                                    const Text('Aprobar'),
-                                              ),
-                                            if (status != 'rejected')
-                                              OutlinedButton.icon(
-                                                onPressed: saving
-                                                    ? null
-                                                    : () => _reviewDocument(
-                                                          doc,
-                                                          'rejected',
-                                                        ),
-                                                icon: const Icon(
-                                                  Icons.cancel_outlined,
-                                                  size: 17,
-                                                ),
-                                                label:
-                                                    const Text('Rechazar'),
-                                              ),
-                                            if (status != 'pending')
-                                              TextButton.icon(
-                                                onPressed: saving
-                                                    ? null
-                                                    : () => _reviewDocument(
-                                                          doc,
-                                                          'pending',
-                                                        ),
-                                                icon: const Icon(
-                                                  Icons.restart_alt,
-                                                  size: 17,
-                                                ),
-                                                label: const Text(
-                                                  'Reabrir revisión',
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                );
-    }).toList();
-
-    return _DialogFrame(
+    return AdminWindow(
+      scroll: false,
       title: loading ? 'Conductor' : _driverName,
       subtitle: loading
           ? 'Cargando su ficha…'
           : driverVehicle({...activeVehicle, 'vehicle': '${_text(activeVehicle['brand'], '')} ${_text(activeVehicle['model'], '')}'.trim()}),
-      fill: true,
-      leading: PersonAvatar(loading ? '' : _driverName, dot: driverDot(_row), size: 46),
+      width: 940,
+      closable: !saving,
+      onClose: () => Navigator.pop(context, _reads > 1),
       actions: [
         TextButton(
           onPressed: saving ? null : () => Navigator.pop(context, _reads > 1),
           child: const Text('Cerrar'),
         ),
-        if (_tab == 'Datos y vehículo' && widget.can('drivers.edit')) FilledButton.icon(
-          onPressed: loading || saving ? null : _save,
-          icon: saving
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.save_rounded, size: 17),
-          label: const Text('Guardar cambios'),
-        ),
       ],
       child: loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const SizedBox(height: 160, child: Center(child: CircularProgressIndicator()))
           : error != null && detail.isEmpty
               ? Center(child: Text(error!, style: const TextStyle(color: Colors.red)))
               : SingleChildScrollView(
@@ -2336,237 +1954,81 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                       if (_tab == 'Dinero') ..._moneyTab(subscription),
                       if (_tab == 'Historial') _historyTab(),
                       if (_tab == 'Documentos') AdminAutoApprovalBadge(driverId: widget.userId),
-                      if (_tab == 'Documentos')
-                      _Section(
-                        title: 'Fotos para aprobación',
-                        icon: Icons.photo_library_outlined,
+                      if (_tab == 'Datos y vehículo') _Section(
+                        title: 'Persona',
+                        icon: Icons.person_rounded,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                if (profilePhotoPath.isNotEmpty)
-                                  OutlinedButton.icon(
-                                    onPressed: () => _openDriverAsset(
-                                      profilePhotoPath,
-                                    ),
-                                    icon: const Icon(Icons.account_circle_outlined),
-                                    label: const Text('Ver foto de perfil'),
-                                  ),
-                                OutlinedButton.icon(
-                                  onPressed: saving ? null : _changeProfilePhoto,
-                                  icon: const Icon(Icons.add_a_photo_outlined),
-                                  label: Text(
-                                    profilePhotoPath.isEmpty
-                                        ? 'Agregar foto de perfil'
-                                        : 'Actualizar foto de perfil',
-                                  ),
-                                ),
-                                for (var i = 0; i < vehiclePhotos.length; i++)
-                                  OutlinedButton.icon(
-                                    onPressed: () => _openDriverAsset(vehiclePhotos[i]),
-                                    icon: const Icon(Icons.directions_car_outlined),
-                                    label: Text('Foto vehículo ${i + 1}'),
-                                  ),
-                              ],
-                            ),
-                            if (profilePhotoPath.isEmpty && vehiclePhotos.isEmpty)
-                              const Text(
-                                'El conductor todavía no cargó fotografías.',
-                                style: TextStyle(
-                                  color: _detailMuted,
-                                  fontSize: 11,
-                                ),
-                              )
-                            else if (vehiclePhotos.isEmpty)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 8),
-                                child: Text(
-                                  'No hay fotos del vehículo cargadas.',
-                                  style: TextStyle(
-                                    color: _detailMuted,
-                                    fontSize: 11,
-                                  ),
+                            _fieldGrid([
+                              TextField(
+                                controller: fullName,
+                                decoration: const InputDecoration(labelText: 'Nombre completo'),
+                              ),
+                              TextField(
+                                controller: phone,
+                                decoration: const InputDecoration(labelText: 'Teléfono'),
+                              ),
+                              _emailField(_text(user['email'], ''), key: ValueKey('driver-email-${_text(user['email'], '')}')),
+                              TextField(
+                                controller: license,
+                                decoration: InputDecoration(
+                                  labelText: 'Número de licencia',
+                                  helperText: license.text.trim().isEmpty && licenseReadHint != null
+                                      ? 'Leído de la licencia: $licenseReadHint'
+                                      : null,
                                 ),
                               ),
-                          ],
-                        ),
-                      ),
-                      if (_tab == 'Datos y vehículo') _Section(
-                        title: 'Datos personales y operación',
-                        icon: Icons.person_rounded,
-                        child: Column(
-                          children: [
-                            TextField(
-                              controller: fullName,
-                              decoration: const InputDecoration(labelText: 'Nombre completo'),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: phone,
-                              decoration: const InputDecoration(labelText: 'Teléfono'),
-                            ),
-                            const SizedBox(height: 10),
-                            TextFormField(
-                              key: ValueKey('driver-email-${_text(user['email'], '')}'),
-                              initialValue: _text(user['email'], ''),
-                              readOnly: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Correo (solo lectura)',
+                              AdminDropdownField<String>(
+                                key: ValueKey('driver-zone-${countryCode ?? 'unselected'}'),
+                                initialValue: selectedZoneId,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Ciudad',
+                                  hintText: 'Selecciona una zona del país',
+                                ),
+                                items: filteredZones
+                                    .map(
+                                      (z) => DropdownMenuItem<String>(
+                                        value: z['id']?.toString(),
+                                        child: Text(
+                                          _text(z['city'], _text(z['name'])) +
+                                              (_text(z['name'], '') ==
+                                                      _text(z['city'], '')
+                                                  ? ''
+                                                  : ' · ' + _text(z['name'])),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: countryCode == null || countryCode!.isEmpty
+                                    ? null
+                                    : (value) {
+                                        setState(() {
+                                          zoneId = value;
+                                          final matches = zones.where(
+                                            (z) => z['id']?.toString() == value,
+                                          );
+                                          if (matches.isNotEmpty) {
+                                            countryCode = _text(
+                                              matches.first['country_code'],
+                                              countryCode!,
+                                            ).toUpperCase();
+                                          }
+                                        });
+                                      },
                               ),
-                            ),
-                            if (widget.canChangeEmail) Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton.icon(
-                                onPressed: _changeEmail,
-                                icon: const Icon(Icons.alternate_email_rounded, size: 18),
-                                label: const Text('Cambiar correo'),
+                            ]),
+                            if (widget.canChangeEmail)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: TextButton.icon(
+                                  onPressed: _changeEmail,
+                                  icon: const Icon(Icons.alternate_email_rounded, size: 18),
+                                  label: const Text('Cambiar correo'),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            LayoutBuilder(
-                              builder: (_, c) {
-                                final w = c.maxWidth < 560 ? c.maxWidth : (c.maxWidth - 10) / 2;
-                                return Wrap(
-                                  spacing: 10,
-                                  runSpacing: 10,
-                                  children: [
-                                    SizedBox(
-                                      width: w,
-                                      child: AdminDropdownField<String>(
-                                        initialValue: accountStatus,
-                                        decoration: const InputDecoration(labelText: 'Estado de cuenta'),
-                                        items: const [
-                                          DropdownMenuItem(value: 'active', child: Text('Activa')),
-                                          DropdownMenuItem(value: 'suspended', child: Text('Suspendida')),
-                                          DropdownMenuItem(value: 'blocked', child: Text('Bloqueada')),
-                                        ],
-                                        onChanged: (value) {
-                                          if (value != null) setState(() => accountStatus = value);
-                                        },
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: w,
-                                      child: AdminDropdownField<String>(
-                                        initialValue: approvalStatus,
-                                        decoration: const InputDecoration(labelText: 'Aprobación conductor'),
-                                        items: const [
-                                          DropdownMenuItem(value: 'approved', child: Text('Aprobado')),
-                                          DropdownMenuItem(value: 'pending', child: Text('Pendiente')),
-                                          DropdownMenuItem(value: 'rejected', child: Text('Rechazado')),
-                                          DropdownMenuItem(value: 'suspended', child: Text('Suspendido')),
-                                        ],
-                                        onChanged: (value) {
-                                          if (value != null) setState(() => approvalStatus = value);
-                                        },
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: w,
-                                      child: AdminDropdownField<String>(
-                                        initialValue: onlineStatus,
-                                        decoration: const InputDecoration(labelText: 'Estado operativo'),
-                                        items: const [
-                                          DropdownMenuItem(value: 'offline', child: Text('Fuera de línea')),
-                                          DropdownMenuItem(value: 'online', child: Text('En línea')),
-                                          DropdownMenuItem(value: 'busy', child: Text('Ocupado')),
-                                        ],
-                                        onChanged: (value) {
-                                          if (value != null) setState(() => onlineStatus = value);
-                                        },
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: w,
-                                      child: AdminDropdownField<String>(
-                                        key: ValueKey('driver-country-${selectedCountryCode ?? 'unselected'}'),
-                                        initialValue: selectedCountryCode,
-                                        isExpanded: true,
-                                        decoration: const InputDecoration(labelText: 'País'),
-                                        items: countryCodes
-                                            .map(
-                                              (code) => DropdownMenuItem<String>(
-                                                value: code,
-                                                child: Text(
-                                                  (countriesByCode[code] ?? code) + ' · ' + code,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                            )
-                                            .toList(),
-                                        onChanged: (value) {
-                                          setState(() {
-                                            countryCode = value;
-                                            final stillValid = zones.any(
-                                              (z) =>
-                                                  z['id']?.toString() == zoneId &&
-                                                  _text(z['country_code'], '').toUpperCase() == value,
-                                            );
-                                            if (!stillValid) zoneId = null;
-                                          });
-                                        },
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 10),
-                            AdminDropdownField<String>(
-                              key: ValueKey('driver-zone-${countryCode ?? 'unselected'}'),
-                              initialValue: selectedZoneId,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Zona / ciudad',
-                                hintText: 'Selecciona una zona del país',
-                              ),
-                              items: filteredZones
-                                  .map(
-                                    (z) => DropdownMenuItem<String>(
-                                      value: z['id']?.toString(),
-                                      child: Text(
-                                        _text(z['city'], _text(z['name'])) +
-                                            (_text(z['name'], '') ==
-                                                    _text(z['city'], '')
-                                                ? ''
-                                                : ' · ' + _text(z['name'])) +
-                                            ' · ' +
-                                            _text(z['region_department'], _text(z['currency_code'])),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: countryCode == null || countryCode!.isEmpty
-                                  ? null
-                                  : (value) {
-                                      setState(() {
-                                        zoneId = value;
-                                        final matches = zones.where(
-                                          (z) => z['id']?.toString() == value,
-                                        );
-                                        if (matches.isNotEmpty) {
-                                          countryCode = _text(
-                                            matches.first['country_code'],
-                                            countryCode!,
-                                          ).toUpperCase();
-                                        }
-                                      });
-                                    },
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: license,
-                              decoration: InputDecoration(
-                                labelText: 'Número de licencia',
-                                helperText: license.text.trim().isEmpty && licenseReadHint != null
-                                    ? 'Leído de la licencia: $licenseReadHint'
-                                    : null,
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -2574,156 +2036,178 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                       if (_tab == 'Datos y vehículo') _Section(
                         title: 'Vehículo',
                         icon: Icons.two_wheeler_rounded,
-                        child: Column(
-                          children: [
-                            AdminDropdownField<String>(
-                              initialValue: vehicleType,
-                              decoration: const InputDecoration(labelText: 'Tipo'),
-                              items: const [
-                                DropdownMenuItem(value: 'motorcycle', child: Text('Moto')),
-                                DropdownMenuItem(value: 'car', child: Text('Auto')),
-                                DropdownMenuItem(value: 'xl', child: Text('XL')),
-                              ],
-                              onChanged: (value) {
-                                if (value != null) setState(() => vehicleType = value);
-                              },
-                            ),
-                            const SizedBox(height: 10),
-                            LayoutBuilder(
-                              builder: (_, c) {
-                                final w = c.maxWidth < 560 ? c.maxWidth : (c.maxWidth - 10) / 2;
-                                return Wrap(
-                                  spacing: 10,
-                                  runSpacing: 10,
-                                  children: [
-                                    SizedBox(width: w, child: TextField(controller: brand, decoration: const InputDecoration(labelText: 'Marca'))),
-                                    SizedBox(width: w, child: TextField(controller: model, decoration: const InputDecoration(labelText: 'Modelo'))),
-                                    SizedBox(width: w, child: TextField(controller: color, decoration: const InputDecoration(labelText: 'Color'))),
-                                    SizedBox(width: w, child: TextField(controller: plate, decoration: const InputDecoration(labelText: 'Placa'))),
-                                    SizedBox(width: w, child: TextField(controller: year, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Año'))),
-                                  ],
-                                );
-                              },
-                            ),
-                          ],
-                        ),
+                        child: _fieldGrid([
+                          AdminDropdownField<String>(
+                            initialValue: vehicleType,
+                            decoration: const InputDecoration(labelText: 'Tipo'),
+                            items: const [
+                              DropdownMenuItem(value: 'motorcycle', child: Text('Moto')),
+                              DropdownMenuItem(value: 'car', child: Text('Auto')),
+                              DropdownMenuItem(value: 'xl', child: Text('XL')),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) setState(() => vehicleType = value);
+                            },
+                          ),
+                          TextField(controller: brand, decoration: const InputDecoration(labelText: 'Marca')),
+                          TextField(controller: model, decoration: const InputDecoration(labelText: 'Modelo')),
+                          TextField(controller: color, decoration: const InputDecoration(labelText: 'Color')),
+                          TextField(controller: plate, decoration: const InputDecoration(labelText: 'Placa')),
+                          TextField(controller: year, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Año')),
+                        ]),
                       ),
-                      if (_tab == 'Documentos') _Section(
-                        title: 'Documentos e identidad',
-                        icon: Icons.badge_rounded,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Revisa las imágenes y aprueba o rechaza cada '
-                              'documento. No necesitas editar datos técnicos.',
-                              style: TextStyle(color: _detailMuted, fontSize: 12),
+                      if (_tab == 'Datos y vehículo' && widget.can('drivers.edit'))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FilledButton.icon(
+                              onPressed: loading || saving ? null : _save,
+                              icon: saving
+                                  ? const SizedBox.square(
+                                      dimension: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.save_rounded, size: 17),
+                              label: const Text('Guardar cambios'),
                             ),
-                            const SizedBox(height: 10),
-                            AdminDocumentCounters(
-                              labels: documents
-                                  .map((d) => _friendlyDocumentStatus(
-                                      d['status'] ?? 'pending'))
-                                  .toList(),
-                            ),
-                            const SizedBox(height: 12),
-                            if (documents.isEmpty)
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 10),
-                                child: Text(
-                                  'El conductor todavía no cargó documentos.',
-                                  style: TextStyle(color: _detailMuted, fontSize: 11),
-                                ),
-                              )
-                            else if (_wideDocumentLayout)
-                              SizedBox(
-                                height: 620,
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: SingleChildScrollView(
-                                        child: Column(children: documentCards),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 14),
-                                    SizedBox(
-                                      width: 340,
-                                      child: AdminDocumentViewer(
-                                        path: _viewerPath,
-                                        title: _viewerTitle.isEmpty
-                                            ? 'Vista previa del documento'
-                                            : _viewerTitle,
-                                        onClose: _viewerPath == null
-                                            ? null
-                                            : () => setState(() {
-                                                  _viewerPath = null;
-                                                  _viewerTitle = '';
-                                                }),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            else
-                              ...documentCards,
-                            const Divider(),
-                            const Text(
-                              'Historial de verificaciones de identidad',
-                              style: TextStyle(fontWeight: FontWeight.w900),
-                            ),
-                            const Text(
-                              'Estos son intentos anteriores de verificación, '
-                              'no los estados individuales de las fotografías.',
-                              style: TextStyle(color: _detailMuted, fontSize: 11),
-                            ),
-                            if (verifications.isEmpty)
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 8),
-                                child: Text('Aún no se realizó la revisión.',
-                                  style: TextStyle(color: _detailMuted, fontSize: 11)),
-                              )
-                            else
-                              ...verifications.take(3).map((v) {
-                                final status = _text(v['status'], 'pending');
-                                return Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 7),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.fact_check_outlined, size: 18),
-                                      const SizedBox(width: 9),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            const Text('Intento de verificación manual',
-                                              style: TextStyle(fontWeight: FontWeight.w600)),
-                                            Text(_date(v['created_at']),
-                                              style: const TextStyle(
-                                                color: _detailMuted, fontSize: 10)),
-                                          ],
-                                        ),
-                                      ),
-                                      Chip(label: Text(
-                                        _friendlyDocumentStatus(status),
-                                      )),
-                                    ],
+                          ),
+                        ),
+                      if (_tab == 'Documentos') ...[
+                        _photos(orderedCards),
+                        const SvNote('Aprobar o rechazar una foto no cambia las demás.', svGray, Icons.info_outline_rounded),
+                        for (final note in notes) SvNote(note, svRed, Icons.cancel_outlined),
+                        const SizedBox(height: 4),
+                        if (documents.isEmpty || readInfo.isNotEmpty)
+                          _Section(
+                            title: 'Lo que leyó el sistema',
+                            icon: Icons.fact_check_outlined,
+                            child: documents.isEmpty
+                                ? const Text('Todavía no subió su carné.', style: TextStyle(fontSize: 12.5, color: _detailMuted))
+                                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                    for (final info in readInfo)
+                                      Padding(padding: EdgeInsets.only(bottom: info == readInfo.last ? 0 : 11), child: info),
+                                  ]),
+                          ),
+                        _Section(
+                          title: 'Fotos del vehículo',
+                          icon: Icons.directions_car_outlined,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            if (vehiclePhotos.isEmpty)
+                              const Text('No hay fotos del vehículo cargadas.', style: TextStyle(fontSize: 12.5, color: _detailMuted))
+                            else ...[
+                              Wrap(spacing: 8, runSpacing: 8, children: [
+                                for (var i = 0; i < vehiclePhotos.length; i++)
+                                  OutlinedButton.icon(
+                                    onPressed: () => _openDriverAsset(vehiclePhotos[i]),
+                                    icon: const Icon(Icons.image_outlined, size: 18),
+                                    label: Text('Foto ${i + 1}'),
                                   ),
-                                );
-                              }),
-                          ],
+                              ]),
+                              const SizedBox(height: 8),
+                              const Text('Se aprueban solas.', style: TextStyle(fontSize: 12.5, color: _detailMuted)),
+                            ],
+                          ]),
                         ),
-                      ),
+                        if (verifications.isNotEmpty)
+                          _Section(
+                            title: 'Historial de verificaciones de identidad',
+                            icon: Icons.history_rounded,
+                            child: Column(children: [
+                              for (final v in verifications.take(3))
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 5),
+                                  child: Row(children: [
+                                    Expanded(
+                                      child: Text('Intento de verificación manual · ${_date(v['created_at'])}',
+                                          style: const TextStyle(fontSize: 12.5)),
+                                    ),
+                                    SvChip(_friendlyDocumentStatus(_text(v['status'], 'pending')), svGray),
+                                  ]),
+                                ),
+                            ]),
+                          ),
+                      ],
                       if (_tab == 'Datos y vehículo') _Section(
                         title: 'Cuenta',
                         icon: Icons.insights_rounded,
-                        child: _InfoGrid([
-                          ('Calificación', '${_text(rating['average'], '0')} / 5 · ${_text(rating['count'], '0')} evaluaciones'),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          _fieldGrid([
+                            AdminDropdownField<String>(
+                              initialValue: accountStatus,
+                              decoration: const InputDecoration(labelText: 'Estado de cuenta'),
+                              items: const [
+                                DropdownMenuItem(value: 'active', child: Text('Activa')),
+                                DropdownMenuItem(value: 'suspended', child: Text('Suspendida')),
+                                DropdownMenuItem(value: 'blocked', child: Text('Bloqueada')),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) setState(() => accountStatus = value);
+                              },
+                            ),
+                            AdminDropdownField<String>(
+                              initialValue: approvalStatus,
+                              decoration: const InputDecoration(labelText: 'Aprobación conductor'),
+                              items: const [
+                                DropdownMenuItem(value: 'approved', child: Text('Aprobado')),
+                                DropdownMenuItem(value: 'pending', child: Text('Pendiente')),
+                                DropdownMenuItem(value: 'rejected', child: Text('Rechazado')),
+                                DropdownMenuItem(value: 'suspended', child: Text('Suspendido')),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) setState(() => approvalStatus = value);
+                              },
+                            ),
+                            AdminDropdownField<String>(
+                              initialValue: onlineStatus,
+                              decoration: const InputDecoration(labelText: 'Estado operativo'),
+                              items: const [
+                                DropdownMenuItem(value: 'offline', child: Text('Fuera de línea')),
+                                DropdownMenuItem(value: 'online', child: Text('En línea')),
+                                DropdownMenuItem(value: 'busy', child: Text('Ocupado')),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) setState(() => onlineStatus = value);
+                              },
+                            ),
+                            AdminDropdownField<String>(
+                              key: ValueKey('driver-country-${selectedCountryCode ?? 'unselected'}'),
+                              initialValue: selectedCountryCode,
+                              isExpanded: true,
+                              decoration: const InputDecoration(labelText: 'País'),
+                              items: countryCodes
+                                  .map(
+                                    (code) => DropdownMenuItem<String>(
+                                      value: code,
+                                      child: Text(
+                                        (countriesByCode[code] ?? code) + ' · ' + code,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                setState(() {
+                                  countryCode = value;
+                                  final stillValid = zones.any(
+                                    (z) =>
+                                        z['id']?.toString() == zoneId &&
+                                        _text(z['country_code'], '').toUpperCase() == value,
+                                  );
+                                  if (!stillValid) zoneId = null;
+                                });
+                              },
+                            ),
+                          ]),
+                          const SizedBox(height: 14),
+                          _InfoGrid([
+                          ('Calificación', '${(num.tryParse(_text(rating['average'], '0')) ?? 0).toStringAsFixed(1).replaceAll('.', ',')} / 5 · ${_text(rating['count'], '0')} evaluaciones'),
                           ('Suscripción', subscription.isEmpty ? 'Sin suscripción' : '${_text(subscription['plan_name'])} · ${friendlyStatus(_text(subscription['status']))}'),
                           ('Vence suscripción', _date(subscription['expires_at'])),
                           ('Cuenta', qa.isEmpty ? 'Cuenta real' : '${_text(qa['group_name'])} · ${_text(qa['role'])}'),
                           ('Empresa / sindicato', partner.isEmpty ? 'Sin organización' : _text(partner['name'])),
                           ('Alta', _date(user['created_at'])),
+                          ]),
                         ]),
                       ),
                     ],
@@ -2900,15 +2384,15 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
     }
 
     return [
-      Wrap(spacing: 6, runSpacing: 6, children: [
-        SvChip(label, color),
-        if (summary['push_active'] == false) const SvChip('Sin avisos', svAmber),
-        if (_money && balance < 0) SvChip('Debe ${adminMoney(-balance, _currency)}', svRed),
-      ]),
-      const SizedBox(height: 8),
-      Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text(phoneText.isEmpty ? 'Sin teléfono' : phoneText,
-            style: const TextStyle(fontSize: 12.5, color: _detailMuted, fontWeight: FontWeight.w600)),
+      _PersonHead(
+        avatar: PersonAvatar(_name, size: 56),
+        chips: [
+          SvChip(label, color),
+          if (summary['push_active'] == false) const SvChip('Sin avisos', svAmber),
+          if (_money && balance < 0) SvChip('Debe ${adminMoney(-balance, _currency)}', svRed),
+        ],
+        line: phoneText.isEmpty ? 'Sin teléfono' : phoneText,
+        icons: [
         if (hasPhone) ...[
           IconButton(tooltip: 'Llamar', onPressed: () => callPerson(phoneText), icon: const Icon(Icons.call_outlined, size: 20, color: svBlue)),
           IconButton(tooltip: 'WhatsApp', onPressed: () => openPersonWhatsApp(phoneText), icon: const Icon(Icons.chat_outlined, size: 20, color: svGreen)),
@@ -2920,7 +2404,7 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
             icon: const Icon(Icons.support_agent_rounded, size: 20, color: svBlue),
           ),
       ]),
-      const SizedBox(height: 6),
+      const SizedBox(height: 10),
       if (widget.can('users.suspend')) Wrap(spacing: 8, runSpacing: 8, children: [
         if (accountStatus != 'active') act('Activar cuenta', Icons.check_rounded, 'active', main: true),
         if (accountStatus == 'active') act('Suspender', Icons.schedule_rounded, 'suspended'),
@@ -2929,7 +2413,7 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
       const SizedBox(height: 12),
       PersonFigures([
         ('Pedidos', PersonFigures.text(summary.isEmpty ? '—' : '$done')),
-        ('Nota', RatingText(rating['average'], none: (num.tryParse(_text(rating['count'], '0')) ?? 0) == 0)),
+        ('Nota', RatingText(rating['average'], figure: true, none: (num.tryParse(_text(rating['count'], '0')) ?? 0) == 0)),
         if (_money) ('Saldo', PersonFigures.text(adminMoney(balance, _currency), balance < 0 ? svRed : svInk)),
         ('Último', PersonFigures.text(summary.isEmpty ? '—' : customerLastOrder(summary['last_at']))),
       ]),
@@ -2990,9 +2474,11 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
     final rows = _maps(summary['services']);
     if (rows.isEmpty) return const [PeopleEmpty('Todavía no pidió nada.')];
     return [
-      for (final r in rows)
-        PersonServiceTile(r, onOpen: !widget.can('trips.view') ? null : () => showServiceDialog(context,
-            channel: widget.channel, id: _text(r['id']), superAdmin: widget.central, onChanged: _load)),
+      PersonServiceTile.box([
+        for (final r in rows)
+          PersonServiceTile(r, last: r == rows.last, onOpen: !widget.can('trips.view') ? null : () => showServiceDialog(context,
+              channel: widget.channel, id: _text(r['id']), superAdmin: widget.central, onChanged: _load)),
+      ]),
       if (rows.length >= 30)
         const Padding(padding: EdgeInsets.only(top: 10), child: Text('Se muestran los 30 más recientes.', style: TextStyle(fontSize: 12, color: _detailMuted))),
     ];
@@ -3012,7 +2498,7 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
         icon: Icons.receipt_long_rounded,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (movements.isEmpty) const Text('Sin movimientos.', style: TextStyle(fontSize: 12.5, color: _detailMuted)),
-          for (final m in movements) PersonMovementTile(m, adminMoney(m['amount'], _currency)),
+          for (final m in movements) PersonMovementTile(m, adminMoney(m['amount'], _currency), last: m == movements.last),
         ]),
       ),
       if (widget.central && widget.can('payments.adjust_wallet') && zone != null)
@@ -3030,51 +2516,46 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
     ];
   }
 
-  Widget _field(String label, Widget child) => AdminFormField(label: label, child: child);
-
   List<Widget> _dataTab() => [
-        LayoutBuilder(builder: (_, c) {
-          final columns = c.maxWidth < 480 ? 1 : c.maxWidth < 680 ? 2 : 3;
-          final w = (c.maxWidth - 14.0 * (columns - 1)) / columns;
-          return Wrap(spacing: 14, runSpacing: 12, children: [
-            for (final field in [
-              _field('Nombre completo', TextField(controller: fullName, decoration: const InputDecoration(isDense: true))),
-              _field('Teléfono', TextField(controller: phone, decoration: const InputDecoration(isDense: true))),
-              _field('Correo (solo lectura)', TextFormField(
-                  initialValue: _text(_map(detail['user'])['email'], ''), readOnly: true, decoration: const InputDecoration(isDense: true))),
-              _field('Usa la app como', AdminDropdownField<String>(
-                initialValue: activeMode,
-                decoration: const InputDecoration(isDense: true),
-                items: const [
-                  DropdownMenuItem(value: 'passenger', child: Text('Pasajero')),
-                  DropdownMenuItem(value: 'driver', child: Text('Conductor')),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => activeMode = value);
-                },
-              )),
-              _field('Ciudad', AdminDropdownField<String?>(
-                initialValue: zones.any((z) => z['id']?.toString() == zoneId) ? zoneId : null,
-                decoration: const InputDecoration(isDense: true),
-                items: [
-                  const DropdownMenuItem<String?>(value: null, child: Text('Sin ciudad')),
-                  for (final z in zones) DropdownMenuItem<String?>(value: z['id']?.toString(), child: Text(_text(z['name']))),
-                ],
-                onChanged: (value) => setState(() => zoneId = value),
-              )),
-            ])
-              SizedBox(width: w, child: field),
-          ]);
-        }),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: _fieldGrid([
+            TextField(controller: fullName, decoration: const InputDecoration(labelText: 'Nombre completo')),
+            TextField(controller: phone, decoration: const InputDecoration(labelText: 'Teléfono')),
+            _emailField(_text(_map(detail['user'])['email'], '')),
+            AdminDropdownField<String>(
+              initialValue: activeMode,
+              decoration: const InputDecoration(labelText: 'Usa la app como'),
+              items: const [
+                DropdownMenuItem(value: 'passenger', child: Text('Pasajero')),
+                DropdownMenuItem(value: 'driver', child: Text('Conductor')),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => activeMode = value);
+              },
+            ),
+            AdminDropdownField<String?>(
+              initialValue: zones.any((z) => z['id']?.toString() == zoneId) ? zoneId : null,
+              decoration: const InputDecoration(labelText: 'Ciudad'),
+              items: [
+                const DropdownMenuItem<String?>(value: null, child: Text('Sin ciudad')),
+                for (final z in zones) DropdownMenuItem<String?>(value: z['id']?.toString(), child: Text(_text(z['name']))),
+              ],
+              onChanged: (value) => setState(() => zoneId = value),
+            ),
+          ]),
+        ),
       ];
 
   @override
   Widget build(BuildContext context) {
-    return _DialogFrame(
+    return AdminWindow(
+      scroll: false,
       title: loading ? 'Cliente' : _name,
       subtitle: loading ? 'Cargando…' : 'Cliente',
-      leading: _InitialsAvatar(loading ? '' : _name),
-      fill: true,
+      width: 820,
+      closable: !saving,
+      onClose: () => Navigator.pop(context, changed),
       actions: [
         TextButton(
           onPressed: saving ? null : () => Navigator.pop(context, changed),
@@ -3088,7 +2569,7 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
           ),
       ],
       child: loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const SizedBox(height: 160, child: Center(child: CircularProgressIndicator()))
           : error != null && detail.isEmpty
               ? Center(child: Text(error!, style: const TextStyle(color: Colors.red)))
               : SingleChildScrollView(
@@ -3354,8 +2835,10 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return _DialogFrame(
+    return AdminWindow(
+      scroll: false,
       title: 'Detalle del viaje',
+      width: 860,
       subtitle: 'Información operativa, cobro, historial y participantes.',
       actions: [
         TextButton(
@@ -3367,7 +2850,7 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
         future: future,
         builder: (_, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const SizedBox(height: 160, child: Center(child: CircularProgressIndicator()));
           }
           if (snapshot.hasError) {
             return Center(
@@ -3401,7 +2884,7 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
                     children: [
                       Text(
                         _text(request['pickup_address'], 'Origen'),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 7),
@@ -3409,7 +2892,7 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
                       ),
                       Text(
                         _text(request['destination_address'], 'Destino'),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 12),
                       _InfoGrid([
@@ -3575,7 +3058,7 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
                               leading: const Icon(Icons.star_rounded, color: Color(0xFFF59E0B)),
                               title: Text(
                                 '${_text(r['score'])} / 5',
-                                style: const TextStyle(fontWeight: FontWeight.w900),
+                                style: const TextStyle(fontWeight: FontWeight.w800),
                               ),
                               subtitle: Text(
                                 _text(r['comment'], 'Sin comentario') +

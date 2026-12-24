@@ -9,11 +9,13 @@ import 'admin_image_upload_field.dart';
 import 'admin_restaurant_editor.dart';
 import 'admin_stores_detail.dart';
 import 'admin_stores_home.dart';
+import 'admin_module_ui.dart';
 import 'admin_stores_list.dart';
 import 'admin_stores_preview.dart';
 import 'admin_service_home.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'core/admin_zone_clock.dart';
+import 'core/admin_controls.dart';
 
 const _blue = Color(0xFF2563EB);
 const _ink = Color(0xFF0F172A);
@@ -192,7 +194,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Aprobar restaurante'),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Aprobar restaurante')),
           content: Text(
             'Se creará “${row['restaurant_name'] ?? 'Restaurante'}” '
             'en ${widget.channel == 'preview' ? 'Preview' : 'Producción'} '
@@ -228,7 +230,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Rechazar solicitud'),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Rechazar solicitud')),
         content: TextField(
           controller: reason,
           maxLines: 3,
@@ -289,7 +291,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Documentos · ${row['restaurant_name'] ?? 'Restaurante'}'),
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Documentos · ${row['restaurant_name'] ?? 'Restaurante'}')),
         content: SizedBox(
           width: 560,
           child: SingleChildScrollView(
@@ -454,7 +456,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                           style: const TextStyle(
                             color: _ink,
                             fontSize: 15,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -629,7 +631,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                           style: TextStyle(
                             color: _ink,
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -765,7 +767,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('Configuración de Express Market'),
+          titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Configuración de Express Market')),
           content: SizedBox(
             width: 560,
             child: SingleChildScrollView(
@@ -869,17 +871,17 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(row == null ? 'Nueva categoría' : 'Editar categoría'),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Nueva categoría' : 'Editar categoría')),
           content: SizedBox(
-            width: 520,
+            width: 512,
             child: SingleChildScrollView(
               child: Column(
                 children: [
+                  AdminFields([
                   TextField(
                     controller: name,
                     decoration: const InputDecoration(labelText: 'Nombre'),
                   ),
-                  const SizedBox(height: 10),
                   TextField(
                     controller: key,
                     enabled: row == null,
@@ -888,26 +890,25 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       hintText: 'ej. pharmacies',
                     ),
                   ),
-                  const SizedBox(height: 10),
                   TextField(
                     controller: icon,
                     decoration: const InputDecoration(
                       labelText: 'Icono interno',
                     ),
                   ),
-                  const SizedBox(height: 10),
                   TextField(
                     controller: order,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(labelText: 'Orden'),
                   ),
-                  SwitchListTile.adaptive(
+                  ]),
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: active,
                     onChanged: (value) => setLocal(() => active = value),
                     title: const Text('Categoría activa'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: visible,
                     onChanged: (value) => setLocal(() => visible = value),
@@ -999,14 +1000,15 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(row == null ? 'Nuevo banner' : 'Editar banner'),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Nuevo banner' : 'Editar banner')),
           content: SizedBox(
-            width: 520,
+            width: 530,
             child: SingleChildScrollView(
               child: Column(
                 children: [
+                  AdminFields([
                   if (service.isNotEmpty) ...[
-                    DropdownButtonFormField<String?>(
+                    AdminWide(DropdownButtonFormField<String?>(
                       key: const ValueKey('banner-merchant'),
                       initialValue: merchantId,
                       isExpanded: true,
@@ -1036,8 +1038,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                           ),
                       ],
                       onChanged: (value) => setLocal(() => merchantId = value),
-                    ),
-                    const SizedBox(height: 10),
+                    )),
                     _BannerDateRow(
                       label: 'Desde',
                       empty: 'Desde ahora',
@@ -1051,50 +1052,45 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       endOfDay: true,
                       onChanged: (value) => setLocal(() => endsAt = value),
                     ),
-                    const SizedBox(height: 10),
                   ],
                   TextField(
                     controller: title,
                     decoration: const InputDecoration(labelText: 'Título'),
                   ),
-                  const SizedBox(height: 10),
                   TextField(
                     controller: subtitle,
                     decoration: const InputDecoration(labelText: 'Subtítulo'),
                   ),
-                  const SizedBox(height: 10),
                   TextField(
                     controller: cta,
                     decoration: const InputDecoration(labelText: 'Botón / CTA'),
                   ),
-                  const SizedBox(height: 10),
                   TextField(
                     controller: style,
                     decoration: const InputDecoration(
                       labelText: 'Estilo',
-                      hintText: 'blue, yellow, green, purple',
+                      helperText: 'blue, yellow, green, purple',
+                      helperMaxLines: 2,
                     ),
                   ),
-                  const SizedBox(height: 10),
                   TextField(
                     controller: image,
                     decoration: const InputDecoration(labelText: 'Foto (URL)'),
                   ),
-                  const SizedBox(height: 10),
-                  AdminImageUploadField(controller: image, label: 'Subir foto'),
-                  const SizedBox(height: 10),
                   TextField(
                     controller: order,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(labelText: 'Orden'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminWide(AdminImageUploadField(controller: image, label: 'Subir foto', compact: true)),
+                  ]),
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: active,
                     onChanged: (value) => setLocal(() => active = value),
                     title: const Text('Banner activo'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: visible,
                     onChanged: (value) => setLocal(() => visible = value),
@@ -1194,24 +1190,23 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(row == null ? 'Nueva sección' : 'Editar sección'),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text(row == null ? 'Nueva sección' : 'Editar sección')),
           content: SizedBox(
-            width: 520,
+            width: 480,
             child: SingleChildScrollView(
               child: Column(
                 children: [
+                  AdminFields([
                   TextField(
                     controller: title,
                     decoration: const InputDecoration(labelText: 'Título'),
                   ),
-                  const SizedBox(height: 10),
                   TextField(
                     controller: subtitle,
                     decoration: const InputDecoration(labelText: 'Subtítulo'),
                   ),
                   if (row == null) ...[
-                    const SizedBox(height: 10),
-                    TextField(
+                      TextField(
                       controller: key,
                       decoration: const InputDecoration(
                         labelText: 'Clave interna',
@@ -1219,7 +1214,6 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     value: type,
                     decoration: const InputDecoration(labelText: 'Qué muestra'),
@@ -1231,7 +1225,6 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                         .toList(),
                     onChanged: (v) => setLocal(() => type = v ?? type),
                   ),
-                  const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     value: rules.containsKey(rule) ? rule : 'popular',
                     decoration: const InputDecoration(labelText: 'Criterio'),
@@ -1243,7 +1236,6 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                         .toList(),
                     onChanged: (v) => setLocal(() => rule = v ?? rule),
                   ),
-                  const SizedBox(height: 10),
                   TextField(
                     controller: order,
                     keyboardType: TextInputType.number,
@@ -1251,13 +1243,14 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       labelText: 'Orden (menor sale primero)',
                     ),
                   ),
-                  SwitchListTile.adaptive(
+                  ]),
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: active,
                     onChanged: (value) => setLocal(() => active = value),
                     title: const Text('Sección activa'),
                   ),
-                  SwitchListTile.adaptive(
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: visible,
                     onChanged: (value) => setLocal(() => visible = value),
@@ -1291,7 +1284,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         final ok = await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: const Text('¿Eliminar esta sección?'),
+            titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('¿Eliminar esta sección?')),
             content: Text(
               '"${row['title']}" dejará de aparecer en el inicio de Delivery.',
             ),
@@ -1430,7 +1423,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setLocal) => AlertDialog(
-          title: Text('Servicios y tarifas · ${row['name'] ?? 'Comercio'}'),
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Servicios y tarifas · ${row['name'] ?? 'Comercio'}')),
           content: SizedBox(
             width: 520,
             child: SingleChildScrollView(
@@ -1538,8 +1531,9 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   }) async {
     final zones = await _zones();
     if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => AdminRestaurantEditorPage(
+    await showAdminPageWindow(
+      context,
+      AdminRestaurantEditorPage(
         merchant: row,
         categories: categories,
         zones: zones,
@@ -1548,7 +1542,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         onEditServices: _editCourier,
         channel: widget.channel,
       ),
-    ));
+    );
     if (mounted) _refresh();
   }
 
@@ -1592,16 +1586,19 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            // Con `AdminModulePage` las pestañas se ven mientras carga.
+            return const AdminModulePage(children: [Center(child: CircularProgressIndicator())]);
           }
           if (snapshot.hasError) {
-            return Center(
-              child: FilledButton.icon(
-                onPressed: _refresh,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Reintentar'),
+            return AdminModulePage(children: [
+              Center(
+                child: FilledButton.icon(
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Reintentar'),
+                ),
               ),
-            );
+            ]);
           }
 
           final data = snapshot.data ?? const <String, dynamic>{};
@@ -1680,22 +1677,7 @@ class _BannerDateRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = value;
     String two(int n) => n.toString().padLeft(2, '0');
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.event_outlined),
-      title: Text(label),
-      subtitle: Text(
-        date == null
-            ? empty
-            : '${two(date.day)}/${two(date.month)}/${date.year}',
-      ),
-      trailing: date == null
-          ? null
-          : IconButton(
-              tooltip: 'Quitar fecha',
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () => onChanged(null),
-            ),
+    return InkWell(
       onTap: () async {
         final now = DateTime.now();
         final picked = await showDatePicker(
@@ -1711,6 +1693,19 @@ class _BannerDateRow extends StatelessWidget {
               : picked,
         );
       },
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: date == null
+              ? null
+              : IconButton(
+                  tooltip: 'Quitar fecha',
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: () => onChanged(null),
+                ),
+        ),
+        child: Text(date == null ? empty : '${two(date.day)}/${two(date.month)}/${date.year}'),
+      ),
     );
   }
 }

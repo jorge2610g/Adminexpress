@@ -2,6 +2,7 @@ import 'package:adminexpress/admin_operator_permissions.dart';
 import 'package:adminexpress/admin_operators.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:adminexpress/core/admin_controls.dart';
 
 const _catalog = [
   OperatorPermission(key: 'trips.view', moduleKey: 'trips', group: 'Viajes', label: 'Ver viajes'),
@@ -51,7 +52,7 @@ void main() {
     await _open(tester, {'trips.view', 'zones.view'}, onClosed: (v) => result = v);
     expect(find.text('Zonas'), findsNothing);
     await _tap(tester, _level('trips', 'Todo'));
-    await _tap(tester, find.widgetWithText(SwitchListTile, 'Puede entrar al panel'));
+    await _tap(tester, find.widgetWithText(AdminSwitchTile, 'Puede entrar al panel'));
     expect(find.text('Qué puede hacer'), findsNothing);
     await _tap(tester, find.text('Guardar'));
     expect(result!.active, isFalse);

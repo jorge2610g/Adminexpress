@@ -9,12 +9,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/supabase_client.dart';
 import 'admin_benefits.dart' show PromoAction;
-import 'admin_module_ui.dart' show adminConfirm;
+import 'admin_module_ui.dart' show adminConfirm, AdminDialogHeader, AdminDialogSection, AdminFields, adminTitlePadding;
 import 'banner_calendar_field.dart';
 import 'banner_form_validation.dart';
 import 'banner_placement_dimensions.dart';
 import 'banner_slides_editor.dart';
 import 'core/admin_zone_clock.dart';
+import 'core/admin_controls.dart';
 
 /// Scoped advertising management for passenger and driver app surfaces.
 /// Market's own store promotions remain separate.
@@ -222,7 +223,7 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Estadísticas · ${row['title'] ?? 'Banner'}'),
+        titlePadding: adminTitlePadding(context), title: AdminDialogHeader(child: Text('Estadísticas · ${row['title'] ?? 'Banner'}')),
         content: SizedBox(
           width: 420,
           child: Column(
@@ -265,7 +266,7 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Eliminar banner'),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Eliminar banner')),
         content: Text(
           '¿Eliminar “${row['title'] ?? 'Banner'}” y sus estadísticas?',
         ),
@@ -499,36 +500,23 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
         insetPadding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: 780,
+            maxWidth: 680,
             maxHeight: MediaQuery.sizeOf(dialogContext).height - 48,
           ),
           child: StatefulBuilder(
             builder: (context, update) => PopScope(
               canPop: !saving,
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 18, 12, 12),
+                    padding: const EdgeInsets.fromLTRB(20, 14, 12, 4),
                     child: Row(
                       children: [
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                banner == null
-                                    ? 'Crear Banner'
-                                    : 'Editar Banner',
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              const Text(
-                                'Configura dónde aparece, su imagen y el enlace.',
-                              ),
-                            ],
+                          child: Text(
+                            banner == null ? 'Crear Banner' : 'Editar Banner',
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                           ),
                         ),
                         IconButton(
@@ -549,76 +537,68 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
                           style: TextStyle(
                               color: Theme.of(context).colorScheme.error)),
                     ),
-                  const Divider(height: 1),
-                  Expanded(
+                  Flexible(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextField(
-                            controller: title,
-                            decoration: const InputDecoration(
-                              labelText: 'Título interno *',
-                              helperText:
-                                  'Solo identifica el banner en el panel. No aparece en la app.',
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: subtitle,
-                            maxLines: 2,
-                            decoration: const InputDecoration(
-                              labelText: 'Descripción interna',
-                              helperText:
-                                  'Nota para tu equipo. No aparece en la app.',
-                            ),
-                          ),
+                          const Text('Configura dónde aparece, su imagen y el enlace.',
+                              style: TextStyle(fontSize: 12, color: Color(0xFF667085))),
                           const SizedBox(height: 14),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final width = (constraints.maxWidth - 14) / 2;
-                              return Wrap(
-                                spacing: 14,
-                                runSpacing: 8,
-                                children: [
-                                  SizedBox(
-                                    width: width,
-                                    child: AdminDropdownField<String>(
-                                      initialValue: placement,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Posición *',
-                                      ),
-                                      items: [
-                                        for (final option
-                                            in _adPlacementOptions)
-                                          DropdownMenuItem(
-                                            value: option.$1,
-                                            child: Text(option.$2),
-                                          ),
-                                      ],
-                                      onChanged: (value) => update(() {
-                                        placement = value ?? 'home_landing';
-                                        placements
-                                          ..clear()
-                                          ..add(placement);
-                                      }),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: width,
-                                    child: TextField(
-                                      controller: order,
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Prioridad',
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
+                          AdminFields([
+                            TextField(
+                              controller: title,
+                              decoration: const InputDecoration(
+                                  labelText: 'Título interno *',
+                                  helperText: 'Solo identifica el banner en el panel. No aparece en la app.',
+                                  helperMaxLines: 3),
+                            ),
+                            TextField(
+                              controller: subtitle,
+                              decoration: const InputDecoration(labelText: 'Descripción interna'),
+                            ),
+                            AdminDropdownField<String>(
+                              initialValue: placement,
+                              isExpanded: true,
+                              decoration: const InputDecoration(labelText: 'Posición *'),
+                              items: [
+                                for (final option in _adPlacementOptions)
+                                  DropdownMenuItem(value: option.$1, child: Text(option.$2, overflow: TextOverflow.ellipsis)),
+                              ],
+                              onChanged: (value) => update(() {
+                                placement = value ?? 'home_landing';
+                                placements
+                                  ..clear()
+                                  ..add(placement);
+                              }),
+                            ),
+                            TextField(
+                              controller: order,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(labelText: 'Prioridad'),
+                            ),
+                            TextField(
+                              controller: seconds,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(labelText: 'Duración en pantalla (3–60 s)'),
+                            ),
+                            BannerCalendarField(
+                              label: 'Fecha de inicio (opcional)',
+                              value: DateTime.tryParse(start.text),
+                              onChanged: (date) => update(() => start.text = date?.toIso8601String() ?? ''),
+                            ),
+                            BannerCalendarField(
+                              label: 'Fecha de fin (opcional)',
+                              value: DateTime.tryParse(end.text),
+                              onChanged: (date) => update(() => end.text = date == null
+                                  ? ''
+                                  : date
+                                      .add(const Duration(days: 1))
+                                      .subtract(const Duration(milliseconds: 1))
+                                      .toIso8601String()),
+                            ),
+                          ]),
                           const SizedBox(height: 8),
                           Text(
                             'Medida para esta posición: ${bannerRecommendedDimensions(placement)}. '
@@ -640,87 +620,29 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
                               onChanged: () => update(() {}),
                               onError: (error) =>
                                   update(() => formError = error)),
-                          const SizedBox(height: 12),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final width = (constraints.maxWidth - 14) / 2;
-                              return Wrap(
-                                spacing: 14,
-                                runSpacing: 8,
-                                children: [
-                                  SizedBox(
-                                    width: width,
-                                    child: TextField(
-                                      controller: seconds,
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(
-                                        labelText:
-                                            'Duración en pantalla (3–60 s)',
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          LayoutBuilder(builder: (context, constraints) {
-                            final width = constraints.maxWidth < 480
-                                ? constraints.maxWidth
-                                : (constraints.maxWidth - 14) / 2;
-                            return Wrap(spacing: 14, runSpacing: 12, children: [
-                              SizedBox(
-                                  width: width,
-                                  child: BannerCalendarField(
-                                    label: 'Fecha de inicio (opcional)',
-                                    value: DateTime.tryParse(start.text),
-                                    onChanged: (date) => update(() => start
-                                        .text = date?.toIso8601String() ?? ''),
-                                  )),
-                              SizedBox(
-                                  width: width,
-                                  child: BannerCalendarField(
-                                    label: 'Fecha de fin (opcional)',
-                                    value: DateTime.tryParse(end.text),
-                                    onChanged: (date) => update(() => end
-                                        .text = date ==
-                                            null
-                                        ? ''
-                                        : date
-                                            .add(const Duration(days: 1))
-                                            .subtract(
-                                                const Duration(milliseconds: 1))
-                                            .toIso8601String()),
-                                  )),
-                            ]);
-                          }),
-                          SwitchListTile.adaptive(
+                          AdminSwitchTile(
                             contentPadding: EdgeInsets.zero,
                             title: const Text('Banner activo'),
                             value: active,
                             onChanged: (value) => update(() => active = value),
                           ),
-                          ExpansionTile(
-                            tilePadding: EdgeInsets.zero,
-                            title: const Text('Datos internos de campaña'),
-                            subtitle: const Text(
-                              'No se muestran al pasajero ni al conductor',
-                            ),
-                            children: [
+                          AdminDialogSection(icon: Icons.business_center_outlined, title: 'Datos internos de campaña', children: [
+                            const Text('No se muestran al pasajero ni al conductor',
+                                style: TextStyle(fontSize: 12, color: Color(0xFF667085))),
+                            const SizedBox(height: 12),
+                            AdminFields([
                               TextField(
                                 controller: advertiser,
                                 decoration: const InputDecoration(
                                   labelText: 'Nombre del anunciante',
                                 ),
                               ),
-                              const SizedBox(height: 10),
                               TextField(
                                 controller: advertiserContact,
                                 decoration: const InputDecoration(
                                   labelText: 'Contacto del anunciante',
                                 ),
                               ),
-                              const SizedBox(height: 10),
                               TextField(
                                 controller: amount,
                                 keyboardType:
@@ -731,7 +653,6 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
                                   labelText: 'Monto acordado (Bs)',
                                 ),
                               ),
-                              const SizedBox(height: 10),
                               AdminDropdownField<String>(
                                 initialValue: [
                                   'unpaid',
@@ -761,8 +682,8 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
                                   () => paymentStatus = value ?? 'unpaid',
                                 ),
                               ),
-                            ],
-                          ),
+                            ]),
+                          ]),
                         ],
                       ),
                     ),
@@ -1079,7 +1000,7 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
                                                     '${row['sort_order'] ?? 100}'),
                                               ),
                                               DataCell(
-                                                Switch.adaptive(
+                                                AdminSwitch(
                                                   value: row['active'] == true,
                                                   onChanged: savingAction || !widget.canEdit
                                                       ? null

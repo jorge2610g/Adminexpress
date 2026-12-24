@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'core/admin_controls.dart';
 
 /// Mapa para dibujar un perímetro tocando punto por punto.
 class AdminPolygonEditor extends StatelessWidget {
@@ -85,16 +86,14 @@ class AdminPolygonEditor extends StatelessWidget {
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 8,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
                       ),
                   ],
                 ),
-              const RichAttributionWidget(
-                attributions: [TextSourceAttribution('OpenStreetMap contributors')],
-              ),
+              const AdminMapAttribution(),
             ],
           ),
           Positioned(

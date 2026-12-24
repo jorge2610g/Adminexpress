@@ -1,0 +1,18 @@
+R1|Inicio
+R2|En vivo
+R3|Pedidos y viajes
+R5|Conductores
+R9|Solicitudes
+R11|Clientes
+R13|Alertas
+R15|Soporte
+R16|Restaurantes y Súper
+R18|Servicios y precios
+R21|Promociones
+R23|Asesores de ventas
+R24|Dinero
+R26|Avisos y tutoriales
+R27|Equipo
+R30|Ciudades
+R31|Reportes
+R32|App y pruebas

@@ -253,6 +253,9 @@ class _MoneyMovementsTabState extends State<MoneyMovementsTab> {
     return values.isEmpty ? '0' : moneyByCurrency({for (final e in values.entries) e.key: moneyNum(e.value)});
   }
 
+  void _export() => adminDownloadTextFile(
+      'movimientos-${DateTime.now().toIso8601String().substring(0, 10)}.csv', moneyMovementsCsv(rows!));
+
   @override
   Widget build(BuildContext context) {
     final range = custom;
@@ -282,6 +285,12 @@ class _MoneyMovementsTabState extends State<MoneyMovementsTab> {
                     ? '${range.start.day}/${range.start.month} – ${range.end.day}/${range.end.month}'
                     : 'Fecha'),
               ),
+            ]),
+          ),
+        if (!widget.operator)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
               pill('Esta ciudad', !allZones, () { allZones = false; _load(); }),
               pill('Todas las zonas', allZones, () { allZones = true; _load(); }),
             ]),
@@ -306,14 +315,14 @@ class _MoneyMovementsTabState extends State<MoneyMovementsTab> {
             AdminBoardTab('a', 'Ajustes', (r) => r.kind == 'a'),
           ],
           trailing: [
-            OutlinedButton.icon(
-              onPressed: rows == null || rows!.isEmpty
-                  ? null
-                  : () => adminDownloadTextFile(
-                      'movimientos-${DateTime.now().toIso8601String().substring(0, 10)}.csv', moneyMovementsCsv(rows!)),
-              icon: const Icon(Icons.download_rounded, size: 18),
-              label: const Text('Exportar'),
-            ),
+            if (adminNarrow(context))
+              IconButton(tooltip: 'Exportar', onPressed: rows == null || rows!.isEmpty ? null : _export, icon: const Icon(Icons.download_rounded))
+            else
+              OutlinedButton.icon(
+                onPressed: rows == null || rows!.isEmpty ? null : _export,
+                icon: const Icon(Icons.download_rounded, size: 18),
+                label: const Text('Exportar'),
+              ),
           ],
           row: (_, r) => AdminRow(
             icon: switch (r.kind) { 's' => Icons.workspace_premium_outlined, 'a' => Icons.tune_rounded, _ => Icons.receipt_long_outlined },

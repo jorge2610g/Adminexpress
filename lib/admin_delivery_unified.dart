@@ -69,11 +69,14 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
             icon: Icons.fact_check_outlined,
             title: 'Documentos que se le piden a un local',
             subtitle: 'Carné del dueño, permiso y otros',
-            onTap: () => _open((_) => AdminMarketplaceRequirementsPage(
-                  channel: widget.channel,
-                  countryCode: widget.countryCode,
-                  zoneId: widget.zoneId,
-                )),
+            onTap: () => showDialog<void>(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => AdminMarketplaceRequirementsPage(
+                      channel: widget.channel,
+                      countryCode: widget.countryCode,
+                      zoneId: widget.zoneId,
+                    )),
             last: widget.zoneId == null || environment != 'preview',
           ),
           if (widget.zoneId != null && environment == 'preview')
@@ -110,10 +113,11 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
 
   @override
   Widget build(BuildContext context) => AdminModuleTabs(
+        atTop: true,
         selected: tab,
         onSelected: (value) => setState(() => tab = value),
         tabs: [
-          AdminModuleTab('Locales', Icons.storefront_rounded, (_) => _marketplace(stores: true)),
+          AdminModuleTab('Locales', Icons.storefront_rounded, (_) => _marketplace(stores: true), header: true),
           AdminModuleTab('Portada y categorías', Icons.campaign_outlined, (_) => _marketplace(stores: false)),
           AdminModuleTab('Envío y Plus', Icons.local_shipping_outlined, (_) => AdminMarketplacePhase2Page(
                 key: ValueKey('logistics-$_scope'),

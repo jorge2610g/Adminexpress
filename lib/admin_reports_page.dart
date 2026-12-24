@@ -6,6 +6,7 @@ import 'admin_module_ui.dart';
 import 'admin_services_board.dart' show SvPills;
 import 'admin_services_dialogs.dart' show SvNote;
 import 'admin_services_model.dart';
+import 'core/admin_controls.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/admin_ui.dart';
@@ -221,16 +222,20 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: SvPills(
-            options: [
-              const ('Hoy', 'Hoy', null),
-              const ('Semana', 'Semana', null),
-              const ('Mes', 'Mes', null),
-              ('Fecha', custom == null ? 'Fecha' : '${_day(custom!.start)} – ${_day(custom!.end)}', Icons.date_range_outlined),
-            ],
-            value: period,
-            onChanged: (v) => v == 'Fecha' ? _pickDates() : _pick(v),
-          ),
+          child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            SvPills(
+              options: const [('Hoy', 'Hoy', null), ('Semana', 'Semana', null), ('Mes', 'Mes', null)],
+              value: period,
+              onChanged: _pick,
+            ),
+            AdminSmallButtons(
+              child: OutlinedButton.icon(
+                onPressed: _pickDates,
+                icon: const Icon(Icons.date_range_outlined, size: 17),
+                label: Text(custom == null ? 'Fecha' : '${_day(custom!.start)} – ${_day(custom!.end)}'),
+              ),
+            ),
+          ]),
         ),
         if (error != null) ...[
           SvNote(friendlyError(error), svRed, Icons.cloud_off_rounded),
@@ -264,7 +269,7 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
       if (title)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Text(city.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: adminUiInk)),
+          child: Text(city.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: adminUiInk)),
         ),
       AdminFigures([
         ('Pedidos', '${_n(d['total'])}', null),
@@ -306,14 +311,23 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
     return [
       for (final (label, value) in items)
         Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(children: [
-            SizedBox(width: 150, child: Text(label, style: const TextStyle(fontSize: 12.5, color: adminUiInk))),
-            const SizedBox(width: 8),
+            // `.br`: el rótulo ocupa el 36 %.
             Expanded(
+              flex: MediaQuery.sizeOf(context).width < 600 ? 46 : 36,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(label, style: const TextStyle(fontSize: 12.5, color: adminUiInk)),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 60,
               child: LinearProgressIndicator(
                 value: max == 0 ? 0 : value / max,
-                minHeight: 7,
+                minHeight: 9,
                 borderRadius: BorderRadius.circular(9),
                 color: adminUiBlue,
                 backgroundColor: const Color(0xFFF1F5F9),
@@ -341,7 +355,7 @@ class _DayBars extends StatelessWidget {
       // Con muchos días se rotula uno de cada varios para que no se monten.
       final every = (days.length * 24 / box.maxWidth).ceil().clamp(1, 100);
       return SizedBox(
-        height: 110,
+        height: 120,
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           for (final (i, d) in days.indexed)
             Expanded(
@@ -349,8 +363,9 @@ class _DayBars extends StatelessWidget {
                 message: '${d['day']}: ${_n(d['total'])} pedidos, ${_n(d['completed'])} completados',
                 child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                   Container(
-                    height: 3 + 82 * _n(d['total']) / max,
-                    margin: EdgeInsets.symmetric(horizontal: days.length > 40 ? .5 : 5),
+                    height: 3 + 96 * _n(d['total']) / max,
+                    constraints: const BoxConstraints(maxWidth: 34),
+                    margin: EdgeInsets.symmetric(horizontal: days.length > 40 ? .5 : 4),
                     decoration: BoxDecoration(
                       color: i == days.length - 1 ? adminUiBlue : adminUiBlueLine,
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),

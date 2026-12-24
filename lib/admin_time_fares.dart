@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'core/admin_ui.dart';
 
+import 'core/admin_controls.dart';
 import 'admin_module_ui.dart';
-import 'admin_people_board.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
@@ -237,9 +238,9 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(row == null
+          titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: saving, child: Text(row == null
               ? 'Nueva tarifa por horario'
-              : 'Editar tarifa por horario'),
+              : 'Editar tarifa por horario')),
           content: SizedBox(
             width: 520,
             child: SingleChildScrollView(
@@ -323,46 +324,28 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(child: _field(base, 'Tarifa base ($_currency)')),
-                      const SizedBox(width: 10),
-                      Expanded(child: _field(perKm, 'Por km ($_currency)')),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                          child: _field(perMinute, 'Por minuto ($_currency)')),
-                      const SizedBox(width: 10),
-                      Expanded(
-                          child: _field(minimum, 'Tarifa mínima ($_currency)')),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: priceMode,
-                    decoration: const InputDecoration(
-                      labelText: 'Aplica a',
-                      border: OutlineInputBorder(),
-                      helperText:
-                          'Puedes crear una tarifa nocturna para precio fijo y otra distinta para ofertas.',
-                      helperMaxLines: 2,
+                  AdminFields([
+                    _field(base, 'Tarifa base ($_currency)'),
+                    _field(perKm, 'Por km ($_currency)'),
+                    _field(perMinute, 'Por minuto ($_currency)'),
+                    _field(minimum, 'Tarifa mínima ($_currency)'),
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: priceMode,
+                      decoration: const InputDecoration(
+                        labelText: 'Aplica a',
+                        helperText: 'Puedes crear una tarifa nocturna para precio fijo y otra distinta para ofertas.',
+                        helperMaxLines: 5,
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'both', child: Text('Precio fijo y ofertas', overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 'fixed', child: Text('Solo precio fijo')),
+                        DropdownMenuItem(value: 'offer', child: Text('Solo ofertas')),
+                      ],
+                      onChanged: saving ? null : (v) => setLocal(() => priceMode = v ?? 'both'),
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'both', child: Text('Precio fijo y ofertas')),
-                      DropdownMenuItem(
-                          value: 'fixed', child: Text('Solo precio fijo')),
-                      DropdownMenuItem(
-                          value: 'offer', child: Text('Solo ofertas')),
-                    ],
-                    onChanged: saving
-                        ? null
-                        : (v) => setLocal(() => priceMode = v ?? 'both'),
-                  ),
-                  SwitchListTile(
+                  ]),
+                  AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: active,
                     onChanged:
@@ -380,6 +363,17 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
             ),
           ),
           actions: [
+            if (row != null)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: const Color(0xFFD92D20)),
+                onPressed: saving
+                    ? null
+                    : () {
+                        Navigator.pop(dialogContext, false);
+                        _delete(row);
+                      },
+                child: const Text('Borrar'),
+              ),
             TextButton(
               onPressed: saving ? null : () => Navigator.pop(dialogContext, false),
               child: const Text('Cancelar'),
@@ -463,7 +457,7 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Borrar tarifa por horario'),
+        titlePadding: adminTitlePadding(context), title: const AdminDialogHeader(child: Text('Borrar tarifa por horario')),
         content: Text(
             '¿Borrar «${row['name']}»? Fuera de sus horarios no cambia nada; '
             'en esos horarios se usará la tarifa normal.'),
@@ -501,15 +495,15 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
   Widget build(BuildContext context) {
     return AdminCard(
       title: 'Horarios con precio propio',
-      subtitle: 'Dentro de su horario reemplazan a la tarifa normal de la zona.',
       trailing: _isPreview || _services.isEmpty
           ? null
-          : OutlinedButton.icon(
+          : AdminSmallButtons(child: OutlinedButton.icon(
               onPressed: () => _edit(),
               icon: const Icon(Icons.add_alarm_rounded, size: 18),
               label: const Text('Agregar horario'),
-            ),
+            )),
       children: [
+        const Divider(height: 1),
         if (_isPreview)
           const Text('Las tarifas por horario se administran con una cuenta de Producción.')
         else if (_loading)
@@ -525,16 +519,19 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
                 '${rule['start_time']} a ${rule['end_time']} · '
                 '${adminMoney(rule['base_fare'], _currency)} + ${adminMoney(rule['per_km'], _currency)} por km'
                 '${rule['price_mode'] == 'fixed' ? ' · solo precio fijo' : rule['price_mode'] == 'offer' ? ' · solo ofertas' : ''}',
-            chips: [
+            // Borrar está dentro de «Editar».
+            value: Row(mainAxisSize: MainAxisSize.min, children: [
               Semantics(
                 label: 'Activa',
-                child: Switch(value: rule['active'] != false, onChanged: (v) => _toggle(rule, v)),
+                child: AdminSwitch(value: rule['active'] != false, onChanged: (v) => _toggle(rule, v)),
               ),
-            ],
-            actions: [
-              PeopleAction(Icons.edit_outlined, 'Editar', () => _edit(rule)),
-              PeopleAction(Icons.delete_outline_rounded, 'Borrar', () => _delete(rule), danger: true),
-            ],
+              const SizedBox(width: 6),
+              IconButton(
+                  tooltip: 'Editar',
+                  icon: const Icon(Icons.edit_outlined, size: 20, color: adminUiInk),
+                  onPressed: () => _edit(rule)),
+            ]),
+            last: true,
           ),
         if (_error != null) ...[
           const SizedBox(height: 12),

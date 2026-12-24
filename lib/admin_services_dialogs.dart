@@ -13,6 +13,7 @@ import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_page_visibility.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 // Ventanas de «Pedidos y viajes»: la ficha y cada acción. Sin permisos propios: los decide el servidor.
 
@@ -44,21 +45,33 @@ class SvNote extends StatelessWidget {
   final IconData icon;
   const SvNote(this.text, this.color, this.icon, {super.key});
 
+  /// Fondo y letra exactos de `.nota`, según el color que pide cada pantalla.
+  (Color, Color) get _tones => switch (color) {
+        svAmber => (const Color(0xFFFFF7E6), const Color(0xFF93370D)),
+        svRed => (const Color(0xFFFEE4E2), const Color(0xFF912018)),
+        svGreen => (const Color(0xFFE8F8EF), const Color(0xFF0B5D34)),
+        svGray => (const Color(0xFFF2F4F7), const Color(0xFF475467)),
+        svBlue => (const Color(0xFFEAF2FF), const Color(0xFF1E3A8A)),
+        _ => (color.withValues(alpha: .09), color),
+      };
+
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(color: color.withValues(alpha: .09), borderRadius: BorderRadius.circular(12)),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: TextStyle(color: color, fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600))),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final (background, ink) = _tones;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 19, color: ink),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: TextStyle(color: ink, fontSize: 12.5, fontWeight: FontWeight.w600))),
+      ]),
+    );
+  }
 }
 
-/// Marco común: título, texto, contenido que se desliza y botones abajo.
 class _Shell extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -82,7 +95,7 @@ class _Shell extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: svInk)),
+                    Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: svInk)),
                     if (subtitle.isNotEmpty) Text(subtitle, style: const TextStyle(fontSize: 12.5, color: svGray)),
                   ]),
                 ),
@@ -434,6 +447,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
           SvNote('${serviceIsRide(p) ? 'El pasajero' : 'El cliente'} ve «Buscando otro ${serviceWho(p)}» y conserva su precio y su pago.',
               svBlue, Icons.visibility_outlined),
           CheckboxListTile(
+            checkboxScaleFactor: 20 / 18,
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             title: Text('No volver a ofrecérselo a $driver', style: const TextStyle(fontSize: 13.5)),
@@ -1020,10 +1034,13 @@ class _ServiceDialogState extends State<ServiceDialog> {
     final merchant = p['merchant'] is Map ? p['merchant'] as Map : const {};
     final driver = p['driver'] is Map ? p['driver'] as Map : const {};
     final vehicle = svText(driver['vehicle']);
+    const line = Divider(height: 1, color: Color(0xFFEDF1F6));
     return _section('Personas', Icons.people_alt_rounded, [
+      line,
       _contact(p, serviceIsRide(p) ? 'Pasajero' : 'Cliente', p['customer_name'], p['customer_phone'],
           userId: p['customer_id'], chat: p['customer_id'] != null),
-      if (serviceHasMerchant(p)) _contact(p, 'Local', merchant['name'] ?? p['merchant_name'], merchant['phone']),
+      line,
+      if (serviceHasMerchant(p)) ...[_contact(p, 'Local', merchant['name'] ?? p['merchant_name'], merchant['phone']), line],
       if (p['driver_id'] != null)
         _contact(p, vehicle.isEmpty ? serviceWhoTitle(p) : '${serviceWhoTitle(p)} · $vehicle', p['driver_name'], p['driver_phone'], userId: p['driver_id'])
       else
@@ -1128,7 +1145,7 @@ class ServicePinCard extends StatelessWidget {
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: SelectableText(code, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 5, color: svInk)),
+              child: SelectableText(code, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: 5, color: svInk)),
             ),
             const SizedBox(height: 4),
             Text(
@@ -1172,7 +1189,7 @@ class _Steps extends StatelessWidget {
           for (var i = 0; i < labels.length; i++)
             Expanded(
               child: Column(children: [
-                Row(children: [
+                SizedBox(height: 16, child: Row(children: [
                   Expanded(child: Container(height: 3, color: i == 0 ? Colors.transparent : i <= current ? svBlue : const Color(0xFFE2E8F0))),
                   Container(
                     width: i == current ? 16 : 12,
@@ -1184,7 +1201,7 @@ class _Steps extends StatelessWidget {
                     ),
                   ),
                   Expanded(child: Container(height: 3, color: i == labels.length - 1 ? Colors.transparent : i < current ? svBlue : const Color(0xFFE2E8F0))),
-                ]),
+                ])),
                 const SizedBox(height: 5),
                 SizedBox(
                   height: 18,
@@ -1277,7 +1294,7 @@ class _ServiceMapState extends State<_ServiceMap> {
             if (b != null) pin(b, Icons.location_on_rounded, svRed),
             if (d != null) pin(d, Icons.two_wheeler_rounded, svInk),
           ]),
-          const SimpleAttributionWidget(source: Text('OpenStreetMap contributors', style: TextStyle(fontSize: 10))),
+          const AdminMapAttribution(),
         ],
       ),
     );

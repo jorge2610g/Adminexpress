@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:adminexpress/admin_cities_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:adminexpress/core/admin_controls.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -94,7 +95,7 @@ void main() {
     await show(tester);
     await tester.tap(find.text('Zonas de riesgo'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(AdminSwitch));
     await tester.pumpAndSettle();
     final saved = calls['admin_upsert_security_zone']!.single;
     expect(saved['p_id'], 's1');

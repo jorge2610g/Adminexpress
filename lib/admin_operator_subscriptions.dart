@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+
+import 'admin_module_ui.dart';
 import 'admin_money_common.dart' show moneyWhen;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/supabase_client.dart';
+import 'core/admin_controls.dart';
 
 /// Planes, montos y recibos de suscripción de una sola zona.
 class AdminOperatorSubscriptionsPage extends StatefulWidget {
@@ -58,7 +61,7 @@ class _AdminOperatorSubscriptionsPageState extends State<AdminOperatorSubscripti
         context: context,
         builder: (context) => StatefulBuilder(
           builder: (context, update) => AlertDialog(
-            title: Text(plan == null ? 'Nuevo plan de ${widget.zoneName}' : 'Editar plan de ${widget.zoneName}'),
+            titlePadding: adminTitlePadding(context), title: AdminDialogHeader(busy: saving, child: Text(plan == null ? 'Nuevo plan de ${widget.zoneName}' : 'Editar plan de ${widget.zoneName}')),
             content: SizedBox(
               width: 480,
               child: SingleChildScrollView(
@@ -86,7 +89,7 @@ class _AdminOperatorSubscriptionsPageState extends State<AdminOperatorSubscripti
                     controller: days, decoration: const InputDecoration(labelText: 'Duración en días'),
                     keyboardType: TextInputType.number, enabled: !saving,
                   ),
-                  SwitchListTile(
+                  AdminSwitchTile(
                     title: const Text('Plan activo'),value: active,
                     onChanged: saving ? null : (value) => update(() => active = value),
                   ),

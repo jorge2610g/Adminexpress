@@ -18,7 +18,7 @@ String adminMoney(Object? value, String? currency) {
     (_) => '.',
   );
   final decimals = parts[1] == '00' ? '' : ',${parts[1]}';
-  return '$prefix${number < 0 ? '-' : ''}$whole$decimals';
+  return '${number < 0 ? '−' : ''}$prefix$whole$decimals';
 }
 
 /// Lee un monto escrito a mano. En CLP no hay decimales: «15.000» son quince mil.

@@ -24,18 +24,14 @@ class _MiniStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = warning
-        ? const Color(0xFFFEF0C7)
-        : positive
-            ? const Color(0xFFE8F8EF)
-            : const Color(0xFFF2F4F7);
     final fg = warning
         ? const Color(0xFFB54708)
         : positive
             ? const Color(0xFF14804A)
             : const Color(0xFF667085);
+    final bg = fg.withValues(alpha: .1);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(20),
@@ -45,7 +41,7 @@ class _MiniStatus extends StatelessWidget {
         style: TextStyle(
           color: fg,
           fontSize: 9,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -81,7 +77,7 @@ class _Loading extends StatelessWidget {
           title,
           style: const TextStyle(
             fontSize: 25,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 18),
@@ -161,7 +157,7 @@ Color _securityTone(String? type) {
     case 'safe':
       return const Color(0xFF12B76A);
     case 'caution':
-      return const Color(0xFFF79009);
+      return const Color(0xFFB54708);
     default:
       return const Color(0xFFD92D20);
   }
@@ -183,20 +179,3 @@ double? _double(Object? value) {
   return double.tryParse(value?.toString() ?? '');
 }
 
-/// Dos campos por fila en pantallas anchas.
-List<Widget> _pairs(BuildContext context, List<Widget> fields) {
-  final wide = !adminNarrow(context);
-  return [
-    for (var i = 0; i < fields.length; i += wide ? 2 : 1)
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: wide
-            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: fields[i]),
-                const SizedBox(width: 10),
-                Expanded(child: i + 1 < fields.length ? fields[i + 1] : const SizedBox()),
-              ])
-            : fields[i],
-      ),
-  ];
-}

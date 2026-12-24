@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'core/admin_controls.dart';
+import 'core/admin_ui.dart' show adminUiMuted;
 import 'admin_module_ui.dart';
 import 'admin_notices_editor.dart' show confirmNoticePush;
 import 'core/admin_dropdown_field.dart';
@@ -202,7 +204,7 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
   Widget build(BuildContext context) {
     final joins = (current?['joins'] as num?)?.toInt() ?? 0;
     final fields = <Widget>[
-      TextField(controller: title, maxLength: 80, decoration: const InputDecoration(labelText: 'Título')),
+      TextField(controller: title, maxLength: 80, decoration: const InputDecoration(labelText: 'Título', counterText: '')),
       TextField(
         controller: link,
         keyboardType: TextInputType.url,
@@ -236,14 +238,14 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
           _load();
         },
       ),
-      TextField(
+    ];
+    final note = TextField(
         controller: message,
         maxLength: 300,
         minLines: 2,
         maxLines: 4,
-        decoration: const InputDecoration(labelText: 'Mensaje corto'),
-      ),
-    ];
+        decoration: const InputDecoration(labelText: 'Mensaje corto', counterText: ''),
+    );
     return AdminModulePage(
       children: [
         AdminCard(
@@ -263,16 +265,19 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
             if (!widget.canEdit && active) Text('${title.text}\n${link.text}'),
             if (widget.canEdit) ...[
             LayoutBuilder(builder: (_, box) {
-              final width = box.maxWidth < 560 ? box.maxWidth : (box.maxWidth - 12) / 2;
-              return Wrap(spacing: 12, runSpacing: 10, children: [
+              final per = box.maxWidth < 560 ? 1 : box.maxWidth < 800 ? 2 : 4;
+              final width = (box.maxWidth - 12 * (per - 1)) / per;
+              return Wrap(spacing: 12, runSpacing: 14, children: [
                 for (final f in fields) SizedBox(width: width.floorToDouble(), child: f),
+                SizedBox(width: box.maxWidth, child: note),
               ]);
             }),
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
               Text(endTime == null
                   ? 'Se apaga solo: sin hora (lo terminas tú)'
-                  : 'Se apaga solo a las ${endTime!.format(context)}'),
-              TextButton(
+                  : 'Se apaga solo a las ${endTime!.format(context)}',
+                  style: const TextStyle(fontSize: 12, color: adminUiMuted)),
+              AdminSmallButtons(child: TextButton(
                 onPressed: () async {
                   final picked = await showTimePicker(
                     context: context,
@@ -281,7 +286,7 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
                   if (picked != null) setState(() => endTime = picked);
                 },
                 child: const Text('Elegir hora'),
-              ),
+              )),
               if (endTime != null)
                 IconButton(
                   tooltip: 'Quitar hora',
@@ -291,6 +296,9 @@ class _AdminLiveMeetingTabState extends State<AdminLiveMeetingTab> {
             ]),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
+              dense: true,
+              horizontalTitleGap: 4,
+              visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
               controlAffinity: ListTileControlAffinity.leading,
               value: sendPush,
               onChanged: (v) => setState(() => sendPush = v ?? false),

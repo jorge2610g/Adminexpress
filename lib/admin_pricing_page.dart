@@ -12,7 +12,6 @@ import 'admin_rules.dart';
 import 'admin_services_dialogs.dart' show SvNote;
 import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
-import 'core/admin_ui.dart';
 import 'core/supabase_client.dart';
 
 /// Lo que comparten las pestañas de «Servicios y precios» de la ciudad elegida.
@@ -238,7 +237,6 @@ class _AdminPricingPageState extends State<AdminPricingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final side = adminNarrow(context) ? 12.0 : 22.0;
     final selected = widget.tabs.indexOf(widget.selected);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.tabs.contains('services'))
@@ -248,27 +246,19 @@ class _AdminPricingPageState extends State<AdminPricingPage> {
             final d = snapshot.data;
             if (d == null) return const SizedBox.shrink();
             final active = d.shown.where((s) => d.stateOf(s) == 'Activo').length;
-            return Padding(
-              padding: EdgeInsets.fromLTRB(side, 8, side, 0),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  Text('$active ${active == 1 ? 'servicio activo' : 'servicios activos'} en ${d.zoneName}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: adminUiMuted)),
-                  FilledButton.icon(
-                    onPressed: () async {
-                      if (await showServiceEditor(context, d, channel: widget.channel, canFares: widget.canFares)) {
-                        _reload();
-                      }
-                    },
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Nuevo servicio'),
-                  ),
-                ],
-              ),
+            return AdminHeaderLine(
+              summary: '$active ${active == 1 ? 'servicio activo' : 'servicios activos'} en ${d.zoneName}',
+              actions: [
+                FilledButton.icon(
+                  onPressed: () async {
+                    if (await showServiceEditor(context, d, channel: widget.channel, canFares: widget.canFares)) {
+                      _reload();
+                    }
+                  },
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Nuevo servicio'),
+                ),
+              ],
             );
           },
         ),
