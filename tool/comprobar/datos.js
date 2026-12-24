@@ -55,3 +55,7 @@ return{...prev(o),
  admin_driver_levels_v1:()=>[{driver_id:'d1',full_name:'Julio Araya',level:'elite',metrics:{trips:42,rating:4.9,response_rate:78,cancel_rate:3,notified:50}},{driver_id:'d2',full_name:'Marta Rojas',level:'pro',metrics:{trips:20,rating:4.7,response_rate:64,cancel_rate:6,notified:30}}],
  admin_driver_level_settings_get_v1:()=>({window_days:30}),
 };};}
+// Asesores de ventas
+{const prev=exports.base;exports.base=o=>({...prev(o),
+ admin_sales_overview:()=>({advisors:[{id:'a1',name:'Laura Demo',code:'LAURA-7K3',active:true,has_account:true,today:2,attributed:31,registered:24,to_pay:9,paid:20}],evidence_pending:[{evidence_id:'e1',first_name:'Rubén',role:'driver',advisor:'Laura Demo',storage_path:'x'}],flagged:[{attribution_id:'f1',first_name:'Ana',advisor:'Laura Demo',reason:'Teléfono repetido'}],payouts_to_pay:[{payout_id:'p1',advisor:'Laura Demo',amount:2,role:'driver'}],by_day:[{day:'2026-12-23',advisor:'Laura Demo',attributed:3,registered:2}]}),
+});}

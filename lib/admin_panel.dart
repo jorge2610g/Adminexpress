@@ -359,6 +359,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   }
 
   static const Map<int, String> _sectionModuleKeys = {
+    37: 'sales_advisors',
     0: 'dashboard',
     1: 'live_operations',
     2: 'trips',
@@ -2054,10 +2055,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           onChanged: () => _refreshAttention(force: true),
         );
       case 37:
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: AdminSalesAdvisorsPage(canEdit: !_readOnly),
-        );
+        return AdminSalesAdvisorsPage(canEdit: !_readOnly);
       case 23:
         return _moduleWithRules(23, 'Módulo', Icons.storefront_rounded, () {
           return AdminDeliveryUnifiedPage(
