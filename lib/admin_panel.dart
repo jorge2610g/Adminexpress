@@ -24,16 +24,17 @@ import 'admin_passenger_verification.dart';
 import 'admin_csv_download.dart';
 import 'admin_trip_ranking_export.dart';
 import 'admin_runtime_scope.dart';
+import 'admin_cities_page.dart';
 import 'admin_control_sections.dart';
 import 'admin_alerts_emergencies.dart';
 import 'admin_alerts_integrity.dart';
 import 'admin_alerts_module.dart';
+import 'admin_pricing_page.dart';
 import 'admin_comm_support_avisos.dart';
 import 'core/admin_responsive.dart';
 import 'admin_services_board.dart';
 import 'admin_rules.dart';
 import 'admin_config_pages.dart';
-import 'admin_rain_status_card.dart';
 import 'admin_driver_phone_test_card.dart';
 import 'admin_face_pilot_results_card.dart';
 import 'admin_document_read_section.dart';
@@ -51,7 +52,6 @@ import 'admin_landing_banners.dart';
 import 'admin_debt_management.dart';
 import 'admin_wallets.dart';
 import 'admin_operators.dart';
-import 'admin_operator_fares.dart';
 import 'admin_operator_payments.dart';
 import 'admin_operator_subscriptions.dart';
 import 'admin_single_app_release.dart';
@@ -68,7 +68,6 @@ import 'admin_delivery_settlements.dart';
 import 'admin_driver_priority.dart';
 import 'admin_driver_championship.dart';
 import 'admin_benefits.dart';
-import 'admin_dynamic_pricing.dart';
 import 'admin_detail_dialogs.dart';
 import 'admin_environment_reports.dart';
 import 'admin_environment_audit.dart';
@@ -1607,11 +1606,13 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
   // Pantallas que ya traen sus reglas en pestañas.
   static const _alertSections = {6, 39};
-  static const _withRules = {4, 8, 20, 35, 38, 40, 42, 44, 45};
+  static const _withRules = {4, 20, 35, 38, 40, 42, 45};
 
   /// Todas las pestañas del módulo en una sola fila: sus pantallas y las reglas de cada una.
   Widget _module(int value) {
     if (_alertSections.contains(value)) return _body(value);
+    // «Servicios y precios» arma sus propias pestañas.
+    if (const {8, 16, 28, 44}.contains(value)) return _body(value);
     final item = adminMenuItemOf(value);
     final siblings = item?.sections.where(_sectionAllowed).toList() ?? const <int>[];
     if (siblings.length < 2 || !siblings.contains(value)) return _body(value);
@@ -1640,6 +1641,42 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     );
   }
 
+  Widget _pricing(int value) {
+    final operator = adminAccess['role'] == 'operator';
+    // Pestaña → pantalla (la que manda el permiso) y posición dentro de ella.
+    final tabs = <String, (int, int)>{
+      if (_sectionAllowed(16)) 'services': (16, 0),
+      if (_sectionAllowed(8) && !operator) 'places': (8, 0),
+      if (_sectionAllowed(8) && operator) 'fares': (8, 0),
+      if (_sectionAllowed(28)) 'demand': (28, 0),
+      if (_sectionAllowed(8) && !operator) 'charges': (8, 1),
+      if (_sectionAllowed(44)) 'rules': (44, 0),
+    };
+    final current = (value, _moduleTabs[value] ?? 0);
+    return AdminPricingPage(
+      key: ValueKey('pricing-$adminZoneId'),
+      tabs: tabs.keys.toList(),
+      selected: tabs.entries.where((t) => t.value == current).firstOrNull?.key ??
+          tabs.entries.firstWhere((t) => t.value.$1 == value).key,
+      onSelected: (tab) {
+        final (next, sub) = tabs[tab]!;
+        if (next != section) _goTo(next);
+        setState(() => _moduleTabs[next] = sub);
+      },
+      channel: _sectionChannel(16),
+      rulesChannel: _sectionChannel(44),
+      countryCode: adminCountryCode,
+      zoneId: adminZoneId,
+      canEdit: !_readOnly,
+      canEditRules: _superAdminEdits,
+      operatorZone: operator ? (adminAccess['zone_name'] ?? 'Mi zona').toString() : null,
+      canFares: !operator && _sectionAllowed(8),
+      demandSummary: adminAccess['role'] == 'super_admin',
+      allowPreview: allowPreview,
+      onOpenLocalDelivery: _localServices != false && _sectionAllowed(23) ? () => _goTo(23) : null,
+    );
+  }
+
   Widget _body(int value) {
     // Preview y Producción comparten el mismo árbol de navegación.
     // La autorización de cada acción la resuelve el backend y los permisos del admin.
@@ -1664,72 +1701,16 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       case 39:
         return _alerts(value);
       case 7:
-        return DefaultTabController(
-          key: ValueKey('unified-zones-$adminZoneId-shared'),
-          length: 2,
-          child: Column(
-            children: [
-              const Material(
-                color: Colors.white,
-                child: TabBar(
-                  tabs: [
-                    Tab(
-                      icon: Icon(Icons.location_city_outlined),
-                      text: 'Zonas y cobertura',
-                    ),
-                    Tab(icon: Icon(Icons.shield_outlined), text: 'Seguridad'),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    AdminZonesPage(
-                      key: ValueKey('zones-${_sectionChannel(7)}'),
-                      channel: 'production',
-                      countryCode: adminCountryCode,
-                      zoneId: adminZoneId,
-                      servicesChannel: _sectionChannel(7),
-                    ),
-                    AdminGeoSafetyPage(
-                      channel: 'production',
-                      countryCode: adminCountryCode,
-                      zoneId: adminZoneId,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        return AdminCitiesPage(
+          key: ValueKey('cities-$adminZoneId-${_sectionChannel(7)}'),
+          channel: 'production',
+          countryCode: adminCountryCode,
+          zoneId: adminZoneId,
+          servicesChannel: _sectionChannel(7),
+          allCities: adminAccess['role'] == 'super_admin',
         );
-      case 8:
-        return _moduleWithRules(8, 'Tarifas', Icons.payments_outlined, () {
-          if (adminAccess['role'] == 'operator') {
-            return AdminOperatorFaresPage(
-              zoneId: adminZoneId ?? '',
-              zoneName: (adminAccess['zone_name'] ?? 'Mi zona').toString(),
-            );
-          }
-          return AdminFaresPage(
-            channel: 'production',
-            countryCode: adminCountryCode,
-            zoneId: adminZoneId,
-          );
-        }, [
-          AdminModuleTab('Lluvia', Icons.beach_access_outlined, (_) => AdminRulesPage(
-            icon: Icons.beach_access_outlined,
-            title: 'Adicional por lluvia',
-            subtitle: 'Por ahora solo mide el clima de Trinidad.',
-            channel: 'production', zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            pickEnvironment: true,
-            before: (_, __, ___) => const [AdminRainStatusCard()],
-            groups: const [
-              AdminRuleGroup('Cobro', [
-                'rain_surcharge_enabled',
-              ]),
-            ],
-          )),
-        ]);
+      case 8 || 16 || 28 || 44:
+        return _pricing(value);
       case 9:
         if (adminAccess['role'] == 'operator') {
           return AdminOperatorPaymentsPage(
@@ -1805,18 +1786,13 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
               ? null
               : (id, driver) => driver ? _openDriverRecord(id, 41) : _openCustomerRecord(id, 41),
         );
-      case 16:
-        return AdminServicesPage(
-          key: ValueKey('services-${_sectionChannel(16)}-$adminZoneId'),
-          channel: _sectionChannel(16),
-          countryCode: adminCountryCode,
-          zoneId: adminZoneId,
-        );
       case 17:
-        return AdminGeoSafetyPage(
+        return AdminCitiesPage(
           channel: 'production',
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
+          allCities: adminAccess['role'] == 'super_admin',
+          initialTab: 1,
         );
       case 18:
         return DefaultTabController(
@@ -1858,25 +1834,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
             ],
           ),
         );
-      case 44:
-        return _moduleWithRules(44, 'Búsqueda y ofertas', Icons.radar_rounded,
-            () => AdminSearchRulesPage(canEdit: !_readOnly), [
-          AdminModuleTab('Programados', Icons.event_outlined, (_) => AdminRulesPage(
-            icon: Icons.event_outlined,
-            title: 'Viajes programados',
-            subtitle: 'Cuándo se avisa a los conductores y con qué precio.',
-            channel: _sectionChannel(44), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-            before: (_, __, ___) => adminScheduledForm(canEdit: !_readOnly),
-            groups: const [
-              AdminRuleGroup('Precio', [
-                'scheduled_fixed_price_enabled',
-              ]),
-            ],
-          )),
-          AdminModuleTab('Durante el viaje', Icons.route_rounded, (_) => AdminTripRulesPage(
-            channel: _sectionChannel(44), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
-          )),
-        ]);
       case 45:
         return AdminLinksPage(
           canEdit: adminAccess['role'] == 'super_admin' && !_readOnly,
@@ -2085,12 +2042,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
             ],
           )),
         ]);
-      case 28:
-        return AdminDynamicPricingPage(
-          channel: 'production',
-          countryCode: adminCountryCode,
-          zoneId: adminZoneId,
-        );
       default:
         return const SizedBox.shrink();
     }

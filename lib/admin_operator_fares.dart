@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'admin_module_ui.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/supabase_client.dart';
 
@@ -160,15 +161,7 @@ class _AdminOperatorFaresPageState extends State<AdminOperatorFaresPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(padding: const EdgeInsets.all(18), children: [
-      Row(children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Tarifas de mi zona', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          Text(widget.zoneName),
-        ])),
-        IconButton(onPressed: _load, icon: const Icon(Icons.refresh), tooltip: 'Actualizar'),
-      ]),
-      const SizedBox(height: 14),
+    return AdminModulePage(summary: 'Tarifas de ${widget.zoneName}', onRefresh: _load, children: [
       if (loading) const Center(child: CircularProgressIndicator()),
       if (error != null) Text('No se pudieron cargar las tarifas: ${friendlyError(error)}'),
       if (!loading && error == null) ...[

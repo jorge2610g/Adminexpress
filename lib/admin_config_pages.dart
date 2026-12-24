@@ -315,7 +315,6 @@ class _AdminSettingsFormState extends State<AdminSettingsForm> {
 
 EdgeInsets _pagePadding(BuildContext context) => EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 12 : 22);
 
-const _everywhere = AdminRuleNote('Estos ajustes valen para todas las ciudades y para Prueba.', icon: Icons.public_rounded);
 
 /// Configuración: solo lo que afecta a toda la app.
 class AdminConfigurationPage extends StatefulWidget {
@@ -452,11 +451,7 @@ class AdminSearchRulesPage extends StatelessWidget {
   final AdminGlobalSettings? settings;
 
   @override
-  Widget build(BuildContext context) => ListView(padding: _pagePadding(context), children: [
-        const AdminHero(
-            icon: Icons.radar_rounded, title: 'Búsqueda y ofertas', subtitle: 'Cómo se busca conductor para un viaje.'),
-        const SizedBox(height: 14),
-        _everywhere,
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AdminSettingsForm(
           canEdit: canEdit,
           settings: settings,
@@ -467,7 +462,7 @@ class AdminSearchRulesPage extends StatelessWidget {
             ...adminOfferNumbers,
           ],
           builder: (form) => [
-            AdminRuleCard(title: 'Buscar conductor', children: [
+            AdminRuleCard(title: 'Buscar conductor', subtitle: 'Para todas las ciudades.', children: [
               form.numbers(adminSearchNumbers),
               const SizedBox(height: 14),
               form.dispatch(),
@@ -611,6 +606,7 @@ class _AdminTripRulesPageState extends State<AdminTripRulesPage> {
 
   @override
   Widget build(BuildContext context) => AdminRulesPage(
+        embedded: true,
         icon: Icons.route_rounded,
         title: 'Durante el viaje',
         subtitle: 'Cómo se hablan pasajero y conductor, y qué pueden hacer.',

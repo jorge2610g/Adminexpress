@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('Admin Express can open the shared union panel without a second login', () {
-    final admin = File('lib/admin_control_sections.dart').readAsStringSync();
+    final admin = File('lib/admin_cities_flows.dart').readAsStringSync();
     final authGate = File('lib/main.dart').readAsStringSync();
     expect(admin, contains('Abrir panel del sindicato'));
     expect(admin, contains('PartnerExpressPanel('));

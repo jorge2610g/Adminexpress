@@ -42,7 +42,46 @@ return{admin_emergencies_list_v1:()=>em,
  admin_driver_requests_v1:b=>b.p_status==='history'?[{...rq[1],id:'q9',status:'rejected',reject_reason:'El número no es suyo',reviewed_at:h(1),reviewed_by_name:'Administrador Demo'},{...rq[0],id:'q8',status:'approved',reviewed_at:h(8),reviewed_by_name:'Administrador Demo'}]:rq,
  admin_document_review_overview_v1:b=>({counts:{pending:1},cases:[{id:'c1',kind:'driver_license',status:'pending',reasons:['number_mismatch'],blocks_online:true,is_blocking:true,min_confidence:.8,number_tail:'789',card_type:'new',account_code:'A1B2',created_at:h(1)}]}),
  admin_driver_review_people_v1:()=>({c1:{name:'Iván Lagos',driver_id:'d4'}}),
- admin_zone_list_scoped:()=>[{id:iq,name:'Iquique',city:'Iquique',country:'Chile',country_code:'CL',zone_key:'iquique',currency_code:'CLP'}]}};
+ admin_zone_list_scoped:()=>[{id:iq,name:'Iquique',city:'Iquique',country:'Chile',country_code:'CL',zone_key:'iquique',currency_code:'CLP'}],
+ ...preciosDemo({h,iq,tr}),
+ ...ciudadesDemo({iq,tr})}};
+// Respuestas inventadas de «Servicios y precios».
+const preciosDemo=({h,iq,tr})=>{
+const sv=(k,n,v,m,o={})=>({id:'sv-'+k,service_key:k,name:n,description:'',icon_key:'local_taxi',vehicle_type:v,enabled:true,passenger_visible:true,driver_visible:true,allow_bidding:true,allow_fixed_price:true,scheduled_enabled:true,sort_order:10,price_mode:m,coming_soon:false,...o});
+const services=[sv('motorcycle','Moto Express','motorcycle','both'),sv('economy','Express','car','both'),sv('comfort','Confort','car','offer'),sv('xl','XL','xl','both',{enabled:false,passenger_visible:false}),sv('parcel','Envíos','motorcycle','offer'),sv('parcel_moto','Envío · Moto','none','both',{passenger_visible:false})];
+const f=(k,m,b,km,min,scope='zone_service')=>({id:'f-'+k+m,scope_type:scope,service_key:k,zone_id:scope==='zone_service'?iq:null,price_mode:m,base_fare:b,per_km:km,per_minute:0,minimum_fare:min,surge_multiplier:1,commission_percent:10,active:true});
+return{
+ admin_zone_service_list_env_v1:()=>services,
+ admin_demand_summary_v1:()=>({days:30,total:412,normal:404,raised:0,lowered:8}),
+ admin_fare_list:()=>[f('motorcycle','offer',1000,350,1200),f('motorcycle','fixed',1200,400,1400),f('economy','offer',1600,500,2200),f('economy','fixed',1900,550,2500),f('comfort','offer',2100,650,3000),f('xl','offer',2600,800,3800),f('parcel','offer',1100,350,1300),f('parcel_moto','fixed',1300,400,1500),f(null,'offer',1000,400,1200,'global')],
+ admin_fare_rounding_get:()=>({increment:1,currency:'CLP'}),
+ admin_distance_fare_steps_get:b=>({steps:[],currency:'CLP'}),
+ admin_special_fare_list:()=>[{id:'l1',name:'Aeropuerto',zone_type:'airport',service_key:'*',price_mode:'*',fixed_fare:12000,per_km:400,priority:100,active:true,polygon:[{lat:-20.53,lng:-70.18},{lat:-20.54,lng:-70.17},{lat:-20.55,lng:-70.19}]}],
+ admin_fare_time_rules_list:b=>({timezone:'America/Santiago',rules:b.p_service_key==='motorcycle'?[{id:'n1',name:'Tarifa nocturna',start_time:'22:00',end_time:'05:00',days_of_week:[1,2,3,4,5,6,7],base_fare:1500,per_km:450,per_minute:0,minimum_fare:1800,active:true,price_mode:'both'}]:[]}),
+ admin_dynamic_pricing_qa_state_scoped:()=>({settings:{channel:'production',enabled:true,low_ratio:.5,low_multiplier:.9,low_min_drivers:2,radius_km:.75,window_minutes:5,min_requests:3,elevated_ratio:1.2,high_ratio:2,critical_ratio:3,elevated_multiplier:1.1,high_multiplier:1.2,critical_multiplier:1.35,max_multiplier:1.5},cities:[]}),
+ admin_zone_cancellation_fee_get:()=>({enabled:true,passenger_fee:500,driver_fee:500,currency:'CLP'}),
+ admin_driver_quick_offer_get:()=>({steps:[200,500,1000],currency:'CLP',configured:true}),
+ admin_settings_get:()=>({currency:'CLP',dispatch_mode:'broadcast',search_timeout_seconds:180,search_radius_km:15,fixed_dispatch_seconds:30,offer_timeout_seconds:20,search_offer_visible_seconds:180,scheduled_rides_enabled:true,scheduled_reminder_minutes:10,share_trip_enabled:true,ratings_enabled:true,rating_comment_enabled:true,extra_moto_trips_max:3}),
+ admin_feature_switch_scopes_v1:()=>({rules:[{switch_key:'call_normal_enabled',environment:'production',zone_id:iq,enabled:true}],zones:[{id:iq,name:'Iquique',country_code:'CL'},{id:tr,name:'Trinidad',country_code:'BO'}],log:[]}),
+ };};
+// Respuestas inventadas de «Ciudades».
+const ciudadesDemo=({iq,tr})=>{
+const z=(id,name,country,cc,cur,lat,lng,x)=>({id,zone_key:name.toLowerCase(),name,city:name,region_department:'',country,country_code:cc,currency_code:cur,active:true,center_latitude:lat,center_longitude:lng,radius_km:18,coverage_mode:'radius',driver_registration_enabled:true,country_active:true,passenger_landing_order:['ride','delivery','market'],...x});
+const zones=[z(iq,'Iquique','Chile','CL','CLP',-20.23,-70.135),z(tr,'Trinidad','Bolivia','BO','BOB',-14.83,-64.9,{coverage_mode:'polygon',passenger_landing_order:['ride','delivery']})];
+const poly=(lat,lng,d)=>[{lat:lat+d,lng:lng-d},{lat:lat+d,lng:lng+d},{lat:lat-d,lng:lng}];
+return{
+ admin_country_list:()=>[{country_code:'CL',name:'Chile',currency_code:'CLP',active:true},{country_code:'BO',name:'Bolivia',currency_code:'BOB',active:true}],
+ admin_zone_list_for_country:b=>zones.filter(x=>x.country_code===b.p_country_code),
+ admin_zone_coverage_get:b=>({coverage_mode:b.p_zone_id===tr?'polygon':'radius',polygon:b.p_zone_id===tr?poly(-14.83,-64.9,.05):null}),
+ admin_zone_market_modules_v1:b=>b.p_zone_id===tr?[{module_key:'restaurants',state:'coming_soon'},{module_key:'markets',state:'coming_soon'}]:[],
+ admin_payment_method_catalog_list:()=>[{provider_key:'cash',display_name:'Efectivo'},{provider_key:'mp',display_name:'Mercado Pago'},{provider_key:'qr',display_name:'QR Bolivia'}],
+ admin_zone_payment_methods:b=>(b.p_zone_id===tr?['cash','qr']:['cash','mp']).map(k=>({provider_key:k,enabled:true})),
+ admin_partner_list:b=>b.p_zone_id===iq?[{id:'p1',name:'Sindicato Demo',organization_type:'syndicate',status:'active',commission_percent:10,drivers_active:12}]:[],
+ admin_security_zone_list:()=>[{id:'s1',zone_id:iq,name:'Sector nocturno',zone_type:'caution',applies_to:'both',severity:3,active:true,message:'Este sector requiere mayor precaución.',city:'Iquique',country:'Chile',polygon:poly(-20.23,-70.14,.012)}],
+ admin_zone_service_bar_order_v1:()=>['ride','delivery','restaurants','markets'],
+ admin_marketplace_state_scoped:()=>({settings:{production_enabled:true},merchants:[{active:true,production_visible:true}]}),
+ admin_environment_allowed:()=>true,
+};};
 
 // Clientes.
 {const prev=exports.base;exports.base=o=>{const{h,d,iq,tr}=o;
@@ -56,8 +95,7 @@ return{...prev(o),
  admin_customer_summary_v1:b=>{const c=find(b.p_user_id);return{currency_code:'CLP',money:true,by_service:{viaje:31,envio:11,rest:8,super:1},last_at:c.last_order_at,services:[sv(1,'viaje','fin'),sv(2,'rest','fin'),sv(3,'envio','canc')],push_active:c.push_active,balance:c.balance,spent_month:74400,coupons_used:1,movements:[{id:1,type:'topup',amount:10000,created_at:h(30)}]}},
  admin_user_detail_v2:b=>{const c=find(b.p_user_id);return{user:{full_name:c.full_name,email:c.email,phone:c.phone,account_status:c.account_status,active_mode:'passenger',last_zone_id:iq,created_at:c.created_at},zone:{id:iq},rating_summary:{average:c.rating,count:c.rating_count},wallet:{},recent_trips:[]}},
  admin_passenger_identity_get_v1:()=>({exists:true,status:'manual_review',read_full_name:'Elena Fuentes',similarity:.91,last_selfie_on:d(1),reasons:['face_mismatch']}),
- admin_passenger_verification_settings_get:()=>({profile_photo_required:true,identity_document_required:false,face_selfie_required:false}),
- admin_feature_switch_scopes_v1:()=>({rules:[],zones:[{id:iq,name:'Iquique',country_code:'CL'}],log:[]})};};}
+ admin_passenger_verification_settings_get:()=>({profile_photo_required:true,identity_document_required:false,face_selfie_required:false})};};}
 
 // Soporte.
 {const prev=exports.base;exports.base=o=>{const{h}=o;const t=(i,n,role,msg,ago,u,user)=>({ticket_id:'t'+i,user_id:user,full_name:n,phone:'+56 9 5550 020'+i,role,status:'open',opened_at:h(ago+1),last_message:msg,last_message_at:h(ago),unread_count:u});
