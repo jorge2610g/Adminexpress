@@ -757,7 +757,7 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
               ? const Text('Incluye Panel y Conductores',
                   style: TextStyle(fontSize: 11, color: _muted))
               : module.key == 'safety_sos'
-                  ? const Text('Solo lectura; incluye Panel y Conductores',
+                  ? const Text('Ver y resolver; incluye Panel y Conductores',
                       style: TextStyle(fontSize: 11, color: _muted))
                   : module.key == 'delivery'
                       ? const Text('Consulta de entregas por zona',
@@ -765,7 +765,7 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
                       : module.ready
                           ? null
                           : const Text(
-                              'Permiso guardable. Función en preparación para la zona.',
+                              'Todavía no funciona para operadores: marcarlo no da acceso.',
                               style: TextStyle(
                                   fontSize: 11, color: Color(0xFFB54708)),
                             ),

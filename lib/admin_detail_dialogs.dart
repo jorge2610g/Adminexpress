@@ -118,6 +118,7 @@ Future<bool> showAdminDriverEditor(
   BuildContext context,
   String userId, {
   required String channel,
+  bool canChangeEmail = true,
 }) async {
   return await showDialog<bool>(
         context: context,
@@ -125,6 +126,7 @@ Future<bool> showAdminDriverEditor(
         builder: (_) => _DriverEditorDialog(
           userId: userId,
           channel: channel,
+          canChangeEmail: canChangeEmail,
         ),
       ) ??
       false;
@@ -421,9 +423,11 @@ String _approvalLabel(String status) {
 class _DriverEditorDialog extends StatefulWidget {
   final String userId;
   final String channel;
+  final bool canChangeEmail;
   const _DriverEditorDialog({
     required this.userId,
     required this.channel,
+    required this.canChangeEmail,
   });
 
   @override
@@ -2094,7 +2098,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                                 labelText: 'Correo (solo lectura)',
                               ),
                             ),
-                            Align(
+                            if (widget.canChangeEmail) Align(
                               alignment: Alignment.centerLeft,
                               child: TextButton.icon(
                                 onPressed: _changeEmail,

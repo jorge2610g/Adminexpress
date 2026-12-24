@@ -2378,6 +2378,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
           zoneId: adminZoneId,
         );
       case 40:
+        final reviewsDocuments = _can('drivers.review_documents');
         return _moduleWithRules(40, 'Solicitudes', Icons.how_to_reg_rounded, () {
           return AdminDriverRequestsPage(
             channel: _sectionChannel(40),
@@ -2393,7 +2394,11 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                   'Esta lista muestra las cuentas de ${adminChannel == 'preview' ? 'Prueba' : 'Producción'}, el entorno de tu cuenta.',
                   icon: Icons.info_outline_rounded,
                 ),
-              AdminDocumentReviewSection(canEdit: _superAdminEdits, onOpenDriver: _openDriverRecord),
+              AdminDocumentReviewSection(
+                canEdit: _superAdminEdits || (!_centralAdmin && reviewsDocuments),
+                showTools: _centralAdmin,
+                onOpenDriver: _openDriverRecord,
+              ),
             ],
           )),
           AdminModuleTab('Aprobación automática', Icons.verified_user_outlined, (_) => AdminAutoApprovalPage(
@@ -2402,7 +2407,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
             canEdit: _superAdminEdits,
             onOpenDriver: _openDriverRecord,
           )),
-        ]);
+        ], operatorTabs: reviewsDocuments ? 1 : 0);
       case 39:
         return AdminTripIntegrityPage(
           channel: _sectionChannel(39),
@@ -2572,18 +2577,21 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
   /// El servidor solo entrega las reglas a los administradores centrales.
   bool get _centralAdmin => const {'super_admin', 'zone_monitor'}.contains(adminAccess['role']);
 
-  /// Módulo con sus reglas en pestañas. Un operador de ciudad ve solo la primera.
-  Widget _moduleWithRules(int index, String label, IconData icon, Widget Function() page, List<AdminModuleTab> rules) =>
+  /// Módulo con sus reglas en pestañas. Un operador de ciudad ve la primera y las [operatorTabs]
+  /// siguientes que su permiso le abre.
+  Widget _moduleWithRules(int index, String label, IconData icon, Widget Function() page,
+          List<AdminModuleTab> rules, {int operatorTabs = 0}) =>
       AdminModuleTabs(
         key: ValueKey('module-$index'),
         selected: _moduleTabs[index] ?? 0,
         onSelected: (tab) => setState(() => _moduleTabs[index] = tab),
-        tabs: [AdminModuleTab(label, icon, (_) => page()), if (_centralAdmin) ...rules],
+        tabs: [AdminModuleTab(label, icon, (_) => page()), ...(_centralAdmin ? rules : rules.take(operatorTabs))],
       );
 
   Future<void> _openDriverRecord(String id) async {
     if (_readOnly) return;
-    final changed = await showAdminDriverEditor(context, id, channel: adminChannel);
+    final changed = await showAdminDriverEditor(context, id,
+        channel: adminChannel, canChangeEmail: _centralAdmin);
     if (changed && mounted) _refresh();
   }
 
@@ -3096,6 +3104,7 @@ class _ExpressAdminPanelState extends State<ExpressAdminPanel> {
                                 context,
                                 row['user_id'].toString(),
                                 channel: _sectionChannel(4),
+                                canChangeEmail: _centralAdmin,
                               );
                               if (changed && mounted) _refresh();
                               return;

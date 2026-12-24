@@ -89,6 +89,7 @@ class AdminDocumentReviewSection extends StatefulWidget {
     this.people,
     this.onOpenDriver,
     this.canEdit = true,
+    this.showTools = true,
   });
 
   final DocumentReviewLoader? loader;
@@ -99,6 +100,9 @@ class AdminDocumentReviewSection extends StatefulWidget {
   final DriverReviewPeopleLoader? people;
   final ValueChanged<String>? onOpenDriver;
   final bool canEdit;
+
+  /// Lecturas y búsquedas de todas las ciudades: solo para el administrador central.
+  final bool showTools;
 
   @override
   State<AdminDocumentReviewSection> createState() => _AdminDocumentReviewSectionState();
@@ -388,7 +392,7 @@ class _AdminDocumentReviewSectionState extends State<AdminDocumentReviewSection>
                   ]),
                 ),
             const SizedBox(height: 8),
-            Material(type: MaterialType.transparency, child: ExpansionTile(
+            if (widget.showTools) Material(type: MaterialType.transparency, child: ExpansionTile(
               key: const ValueKey('document-review-more'),
               tilePadding: EdgeInsets.zero,
               title: const Text('Más opciones', style: TextStyle(fontWeight: FontWeight.w700)),
