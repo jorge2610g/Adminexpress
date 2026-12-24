@@ -382,7 +382,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
       if (isNew || hasOwnState(row!))
         for (final (e, help) in const [
           ('Activo', 'Se puede pedir.'),
-          ('Muy pronto', 'Se ve, pero no se puede pedir.'),
+          ('Muy pronto', 'No se ve en la app ni se puede pedir.'),
           ('Apagado', 'Nadie lo ve.'),
         ])
           ListTile(
@@ -396,7 +396,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
           )
       else ...[
         const SvNote('Los envíos se encienden y apagan en Ciudades.', svBlue, Icons.info_outline_rounded),
-        _switch('coming_soon', 'Mostrar «Muy pronto» en ${d.zoneName}', help: 'Se ve, pero no se puede pedir.'),
+        _switch('coming_soon', 'Mostrar «Muy pronto» en ${d.zoneName}', help: 'No se ve en la app ni se puede pedir.'),
       ],
       _switch('driver_visible', 'Lo ven los conductores'),
       _switch('scheduled_enabled', 'Se puede programar', fallback: true),

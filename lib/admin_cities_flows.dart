@@ -20,8 +20,11 @@ class _CityFlows {
 
   AdminEnvironmentStore get _environment => AdminEnvironmentStore(channel);
 
-  Future<List<Map<String, dynamic>>> _loadCountries() async {
-    final countryCode = this.countryCode;
+  /// Países que se pueden elegir. Al editar una ciudad manda el país de esa
+  /// ciudad: con otra elegida arriba, guardar le cambiaba el país.
+  Future<List<Map<String, dynamic>>> _loadCountries([Object? cityCountry]) async {
+    final own = cityCountry?.toString().trim() ?? '';
+    final countryCode = own.isEmpty ? this.countryCode : own;
     if (countryCode == null || countryCode.isEmpty) return const [];
     if (_environment.isPreview) {
       return (await _environment.previewList('service_countries'))
@@ -1166,7 +1169,7 @@ class _CityFlows {
   }
 
   Future<void> edit([Map<String, dynamic>? row]) async {
-    var countries = await _loadCountries();
+    var countries = await _loadCountries(row?['country_code']);
     if (!mounted) return;
     if (countries.isEmpty) {
       await Navigator.push(
@@ -1176,7 +1179,7 @@ class _CityFlows {
         ),
       );
       if (!mounted) return;
-      countries = await _loadCountries();
+      countries = await _loadCountries(row?['country_code']);
       if (!mounted) return;
       if (countries.isEmpty) {
         _snack(context, 'Primero crea un país antes de crear una ciudad.');
@@ -1266,14 +1269,18 @@ class _CityFlows {
     var zoneServiceRows = <Map<String, dynamic>>[];
     var marketSettings = <String, dynamic>{};
     var marketHasVisibleMerchants = false;
+    // Canal del entorno y, con la RPC por zona, también el de la zona.
     var marketChannelEnabled = false;
+    var zoneMarketRpc = false;
     // Estado de Restaurante y Supermercado en esta zona, del entorno elegido.
     var marketModulesAvailable = false;
     var marketModuleStates = <String, String>{
       'restaurants': 'active',
       'markets': 'active',
     };
-    var marketModuleInitial = <String, String>{...marketModuleStates};
+    // Lo que hay en la base y lo que se mostró al abrir.
+    var marketModuleStored = <String, String>{...marketModuleStates};
+    var marketModuleShown = <String, String>{...marketModuleStates};
     // Orden de los botones de servicio de la barra inferior del pasajero.
     var barOrderAvailable = false;
     var barOrder = <String>[...serviceBarDefaultOrder];
@@ -1305,21 +1312,23 @@ class _CityFlows {
         },
       );
       var nextSettings = <String, dynamic>{};
-      var nextHasMerchants = false;
-      var nextChannelEnabled = false;
-      if (marketData is Map) {
-        final state = Map<String, dynamic>.from(marketData);
-        if (state['settings'] is Map) {
-          nextSettings = Map<String, dynamic>.from(state['settings'] as Map);
-        }
-        final merchants = state['merchants'];
-        // Cada entorno tiene su propia visibilidad del comercio.
-        nextHasMerchants = merchants is List &&
-            merchants.whereType<Map>().any((merchant) =>
-                merchant['active'] == true &&
-                merchant['${channel == 'preview' ? 'preview' : 'production'}_visible'] == true);
-        nextChannelEnabled = nextSettings[channel == 'preview' ? 'preview_enabled' : 'production_enabled'] == true;
+      if (marketData is Map && marketData['settings'] is Map) {
+        nextSettings = Map<String, dynamic>.from(marketData['settings'] as Map);
       }
+      // Cada entorno tiene su canal y su propia visibilidad del comercio.
+      // El canal global no basta: la zona también tiene que estar encendida.
+      ({bool channelEnabled, bool hasVisibleMerchants})? zoneReadiness;
+      try {
+        zoneReadiness = zoneMarketOpenReadiness(await supabase.rpc(
+          'admin_zone_market_open_v1',
+          params: {'p_zone_id': currentZoneId, 'p_channel': channel},
+        ));
+      } catch (_) {
+        // La función aún no existe en la base: se mira solo el canal.
+      }
+      final readiness = zoneReadiness ?? zoneMarketReadiness(marketData, channel);
+      final nextChannelEnabled = readiness?.channelEnabled ?? false;
+      final nextHasMerchants = readiness?.hasVisibleMerchants ?? false;
       try {
         final raw = await supabase
             .rpc('admin_zone_market_modules_v1', params: {'p_zone_id': currentZoneId, 'p_channel': channel});
@@ -1338,8 +1347,7 @@ class _CityFlows {
             }
           }
         }
-        marketModuleStates = next;
-        marketModuleInitial = <String, String>{...next};
+        marketModuleStored = next;
         marketModulesAvailable = true;
       } catch (_) {
         // La función aún no existe en la base: el bloque queda deshabilitado.
@@ -1357,6 +1365,13 @@ class _CityFlows {
       marketSettings = nextSettings;
       marketHasVisibleMerchants = nextHasMerchants;
       marketChannelEnabled = nextChannelEnabled;
+      zoneMarketRpc = zoneReadiness != null;
+      marketModuleStates = zoneMarketShownStates(
+        stored: marketModuleStored,
+        orderHasMarket: landingOrderFor(channel).contains('market'),
+        channelEnabled: nextChannelEnabled,
+      );
+      marketModuleShown = <String, String>{...marketModuleStates};
     }
 
     if (currentZoneId.isNotEmpty) {
@@ -1379,7 +1394,7 @@ class _CityFlows {
           case 'coming_soon':
             return 'Muy pronto';
           default:
-            return 'Apagado';
+            return 'Oculto';
         }
       }
       final keys = key == 'ride' ? zonePassengerRideServiceKeys : zonePassengerParcelServiceKeys;
@@ -1390,11 +1405,24 @@ class _CityFlows {
 
     List<String> barVisibleKeys() => serviceBarVisibleKeys(barOrder, {
           for (final key in serviceBarDefaultOrder)
-            if (barServiceState(key) == 'Activo') key,
+            // Sin locales visibles la app no muestra Restaurante ni Súper.
+            if (barServiceState(key) == 'Activo' &&
+                (marketHasVisibleMerchants || (key != 'restaurants' && key != 'markets')))
+              key,
         });
     var showRides = row == null;
     var showParcels = false;
-    var showMarket = false;
+    var savedMarket = false;
+    // Sin la función de selectores en la base, Market se conserva como está.
+    bool showMarket() => marketModulesAvailable ? zoneMarketOpen(marketModuleStates) : savedMarket;
+    List<String> startHintModules() => [
+          if (showRides) 'ride',
+          if (showParcels) 'delivery',
+          if (!marketModulesAvailable && savedMarket) 'market',
+          if (marketModulesAvailable)
+            for (final e in marketModuleStates.entries)
+              if (e.value == 'active') e.key,
+        ];
     void recomputeShowFlags() {
       final landingOrder = landingOrderFor(servicesChannel);
       final effectiveRides = zoneServiceRows.any((service) =>
@@ -1410,7 +1438,7 @@ class _CityFlows {
       // servicio opere: nunca mostrar una casilla marcada por herencia.
       showRides = row == null || (landingOrder.contains('ride') && effectiveRides);
       showParcels = row != null && landingOrder.contains('delivery') && (effectiveParcel || effectiveDelivery);
-      showMarket = row != null && landingOrder.contains('market') && marketChannelEnabled && marketHasVisibleMerchants;
+      savedMarket = row != null && landingOrder.contains('market') && marketChannelEnabled && marketHasVisibleMerchants;
     }
 
     recomputeShowFlags();
@@ -1537,7 +1565,7 @@ class _CityFlows {
                             ),
                           ),
                         );
-                        final refreshed = await _loadCountries();
+                        final refreshed = await _loadCountries(row?['country_code']);
                         if (!context.mounted || refreshed.isEmpty) return;
                         setLocal(() {
                           countries = refreshed;
@@ -1597,33 +1625,21 @@ class _CityFlows {
                               subtitle: const Text('Paquetes y documentos'),
                               onChanged: (value) => setLocal(() => showParcels = value == true),
                             )),
-                        Material(
-                            type: MaterialType.transparency,
-                            child: CheckboxListTile(
- controlAffinity: ListTileControlAffinity.leading,
-                              contentPadding: EdgeInsets.zero,
-                              visualDensity: const VisualDensity(vertical: -4),
-                              value: showMarket,
-                              title: const Text('Express Market · Delivery'),
-                              subtitle: Text(
-                                marketHasVisibleMerchants
-                                    ? marketChannelEnabled
-                                        ? 'Restaurantes, tiendas y productos'
-                                        : 'Se habilitará Market para este entorno al guardar'
-                                    : 'Sin comercios disponibles en esta zona',
-                              ),
-                              onChanged: marketHasVisibleMerchants
-                                  ? (value) => setLocal(() => showMarket = value == true)
-                                  : null,
-                            )),
                         const SizedBox(height: 10),
                         Text(
                           marketModulesAvailable
-                              ? 'Estado de Restaurante y Supermercado en esta zona (${servicesChannel == 'preview' ? 'Prueba' : 'Producción'})'
-                              : 'Estado de Restaurante y Supermercado no disponible todavía: la base de datos aún no tiene esta función.',
+                              ? 'Restaurante y Supermercado (${servicesChannel == 'preview' ? 'Prueba' : 'Producción'})'
+                              : currentZoneId.isEmpty
+                                  ? 'Restaurante y Supermercado: guarda la zona primero y ábrela para elegirlos.'
+                                  : 'Estado de Restaurante y Supermercado no disponible todavía: la base de datos aún no tiene esta función.',
                           style: marketModulesAvailable
                               ? const TextStyle(color: adminUiInk, fontSize: 13, fontWeight: FontWeight.w800, height: 1.4)
                               : const TextStyle(color: _muted, fontSize: 11, height: 1.4),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Activo: recibe pedidos. Muy pronto: se ve en la app, pero no se abre. Oculto: no se ve.',
+                          style: TextStyle(color: _muted, fontSize: 12.5, height: 1.4),
                         ),
                         const SizedBox(height: 10),
                         AdminFields([
@@ -1649,6 +1665,14 @@ class _CityFlows {
                                   : null,
                             ),
                         ]),
+                        if (marketModulesAvailable &&
+                            !marketHasVisibleMerchants &&
+                            zoneMarketOpen(marketModuleStates))
+                          const SvNote(
+                            'Todavía no hay locales visibles en esta ciudad: no se verá en la app hasta que agregues uno.',
+                            svAmber,
+                            Icons.info_outline_rounded,
+                          ),
                     ],
                   ),
                   // Barra de la app: orden de los botones de servicio.
@@ -1663,7 +1687,8 @@ class _CityFlows {
                           )
                         else ...[
                           const Text(
-                            'En la app solo se ven los servicios activos en la zona, en este orden. '
+                            'En la app se ven los servicios activos, en este orden. '
+                            'Restaurante y Súper en «Muy pronto» también se ven en el Inicio, sin poder abrirse. '
                             'Si la zona tiene un solo servicio activo, la app muestra Inicio, Historial, Billetera y Perfil.',
                             style: TextStyle(color: _muted, fontSize: 12.5, height: 1.4),
                           ),
@@ -1764,11 +1789,7 @@ class _CityFlows {
                           const SizedBox(width: 9),
                           Expanded(
                               child: Text(
-                            zonePassengerStartHint(<String>[
-                              if (showRides) 'ride',
-                              if (showParcels) 'delivery',
-                              if (showMarket) 'market',
-                            ]),
+                            zonePassengerStartHint(startHintModules()),
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 12,
@@ -1833,7 +1854,7 @@ class _CityFlows {
 
     if (!mounted) return;
     if (save == true) {
-      if (!showRides && !showParcels && !showMarket) {
+      if (!showRides && !showParcels && !showMarket()) {
         if (mounted) _snack(context, 'Selecciona al menos un servicio.');
         return;
       }
@@ -1847,6 +1868,14 @@ class _CityFlows {
         return;
       }
       try {
+        // Se abre Market antes de escribir nada: si faltan las tarifas, no queda
+        // nada a medias. Los selectores solo existen en zonas ya guardadas.
+        if (zoneMarketRpc && showMarket() && !marketChannelEnabled) {
+          await supabase.rpc('admin_open_zone_market_v1', params: {
+            'p_zone_id': currentZoneId,
+            'p_channel': servicesChannel,
+          });
+        }
         Object? savedZoneId;
         final zoneRecordKey = row == null ? _environment.createRecordKey('zone') : AdminEnvironmentStore.recordKey(row);
         if (_environment.isPreview) {
@@ -1883,7 +1912,7 @@ class _CityFlows {
         final landingModules = <String>[
           if (showRides) 'ride',
           if (showParcels) 'delivery',
-          if (showMarket) 'market',
+          if (showMarket()) 'market',
         ];
         final landingDefault = landingModules.first;
         const landingMode = 'auto';
@@ -1915,8 +1944,12 @@ class _CityFlows {
         }
 
         if (marketModulesAvailable) {
-          for (final entry in marketModuleStates.entries) {
-            if (entry.value == marketModuleInitial[entry.key]) continue;
+          final writes = zoneMarketModuleWrites(
+            stored: marketModuleStored,
+            shown: marketModuleShown,
+            selected: marketModuleStates,
+          );
+          for (final entry in writes.entries) {
             await supabase.rpc('admin_set_zone_market_module_v1', params: {
               'p_zone_id': savedZoneId,
               'p_channel': servicesChannel,
@@ -1926,10 +1959,9 @@ class _CityFlows {
           }
         }
 
-        // Market has a separate global commercial readiness gate. Enable
-        // only the selected channel, only with an active visible merchant;
+        // Base sin la apertura por zona: se enciende solo el canal del entorno;
         // never turn off another zone's business availability.
-        if (showMarket && !marketChannelEnabled) {
+        if (!zoneMarketRpc && showMarket() && !marketChannelEnabled) {
           await supabase.rpc('admin_marketplace_update_settings', params: {
             'p_preview_enabled': servicesChannel == 'preview' || marketSettings['preview_enabled'] == true,
             'p_production_enabled': servicesChannel == 'production' || marketSettings['production_enabled'] == true,
@@ -2007,7 +2039,7 @@ class _CityFlows {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
                 content: Text(
-              'Zona guardada. ${zonePassengerStartHint(landingModules)}.',
+              'Zona guardada. ${zonePassengerStartHint(startHintModules())}.',
             )),
           );
         }

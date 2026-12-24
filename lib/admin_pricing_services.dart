@@ -70,7 +70,7 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
         title: 'Poner «$state»',
         text: '$name en ${d.zoneName}: ${switch (state) {
           'Activo' => 'se puede pedir.',
-          'Muy pronto' => 'se ve, pero no se puede pedir.',
+          'Muy pronto' => 'no se ve en la app ni se puede pedir.',
           _ => 'nadie lo ve.',
         }}',
         action: 'Poner «$state»')) {

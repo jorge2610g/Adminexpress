@@ -232,7 +232,22 @@ class _CityCardState extends State<_CityCard> {
         final order = (widget.servicesChannel == 'preview'
             ? zone['passenger_landing_order_preview'] ?? zone['passenger_landing_order']
             : zone['passenger_landing_order']);
-        final market = order is List && order.contains('market');
+        var market = order is List && order.contains('market');
+        // Con Market cerrado o sin locales visibles la app no muestra lo activo.
+        ({bool channelEnabled, bool hasVisibleMerchants})? ready;
+        try {
+          ready = zoneMarketOpenReadiness(await supabase.rpc('admin_zone_market_open_v1',
+              params: {'p_zone_id': zone['id'], 'p_channel': widget.servicesChannel}));
+        } catch (_) {}
+        if (ready == null) {
+          try {
+            ready = zoneMarketReadiness(
+                await supabase.rpc('admin_marketplace_state_scoped',
+                    params: {'p_country_code': '${zone['country_code'] ?? ''}', 'p_zone_id': zone['id']}),
+                widget.servicesChannel);
+          } catch (_) {}
+        }
+        if (ready != null) market = market && ready.channelEnabled && ready.hasVisibleMerchants;
         final modules = <String, String>{};
         try {
           for (final m in _list(await supabase.rpc('admin_zone_market_modules_v1',
@@ -243,7 +258,7 @@ class _CityCardState extends State<_CityCard> {
         return <(String, bool)>[
           if (on(zonePassengerRideServiceKeys)) ('Viajes', false),
           if (on(zonePassengerParcelServiceKeys)) ('Envíos', false),
-          // Activo sin portada de Market no se ve en la app; «Muy pronto» sí.
+          // Activo sin Market abierto no se ve en la app; «Muy pronto» sí.
           for (final (key, label) in const [('restaurants', 'Restaurante'), ('markets', 'Súper')])
             if (modules[key] == 'coming_soon')
               (label, true)

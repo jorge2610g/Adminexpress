@@ -118,4 +118,75 @@ void main() {
     expect(moto['passenger_visible'], isTrue);
     expect(updates.where((v) => v['service_key'] == 'economy'), isEmpty);
   });
+
+  const stored = {'restaurants': 'active', 'markets': 'coming_soon'};
+
+  test('un activo guardado sin Market abierto se muestra oculto', () {
+    for (final (order, channel) in [(false, true), (true, false), (false, false)]) {
+      expect(
+        zoneMarketShownStates(stored: stored, orderHasMarket: order, channelEnabled: channel),
+        {'restaurants': 'hidden', 'markets': 'coming_soon'},
+      );
+    }
+    expect(
+      zoneMarketShownStates(stored: stored, orderHasMarket: true, channelEnabled: true),
+      stored,
+    );
+  });
+
+  test('market va en el orden solo si algún selector está activo', () {
+    expect(zoneMarketOpen({'restaurants': 'active', 'markets': 'hidden'}), isTrue);
+    expect(zoneMarketOpen({'restaurants': 'hidden', 'markets': 'active'}), isTrue);
+    expect(zoneMarketOpen({'restaurants': 'coming_soon', 'markets': 'hidden'}), isFalse);
+  });
+
+  test('guardar sin tocar no escribe ni abre nada', () {
+    const shown = {'restaurants': 'hidden', 'markets': 'coming_soon'};
+    expect(zoneMarketModuleWrites(stored: stored, shown: shown, selected: shown), isEmpty);
+  });
+
+  test('abrir uno no abre el otro que estaba cerrado', () {
+    const closed = {'restaurants': 'active', 'markets': 'active'};
+    expect(
+      zoneMarketModuleWrites(
+        stored: closed,
+        shown: {'restaurants': 'hidden', 'markets': 'hidden'},
+        selected: {'restaurants': 'active', 'markets': 'hidden'},
+      ),
+      {'markets': 'hidden'},
+    );
+  });
+
+  test('cerrar los dos guarda lo elegido', () {
+    expect(
+      zoneMarketModuleWrites(
+        stored: stored,
+        shown: stored,
+        selected: {'restaurants': 'hidden', 'markets': 'coming_soon'},
+      ),
+      {'restaurants': 'hidden'},
+    );
+  });
+
+  test('canal y locales visibles se leen por entorno', () {
+    const data = {
+      'settings': {'preview_enabled': true, 'production_enabled': false},
+      'merchants': [
+        {'active': true, 'preview_visible': true, 'production_visible': false},
+      ],
+    };
+    expect(zoneMarketReadiness(data, 'preview'), (channelEnabled: true, hasVisibleMerchants: true));
+    expect(zoneMarketReadiness(data, 'production'), (channelEnabled: false, hasVisibleMerchants: false));
+    expect(zoneMarketReadiness(const [], 'production'), isNull);
+  });
+
+  test('abierto exige el canal y la zona', () {
+    Map<String, Object> data(bool channel, bool zone) =>
+        {'channel_enabled': channel, 'zone_enabled': zone, 'has_rates': true, 'visible_merchants': 2};
+    expect(zoneMarketOpenReadiness(data(true, true)), (channelEnabled: true, hasVisibleMerchants: true));
+    for (final (channel, zone) in [(true, false), (false, true), (false, false)]) {
+      expect(zoneMarketOpenReadiness(data(channel, zone))!.channelEnabled, isFalse);
+    }
+    expect(zoneMarketOpenReadiness(const []), isNull);
+  });
 }
