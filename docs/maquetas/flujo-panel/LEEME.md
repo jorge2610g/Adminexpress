@@ -75,4 +75,5 @@ Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciu
 Se edita en `generador/`, nunca en `proyecto/index.html`:
 
 - `rediseno_a.js` y `rediseno_b.js` (R), `propuesta.js` (P), `config.js` (Q), `hoy_a.js` (A y B), `hoy_b.js` (C y D), `hoy_c.js` (E a J), `interruptores.js` (lista de funciones), `datos.js`, `piezas.js`, `marco.js`, `estilos.css`.
+- `capturas/`: una imagen por código (174), con computadora y teléfono. Se rehacen al cambiar la maqueta.
 - `python3 -I armar.py` genera la página. Si se usa un icono nuevo: `python3 iconos.py <carpeta de Flutter>` antes (necesita `fonttools` y `brotli`).
