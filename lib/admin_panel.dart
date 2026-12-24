@@ -70,8 +70,8 @@ import 'admin_trip_integrity.dart';
 import 'admin_benefits.dart';
 import 'admin_dynamic_pricing.dart';
 import 'admin_detail_dialogs.dart';
-import 'admin_environment_reports.dart';
-import 'admin_environment_audit.dart';
+import 'admin_reports_audit.dart';
+import 'admin_reports_page.dart';
 import 'admin_manual_identity.dart';
 
 const Color adminBlue = Color(0xFF2563EB);
@@ -339,7 +339,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     return raw is List && raw.map((e) => e.toString()).contains(permission);
   }
   static const Set<int> _environmentFilteredSections = <int>{
-    0, 1, 2, 3, 4, 5, 6, 7, 9, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 29, 30,
+    0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 29, 30,
     31, 33, 34, 35, 36, 39, 40, 41, 43, 44,
   };
 
@@ -435,6 +435,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     // Builds (Android) solo se usa en Producción; en Prueba no aparece en el menú.
     if (index == 12 && !allowProduction) return false;
     if (index == 32 && adminAccess['role'] != 'super_admin') return false;
+    // «Quién hizo qué» abarca todas las ciudades: solo el administrador central.
+    if (index == 14 && !_centralAdmin) return false;
     // El panel Delivery unificado requiere funciones centrales. Para operadores
     // se autoriza solo el listado de entregas (sección 3), restringido por zona.
     if (index == 23 && adminAccess['role'] == 'operator') return false;
@@ -1300,7 +1302,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   }
 
   Widget _scopePill() {
-    final global = !_requiresZoneScope(section);
+    // Reportes muestra la ciudad elegida; sin ella, todas.
+    final global = !_requiresZoneScope(section) && !(section == 10 && _scopeReady);
     final shared = !_environmentFilteredSections.contains(section);
     // Billeteras y deudas muestran siempre el entorno de la cuenta con la que se entró.
     final account = section == 38 || section == 33;
@@ -1861,9 +1864,13 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           zoneId: adminZoneId,
         );
       case 10:
-        return AdminEnvironmentReportsPage(
-          includePreview: allowPreview,
-          includeProduction: allowProduction,
+        return AdminReportsPage(
+          key: ValueKey('reports-$revision-${_sectionChannel(10)}-$adminZoneId'),
+          channel: _sectionChannel(10),
+          zoneId: adminZoneId,
+          cities: _scopeCities,
+          detail: _centralAdmin,
+          onCancelled: _sectionAllowed(43) ? () => _openServices(tab: 'Cancelados') : null,
         );
       case 11:
         return AdminConfigurationPage(canEdit: !_readOnly, showLog: _centralAdmin);
@@ -1885,7 +1892,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           onFocused: () => _servicesFocus = null,
         );
       case 14:
-        return AdminEnvironmentAuditPage(
+        return AdminAuditTrailPage(
+          key: ValueKey('audit-$revision'),
           includePreview: allowPreview,
           includeProduction: allowProduction,
         );

@@ -16,3 +16,17 @@ return{admin_drivers_board_v1:b=>{const s=(b.p_search||'').toLowerCase(),x=all.f
  admin_document_review_overview_v1:b=>({counts:{pending:1},cases:[{id:'c1',kind:'driver_license',status:'pending',reasons:['number_mismatch'],blocks_online:true,is_blocking:true,min_confidence:.8,number_tail:'789',card_type:'new',account_code:'A1B2',created_at:h(1)}]}),
  admin_driver_review_people_v1:()=>({c1:{name:'Iván Lagos',driver_id:'d4'}}),
  admin_zone_list_scoped:()=>[{id:iq,name:'Iquique',city:'Iquique',country:'Chile',country_code:'CL',zone_key:'iquique',currency_code:'CLP'}]}};
+
+// Reportes: cifras inventadas.
+{const antes=exports.base;exports.base=x=>({...antes(x),
+ admin_report_summary_v2:()=>({trips_total:640,trips_completed:520,trips_cancelled:96,delivery_total:191,delivery_completed:160,delivery_cancelled:22,paid_volume:0,new_users:104,emergencies:2}),
+ admin_report_detail_v1:b=>{const tr=b.p_zone_id===x.tr,dias=Math.round((new Date(b.p_to)-new Date(b.p_from))/864e5),n=[58,63,81,94,72,61,87];
+  return{currency:tr?'BOB':'CLP',total:516,completed:420,cancelled:78,amount:tr?18420.5:1284000,new_customers:87,
+   by_day:Array.from({length:dias},(_,i)=>({day:new Date(+new Date(b.p_from)+i*864e5).toISOString().slice(0,10),total:n[i%7],completed:n[i%7]-9})),
+   by_service:(tr?['viaje','envio']:['viaje','envio','rest','super']).map((s,i)=>({service:s,total:[325,96,64,31][i],completed:[260,80,55,25][i]})),
+   why:[{reason:'sin_conductor',total:31},{reason:'cliente',total:22},{reason:'conductor',total:9},{reason:'local',total:6}]}},
+ admin_audit_list_v2:b=>b.p_channel==='preview'?[{id:9,admin_user_id:'a1',admin_name:'Administrador Demo',action:'set_driver_approval',entity_type:'driver_profile',created_at:x.h(30),details:{}}]:[
+  {id:1,admin_user_id:'a1',admin_name:'Administrador Demo',action:'set_driver_approval',entity_type:'driver_profile',created_at:x.h(1),details:{}},
+  {id:2,admin_user_id:'op1',admin_name:'Operador Demo',action:'driver_profile_change_reject',entity_type:'driver_profile',created_at:x.h(3),details:{}},
+  {id:3,admin_user_id:null,admin_name:null,action:'set_driver_approval',entity_type:'driver_profile',created_at:x.h(26),details:{source:'auto_approval'}}],
+ admin_panel_access_list:()=>[{user_id:'op1',access_role:'operator'},{user_id:'a1',access_role:'super_admin'}]});}
