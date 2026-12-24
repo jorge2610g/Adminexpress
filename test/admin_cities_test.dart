@@ -11,12 +11,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _zone = {
   'id': 'iq', 'name': 'Iquique', 'country': 'Chile', 'country_code': 'CL', 'currency_code': 'CLP', 'active': true,
-  'coverage_mode': 'radius', 'radius_km': 18, 'driver_registration_enabled': true, 'country_active': true,
+  'coverage_mode': 'radius', 'radius_km': 18, 'center_latitude': -20.23, 'center_longitude': -70.13, 'driver_registration_enabled': true, 'country_active': true,
   'passenger_landing_order': ['ride', 'delivery'],
 };
 
 void main() {
   final calls = <String, List<Map<String, dynamic>>>{};
+  var restaurants = 'coming_soon';
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +28,7 @@ void main() {
       final params = Map<String, dynamic>.from(sent is Map ? sent : const {});
       (calls[name] ??= []).add(params);
       final body = switch (name) {
+        'admin_environment_allowed' => true,
         'admin_country_list' => [
             {'country_code': 'CL', 'name': 'Chile', 'active': true},
             {'country_code': 'BO', 'name': 'Bolivia', 'active': true},
@@ -43,7 +45,7 @@ void main() {
             {'service_key': 'motorcycle', 'enabled': true, 'passenger_visible': true},
           ],
         'admin_zone_market_modules_v1' => [
-            {'module_key': 'restaurants', 'state': 'coming_soon'},
+            {'module_key': 'restaurants', 'state': restaurants},
             {'module_key': 'markets', 'state': 'hidden'},
           ],
         'admin_payment_method_catalog_list' => [
@@ -58,7 +60,10 @@ void main() {
     }));
   });
   tearDownAll(() async => Supabase.instance.dispose());
-  setUp(calls.clear);
+  setUp(() {
+    calls.clear();
+    restaurants = 'coming_soon';
+  });
 
   Future<void> show(WidgetTester tester, {bool all = true, double width = 1200}) async {
     tester.view.physicalSize = Size(width, 2600);
@@ -103,4 +108,37 @@ void main() {
     expect(saved['p_name'], 'Sector nocturno');
     expect(saved['p_severity'], 3);
   });
+
+  for (final open in [false, true]) {
+    testWidgets(open ? 'elegir Activo abre Market y avisa que no hay locales' : 'guardar sin tocar no abre pedidos cerrados',
+        (tester) async {
+      restaurants = 'active';
+      await show(tester);
+      await tester.tap(find.text('Editar ciudad').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Express Market'), findsNothing);
+      expect(find.text('Restaurante y Supermercado (Producción)'), findsOneWidget);
+      expect(find.text('Activo: recibe pedidos. Muy pronto: se ve en la app, pero no se abre. Oculto: no se ve.'),
+          findsOneWidget);
+      final selector = find.byType(DropdownButtonFormField<String>).first;
+      expect(find.descendant(of: selector, matching: find.text('Oculto')), findsWidgets);
+      expect(find.textContaining('Todavía no hay locales'), findsNothing);
+      if (open) {
+        await tester.ensureVisible(selector);
+        await tester.tap(selector);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Activo').last);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Todavía no hay locales'), findsOneWidget);
+      }
+      await tester.tap(find.text('Guardar zona y cobertura'));
+      await tester.pumpAndSettle();
+      final order = calls['admin_update_zone_landing']!.single['p_order'];
+      expect(order, open ? ['ride', 'market'] : ['ride']);
+      expect(calls['admin_marketplace_update_settings']?.length ?? 0, open ? 1 : 0);
+      // Restaurante ya estaba guardado como activo: no hace falta escribirlo.
+      expect(calls['admin_set_zone_market_module_v1'], isNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

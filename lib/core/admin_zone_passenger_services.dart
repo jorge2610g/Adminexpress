@@ -19,6 +19,10 @@ String zonePassengerStartHint(List<String> modules) {
         return '1 servicio · abrir Viajes directamente';
       case 'delivery':
         return '1 servicio · abrir Envíos directamente';
+      case 'restaurants':
+        return '1 servicio · abrir Restaurante directamente';
+      case 'markets':
+        return '1 servicio · abrir Supermercado directamente';
       default:
         return '1 servicio · abrir Market directamente';
     }
@@ -116,4 +120,55 @@ List<Map<String, dynamic>> zonePassengerServiceChanges({
     });
   }
   return updates;
+}
+
+/// Market del entorno según `admin_marketplace_state_scoped`: canal encendido y
+/// algún comercio visible. null si la respuesta no se entiende.
+({bool channelEnabled, bool hasVisibleMerchants})? zoneMarketReadiness(
+  Object? data,
+  String channel,
+) {
+  if (data is! Map) return null;
+  final env = channel == 'preview' ? 'preview' : 'production';
+  final settings = data['settings'];
+  final merchants = data['merchants'];
+  return (
+    channelEnabled: settings is Map && settings['${env}_enabled'] == true,
+    hasVisibleMerchants: merchants is List &&
+        merchants.whereType<Map>().any(
+              (m) => m['active'] == true && m['${env}_visible'] == true,
+            ),
+  );
+}
+
+/// Estado que muestran los selectores Restaurante y Supermercado. Un «active»
+/// guardado sin 'market' en el orden de la zona (o con el canal apagado) no
+/// recibe pedidos: se muestra «hidden» para que guardar no los abra sin querer.
+Map<String, String> zoneMarketShownStates({
+  required Map<String, String> stored,
+  required bool orderHasMarket,
+  required bool channelEnabled,
+}) => {
+      for (final e in stored.entries)
+        e.key: e.value == 'active' && !(orderHasMarket && channelEnabled)
+            ? 'hidden'
+            : e.value,
+    };
+
+/// 'market' va en el orden de la zona si y solo si algún selector está activo.
+bool zoneMarketOpen(Map<String, String> states) => states.containsValue('active');
+
+/// Selectores que hay que guardar. Si la zona queda abierta, todo lo que difiera
+/// de lo guardado (un «active» oculto se abriría solo); si no, solo lo que la
+/// persona cambió.
+Map<String, String> zoneMarketModuleWrites({
+  required Map<String, String> stored,
+  required Map<String, String> shown,
+  required Map<String, String> selected,
+}) {
+  final base = zoneMarketOpen(selected) ? stored : shown;
+  return {
+    for (final e in selected.entries)
+      if (e.value != base[e.key]) e.key: e.value,
+  };
 }

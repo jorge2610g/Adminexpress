@@ -1,3 +1,8 @@
+## 2026-12-24 · Editar zona: Restaurante y Supermercado mandan sobre Market (PR #NNN)
+
+- Se quitó la casilla «Express Market · Delivery»: quedan los selectores Restaurante y Supermercado. Con alguno en «Activo» se abre Market en la zona (y el canal del entorno); sin ninguno, se cierra. Un «Activo» guardado con Market cerrado se muestra «Oculto».
+- Tarjetas de Ciudades, texto de «Barra de la app» y «Muy pronto» de vehículos alineados con lo que hace la app. Maqueta igual.
+
 ## 2026-12-24 · Express Admin 1.1.6 (54): accesos del Inicio de dos en dos (#390)
 
 - En el teléfono los seis accesos son cuadros de dos en dos, con número, icono y título. En la computadora no cambian. Panel, maqueta y APK, pedido por el propietario.
