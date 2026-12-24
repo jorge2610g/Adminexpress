@@ -1,3 +1,7 @@
+## 2026-12-24 · Express Admin 1.1.5 (53), web y APK (#389)
+
+- La app Android trae el diseño nuevo del panel (#386, #387 y #388). Pedido por el propietario.
+
 ## 2026-12-24 · Inicio: las tarjetas siempre a la vista (#388)
 
 - Los seis accesos del Inicio se ven siempre (cada persona, los de sus permisos): primero los que tienen algo pendiente; los que están en cero, en gris. Pedido del propietario. La maqueta cambia igual.
