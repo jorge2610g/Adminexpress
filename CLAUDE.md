@@ -87,6 +87,9 @@ En resumen: una sola implementación compartida, más una rama temporal `preview
 
 Todo cambio de pantalla o de flujo del panel se hace a la vez en la maqueta (`docs/maquetas/flujo-panel/` y su artefacto https://claude.ai/artifact/XrTeaaN21vdmWVZLYQYVcg) y en el código. Las otras tres maquetas y el orden de trabajo están en `Expressdelivery/docs/maquetas/LEEME.md`.
 
-## Flujo de agentes (2026-12-12)
+## Flujo de agentes: modelos fijos (propietario, 2026-12-24)
 
-Opus piensa y coordina; `programador` (Sonnet 5.6, `.claude/agents/programador.md`) escribe el código; `explorador` (Haiku, `.claude/agents/explorador.md`) lee el código antes de cambiar y revisa el diff después. El coordinador abre el PR, espera CI y publica según las reglas de arriba.
+- **Opus 5.6** piensa, coordina y revisa. **`programador` = Sonnet 5.6** escribe el código. **`explorador` = Haiku** lee, busca y revisa el diff.
+- Todo agente se lanza con uno de esos dos tipos, que ya tienen el modelo fijado en `.claude/agents/`. Prohibido usar Opus en un agente o lanzar los tipos incluidos (`Explore`, `general-purpose`, `Plan`, copias de la sesión) para leer o revisar: heredan Opus y gastan muchos más tokens. Si alguna vez no hay otra opción, se indica `model: haiku` (leer) o `model: sonnet` (programar).
+- No se lanzan varios exploradores para lo que puede hacer uno o una búsqueda directa.
+- El coordinador abre el PR, espera CI y publica según las reglas de arriba.
