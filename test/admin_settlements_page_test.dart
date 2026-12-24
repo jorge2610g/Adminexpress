@@ -61,12 +61,10 @@ void main() {
     expect(find.text('Número de cuenta'), findsOneWidget);
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Confirmar recibido'), 200,
-        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Confirmar'));
     await tester.pumpAndSettle();
-    expect(find.text('Semana del 14 dic al 20 dic'), findsWidgets);
-    expect(find.text('Confirmar recibido'), findsOneWidget);
-    await tester.tap(find.text('Confirmar recibido'));
+    expect(find.text('14 dic al 20 dic'), findsWidgets);
+    await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
     expect(find.text('Confirmar dinero recibido'), findsOneWidget);
     await tester.tap(find.text('Cancelar'));
@@ -74,8 +72,8 @@ void main() {
 
     await tester.drag(find.byType(ListView), const Offset(0, 2000));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Por pagar al local (1)'));
-    await tester.tap(find.text('Por pagar al local (1)'));
+    await tester.ensureVisible(find.text('Por pagar al local'));
+    await tester.tap(find.text('Por pagar al local'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Banco Estado'), findsOneWidget);
     await tester.tap(find.text('1 pedido'));
@@ -90,8 +88,8 @@ void main() {
 
     await tester.drag(find.byType(ListView), const Offset(0, 2000));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Semana en curso (1)'));
-    await tester.tap(find.text('Semana en curso (1)'));
+    await tester.ensureVisible(find.text('Semana en curso'));
+    await tester.tap(find.text('Semana en curso'));
     await tester.pumpAndSettle();
     expect(find.text('Sushi · 1 pedido'), findsOneWidget);
     expect(tester.takeException(), isNull);

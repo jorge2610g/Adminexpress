@@ -20,25 +20,22 @@ void main() {
     return text.substring(a, b);
   }
 
+  late String module;
+  late String emergencies;
+
   setUpAll(() {
     panel = File('lib/admin_panel.dart').readAsStringSync();
     pubspec = File('pubspec.yaml').readAsStringSync();
-    security = between(panel, '  Widget _security() {', '  void _openEmergencyDetail(');
-    alertsView = between(
-      panel,
-      'class _SecurityAlertsView extends StatefulWidget',
-      'class _EmergencyDetailDialog extends StatefulWidget',
-    );
-    dialog = between(
-      panel,
-      'class _EmergencyDetailDialog extends StatefulWidget',
-      'class _ScopeSelectionRequired',
-    );
+    module = File('lib/admin_alerts_module.dart').readAsStringSync();
+    emergencies = File('lib/admin_alerts_emergencies.dart').readAsStringSync();
+    security = between(panel, '  Widget _alerts(int value) {', '  void _openEmergencyDetail(');
+    alertsView = module.substring(module.indexOf('class AdminAlertsFrame extends StatefulWidget'));
+    dialog = emergencies.substring(emergencies.indexOf('Future<void> openEmergencyMap('));
   });
 
   group('lista de alertas', () {
     test('la sección usa la vista con refresco y no realtime', () {
-      expect(security, contains('return _SecurityAlertsView('));
+      expect(security, contains('return AdminAlertsFrame('));
       expect(security, contains('revision: revision,'));
       expect(alertsView, contains('Duration(seconds: 10)'));
       expect(alertsView, contains('Timer.periodic(_pollEvery'));
@@ -63,9 +60,9 @@ void main() {
       expect(alertsView, contains("'sounds/alerta_sos.wav'"));
     });
 
-    test('el sonido necesita un clic: botón «Activar sonido de alertas»', () {
-      expect(alertsView, contains("'Activar sonido de alertas'"));
-      expect(alertsView, contains('if (!_alertSoundUnlocked) return;'));
+    test('el sonido necesita un clic: botón «Activar sonido»', () {
+      expect(alertsView, contains("'Activar sonido'"));
+      expect(alertsView, contains('if (!_alertSoundUnlocked || _alertSoundMuted) return;'));
     });
 
     test('el audio y su archivo están declarados en el proyecto', () {
@@ -80,20 +77,17 @@ void main() {
   });
 
   group('detalle de la alerta', () {
-    test('_security() abre el detalle al tocar una alerta', () {
-      expect(security, contains('onTap: () => _openEmergencyDetail('));
+    test('el módulo abre el detalle desde la tarjeta y desde el aviso', () {
+      expect(security, contains('onOpen: _openEmergencyDetail,'));
       expect(security, contains('onOpenAlert: (row) => _openEmergencyDetail('));
+      expect(dialog, contains('widget.onOpen(id)'));
     });
 
     test('llama admin_emergency_detail_v1 con p_emergency_id y p_channel', () {
-      final open = between(
-        panel,
-        '  void _openEmergencyDetail(',
-        '/// Sonido de alerta desbloqueado',
-      );
-      expect(open, contains("'admin_emergency_detail_v1'"));
-      expect(open, contains("'p_emergency_id': emergencyId"));
-      expect(open, contains("'p_channel': _sectionChannel(6)"));
+      final load = between(panel, '  Future<Map<String, dynamic>> _emergencyDetail(', '  /// Abre el detalle de una alerta.');
+      expect(load, contains("'admin_emergency_detail_v1'"));
+      expect(load, contains("'p_emergency_id': emergencyId"));
+      expect(load, contains("'p_channel': _sectionChannel(6)"));
     });
 
     test('pasajero a la izquierda y conductor a la derecha en pantalla ancha', () {
@@ -154,8 +148,8 @@ void main() {
       expect(dialog, isNot(contains('sendEmail')));
     });
 
-    test('el panel importa url_launcher para abrir el mapa', () {
-      expect(panel, contains("import 'package:url_launcher/url_launcher.dart';"));
+    test('las emergencias importan url_launcher para abrir el mapa', () {
+      expect(emergencies, contains("import 'package:url_launcher/url_launcher.dart';"));
       expect(dialog, contains('launchUrl(uri, mode: LaunchMode.externalApplication)'));
     });
   });
@@ -177,7 +171,8 @@ void main() {
 
     test('Resolver depende del permiso safety_sos.resolve', () {
       expect(security, contains("final canResolve = _can('safety_sos.resolve');"));
-      expect(security, contains('trailing: !canResolve'));
+      expect(security, contains('canResolve: canResolve,'));
+      expect(dialog, contains('if (widget.canResolve) ...['));
       expect(dialog, contains('if (widget.canResolve)'));
     });
   });

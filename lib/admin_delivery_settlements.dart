@@ -3,6 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'admin_express_payouts.dart';
+import 'admin_module_ui.dart';
+import 'admin_people_board.dart';
+import 'admin_services_dialogs.dart' show SvChip, SvNote;
+import 'admin_services_model.dart';
+import 'admin_stores_list.dart' show storeIcon;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/admin_restaurant_ui.dart';
@@ -48,7 +53,9 @@ class _AdminDeliverySettlementsPageState
     extends State<AdminDeliverySettlementsPage> {
   late Future<Map<String, dynamic>> _future;
   final _receipts = <String, Future<String>>{};
-  String _filter = 'open';
+  /// Sin elegir, abre lo que hay por confirmar; si no hay, lo que falta pagar.
+  String? _filter;
+  String _query = '';
   bool _busy = false;
 
   @override
@@ -236,22 +243,13 @@ class _AdminDeliverySettlementsPageState
     }
   }
 
-  Widget _accountCard(Map<String, dynamic>? account, bool canEdit) => RestCard(
-        title: 'Cuenta para recibir pagos',
-        icon: Icons.account_balance_outlined,
-        subtitle: account == null
-            ? 'Los locales todavía no saben a dónde transferir.'
-            : null,
-        margin: const EdgeInsets.only(bottom: 12),
-        trailing: canEdit
-            ? TextButton(
-                onPressed: () => _editAccount(account),
-                child: Text(account == null ? 'Agregar' : 'Editar'))
-            : null,
-        child: account == null
-            ? const SizedBox.shrink()
-            : Text(
-                [
+  Widget _accountCard(Map<String, dynamic>? account, bool canEdit) => AdminCard(children: [
+        AdminRow(
+          icon: Icons.account_balance_rounded,
+          title: 'Cuenta donde te pagan',
+          subtitle: account == null
+              ? 'Los locales todavía no saben a dónde transferir.'
+              : [
                   account['bank_name'], account['account_type'],
                   account['account_number'], account['holder_name'],
                   account['holder_tax_id'], account['email'], //
@@ -259,8 +257,15 @@ class _AdminDeliverySettlementsPageState
                     .map((e) => e?.toString().trim() ?? '')
                     .where((e) => e.isNotEmpty)
                     .join(' · '),
-                style: const TextStyle(fontSize: 13.5, height: 1.4)),
-      );
+          buttons: [
+            if (canEdit)
+              OutlinedButton(
+                  onPressed: () => _editAccount(account),
+                  child: Text(account == null ? 'Agregar' : 'Editar')),
+          ],
+          last: true,
+        ),
+      ]);
 
   Future<void> _review(Map<String, dynamic> cut, bool approve) async {
     if (_busy) return;
@@ -429,7 +434,7 @@ class _AdminDeliverySettlementsPageState
     );
   }
 
-  Widget _cutCard(Map<String, dynamic> cut, bool canReview) {
+  Widget _cutCard(Map<String, dynamic> cut) {
     final currency = cut['currency_code']?.toString() ?? '';
     final status = cut['status']?.toString() ?? 'pending';
     final (label, tone) = switch (status) {
@@ -476,24 +481,50 @@ class _AdminDeliverySettlementsPageState
           _receipt(receipt),
         ],
         if (orders.isNotEmpty) _orders(orders, currency),
-        if (status == 'under_review') ...[
-          const SizedBox(height: 10),
-          if (canReview)
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              FilledButton.icon(
-                  onPressed: _busy ? null : () => _review(cut, true),
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Confirmar recibido')),
-              OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _review(cut, false),
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  label: const Text('Rechazar aviso')),
-            ])
-          else
-            const Text('Lo confirma el administrador principal.',
-                style: TextStyle(fontSize: 12, color: RestUi.muted)),
-        ],
       ]),
+    );
+  }
+
+  Widget _cutRow(Map<String, dynamic> cut, bool canReview) {
+    final status = cut['status']?.toString() ?? 'pending';
+    final receipt = cut['receipt_path']?.toString() ?? '';
+    void detail() => showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            insetPadding: const EdgeInsets.all(14),
+            content: SizedBox(width: 520, child: SingleChildScrollView(child: _cutCard(cut))),
+            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cerrar'))],
+          ),
+        );
+    return AdminRow(
+      leading: storeIcon(const {}),
+      title: cut['merchant_name']?.toString() ?? 'Local',
+      subtitle: '${settlementDate(cut['week_start'])} al ${settlementDate(cut['week_end'])}',
+      value: Text(adminMoney(cut['amount'], cut['currency_code']?.toString()),
+          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+      chips: [
+        if (status == 'paid') const SvChip('Pagado', svGreen),
+        if (status == 'rejected') const SvChip('Aviso rechazado', svRed),
+        if (status != 'paid' && status != 'rejected' && status != 'under_review') const SvChip('Esperando pago', svAmber),
+        if (status == 'under_review' && !canReview) const SvChip('Lo confirma el principal', svAmber),
+      ],
+      buttons: [
+        if (status == 'under_review') ...[
+          if (receipt.isNotEmpty || (cut['reference']?.toString() ?? '').isNotEmpty)
+            OutlinedButton.icon(
+                onPressed: detail,
+                icon: const Icon(Icons.visibility_outlined, size: 17),
+                label: const Text('Comprobante')),
+          if (canReview) ...[
+            FilledButton(onPressed: _busy ? null : () => _review(cut, true), child: const Text('Confirmar')),
+            OutlinedButton(
+                style: OutlinedButton.styleFrom(foregroundColor: svRed),
+                onPressed: _busy ? null : () => _review(cut, false),
+                child: const Text('Rechazar')),
+          ],
+        ],
+      ],
+      onTap: detail,
     );
   }
 
@@ -584,114 +615,76 @@ class _AdminDeliverySettlementsPageState
             (cuts.isEmpty ? '' : cuts.first['currency_code']?.toString() ?? '');
         final review = cuts.where((c) => c['status'] == 'under_review').toList();
         final open = cuts.where((c) => c['status'] != 'paid').toList();
+        final waiting = open.where((c) => c['status'] != 'under_review').toList();
         final paid = cuts.where((c) => c['status'] == 'paid').toList();
-        final shown = switch (_filter) {
+        final filter = _filter ?? (review.isEmpty ? 'open' : 'review');
+        bool match(Map<String, dynamic> r) =>
+            _query.isEmpty || '${r['merchant_name']}'.toLowerCase().contains(_query);
+        final shown = (switch (filter) {
           'review' => review,
           'paid' => paid,
-          _ => open,
-        };
-        final filters = [
-          ('open', 'Por cobrar', open.length),
-          ('review', 'Por revisar', review.length),
-          ('paid', 'Pagados', paid.length),
-          if (data.containsKey('payable'))
-            ('payable', 'Por pagar al local', payable.length),
-          if (data.containsKey('open_week'))
-            ('week', 'Semana en curso', week.length),
-        ];
+          'payable' => payable,
+          'week' => week,
+          _ => waiting,
+        })
+            .where(match)
+            .toList();
         const empty = {
-          'open': 'Ningún local debe un corte cerrado. Los cortes se crean solos '
-              'cada lunes con las entregas de la semana anterior.',
+          'open': 'No hay cortes esperando pago. Los cortes se crean solos cada lunes '
+              'con las entregas de la semana anterior.',
           'review': 'No hay pagos informados por revisar.',
           'paid': 'Todavía no hay cortes pagados.',
           'payable': 'Express no debe dinero a ningún local.',
           'week': 'Esta semana todavía no hay entregas por liquidar.',
         };
-        final isEmpty = switch (_filter) {
-          'payable' => payable.isEmpty,
-          'week' => week.isEmpty,
-          _ => shown.isEmpty,
-        };
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          Row(children: [
-            const Expanded(
-              child: Text('Liquidaciones',
-                  style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: RestUi.ink)),
-            ),
-            IconButton(
-                tooltip: 'Actualizar',
-                onPressed: () => setState(_reload),
-                icon: const Icon(Icons.refresh_rounded)),
-          ]),
-          const SizedBox(height: 8),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              child: RestKpi(
-                  label: 'Te deben',
-                  value: adminMoney(settlementSum(open), currency),
-                  caption: review.isEmpty
-                      ? 'Cortes cerrados'
-                      : '${review.length} por revisar'),
-            ),
-            if (data.containsKey('payable')) ...[
-              const SizedBox(width: 12),
-              Expanded(
-                child: RestKpi(
-                    label: 'Debes a locales',
-                    value: adminMoney(settlementSum(payable), currency),
-                    caption: 'Cobros por QR'),
-              ),
-            ],
-          ]),
-          const SizedBox(height: 12),
-          _accountCard(
-              data['account'] is Map
-                  ? Map<String, dynamic>.from(data['account'] as Map)
-                  : null,
-              canReview),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (final (key, label, count) in filters)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(count == 0 ? label : '$label ($count)'),
-                    selected: _filter == key,
-                    onSelected: (_) => setState(() => _filter = key),
-                  ),
-                ),
+        return AdminModulePage(
+          onRefresh: () async => setState(_reload),
+          children: [
+            AdminFigures([
+              ('Por cobrar', adminMoney(settlementSum(open), currency), svAmber),
+              if (data.containsKey('payable'))
+                ('Debes a locales', adminMoney(settlementSum(payable), currency), null),
             ]),
-          ),
-          const SizedBox(height: 12),
-          if (isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 12),
-              child: Text(empty[_filter]!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: RestUi.muted, height: 1.4)),
-            )
-          else if (_filter == 'payable')
-            for (final row in payable) _payableCard(row, currency)
-          else if (_filter == 'week')
-            RestCard(
-              title: 'Se cierra el lunes',
-              icon: Icons.schedule_rounded,
-              child: Column(children: [
-                for (final row in week)
+            _accountCard(
+                data['account'] is Map
+                    ? Map<String, dynamic>.from(data['account'] as Map)
+                    : null,
+                canReview),
+            AdminCard(children: [
+              TextField(
+                decoration: const InputDecoration(labelText: 'Buscar corte'),
+                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+              ),
+              const SizedBox(height: 8),
+              CountTabs(
+                tabs: [
+                  ('review', 'Por confirmar', review.length),
+                  ('open', 'Por pagar', waiting.length),
+                  ('paid', 'Pagados', paid.length),
+                  if (data.containsKey('payable')) ('payable', 'Por pagar al local', payable.length),
+                  if (data.containsKey('open_week')) ('week', 'Semana en curso', week.length),
+                ],
+                value: filter,
+                onChanged: (v) => setState(() => _filter = v),
+              ),
+              const SizedBox(height: 8),
+              if (shown.isEmpty)
+                PeopleEmpty(empty[filter]!, icon: Icons.receipt_long_outlined)
+              else if (filter == 'payable')
+                for (final row in shown) _payableCard(row, currency)
+              else if (filter == 'week') ...[
+                const SvNote('Se cierra el lunes.', svGray, Icons.schedule_rounded),
+                for (final row in shown)
                   _line(
                       '${row['merchant_name']} · '
                       '${row['orders'] == 1 ? '1 pedido' : '${row['orders']} pedidos'}',
                       adminMoney(row['amount'], currency),
                       strong: true),
-              ]),
-            )
-          else
-            for (final cut in shown) _cutCard(cut, canReview),
-        ]);
+              ] else
+                for (final cut in shown) _cutRow(cut, canReview),
+            ]),
+          ],
+        );
       },
     );
   }

@@ -10,7 +10,7 @@ void main() {
     expect(panel, contains('onTap: _zoneScoped ? null : _openScope'));
     expect(panel, contains('section = available.first;'));
     expect(panel, contains("index == 23 && adminAccess['role'] == 'operator'"));
-    expect(panel, contains("trailing: !canResolve"));
+    expect(panel, contains("canResolve: canResolve,"));
   });
 
   test('alta protegida y limpieza de cuentas ante error', () {

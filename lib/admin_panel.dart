@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
-import 'core/admin_money.dart';
 import 'admin_push_target.dart';
 import 'core/admin_page_visibility.dart';
 import 'core/admin_ui.dart';
@@ -17,8 +16,6 @@ import 'core/admin_zone_clock.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
-import 'package:audioplayers/audioplayers.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show ResizeMode, TransformOptions;
 
@@ -28,6 +25,9 @@ import 'admin_csv_download.dart';
 import 'admin_trip_ranking_export.dart';
 import 'admin_runtime_scope.dart';
 import 'admin_control_sections.dart';
+import 'admin_alerts_emergencies.dart';
+import 'admin_alerts_integrity.dart';
+import 'admin_alerts_module.dart';
 import 'admin_comm_support_avisos.dart';
 import 'core/admin_responsive.dart';
 import 'admin_services_board.dart';
@@ -67,7 +67,6 @@ import 'admin_delivery_unified.dart';
 import 'admin_delivery_settlements.dart';
 import 'admin_driver_priority.dart';
 import 'admin_driver_championship.dart';
-import 'admin_trip_integrity.dart';
 import 'admin_benefits.dart';
 import 'admin_dynamic_pricing.dart';
 import 'admin_detail_dialogs.dart';
@@ -704,7 +703,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     await Future.wait([
       count(6, () async => (await _emergenciesList()).length),
       count(39, () async =>
-          _list(await supabase.rpc('admin_trip_integrity_list', params: {...scope, 'p_status': 'pending'})).length),
+          _list(await supabase.rpc('admin_trip_integrity_list', params: {...scope, 'p_status': 'open'})).length),
       count(40, () async {
         var waiting = _list(await supabase
             .rpc(AdminDriverRequestsRpc.list, params: {...scope, 'p_status': 'pending'})).length;
@@ -1607,10 +1606,12 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       );
 
   // Pantallas que ya traen sus reglas en pestañas.
-  static const _withRules = {4, 8, 20, 23, 35, 38, 40, 42, 44, 45};
+  static const _alertSections = {6, 39};
+  static const _withRules = {4, 8, 20, 35, 38, 40, 42, 44, 45};
 
   /// Todas las pestañas del módulo en una sola fila: sus pantallas y las reglas de cada una.
   Widget _module(int value) {
+    if (_alertSections.contains(value)) return _body(value);
     final item = adminMenuItemOf(value);
     final siblings = item?.sections.where(_sectionAllowed).toList() ?? const <int>[];
     if (siblings.length < 2 || !siblings.contains(value)) return _body(value);
@@ -1660,7 +1661,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       case 5:
         return _userList();
       case 6:
-        return _security();
+      case 39:
+        return _alerts(value);
       case 7:
         return DefaultTabController(
           key: ValueKey('unified-zones-$adminZoneId-shared'),
@@ -1937,12 +1939,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
             onOpenDriver: (id) => _openDriverRecord(id, 40),
           ),
         );
-      case 39:
-        return AdminTripIntegrityPage(
-          channel: _sectionChannel(39),
-          zoneId: adminZoneId,
-          canEdit: !_readOnly,
-        );
       case 38:
         return _moduleWithRules(38, 'Billeteras', Icons.account_balance_wallet_outlined, () {
           return AdminWalletsPage(
@@ -1986,20 +1982,19 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                 zoneId: adminZoneId!,
               );
       case 23:
-        return _moduleWithRules(23, 'Módulo', Icons.storefront_rounded, () {
-          return AdminDeliveryUnifiedPage(
-            onOpenServices: () => _openServices(tab: 'Todos'),
-            channel: _sectionChannel(23),
-            countryCode: adminCountryCode,
-            zoneId: adminZoneId,
-            readOnly: _readOnly,
-          );
-        }, [
-          AdminModuleTab('Reglas de pedidos', Icons.tune_rounded, (_) => AdminRulesPage(
+        return AdminDeliveryUnifiedPage(
+          onOpenServices: () => _openServices(tab: 'Todos'),
+          onOpenOrder: (id) => _openServices(tab: 'Todos', id: id),
+          channel: _sectionChannel(23),
+          countryCode: adminCountryCode,
+          zoneId: adminZoneId,
+          readOnly: _readOnly,
+          settings: (extras) => AdminRulesPage(
             icon: Icons.tune_rounded,
             title: 'Reglas de pedidos',
             subtitle: 'Restaurante, súper y envíos.',
             channel: _sectionChannel(23), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
+            after: extras,
             groups: const [
               AdminRuleGroup('El local', [
                 'marketplace_courier_live_map_enabled',
@@ -2009,8 +2004,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                 'service_arrival_radius_enabled',
               ]),
             ],
-          )),
-        ]);
+          ),
+        );
       case 24:
         return AdminMarketplacePhase2Page(
           channel: _sectionChannel(24),
@@ -2558,41 +2553,76 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Widget _security() {
+  /// Módulo Alertas: emergencias y, para el super admin, lo de viajes sospechosos.
+  Widget _alerts(int value) {
+    final channel = _sectionChannel(39), zone = adminZoneId!;
     final canResolve = _can('safety_sos.resolve');
-    return _SecurityAlertsView(
+    final suspects = _sectionAllowed(39);
+    void changed() => _refreshAttention(force: true);
+    return AdminAlertsFrame(
+      key: ValueKey('alerts-$zone-${_sectionChannel(6)}'),
       revision: revision,
       loadAlerts: _emergenciesList,
       onOpenAlert: (row) => _openEmergencyDetail(row['id'].toString()),
-      itemBuilder: (row) => Card(
-        margin: const EdgeInsets.only(bottom: 10),
-        elevation: 0,
-        child: ListTile(
-          onTap: () => _openEmergencyDetail(row['id'].toString()),
-          leading: const CircleAvatar(
-            backgroundColor: Color(0xFFFFE4E8),
-            child: Icon(Icons.sos_rounded, color: Color(0xFFD92D20)),
-          ),
-          title: Text(
-            row['user_name']?.toString().trim().isNotEmpty == true
-                ? row['user_name'].toString()
-                : 'Usuario Express',
-          ),
-          subtitle: Text(
-            '${(row['status'] ?? 'open').toString()} · ${_formatDate(row['created_at'])}',
-          ),
-          // Resolver depende del permiso `safety_sos.resolve` (el administrador completo siempre puede).
-          trailing: !canResolve
-              ? null
-              : FilledButton.icon(
-                  onPressed: () => _resolveEmergency(row['id'].toString()),
-                  icon: const Icon(Icons.check_circle_outline_rounded),
-                  label: const Text('Resolver'),
-                ),
+      onCount: (n) => adminPending.value = {...adminPending.value, 6: n},
+      watch: _sectionAllowed(6),
+      child: AdminZoneRides(
+        channel: channel,
+        zoneId: zone,
+        revision: revision,
+        load: loadZoneServices,
+        builder: (context, umbrellas) => ValueListenableBuilder<Map<int, int>>(
+          valueListenable: adminPending,
+          builder: (context, pending, _) {
+            final tabs = [
+              if (_sectionAllowed(6))
+                AdminModuleTab('Emergencias', Icons.sos_rounded, count: pending[6] ?? 0, (_) => AdminEmergenciesTab(
+                  loadDetail: _emergencyDetail,
+                  onResolve: _resolveEmergency,
+                  onOpen: _openEmergencyDetail,
+                  canResolve: canResolve,
+                  onChat: !_centralAdmin ? null : (id, name) => showPersonSupportChat(context, channel: _sectionChannel(6), userId: id, name: name),
+                )),
+              if (suspects) ...[
+                AdminModuleTab('Viajes sospechosos', Icons.policy_outlined, count: pending[39] ?? 0, (_) => AdminSuspectTripsTab(
+                  channel: channel, zoneId: zone, revision: revision, canEdit: !_readOnly, onChanged: changed,
+                  onOpenDriver: _readOnly ? null : (id) => _openDriverRecord(id, 39),
+                )),
+                AdminModuleTab('Conductores sancionados', Icons.person_off_outlined, (_) => AdminSanctionedTab(
+                  channel: channel, zoneId: zone, revision: revision, canEdit: !_readOnly,
+                )),
+                if (umbrellas)
+                  AdminModuleTab('Sombrillas', Icons.beach_access_outlined, (_) => AdminUmbrellaTab(
+                    channel: channel, zoneId: zone, revision: revision, canEdit: !_readOnly,
+                  )),
+                AdminModuleTab('Avisos enviados', Icons.notifications_active_outlined, (_) => AdminSentNoticesTab(
+                  channel: channel, zoneId: zone, revision: revision,
+                )),
+              ],
+            ];
+            final first = _sectionAllowed(6) ? 1 : 0;
+            // Se guarda cuál es la pestaña, no su posición: «Sombrillas» puede aparecer o no.
+            final ids = [if (suspects) ...[0, 1, if (umbrellas) 2, 3]];
+            final at = ids.indexOf(_moduleTabs[39] ?? 0);
+            return AdminModuleTabs(
+              tabs: tabs,
+              selected: value == 6 ? 0 : first + (at < 0 ? 0 : at),
+              onSelected: (tab) {
+                final next = tab < first ? 6 : 39;
+                if (next != section) _goTo(next);
+                setState(() => _moduleTabs[next] = next == 6 ? 0 : ids[tab - first]);
+              },
+            );
+          },
         ),
       ),
     );
   }
+
+  Future<Map<String, dynamic>> _emergencyDetail(String emergencyId) async => _map(await supabase.rpc(
+        'admin_emergency_detail_v1',
+        params: {'p_emergency_id': emergencyId, 'p_channel': _sectionChannel(6)},
+      ));
 
   /// Abre el detalle de una alerta. Solo se resuelve desde el popup si el
   /// usuario es admin central y el panel no está en solo lectura.
@@ -2600,623 +2630,11 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     final canResolve = _can('safety_sos.resolve');
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => _EmergencyDetailDialog(
-        loadDetail: () async => _map(await supabase.rpc(
-          'admin_emergency_detail_v1',
-          params: {
-            'p_emergency_id': emergencyId,
-            'p_channel': _sectionChannel(6),
-          },
-        )),
+      builder: (dialogContext) => AdminEmergencyDetailDialog(
+        loadDetail: () => _emergencyDetail(emergencyId),
         canResolve: canResolve,
         onResolve: () => _resolveEmergency(emergencyId),
       ),
-    );
-  }
-}
-
-/// Sonido de alerta desbloqueado por un clic del usuario. Los navegadores solo
-/// permiten audio después de una interacción; el estado dura lo que la página.
-bool _alertSoundUnlocked = false;
-
-/// Lista de alertas SOS de la sección 6. Mientras la sección está abierta
-/// consulta la lista cada 10 s con polling (no usa realtime). Si aparece una
-/// alerta abierta que no estaba en la consulta anterior, suena el aviso y se
-/// muestra un banner rojo con «Ver alerta». La primera consulta solo fija la
-/// base: las alertas que ya estaban abiertas no suenan al abrir la sección.
-class _SecurityAlertsView extends StatefulWidget {
-  final int revision;
-  final Future<List<Map<String, dynamic>>> Function() loadAlerts;
-  final void Function(Map<String, dynamic> row) onOpenAlert;
-  final Widget Function(Map<String, dynamic> row) itemBuilder;
-
-  const _SecurityAlertsView({
-    required this.revision,
-    required this.loadAlerts,
-    required this.onOpenAlert,
-    required this.itemBuilder,
-  });
-
-  @override
-  State<_SecurityAlertsView> createState() => _SecurityAlertsViewState();
-}
-
-class _SecurityAlertsViewState extends State<_SecurityAlertsView> {
-  static const Duration _pollEvery = Duration(seconds: 10);
-  static const String _alertAsset = 'sounds/alerta_sos.wav';
-
-  final AudioPlayer _player = AudioPlayer();
-  Timer? _timer;
-  bool _polling = false;
-  bool _baselineReady = false;
-  final Set<String> _openIds = <String>{};
-  List<Map<String, dynamic>>? _rows;
-  Object? _error;
-  Map<String, dynamic>? _newAlert;
-  int _newCount = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_poll());
-    _timer = Timer.periodic(_pollEvery, (_) => unawaited(_poll()));
-  }
-
-  @override
-  void didUpdateWidget(covariant _SecurityAlertsView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.revision != widget.revision) unawaited(_poll());
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _player.dispose();
-    super.dispose();
-  }
-
-  Future<void> _poll() async {
-    if (_polling || !mounted || !adminPageIsVisible()) return;
-    _polling = true;
-    try {
-      final rows = await widget.loadAlerts();
-      if (!mounted) return;
-      final fresh = rows
-          .where((row) => !_openIds.contains(row['id'].toString()))
-          .toList();
-      final announce = _baselineReady && fresh.isNotEmpty;
-      _openIds
-        ..clear()
-        ..addAll(rows.map((row) => row['id'].toString()));
-      setState(() {
-        _rows = rows;
-        _error = null;
-        _baselineReady = true;
-        if (announce) {
-          _newAlert = fresh.first;
-          _newCount = fresh.length;
-        }
-      });
-      if (announce) unawaited(_playAlert());
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error);
-    } finally {
-      _polling = false;
-    }
-  }
-
-  Future<void> _playAlert() async {
-    if (!_alertSoundUnlocked) return;
-    try {
-      await _player.stop();
-      await _player.play(AssetSource(_alertAsset));
-    } catch (_) {
-      // Si el navegador bloquea el audio, el banner visual sigue visible.
-    }
-  }
-
-  Future<void> _enableSound() async {
-    try {
-      await _player.play(AssetSource(_alertAsset), volume: 1);
-      _alertSoundUnlocked = true;
-    } catch (_) {
-      _alertSoundUnlocked = false;
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'El navegador bloqueó el sonido. Vuelve a pulsar «Activar sonido de alertas».',
-            ),
-          ),
-        );
-      }
-    }
-    if (mounted) setState(() {});
-  }
-
-  void _dismissBanner() {
-    setState(() {
-      _newAlert = null;
-      _newCount = 0;
-    });
-  }
-
-  Widget _soundPrompt() {
-    if (_alertSoundUnlocked) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(
-          onPressed: _enableSound,
-          icon: const Icon(Icons.volume_up_rounded),
-          label: const Text('Activar sonido de alertas'),
-        ),
-      ),
-    );
-  }
-
-  Widget _alertBanner() {
-    final alert = _newAlert;
-    if (alert == null) return const SizedBox.shrink();
-    final name = alert['user_name']?.toString().trim() ?? '';
-    final who = name.isEmpty ? 'Usuario Express' : name;
-    final text = _newCount > 1
-        ? 'Hay $_newCount alertas SOS nuevas. La más reciente es de $who.'
-        : 'Nueva alerta SOS de $who.';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFD92D20),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.sos_rounded, color: Colors.white),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              _dismissBanner();
-              widget.onOpenAlert(alert);
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            child: const Text('Ver alerta'),
-          ),
-          IconButton(
-            tooltip: 'Cerrar aviso',
-            onPressed: _dismissBanner,
-            icon: const Icon(Icons.close_rounded, color: Colors.white),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = _rows;
-    if (rows == null) {
-      if (_error != null) {
-        return _ErrorView(error: _error, onRetry: () => unawaited(_poll()));
-      }
-      return const _Loading();
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _soundPrompt(),
-        _alertBanner(),
-        if (_error != null)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 8),
-            child: Text(
-              'No se pudo actualizar la lista. Se reintentará en 10 segundos.',
-              style: TextStyle(
-                color: Color(0xFFB42318),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        Expanded(
-          child: _Records(
-            title: 'Seguridad / SOS',
-            subtitle:
-                'Emergencias activas registradas desde Viajes y Delivery. Se actualiza cada 10 segundos.',
-            empty: 'No hay emergencias abiertas.',
-            rows: rows,
-            item: widget.itemBuilder,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Detalle de una alerta SOS. En pantallas de 900 px o más, pasajero a la
-/// izquierda y conductor a la derecha; en pantallas pequeñas se apilan con el
-/// pasajero primero. Solo muestra datos de admin_emergency_detail_v1 y no guarda
-/// nada. «Resolver» llama admin_resolve_emergency_v3.
-class _EmergencyDetailDialog extends StatefulWidget {
-  final Future<Map<String, dynamic>> Function() loadDetail;
-  final bool canResolve;
-  final Future<bool> Function() onResolve;
-
-  const _EmergencyDetailDialog({
-    required this.loadDetail,
-    required this.canResolve,
-    required this.onResolve,
-  });
-
-  @override
-  State<_EmergencyDetailDialog> createState() => _EmergencyDetailDialogState();
-}
-
-class _EmergencyDetailDialogState extends State<_EmergencyDetailDialog> {
-  late Future<Map<String, dynamic>> _future;
-  bool _resolving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = widget.loadDetail();
-  }
-
-  void _retry() {
-    setState(() => _future = widget.loadDetail());
-  }
-
-  Future<void> _resolve() async {
-    setState(() => _resolving = true);
-    final ok = await widget.onResolve();
-    if (!mounted) return;
-    if (ok) {
-      Navigator.of(context).pop();
-    } else {
-      setState(() => _resolving = false);
-    }
-  }
-
-  Future<void> _copyPhone(String phone) async {
-    await Clipboard.setData(ClipboardData(text: phone));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Teléfono copiado.')),
-    );
-  }
-
-  Future<void> _openMap(double lat, double lng) async {
-    final uri = Uri.parse('https://www.google.com/maps?q=$lat,$lng');
-    var opened = false;
-    try {
-      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      opened = false;
-    }
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo abrir el mapa.')),
-      );
-    }
-  }
-
-  String _text(Object? value, String fallback) {
-    final text = value?.toString().trim() ?? '';
-    return text.isEmpty ? fallback : text;
-  }
-
-  double? _toDouble(Object? value) =>
-      value == null ? null : double.tryParse(value.toString());
-
-  String _tripStatus(String raw) =>
-      raw == 'emergency' ? 'En emergencia' : friendlyStatus(raw);
-
-  /// Tarjeta de una persona o de una sección del detalle.
-  Widget _panel(String title, IconData icon, List<Widget> rows) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: adminBlue),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: adminDark,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ...rows,
-        ],
-      ),
-    );
-  }
-
-  Widget _section(String title, IconData icon, List<Widget> rows) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: _panel(title, icon, rows),
-    );
-  }
-
-  Widget _line(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 124,
-            child: Text(label, style: const TextStyle(color: adminMuted)),
-          ),
-          Expanded(child: Text(value)),
-        ],
-      ),
-    );
-  }
-
-  Widget _phoneLine(String label, Object? raw) {
-    final phone = _text(raw, '');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 124,
-            child: Text(label, style: const TextStyle(color: adminMuted)),
-          ),
-          Expanded(child: Text(phone.isEmpty ? 'Sin teléfono' : phone)),
-          if (phone.isNotEmpty)
-            IconButton(
-              tooltip: 'Copiar teléfono',
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              onPressed: () => _copyPhone(phone),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _errorBlock(Object? error) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'No se pudo cargar el detalle de la alerta.',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          error == null
-              ? 'La consulta no devolvió datos.'
-              : friendlyError(error),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _retry,
-          icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Reintentar'),
-        ),
-      ],
-    );
-  }
-
-  Widget _body(Map<String, dynamic> detail, bool wide) {
-    final emergency = _map(detail['emergency']);
-    final passenger = _map(detail['passenger']);
-    final driver = _map(detail['driver']);
-    final trip = _map(detail['trip']);
-    final delivery = _map(detail['delivery']);
-    if (emergency.isEmpty) return _errorBlock(null);
-
-    final lat = _toDouble(emergency['latitude']);
-    final lng = _toDouble(emergency['longitude']);
-    final hasTrip = trip.isNotEmpty;
-    final hasDelivery = delivery.isNotEmpty;
-    final passengerPhone = _text(passenger['phone'], '');
-    final driverPhone = _text(driver['phone'], '');
-    final samePhone =
-        passengerPhone.isNotEmpty && passengerPhone == driverPhone;
-
-    final passengerPanel = _panel('Pasajero', Icons.person_outline_rounded, [
-      _line('Nombre', _text(passenger['name'], 'Usuario Express')),
-      _phoneLine('Teléfono', passenger['phone']),
-      _line('Correo', _text(passenger['email'], 'Sin correo registrado')),
-      _line('Zona', _text(emergency['zone_name'], 'Sin zona')),
-      _line(
-        'Estado de cuenta',
-        friendlyStatus(_text(passenger['account_status'], 'Sin dato')),
-      ),
-    ]);
-
-    final driverPanel = driver.isEmpty
-        ? _panel('Conductor', Icons.drive_eta_outlined, [
-            _line('Asignado', 'Sin conductor asignado'),
-          ])
-        : _panel('Conductor', Icons.drive_eta_outlined, [
-            _line('Nombre', _text(driver['name'], 'Sin nombre')),
-            _phoneLine('Teléfono', driver['phone']),
-            _line('Correo', _text(driver['email'], 'Sin correo registrado')),
-            _line('Vehículo', _text(driver['vehicle'], 'No registrado')),
-            _line('Placa', _text(driver['plate'], 'No registrada')),
-            _line(
-              'Calificación',
-              driver['rating'] == null
-                  ? 'Sin calificación'
-                  : '${driver['rating']} / 5',
-            ),
-            _line(
-              'Estado de cuenta',
-              friendlyStatus(_text(driver['account_status'], 'Sin dato')),
-            ),
-            _line(
-              'Conexión',
-              friendlyStatus(_text(driver['online_status'], 'Sin dato')),
-            ),
-          ]);
-
-    final people = wide
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: passengerPanel),
-              const SizedBox(width: 14),
-              Expanded(child: driverPanel),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              passengerPanel,
-              const SizedBox(height: 12),
-              driverPanel,
-            ],
-          );
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (samePhone)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 10),
-            child: Text(
-              'Mismo teléfono en ambas cuentas: revisa la cuenta de prueba.',
-              style: TextStyle(
-                color: Color(0xFFB54708),
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        people,
-        const SizedBox(height: 14),
-        if (hasTrip)
-          _section('Viaje', Icons.route_outlined, [
-            _line('Estado', _tripStatus(_text(trip['status'], 'Sin estado'))),
-            _line('Servicio', friendlyCategory(_text(trip['category'], '—'))),
-            _line('Origen', friendlyAddress(_text(trip['origin'], '—'))),
-            _line('Destino', friendlyAddress(_text(trip['destination'], '—'))),
-            _line(
-              'Tarifa final',
-              trip['final_fare'] == null
-                  ? 'Sin tarifa final'
-                  : adminMoney(trip['final_fare'], _text(trip['currency'], '')),
-            ),
-          ])
-        else if (hasDelivery)
-          _section('Envío', Icons.local_shipping_outlined, [
-            _line(
-              'Estado',
-              friendlyStatus(_text(delivery['status'], 'Sin estado')),
-            ),
-            _line('Origen', friendlyAddress(_text(delivery['origin'], '—'))),
-            _line('Destino', friendlyAddress(_text(delivery['destination'], '—'))),
-            _line(
-              'Paquete',
-              friendlyPackage(_text(delivery['package_type'], '')),
-            ),
-            _line(
-              'Tarifa',
-              delivery['fare'] == null
-                  ? 'Sin tarifa'
-                  : adminMoney(
-                      delivery['fare'],
-                      _text(delivery['currency'], ''),
-                    ),
-            ),
-          ])
-        else
-          _section('Viaje o envío', Icons.info_outline_rounded, [
-            _line('Asociado', 'Sin viaje asociado'),
-          ]),
-        _section('Alerta', Icons.sos_rounded, [
-          _line('Hora', _formatDate(emergency['created_at'])),
-          _line(
-            'Estado',
-            friendlyStatus(_text(emergency['status'], 'Sin estado')),
-          ),
-        ]),
-        _section('Ubicación', Icons.place_outlined, [
-          if (lat != null && lng != null) ...[
-            _line(
-              'Coordenadas',
-              '${lat.toStringAsFixed(6)}, ${lng.toStringAsFixed(6)}',
-            ),
-            const SizedBox(height: 6),
-            OutlinedButton.icon(
-              onPressed: () => _openMap(lat, lng),
-              icon: const Icon(Icons.map_outlined),
-              label: const Text('Abrir en mapa'),
-            ),
-          ] else
-            _line('Ubicación', 'Sin ubicación enviada'),
-        ]),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final wide = screenWidth >= 900;
-    final contentWidth = wide
-        ? 940.0
-        : (screenWidth - 96).clamp(260.0, 520.0).toDouble();
-    return AlertDialog(
-      title: const Text('Detalle de alerta SOS'),
-      content: SizedBox(
-        width: contentWidth,
-        child: FutureBuilder<Map<String, dynamic>>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const SizedBox(
-                height: 160,
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            if (snapshot.hasError) return _errorBlock(snapshot.error);
-            final detail = snapshot.data ?? const <String, dynamic>{};
-            if (detail.isEmpty) return _errorBlock(null);
-            return SingleChildScrollView(child: _body(detail, wide));
-          },
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cerrar'),
-        ),
-        if (widget.canResolve)
-          FilledButton.icon(
-            onPressed: _resolving ? null : _resolve,
-            icon: const Icon(Icons.check_circle_outline_rounded),
-            label: const Text('Resolver'),
-          ),
-      ],
     );
   }
 }
