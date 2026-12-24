@@ -1,4 +1,4 @@
-## 2026-12-24 · Rediseño del panel, partes 3 y 4: todos los módulos (#NNN)
+## 2026-12-24 · Rediseño del panel, partes 3 y 4: todos los módulos (#385)
 
 - Pantallas nuevas, con las mismas funciones: Clientes, Alertas, Soporte, Restaurantes y Súper, Servicios y precios, Promociones, Asesores de ventas, Dinero, Avisos y tutoriales, Equipo, Ciudades, Reportes, y App y pruebas.
 - Equipo: permisos «Nada», «Ver» o «Todo» por módulo. Los botones que piden un permiso ya no aparecen sin él.
