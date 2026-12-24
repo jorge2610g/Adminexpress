@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:adminexpress/admin_money_approvals.dart';
 import 'package:adminexpress/admin_money_balances.dart';
 import 'package:adminexpress/admin_money_movements.dart';
@@ -40,7 +42,7 @@ class _Rpc {
   }
 }
 
-Future<void> _show(WidgetTester tester, Widget child) async {
+Future<void> _show(WidgetTester tester, Widget child, {bool settle = true}) async {
   tester.view.physicalSize = const Size(1200, 1000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -48,7 +50,7 @@ Future<void> _show(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(MaterialApp(
       builder: (context, app) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(0.8)), child: app!),
       home: Scaffold(body: child)));
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 void main() {
@@ -173,6 +175,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ver billetera'), findsOneWidget);
     expect(find.text('Ajustar saldo'), findsNothing);
+    expect(find.text('Dar deuda por pagada'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('una respuesta atrasada de Saldos no pisa la que se ve', (tester) async {
+    final late = Completer<void>();
+    var debtCalls = 0;
+    Future<dynamic> rpc(String name, Map<String, dynamic> params) async {
+      if (name == 'admin_wallets_list_v1') {
+        return {'rows': [{'user_id': 'u1', 'name': 'Ana', 'balance': 100}], 'total': 1, 'currency_code': 'CLP'};
+      }
+      if (name == 'admin_finance_debts_v1' && ++debtCalls == 1) {
+        await late.future;
+        return {'debts': [{'user_id': 'u1'}]};
+      }
+      return <String, dynamic>{};
+    }
+
+    await _show(tester, MoneyBalancesTab(zoneId: 'z', zoneName: 'Iquique', canSettle: true, rpc: rpc), settle: false);
+    await tester.pump();
+    await tester.tap(find.textContaining('Conductores').first);
+    await tester.pumpAndSettle();
+    late.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.pumpAndSettle();
     expect(find.text('Dar deuda por pagada'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });

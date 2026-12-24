@@ -46,6 +46,9 @@ class MoneyBalancesTab extends StatefulWidget {
 class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
   // La lista solo pide la pestaña que se ve: es la que se exporta.
   String shownTab = moneyBalanceTabs.first.$1, shownSearch = '';
+
+  /// Número de la última petición: una respuesta atrasada no cambia nada de lo que se ve.
+  int asked = 0;
   Set<String> debtors = const {};
   String currency = '';
   int revision = 0;
@@ -75,7 +78,8 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
   }
 
   /// El servidor entrega de a 200 como máximo.
-  Future<(List<Map<String, dynamic>>, int)> _fetch(String search, String tab, int limit) async {
+  Future<(List<Map<String, dynamic>>, int, String?)> _fetch(String search, String tab, int limit) async {
+    String? pageCurrency;
     final rows = <Map<String, dynamic>>[];
     var total = 0;
     do {
@@ -83,16 +87,16 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
       final next = moneyRows(page['rows']);
       rows.addAll(next);
       total = moneyNum(page['total']).toInt();
-      currency = '${page['currency_code'] ?? currency}';
+      pageCurrency = '${page['currency_code'] ?? pageCurrency}';
       if (next.isEmpty) break;
     } while (rows.length < limit && rows.length < total);
-    return (rows, total);
+    return (rows, total, pageCurrency);
   }
 
   Future<void> _export() async {
     final tab = shownTab;
     try {
-      final (rows, _) = await _fetch(shownSearch, tab, 5000);
+      final (rows, _, _) = await _fetch(shownSearch, tab, 5000);
       adminDownloadTextFile('billeteras-$tab-${DateTime.now().toIso8601String().substring(0, 10)}.csv', adminWalletsCsv(rows));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo exportar: ${friendlyError(e)}')));
@@ -100,9 +104,11 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
   }
 
   Future<Map<String, dynamic>> _load(String search, String tab, int limit, int offset) async {
+    final mine = ++asked, zone = widget.zoneId;
     shownTab = tab;
     shownSearch = search;
-    final (rows, total) = await _fetch(search, tab, limit);
+    final (rows, total, pageCurrency) = await _fetch(search, tab, limit);
+    var owing = const <String>{};
 
     final counts = <String, int>{tab: total};
     Map<String, dynamic> overview = {};
@@ -110,9 +116,14 @@ class _MoneyBalancesTabState extends State<MoneyBalancesTab> {
       for (final (key, _) in moneyBalanceTabs)
         if (key != tab) _list(search, key, 1, 0).then((v) => counts[key] = moneyNum(v['total']).toInt()),
       widget.rpc('admin_wallets_overview_v1', {'p_zone_id': widget.zoneId}).then((v) => overview = moneyMap(v)),
-      _debtors().then((v) => debtors = v),
+      _debtors().then((v) => owing = v),
     ]);
-    return {'rows': rows, 'counts': counts, 'overview': overview, 'currency_code': overview['currency_code'] ?? currency};
+    final code = '${overview['currency_code'] ?? pageCurrency ?? currency}';
+    if (mine == asked && zone == widget.zoneId) {
+      debtors = owing;
+      currency = code;
+    }
+    return {'rows': rows, 'counts': counts, 'overview': overview, 'currency_code': code};
   }
 
   void _changed() {
