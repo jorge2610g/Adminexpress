@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/admin_responsive.dart';
 
+import 'admin_module_ui.dart' show adminConfirm;
 import 'admin_gift_coupons.dart';
 import 'benefit_period_dates.dart';
 import 'core/admin_friendly_error.dart';
@@ -28,7 +29,7 @@ String _stateLabel(String state) => switch (state) {
     };
 
 /// Qué abrir al llegar desde la lista de promociones.
-enum PromoAction { open, create, edit, turnOff, turnOn, people }
+enum PromoAction { open, create, edit, turnOff, turnOn, people, delete }
 
 class AdminBenefitsPage extends StatefulWidget {
   const AdminBenefitsPage({
@@ -40,7 +41,11 @@ class AdminBenefitsPage extends StatefulWidget {
     required this.channel,
     required this.zoneId,
     this.countryCode,
+    this.onDone,
   });
+
+  /// Con esto no se dibuja la página: solo se abre la ventana pedida y al cerrarla se avisa.
+  final VoidCallback? onDone;
 
   final String channel;
   final String? zoneId;
@@ -169,7 +174,10 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     }
     _reload();
     _loadZoneLabel();
-    if (widget.startAction != PromoAction.open) WidgetsBinding.instance.addPostFrameCallback((_) => _runStartAction());
+    if (widget.onDone != null) _future.ignore();
+    if (widget.startAction != PromoAction.open || widget.onDone != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _runStartAction());
+    }
   }
 
   @override
@@ -186,34 +194,104 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   }
 
   Future<void> _runStartAction() async {
+    try {
+      await _startAction();
+    } finally {
+      widget.onDone?.call();
+    }
+  }
+
+  Future<void> _startAction() async {
     final List<Map<String, dynamic>> rows;
     try {
       rows = await _future;
-    } catch (_) {
-      return; // La pantalla ya muestra el error.
+    } catch (e) {
+      if (widget.onDone != null) _showMessage('No se pudieron cargar los programas: ${friendlyError(e)}');
+      return; // Fuera de una ventana, la pantalla ya muestra el error.
     }
     if (!mounted) return;
-    if (widget.startAction == PromoAction.create) {
-      if (!widget.canEdit || _category == 'referral') return;
-      _clear();
-      await _showEditor();
+    final action = widget.startAction;
+    if (_programType == 'driver_challenge') _challengeRows = rows;
+    final window = widget.startType == 'gifts' || (_category == 'referral' && action != PromoAction.people);
+    if (action == PromoAction.create || (window && widget.startId == null)) {
+      if (window) {
+        await _showSectionWindow();
+      } else if (widget.canEdit) {
+        _clear();
+        await _showEditor();
+      }
       return;
     }
     final found = rows.where((r) => '${r['id']}' == widget.startId);
-    if (found.isEmpty) return;
+    if (found.isEmpty) {
+      _showMessage('Esa promoción ya no está. Se actualizó la lista.');
+      return;
+    }
     final row = found.first;
-    if (widget.startAction == PromoAction.people) {
+    if (action == PromoAction.people) {
       await _showProgramPeople(row);
       return;
     }
-    if (!widget.canEdit) return;
-    // Los referidos se editan en la misma pantalla; lo demás, en su ventana.
+    if (action == PromoAction.turnOff) {
+      if (!widget.canEdit) return;
+      final name = '${row['name'] ?? 'Promoción'}';
+      final sure = await adminConfirm(context,
+          title: 'Apagar promoción', text: '«$name» dejará de aplicarse.', action: 'Apagar', danger: true);
+      if (!sure || !mounted) return;
+      _open(row);
+      _enabled = false;
+      await _save(null, '«$name» apagada.');
+      return;
+    }
     setState(() {
       _open(row);
-      if (widget.startAction == PromoAction.turnOff) _enabled = false;
-      if (widget.startAction == PromoAction.turnOn) _enabled = true;
+      if (action == PromoAction.turnOn && widget.canEdit) _enabled = true;
     });
-    if (_category != 'referral') await _showEditor();
+    // Los referidos se editan en su ventana con pestañas; lo demás, en el formulario.
+    if (_category == 'referral') {
+      await _showSectionWindow();
+    } else {
+      await _showEditor();
+    }
+  }
+
+  /// Cupones de regalo y referidos no tienen formulario aparte: su sección va en la ventana.
+  Future<void> _showSectionWindow() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (context, setLocal) {
+        _editorSetState = setLocal;
+        final screen = MediaQuery.sizeOf(dialogContext);
+        final inset = screen.width < 600 ? 8.0 : 24.0;
+        return Dialog(
+          insetPadding: EdgeInsets.symmetric(horizontal: inset, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: SizedBox(
+            width: screen.width < 868 ? screen.width - inset * 2 : 820,
+            height: (screen.height - 24).clamp(240.0, 900.0),
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 10, 8),
+                child: Row(children: [
+                  Expanded(child: Text(_category == 'referral' ? 'Referidos' : 'Cupones de regalo',
+                      style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: _ink))),
+                  IconButton(tooltip: 'Cerrar', onPressed: () => Navigator.of(dialogContext).pop(), icon: const Icon(Icons.close_rounded)),
+                ]),
+              ),
+              const Divider(height: 1),
+              Expanded(child: _page(dialogContext)),
+            ]),
+          ),
+        );
+      }),
+    );
+    _editorSetState = null;
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _editorSetState?.call(() {});
   }
 
   /// Nombre y ciudad de la zona para el formulario. Si falla, se muestra un
@@ -280,6 +358,14 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   }
 
   void _reload() {
+    _reloadRows();
+    if (widget.onDone != null) {
+      _future.ignore();
+      _referralDashboardFuture.ignore();
+    }
+  }
+
+  void _reloadRows() {
     _future = () async {
       if (widget.zoneId == null) return <Map<String, dynamic>>[];
       final raw = await supabase.rpc(
@@ -701,6 +787,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       int n(Map r, String k) => (r[k] as num?)?.toInt() ?? 0;
       var cycleIndex = 0;
       var filter = 'all';
+      var edit = false;
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(builder: (context, setLocal) {
@@ -837,11 +924,10 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                 onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('Cerrar'),
               ),
-              FilledButton(
+              if (widget.canEdit) FilledButton(
                 onPressed: () {
+                  edit = true;
                   Navigator.pop(dialogContext);
-                  _open(program);
-                  _showEditor();
                 },
                 child: const Text('Editar'),
               ),
@@ -849,6 +935,10 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
           );
         }),
       );
+      if (edit && mounted) {
+        _open(program);
+        await _showEditor();
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1065,7 +1155,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   }
 
 
-  Future<void> _save([BuildContext? dialogContext]) async {
+  Future<void> _save([BuildContext? dialogContext, String? done]) async {
     final defaultProgramName = switch (_programType) {
       'referral' => 'Programa de referidos de conductores',
       'referral_commission' => 'MLM de pagos de plan',
@@ -1134,12 +1224,12 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         Navigator.of(dialogContext).pop();
       }
       setState(_reload);
-      _showMessage(
-        _programType == 'referral_commission' && _enabled
+      _showMessage(done ??
+        (_programType == 'referral_commission' && _enabled
             ? 'MLM activo: se acreditará el porcentaje de cada pago de plan confirmado.'
             : state == 'active'
                 ? 'Campaña activa. Los beneficios se liquidan al completar un viaje pagado.'
-                : 'Guardado como borrador. No aplica descuentos ni premios todavía.',
+                : 'Guardado como borrador. No aplica descuentos ni premios todavía.'),
       );
     } catch (error) {
       _showMessage('No se pudo guardar: ${friendlyError(error)}');
@@ -1238,7 +1328,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                       onPressed: () => Navigator.of(dialogContext).pop(),
                       child: const Text('Cancelar'),
                     ),
-                    FilledButton.icon(
+                    if (widget.canEdit) FilledButton.icon(
                       onPressed: _saving ? null : () => _save(dialogContext),
                       icon: const Icon(Icons.save_outlined),
                       label: Text(_saving ? 'Guardando…' : _editorActionLabel),
@@ -1258,7 +1348,6 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
   void _refreshEditor(VoidCallback change) {
     change();
     setState(() {});
-    _editorSetState?.call(() {});
   }
 
   String get _editorSubtitle => switch (_programType) {
@@ -1632,7 +1721,10 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => widget.onDone != null ? const SizedBox.shrink() : _page(context);
+
+  Widget _page(BuildContext context) {
+    final window = widget.onDone != null;
     if (widget.zoneId == null) {
       return const Center(child: Text('Selecciona una zona para administrar beneficios.'));
     }
@@ -1661,8 +1753,8 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         return ListView(
           padding: EdgeInsets.all(compact ? 12 : 22),
           children: [
-            _categoryButtons(),
-            if (_category == 'coupon') ...[
+            if (!window) _categoryButtons(),
+            if (!window && _category == 'coupon') ...[
               const SizedBox(height: 10),
               _subTabs({'coupons': 'Cupones', 'gifts': 'Cupones de regalo', 'rules': 'Reglas de Activación'}, _couponTab, (value) {
               setState(() {

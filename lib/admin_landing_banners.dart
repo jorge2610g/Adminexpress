@@ -64,7 +64,11 @@ class AdminLandingBannersPage extends StatefulWidget {
     this.canEdit = true,
     this.startAction = PromoAction.open,
     this.startId,
+    this.onDone,
   });
+
+  /// Con esto no se dibuja la página: solo se abre la ventana pedida y al cerrarla se avisa.
+  final VoidCallback? onDone;
 
   @override
   State<AdminLandingBannersPage> createState() =>
@@ -81,14 +85,24 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
   void initState() {
     super.initState();
     future = _load();
+    if (widget.onDone != null) future.ignore();
     if (widget.startAction != PromoAction.open) WidgetsBinding.instance.addPostFrameCallback((_) => _runStartAction());
   }
 
   Future<void> _runStartAction() async {
+    try {
+      await _startAction();
+    } finally {
+      widget.onDone?.call();
+    }
+  }
+
+  Future<void> _startAction() async {
     final List<Map<String, dynamic>> rows;
     try {
       rows = await future;
-    } catch (_) {
+    } catch (e) {
+      if (widget.onDone != null) _snack('No se pudieron cargar los banners: ${friendlyError(e)}');
       return;
     }
     if (!mounted) return;
@@ -101,7 +115,9 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
     final row = found.first;
     switch (widget.startAction) {
       case PromoAction.people:
-        _showStatistics(row);
+        await _showStatistics(row);
+      case PromoAction.delete when widget.canEdit:
+        await _delete(row);
       case PromoAction.edit when widget.canEdit:
         await _edit(row);
       case PromoAction.turnOff || PromoAction.turnOn when widget.canEdit:
@@ -137,7 +153,10 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
         .toList();
   }
 
-  void _refresh() => setState(() => future = _load());
+  void _refresh() => setState(() {
+        future = _load();
+        if (widget.onDone != null) future.ignore();
+      });
 
   void _snack(Object value) {
     if (!mounted) return;
@@ -196,11 +215,11 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
     if (saved == true) _snack('Fondo guardado.');
   }
 
-  void _showStatistics(Map<String, dynamic> row) {
+  Future<void> _showStatistics(Map<String, dynamic> row) async {
     final impressions = row['impressions'] ?? 0;
     final clicks = row['clicks'] ?? 0;
     final ctr = row['ctr'] ?? 0;
-    showDialog<void>(
+    await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Estadísticas · ${row['title'] ?? 'Banner'}'),
@@ -815,7 +834,7 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => widget.onDone != null ? const SizedBox.shrink() : Padding(
         padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
         child: FutureBuilder<List<Map<String, dynamic>>>(
           future: future,

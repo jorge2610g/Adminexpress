@@ -1992,6 +1992,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           canEditRules: _superAdminEdits,
           centralAdmin: _centralAdmin,
           allowPreview: allowPreview,
+          superAdmin: adminAccess['role'] == 'super_admin',
           couponRules: const [
             AdminRuleGroup('Cupones', [
               'passenger_available_coupons_enabled',
