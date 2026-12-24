@@ -44,7 +44,7 @@ void main() {
         'admin_zone_list_for_country' => params['p_country_code'] == 'CL'
             ? [_zone]
             : [
-                {..._zone, 'id': 'tr', 'name': 'Trinidad', 'country': 'Bolivia', 'currency_code': 'BOB'},
+                {..._zone, 'id': 'tr', 'name': 'Trinidad', 'country': 'Bolivia', 'country_code': 'BO', 'currency_code': 'BOB'},
               ],
         'admin_security_zone_list' => [
             {'id': 's1', 'zone_id': 'iq', 'name': 'Sector nocturno', 'zone_type': 'caution', 'severity': 3, 'active': true},
@@ -183,4 +183,19 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('editar la ciudad de otro país no le cambia el país', (tester) async {
+    await show(tester);
+    // Arriba está elegida Iquique; se edita Trinidad.
+    await tester.tap(find.text('Editar ciudad').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Editar zona · Trinidad'), findsOneWidget);
+    expect(find.text('Bolivia · BO'), findsWidgets);
+    expect(find.text('Chile · CL'), findsNothing);
+    await tester.tap(find.text('Guardar zona y cobertura'));
+    await tester.pumpAndSettle();
+    final sent = calls.values.expand((c) => c).where((c) => c.containsKey('p_country_code') && c['p_name'] != null);
+    expect(sent, isNotEmpty);
+    expect(sent.every((c) => c['p_country_code'] == 'BO'), isTrue);
+  });
 }

@@ -20,8 +20,11 @@ class _CityFlows {
 
   AdminEnvironmentStore get _environment => AdminEnvironmentStore(channel);
 
-  Future<List<Map<String, dynamic>>> _loadCountries() async {
-    final countryCode = this.countryCode;
+  /// Países que se pueden elegir. Al editar una ciudad manda el país de esa
+  /// ciudad: con otra elegida arriba, guardar le cambiaba el país.
+  Future<List<Map<String, dynamic>>> _loadCountries([Object? cityCountry]) async {
+    final own = cityCountry?.toString().trim() ?? '';
+    final countryCode = own.isEmpty ? this.countryCode : own;
     if (countryCode == null || countryCode.isEmpty) return const [];
     if (_environment.isPreview) {
       return (await _environment.previewList('service_countries'))
@@ -1166,7 +1169,7 @@ class _CityFlows {
   }
 
   Future<void> edit([Map<String, dynamic>? row]) async {
-    var countries = await _loadCountries();
+    var countries = await _loadCountries(row?['country_code']);
     if (!mounted) return;
     if (countries.isEmpty) {
       await Navigator.push(
@@ -1176,7 +1179,7 @@ class _CityFlows {
         ),
       );
       if (!mounted) return;
-      countries = await _loadCountries();
+      countries = await _loadCountries(row?['country_code']);
       if (!mounted) return;
       if (countries.isEmpty) {
         _snack(context, 'Primero crea un país antes de crear una ciudad.');
@@ -1562,7 +1565,7 @@ class _CityFlows {
                             ),
                           ),
                         );
-                        final refreshed = await _loadCountries();
+                        final refreshed = await _loadCountries(row?['country_code']);
                         if (!context.mounted || refreshed.isEmpty) return;
                         setLocal(() {
                           countries = refreshed;
