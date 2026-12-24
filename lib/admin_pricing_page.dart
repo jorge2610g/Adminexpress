@@ -5,6 +5,7 @@ import 'admin_pricing_rules.dart';
 import 'admin_operator_fares.dart';
 import 'admin_pricing_charges.dart';
 import 'admin_pricing_demand.dart';
+import 'admin_pricing_extras.dart';
 import 'admin_pricing_model.dart';
 import 'admin_pricing_places.dart';
 import 'admin_pricing_services.dart';
@@ -114,6 +115,21 @@ Future<PricingData?> loadPricing(
       steps: steps);
 }
 
+/// Pestaña → pantalla (la que manda el permiso) y posición dentro de ella.
+Map<String, (int, int)> pricingTabs({required String? role, required bool Function(int section) allowed}) {
+  final operator = role == 'operator';
+  return {
+    if (allowed(16)) 'services': (16, 0),
+    if (allowed(8) && !operator) 'places': (8, 0),
+    if (allowed(8) && operator) 'fares': (8, 0),
+    if (allowed(28)) 'demand': (28, 0),
+    // Va con «Servicios» porque, como ella, se ve por Prueba o Producción.
+    if (allowed(16) && role == 'super_admin') 'extras': (16, 1),
+    if (allowed(8) && !operator) 'charges': (8, 1),
+    if (allowed(44)) 'rules': (44, 0),
+  };
+}
+
 /// Módulo «Servicios y precios». El panel decide qué pestañas puede abrir la cuenta.
 class AdminPricingPage extends StatefulWidget {
   const AdminPricingPage({
@@ -135,7 +151,7 @@ class AdminPricingPage extends StatefulWidget {
     this.localName = 'Restaurantes y Súper',
   });
 
-  /// `services`, `places`, `fares` (operador), `demand`, `charges` y `rules`.
+  /// `services`, `places`, `fares` (operador), `demand`, `extras`, `charges` y `rules`.
   final List<String> tabs;
   final String selected;
   final ValueChanged<String> onSelected;
@@ -163,6 +179,7 @@ class AdminPricingPage extends StatefulWidget {
     'places': 'Lugares y horarios',
     'fares': 'Tarifas',
     'demand': 'Demanda',
+    'extras': 'Adicionales',
     'charges': 'Cobros',
     'rules': 'Reglas de viajes',
   };
@@ -226,6 +243,8 @@ class _AdminPricingPageState extends State<AdminPricingPage> {
             allowPreview: widget.allowPreview,data: d, rules: rules, canEditRules: widget.canEditRules)),
         'fares' => AdminOperatorFaresPage(zoneId: widget.zoneId ?? '', zoneName: widget.operatorZone ?? 'Mi zona'),
         'demand' => AdminPricingDemandTab(zoneId: widget.zoneId, showSummary: widget.demandSummary),
+        'extras' => _withData((d) => AdminPricingExtrasTab(
+            zoneId: d.zoneId, zoneName: d.zoneName, channel: widget.channel, canEdit: widget.canEditRules)),
         'charges' => _withData((d) => AdminPricingChargesTab(data: d)),
         _ => AdminPricingTripRulesTab(
             channel: widget.rulesChannel,

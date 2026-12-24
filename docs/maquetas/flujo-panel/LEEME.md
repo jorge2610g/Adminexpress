@@ -40,7 +40,7 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 - R5 a R10 ya son iguales a lo publicado: suspender o rechazar a un conductor confirma sin motivo, no hay «Local nuevo» (los comercios se crean en el panel) y las altas respondidas quedan en Conductores.
 - La pestaña Documentos de la ficha (R7) es una simplificación: el panel conserva su visor de hoy, con cada foto, vista previa y datos leídos.
 
-- **R35, «Servicios y precios › Adicionales» (PROPUESTA, 2026-12-24; falta la aprobación del propietario, no existe en el panel):** monto extra por zona y horario. «Dibujar zona»: se marcan los bordes con toques y el polígono se rellena de cuadritos de panal; todos los de una zona pagan lo mismo. Solo cuenta para precio fijo, no para ofertados (propietario, 2026-12-24). Con tope por día y máximo por conductor. Lo paga Express y va a la billetera del conductor sin poder retirarse. Lo que ve el conductor es la pantalla 12 de la maqueta del conductor.
+- **R35, «Servicios y precios › Adicionales» (2026-12-24; APROBADA por el propietario y aplicada en el panel):** monto extra por zona y horario. «Dibujar zona»: se marcan los bordes con toques y el polígono se rellena de cuadritos de panal; todos los de una zona pagan lo mismo. Solo cuenta para precio fijo, no para ofertados (propietario, 2026-12-24). Con tope por día y máximo por conductor. Lo paga Express y va a la billetera del conductor sin poder retirarse. Lo que ve el conductor es la pantalla 12 de la maqueta del conductor. Un solo «Guardar» bajo el mapa (oculto al dibujar o editar), con «Tienes cambios sin guardar». El horario elegido se edita o borra desde los tres puntos; el lápiz cambia el nombre de la zona; «Otro monto» admite otro valor. Los horarios no cruzan la medianoche. El editor se ve aunque esté apagado. R36 muestra el aviso y «Recargar» cuando alguien más guardó antes.
 
 ## La propuesta: un solo lugar para los cuatro servicios
 
@@ -81,5 +81,5 @@ Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciu
 Se edita en `generador/`, nunca en `proyecto/index.html`:
 
 - `rediseno_a.js` y `rediseno_b.js` (R), `propuesta.js` (P), `config.js` (Q), `hoy_a.js` (A y B), `hoy_b.js` (C y D), `hoy_c.js` (E a J), `interruptores.js` (lista de funciones), `datos.js`, `piezas.js`, `marco.js`, `estilos.css`.
-- `capturas/`: una imagen por código (174), con computadora y teléfono. Se rehacen al cambiar la maqueta.
+- `capturas/`: una imagen por código (176), con computadora y teléfono. Se rehacen al cambiar la maqueta.
 - `python3 -I armar.py` genera la página. Si se usa un icono nuevo: `python3 iconos.py <carpeta de Flutter>` antes (necesita `fonttools` y `brotli`).
