@@ -1,5 +1,9 @@
 ## 2026-12-24 · Ficha del conductor: fotos del vehículo y «Pedir otra foto»; el aviso «Documento por revisar» abre su ficha. Migración `20261226090000` de Expressdelivery, aplicada.
 
+## 2026-12-24 · Express Admin 1.1.7 (55), pedida por el propietario (#397)
+
+- Lleva a Android lo ya publicado en la web desde la 1.1.6: Inicio con los cuatro servicios, listas que abren en lo pendiente, adicionales por zona y hora, fotos del vehículo con «Pedir otra foto» y fotos de los envíos.
+
 ## 2026-12-24 · Fotos también en el repartidor que pide un restaurante
 
 - La ficha de ese servicio muestra las dos fotos, con la misma sección «Fotos del envío». Depende de la migración `20261227080000` de Expressdelivery (aplicada); el código del panel no cambia. Maqueta con su ejemplo (P22).
