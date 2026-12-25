@@ -1,3 +1,8 @@
+## 2026-12-25 · Maqueta: adicionales que se encienden solos (PROPUESTA, sin aplicar)
+
+- R37 a R41: «Por demanda» (se enciende donde hay más pasajeros distintos pidiendo que conductores libres) y «Lo aprendido» (repite los días y horas que dieron resultado). El propietario pidió empezar por la demanda.
+- Decisión del propietario: el adicional contará también en viajes ofertados. La app y la base todavía pagan solo precio fijo.
+
 ## 2026-12-25 · Adicionales: cuadritos de 50 m, zonas como polígono y detalle según el acercamiento, pedido por el propietario
 
 - De lejos cada zona es un polígono relleno (45 %); los cuadritos aparecen al acercar (12 a 24 px de ancho). Solo se dibujan los que están a la vista y la geometría se guarda.
