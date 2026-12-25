@@ -65,7 +65,7 @@ Panel de administración de Express. Hay **una sola web**: `https://admin.expres
 
 ## 6. Estado (2026-12-24)
 
-- **Versión 1.1.7 (55)**, web y Android: «Pedidos y viajes», liquidaciones por país, PIN del cliente, zona predeterminada, Configuración ordenada, operador de ciudad y panel del restaurante por entorno.
+- **Versión 1.1.8 (56)**, web y Android: «Pedidos y viajes», liquidaciones por país, PIN del cliente, zona predeterminada, Configuración ordenada, operador de ciudad y panel del restaurante por entorno.
 - **Rediseño completo (grupo R de la maqueta), en la web:** los 18 módulos del menú usan el diseño nuevo. Android lo trae desde la 1.1.5. Cómo se hizo: `docs/historico/REDISENO_PANEL_2026-12-24.md`.
 - **Falta probar con sesiones reales** (solo se comprobó con datos inventados, 1360 y 390 de ancho): los módulos nuevos como super administrador y como operador de ciudad.
 - **Lluvia:** la medición del clima de Trinidad está apagada en el servidor desde el 2026-12-16 y el recargo también; encender el interruptor no cobra nada hasta reactivarla.
