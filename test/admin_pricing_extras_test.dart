@@ -30,7 +30,7 @@ class _Api extends AdminExtrasApi {
         'timezone': 'America/La_Paz',
         'configured': true,
         'version': 4 + saved.length,
-        'grid': {'lat': -14.8333, 'lng': -64.9, 'radius': 150},
+        'grid': {'lat': -14.8333, 'lng': -64.9, 'radius': 50},
         'settings': {
           'daily_cap': 60,
           'driver_daily_max': 10,
@@ -85,13 +85,24 @@ Future<void> _show(WidgetTester tester, _Api api, {String channel = 'production'
   await tester.pumpAndSettle();
 }
 
-/// Toca el mapa en el centro de un cuadrito.
-Future<void> _tap(WidgetTester tester, String key) async {
-  final camera = MapCamera.of(tester.element(find.byType(PolylineLayer)));
-  final at = tester.getTopLeft(find.byType(FlutterMap)) + camera.latLngToScreenOffset(_grid.center(key));
+MapCamera _camera(WidgetTester tester) => MapCamera.of(tester.element(find.byType(AdminMapAttribution)));
+
+Future<void> _tapAt(WidgetTester tester, LatLng point) async {
+  final at = tester.getTopLeft(find.byType(FlutterMap)) + _camera(tester).latLngToScreenOffset(point);
   await tester.tapAt(at);
   await tester.pump(const Duration(milliseconds: 400));
   await tester.pumpAndSettle();
+}
+
+/// Toca el mapa en el centro de un cuadrito.
+Future<void> _tap(WidgetTester tester, String key) => _tapAt(tester, _grid.center(key));
+
+/// Esquinas de un triángulo que no caen sobre ningún centro.
+final _triangle = [_grid.point(-70, -60), _grid.point(350, -40), _grid.point(130, 330)];
+
+List<Polygon> _polygons(WidgetTester tester, String key) {
+  final found = find.byKey(ValueKey(key));
+  return found.evaluate().isEmpty ? const [] : tester.widget<PolygonLayer>(found).polygons.cast<Polygon>();
 }
 
 void main() {
@@ -102,21 +113,36 @@ void main() {
         expect(_grid.cellAt(_grid.center('$q,$r')), '$q,$r');
       }
     }
-    // Vértices a 150 m: el hexágono mide 300 m de punta a punta, de arriba abajo.
+    // Vértices a 50 m: el hexágono mide 100 m de punta a punta, de arriba abajo.
     final v = _grid.vertices('0,0');
-    expect((v[3].latitude - v[0].latitude) * 110540, closeTo(300, .001));
+    expect((v[3].latitude - v[0].latitude) * 110540, closeTo(100, .001));
   });
 
-  test('rejilla: el polígono se rellena con los cuadritos de dentro y los marcados', () {
-    expect(_grid.fill(['0,0', '4,0']), {'0,0', '4,0'});
-    final cells = _grid.fill(['0,0', '4,0', '0,4'])!;
-    expect(cells, containsAll(['0,0', '4,0', '0,4', '1,1', '2,1', '1,2']));
-    expect(cells, isNot(contains('4,4')));
-    expect(cells, isNot(contains('-1,0')));
-    expect(_grid.fill(['0,0', '4000,0', '0,4000']), isNull);
-    // Un cuadrito solo tiene seis lados de borde; dos pegados, diez.
-    expect(_grid.outline({'0,0'}), hasLength(6));
-    expect(_grid.outline({'0,0', '1,0'}), hasLength(10));
+  test('rejilla: misma cuenta de cuadritos que la app (radio 50)', () {
+    // La misma tabla está en la prueba de la app del conductor.
+    expect([
+      for (final (x, y) in [(0, 0), (87, 0), (43, 75), (-260, 140)]) _grid.cellAt(_grid.point(x * 1.0, y * 1.0)),
+      _grid.cellAt(const LatLng(-14.8301, -64.8962)),
+      _grid.cellAt(const LatLng(-14.84, -64.91)),
+    ], ['0,0', '1,0', '0,1', '-4,2', '2,5', '-7,-10']);
+  });
+
+  test('rejilla: el polígono de puntos exactos se rellena con los centros de dentro', () {
+    // Un rectángulo de 200 m por 100 m alrededor del origen y la fila de arriba.
+    final box = [_grid.point(-100, -40), _grid.point(100, -40), _grid.point(100, 90), _grid.point(-100, 90)];
+    expect(_grid.fill(box), {'-1,0', '0,0', '1,0', '-1,1', '0,1'});
+    expect(_grid.fill(box.sublist(0, 2)), isEmpty);
+    // Tan chico que no tiene ningún centro dentro.
+    expect(_grid.fill([_grid.point(10, 10), _grid.point(20, 10), _grid.point(15, 20)]), isEmpty);
+    expect(_grid.fill([_grid.point(0, 0), _grid.point(90000, 0), _grid.point(0, 90000)]), isNull);
+    // Áreas: un grupo, dos separados y un anillo con su hueco.
+    expect(_grid.areas({'0,0'}).single.outer, hasLength(6));
+    expect(_grid.areas({'0,0', '1,0'}).single.outer, hasLength(10));
+    expect(_grid.areas({'0,0', '5,0'}), hasLength(2));
+    final ring = {'1,0', '1,-1', '0,-1', '-1,0', '-1,1', '0,1'};
+    expect(_grid.areas(ring).single.holes, hasLength(1));
+    // La etiqueta va en un cuadrito de la zona, aunque el medio caiga en el hueco.
+    expect(ring, contains(_grid.interior(ring).first));
   });
 
   testWidgets('dibujar, listo, monto y guardar manda el JSON del contrato', (tester) async {
@@ -127,13 +153,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Toca el mapa para marcar los bordes'), findsOneWidget);
     expect(find.text('Guardar'), findsNothing);
-    await _tap(tester, '0,0');
-    await _tap(tester, '3,0');
+    await _tapAt(tester, _triangle[0]);
+    await _tapAt(tester, _triangle[1]);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Listo')).onPressed, isNull);
-    await _tap(tester, '0,3');
+    await _tapAt(tester, _triangle[2]);
+    // De lejos no hay rejilla; se ve el polígono por los puntos exactos tocados.
+    expect(_polygons(tester, 'extras-grid'), isEmpty);
+    expect(find.text('Acerca el mapa para ver los cuadritos'), findsOneWidget);
+    final draft = _polygons(tester, 'extras-draft').single.points;
+    for (var i = 0; i < 3; i++) {
+      expect(draft[i].latitude, closeTo(_triangle[i].latitude, 1e-6));
+      expect(draft[i].longitude, closeTo(_triangle[i].longitude, 1e-6));
+    }
     await tester.tap(find.text('Listo'));
     await tester.pumpAndSettle();
-    final cells = _grid.fill(['0,0', '3,0', '0,3'])!;
+    final cells = _grid.fill(_triangle)!;
+    expect(cells.length, greaterThan(5));
     expect(find.text('Zona 1 · ${cells.length} cuadritos'), findsOneWidget);
     await tester.tap(find.text('+ Bs 3').first);
     await tester.pumpAndSettle();
@@ -182,8 +217,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dibujar zona'));
     await tester.pumpAndSettle();
-    for (final k in ['0,0', '3,0', '0,3']) {
-      await _tap(tester, k);
+    for (final p in _triangle) {
+      await _tapAt(tester, p);
     }
     await tester.tap(find.text('Listo'));
     await tester.pumpAndSettle();
@@ -200,6 +235,51 @@ void main() {
     expect(second.intersection(first), isEmpty);
     expect(second, isNot(contains('0,3')));
     expect(second, contains('-2,0'));
+  });
+
+  testWidgets('un polígono sin centros dentro deja el cuadrito tocado', (tester) async {
+    final api = _Api();
+    await _show(tester, api);
+    await tester.tap(find.text('Dibujar zona'));
+    await tester.pumpAndSettle();
+    for (final (x, y) in [(8.0, 8.0), (25.0, 8.0), (15.0, 25.0)]) {
+      await _tapAt(tester, _grid.point(x, y));
+    }
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zona 1 · 1 cuadrito'), findsOneWidget);
+  });
+
+  testWidgets('de lejos la zona es un polígono; de cerca se ven sus cuadritos', (tester) async {
+    final cells = [
+      for (var q = -9; q <= 9; q++)
+        for (var r = -9; r <= 9; r++)
+          if ((q + r).abs() <= 9) '$q,$r',
+    ];
+    final api = _Api(slots: [
+      {
+        'id': 'a', 'start': 420, 'end': 540,
+        'zones': [
+          {'id': 'z', 'name': 'Grande', 'amount': 2, 'cells': cells},
+        ],
+      },
+    ]);
+    await _show(tester, api);
+    expect(_polygons(tester, 'extras-areas'), hasLength(1));
+    expect(_polygons(tester, 'extras-cells'), isEmpty);
+    // La etiqueta cae en un cuadrito de la propia zona.
+    final label = find.byKey(const ValueKey('extras-label-0'));
+    final at = tester.getCenter(label) - tester.getTopLeft(find.byType(FlutterMap));
+    expect(cells, contains(_grid.cellAt(_camera(tester).screenOffsetToLatLng(at))));
+    expect(tester.getSize(label).height, greaterThanOrEqualTo(44));
+
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(map.options.initialZoom, 14);
+    MapController.of(tester.element(find.byType(AdminMapAttribution))).move(_grid.center('0,0'), 18);
+    await tester.pumpAndSettle();
+    final near = _polygons(tester, 'extras-cells');
+    expect(near.length, inExclusiveRange(0, cells.length));
+    expect(near.first.borderStrokeWidth, 1);
   });
 
   testWidgets('copiar del horario anterior pide confirmar solo si ya hay zonas', (tester) async {

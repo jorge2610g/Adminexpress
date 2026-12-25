@@ -1,3 +1,10 @@
+## 2026-12-25 · Adicionales: cuadritos de 50 m, zonas como polígono y detalle según el acercamiento, pedido por el propietario
+
+- De lejos cada zona es un polígono relleno (45 %); los cuadritos aparecen al acercar (12 a 24 px de ancho). Solo se dibujan los que están a la vista y la geometría se guarda.
+- «Dibujar zona» muestra el polígono por los puntos exactos tocados, también sin rejilla; al tocar «Listo» entran los cuadritos con el centro dentro (o el tocado, si no entra ninguno), sin pisar otras zonas; hasta 2000 por zona.
+- El monto va dentro de su zona, sin pisar otro; de lejos se achica o se oculta, y la zona que se edita no lleva etiqueta.
+- El tamaño llega del servidor (migración `20261231120000` de Expressdelivery, aplicada). Maqueta R35 y R36.
+
 ## 2026-12-25 · Si el servidor cierra la sesión, el panel sale solo al ingreso
 
 - Al detectar `session_closed` (al abrir, al volver, cada 30 s o en cualquier petición) se cierra la sesión local y queda el ingreso con «Tu sesión se cerró. Vuelve a entrar.». Necesita la parte del servidor (`session_alive_v1` y el 401), que va en Expressdelivery.
