@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'admin_hex_grid.dart';
 import 'admin_module_ui.dart';
@@ -37,6 +40,26 @@ const _maxSlots = 12, _maxZones = 20, _maxCells = 2000;
 const _dayNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const _fills = [Color(0xFFA9C5F8), Color(0xFF5F95EE), Color(0xFF1D5FD6)];
 const _lines = [Color(0xFF5F95EE), Color(0xFF1D5FD6), Color(0xFF0B3E91)];
+const _draw = Color(0xFFF59E0B);
+
+/// Desde este ancho en pantalla (px) se ven los cuadritos; entre 12 y 24 van apareciendo.
+const _minCellPx = 12.0;
+
+/// Geometría de una zona; se calcula una sola vez y se rehace solo si la zona cambia.
+class _Shape {
+  _Shape(this.grid, this.cells);
+  final HexGrid grid;
+  final Set<String> cells;
+
+  final _areas = <int, List<HexArea>>{};
+  List<HexArea> areas(int smooth) => _areas[smooth] ??= grid.areas(cells, smooth: smooth / 4);
+
+  late final List<({LatLng center, List<LatLng> corners})> squares = [
+    for (final k in cells) (center: grid.center(k), corners: grid.vertices(k)),
+  ];
+  late final List<LatLng> spots = [for (final k in grid.interior(cells)) grid.center(k)];
+  late final double meters = grid.extent(cells);
+}
 
 class _Zone {
   _Zone(this.name, this.amount, this.cells);
@@ -102,8 +125,11 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> {
   int slot = 0;
   int? selected;
 
-  /// Puntos marcados mientras se dibuja; `null` si no se está dibujando.
-  List<String>? drawing;
+  /// Puntos tocados mientras se dibuja, tal cual; `null` si no se está dibujando.
+  List<LatLng>? drawing;
+  Set<String>? _drawnCells;
+  List<LatLng>? _drawnFor;
+  final _shapes = Expando<_Shape>();
 
   @override
   void initState() {
@@ -148,7 +174,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> {
     final at = slot < slots.length ? slots[slot].start : null;
     final g = data['grid'] as Map;
     final settings = data['settings'] as Map;
-    grid = HexGrid(numOf(g['lat'])!, numOf(g['lng'])!, radius: numOf(g['radius']) ?? 150);
+    grid = HexGrid(numOf(g['lat'])!, numOf(g['lng'])!, radius: numOf(g['radius']) ?? 50);
     origin = {'lat': g['lat'], 'lng': g['lng']};
     currency = '${data['currency'] ?? 'BOB'}';
     version = numOf(data['version'])?.toInt() ?? 0;
@@ -180,6 +206,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> {
 
   void _change(VoidCallback change) => setState(() {
         change();
+        _drawnFor = null;
         dirty = true;
       });
 
@@ -327,20 +354,27 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> {
   int _level(num amount) => ((amount / _presets.first).round() - 1).clamp(0, 2);
   String _extra(num amount) => '+ ${adminMoney(amount, currency)}';
 
-  /// Cuadritos del dibujo que no son de otra zona; `null` si el polígono es enorme.
+  _Shape _shape(_Zone zone) => _shapes[zone] ??= _Shape(grid, zone.cells);
+
+  /// Cuadritos del dibujo que no son de otra zona; `null` si el polígono es enorme. Si es tan
+  /// chico que no tiene ningún centro dentro, cae el cuadrito tocado.
   Set<String>? _drawn() {
-    final all = grid.fill(drawing!);
-    if (all == null) return null;
+    final points = drawing!;
+    if (identical(_drawnFor, points)) return _drawnCells;
+    _drawnFor = points;
+    var all = grid.fill(points);
+    if (all != null && all.isEmpty) all = {for (final p in points) grid.cellAt(p)};
     final taken = {for (final z in slots[slot].zones) ...z.cells};
-    return all.difference(taken);
+    return _drawnCells = all?.difference(taken);
   }
 
-  void _tapCell(String key) {
+  void _tapMap(LatLng point) {
     if (!widget.canEdit || busy) return;
     if (drawing != null) {
-      setState(() => drawing = [...drawing!, key]);
+      setState(() => drawing = [...drawing!, point]);
       return;
     }
+    final key = grid.cellAt(point);
     final zones = slots[slot].zones;
     final at = zones.indexWhere((z) => z.cells.contains(key));
     final s = selected;
@@ -350,6 +384,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> {
     }
     if (at < 0 && zones[s].cells.length >= _maxCells) return _say('Una zona admite hasta $_maxCells cuadritos.');
     _change(() {
+      _shapes[zones[s]] = null;
       if (at == s) {
         zones[s].cells.remove(key);
         if (zones[s].cells.isEmpty) {
@@ -561,7 +596,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> {
             _heading('${current.zones.length} ${current.zones.length == 1 ? 'zona' : 'zonas'} de ${_slotLabel(current)}',
                 'Toca una zona para cambiar su monto o su forma.'),
         ],
-        _map(current, drawn),
+        _map(current),
         const SizedBox(height: 12),
         if (current != null && widget.canEdit)
           AdminSmallButtons(
@@ -627,7 +662,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> {
     );
   }
 
-  Widget _map(_Slot? current, Set<String>? drawn) {
+  Widget _map(_Slot? current) {
     final phone = adminNarrow(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
@@ -642,7 +677,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> {
             interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.all & ~InteractiveFlag.rotate & ~InteractiveFlag.doubleTapZoom),
             onTap: (_, point) {
-              if (current != null) _tapCell(grid.cellAt(point));
+              if (current != null) _tapMap(point);
             },
           ),
           children: [
@@ -651,7 +686,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> {
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.express.delivery.admin',
                 ),
-            if (current != null) ..._zoneLayers(current, drawn),
+            if (current != null) Builder(builder: (context) => _zoneLayers(context, current)),
             const AdminMapAttribution(),
           ],
         ),
@@ -659,55 +694,92 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> {
     );
   }
 
-  List<Widget> _zoneLayers(_Slot current, Set<String>? drawn) {
+  /// De lejos, cada zona es un polígono relleno; de cerca se ven sus cuadritos a la vista.
+  Widget _zoneLayers(BuildContext context, _Slot current) {
+    final camera = MapCamera.of(context), view = camera.visibleBounds;
+    final cellPx = (camera.latLngToScreenOffset(grid.point(grid.radius * math.sqrt(3), 0)) -
+            camera.latLngToScreenOffset(grid.point(0, 0)))
+        .distance;
+    final detail = ((cellPx - _minCellPx) / _minCellPx).clamp(0.0, 1.0);
+    final smooth = ((1 - detail) * 4).round();
     final editing = drawing != null || selected != null;
-    Polygon cell(String key, Color fill, Color line, double width) =>
-        Polygon(points: grid.vertices(key), color: fill, borderColor: line, borderStrokeWidth: width);
-    final taken = {for (final z in current.zones) ...z.cells, ...?drawn};
-    final points = [for (final k in drawing ?? const <String>[]) grid.center(k)];
-    return [
-      // La rejilla vacía, solo al dibujar o editar y solo lo que está a la vista.
-      if (editing)
-        Builder(builder: (context) {
-          final camera = MapCamera.of(context), view = camera.visibleBounds;
-          final empty = camera.zoom < 13
-              ? null
-              : grid.cellsWithin(view.south, view.west, view.north, view.east, limit: 1800);
-          if (empty == null) {
-            return const Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: EdgeInsets.all(8),
-                child: AdminStatusPill(label: 'Acerca el mapa para ver los cuadritos', color: svGray),
-              ),
-            );
-          }
-          return PolygonLayer(polygons: [
-            for (final k in empty)
-              if (!taken.contains(k)) cell(k, const Color(0x40FFFFFF), const Color(0xFF94A3B8), .7),
-          ]);
-        }),
-      PolygonLayer(polygons: [
+    final points = drawing ?? const <LatLng>[];
+
+    // La rejilla vacía, solo al dibujar o editar y solo lo que está a la vista.
+    List<String>? empty;
+    if (editing && cellPx >= _minCellPx) {
+      final taken = {for (final z in current.zones) ...z.cells};
+      empty = grid
+          .cellsWithin(view.south, view.west, view.north, view.east, limit: 8000)
+          ?.where((k) => !taken.contains(k))
+          .toList();
+    }
+
+    final latPad = grid.radius * 2 / 110540, lngPad = latPad / math.cos(grid.lat0 * math.pi / 180);
+    bool seen(LatLng c) =>
+        c.latitude >= view.south - latPad &&
+        c.latitude <= view.north + latPad &&
+        c.longitude >= view.west - lngPad &&
+        c.longitude <= view.east + lngPad;
+    final squares = [
+      if (detail > 0)
+        for (final z in current.zones)
+          for (final c in _shape(z).squares)
+            if (seen(c.center)) c.corners,
+    ];
+
+    return Stack(children: [
+      if (empty != null)
+        PolygonLayer(key: const ValueKey('extras-grid'), simplificationTolerance: 0, polygons: [
+          for (final k in empty)
+            Polygon(
+                points: grid.vertices(k),
+                color: const Color(0x26FFFFFF),
+                borderColor: const Color(0xFF94A3B8),
+                borderStrokeWidth: .7),
+        ]),
+      PolygonLayer(key: const ValueKey('extras-areas'), simplificationTolerance: 0, polygons: [
         for (final (i, z) in current.zones.indexed)
-          for (final k in z.cells)
-            cell(k, _fills[_level(z.amount)].withValues(alpha: editing && i != selected ? .4 : .75), Colors.white, 1.4),
-        for (final k in drawn ?? const <String>{})
-          cell(k, const Color(0xFFF59E0B).withValues(alpha: .55), Colors.white, 1.4),
+          for (final area in _shape(z).areas(smooth))
+            Polygon(
+                points: area.outer,
+                holePointsList: area.holes,
+                color: _fills[_level(z.amount)].withValues(alpha: editing && i != selected ? .25 : .45)),
       ]),
-      PolylineLayer(polylines: [
+      if (squares.isNotEmpty)
+        PolygonLayer(key: const ValueKey('extras-cells'), simplificationTolerance: 0, polygons: [
+          for (final corners in squares)
+            Polygon(
+                points: corners,
+                borderColor: Colors.white.withValues(alpha: detail),
+                borderStrokeWidth: .4 + .6 * detail),
+        ]),
+      PolylineLayer(simplificationTolerance: 0, polylines: [
         for (final (i, z) in current.zones.indexed)
-          for (final edge in grid.outline(z.cells))
+          for (final area in _shape(z).areas(smooth))
+            for (final ring in [area.outer, ...area.holes])
+              Polyline(
+                  points: [...ring, ring.first],
+                  color: i == selected ? adminUiInk : _lines[_level(z.amount)],
+                  strokeWidth: i == selected ? 3.5 : 1.5 + detail,
+                  strokeJoin: StrokeJoin.round),
+      ]),
+      // El dibujo es el polígono por los puntos tocados, no por los cuadritos.
+      if (points.length > 2)
+        PolygonLayer(key: const ValueKey('extras-draft'), simplificationTolerance: 0, polygons: [
+          Polygon(points: points, color: _draw.withValues(alpha: .35)),
+        ]),
+      if (points.length > 1)
+        PolylineLayer(simplificationTolerance: 0, polylines: [
+          Polyline(points: points, color: adminUiInk, strokeWidth: 2.5),
+          // El lado que falta para cerrar.
+          if (points.length > 2)
             Polyline(
-                points: edge,
-                color: i == selected ? adminUiInk : _lines[_level(z.amount)],
-                strokeWidth: i == selected ? 3.5 : 2.2),
-        if (points.length > 1)
-          Polyline(
-              points: [...points, if (points.length > 2) points.first],
-              color: adminUiInk,
-              strokeWidth: 2.5,
-              pattern: StrokePattern.dashed(segments: const [6, 5])),
-      ]),
+                points: [points.last, points.first],
+                color: adminUiInk,
+                strokeWidth: 2.5,
+                pattern: StrokePattern.dashed(segments: const [6, 5])),
+        ]),
       if (points.isNotEmpty)
         MarkerLayer(markers: [
           for (final p in points)
@@ -723,40 +795,80 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> {
               ),
             ),
         ]),
-      if (drawing == null)
-        MarkerLayer(markers: [
-          for (final (i, z) in current.zones.indexed)
-            if (z.cells.isNotEmpty)
-              Marker(
-                point: grid.middle(z.cells),
-                width: currency == 'BOB' ? 66 : 92,
-                height: 30,
-                child: Semantics(
-                  button: true,
-                  label: '${z.name}: ${_extra(z.amount)}, ${_squares(z.cells.length)}',
-                  excludeSemantics: true,
-                  child: GestureDetector(
-                    key: ValueKey('extras-label-$i'),
-                    onTap: () => _openZone(i),
-                    child: Container(
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(15),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(_extra(z.amount),
-                            style: const TextStyle(
-                                fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF0F2A5C))),
-                      ),
-                    ),
+      if (drawing == null) MarkerLayer(markers: _labels(camera, current, grid.radius * math.sqrt(3) / cellPx)),
+      if (editing && empty == null)
+        const Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: EdgeInsets.all(8),
+            child: AdminStatusPill(label: 'Acerca el mapa para ver los cuadritos', color: svGray),
+          ),
+        ),
+    ]);
+  }
+
+  /// Cada monto dentro de su zona y sin pisar otro. Manda el mayor; de lejos se achica o se oculta.
+  List<Marker> _labels(MapCamera camera, _Slot current, double metersPerPx) {
+    final order = current.zones.indexed.where((e) => e.$2.cells.isNotEmpty).toList()
+      ..sort((a, b) {
+        final amount = b.$2.amount.compareTo(a.$2.amount);
+        if (amount != 0) return amount;
+        return _shape(b.$2).meters.compareTo(_shape(a.$2).meters);
+      });
+    final taken = <Rect>[];
+    final markers = <Marker>[];
+    for (final (i, z) in order) {
+      // La zona que se está editando no lleva etiqueta: taparía los cuadritos que se tocan.
+      if (i == selected) continue;
+      final shape = _shape(z);
+      final size = shape.meters / metersPerPx;
+      if (size < 28) continue;
+      final small = size < 56;
+      final width = currency == 'BOB' ? (small ? 56.0 : 66.0) : (small ? 70.0 : 82.0);
+      final height = small ? 22.0 : 30.0;
+      for (final spot in shape.spots) {
+        final rect = Rect.fromCenter(center: camera.latLngToScreenOffset(spot), width: width, height: height);
+        if (taken.any(rect.overlaps)) continue;
+        taken.add(rect);
+        markers.add(Marker(
+          point: spot,
+          width: width,
+          height: 44,
+          child: Semantics(
+            button: true,
+            label: '${z.name}: ${_extra(z.amount)}, ${_squares(z.cells.length)}',
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: ValueKey('extras-label-$i'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _openZone(i),
+              child: Center(
+                child: Container(
+                  width: width,
+                  height: height,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(_extra(z.amount),
+                        style: TextStyle(
+                            fontSize: small ? 11 : 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF0F2A5C))),
                   ),
                 ),
               ),
-        ]),
-    ];
+            ),
+          ),
+        ));
+        break;
+      }
+    }
+    return markers;
   }
 
   Widget _zonesCard() {
