@@ -43,6 +43,10 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 
 - **R35, «Servicios y precios › Adicionales» (2026-12-24; APROBADA por el propietario y aplicada en el panel):** monto extra por zona y horario. «Dibujar zona»: se marcan los bordes con toques y el polígono se rellena de cuadritos de panal; todos los de una zona pagan lo mismo. Solo cuenta para precio fijo, no para ofertados (propietario, 2026-12-24). Con tope por día y máximo por conductor. Lo paga Express y va a la billetera del conductor sin poder retirarse. Lo que ve el conductor es la pantalla 12 de la maqueta del conductor. Un solo «Guardar» bajo el mapa (oculto al dibujar o editar), con «Tienes cambios sin guardar». El horario elegido se edita o borra desde los tres puntos; el lápiz cambia el nombre de la zona; «Otro monto» admite otro valor. Los horarios no cruzan la medianoche. El editor se ve aunque esté apagado. R36 muestra el aviso y «Recargar» cuando alguien más guardó antes.
 
+## Ventana «Pedido»: comisiones y liquidación (C7, C7b a C7d)
+
+Se abre al tocar un pedido en «Pedidos» (C6) y desde su ficha con «Comisiones y liquidación» (P2, P5). En orden: estado y pago, «Cómo se repartió el dinero» (lo que pagó el cliente, quién lo cobró y partes que suman el total), «Quién le debe a quién» (solo saldos mayores que cero y qué pasa con cada uno), «Qué falta hacer» y «Conversación y comprobantes» (plegada con más de 4 mensajes). Marcar una deuda como pagada siempre pide confirmar (C7c); sin deudas, «Todo saldado» (C7d). Código: `admin_order_accounts.dart`.
+
 ## Fotos del envío y del pedido (ficha, P4 y P23)
 
 La ficha de un envío (de empresa, pedido en la app o repartidor que pide un restaurante, P22) muestra «Al recoger» y «Al entregar», una al lado de la otra, con su hora; al tocarlas se abren en grande. Sin foto: el motivo del repartidor, «Todavía no» o «No se tomó». En un pedido de restaurante o súper con repartidor (P23) la sección se llama «Fotos del pedido», y no aparece sin repartidor ni en un pedido cerrado sin registro. No aparece en viajes ni fletes, ni en una solicitud de restaurante ya terminada y sin registro (de antes o con una app vieja). El administrador ve las dos; el local, solo la de entrega. Código: `admin_service_photos.dart`.
@@ -86,5 +90,5 @@ Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciu
 Se edita en `generador/`, nunca en `proyecto/index.html`:
 
 - `rediseno_a.js` y `rediseno_b.js` (R), `propuesta.js` (P), `config.js` (Q), `hoy_a.js` (A y B), `hoy_b.js` (C y D), `hoy_c.js` (E a J), `interruptores.js` (lista de funciones), `datos.js`, `piezas.js`, `marco.js`, `estilos.css`.
-- `capturas/`: una imagen por código (176), con computadora y teléfono. Se rehacen al cambiar la maqueta.
+- `capturas/`: una imagen por código (180), con computadora y teléfono. Se rehacen al cambiar la maqueta.
 - `python3 -I armar.py` genera la página. Si se usa un icono nuevo: `python3 iconos.py <carpeta de Flutter>` antes (necesita `fonttools` y `brotli`).
