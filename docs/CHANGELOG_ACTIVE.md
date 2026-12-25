@@ -1,3 +1,7 @@
+## 2026-12-25 · «Ir al panel del restaurante» en Prueba, reportado por el propietario
+
+- El portal decía «Esta cuenta pertenece a otro entorno»: la cuenta temporal de Prueba no estaba en el grupo de probadores. `admin-restaurant-access` la agrega en cada entrada. Edge Function ya desplegada; sin cambios en la web.
+
 ## 2026-12-25 · Ventana «Pedido» de Delivery rediseñada, pedida por el propietario
 
 - Todo en español: reparto del dinero que suma lo que pagó el cliente, «Quién le debe a quién» solo con saldos pendientes y su explicación, confirmación antes de marcar una deuda como pagada, conversación por persona con la foto del comprobante. La lista de pedidos deja de mostrar códigos. «Confirmar pago al repartidor» solo sale cuando el servidor lo acepta; con el pedido ya entregado se marca como las demás deudas. Sin cambios de base de datos ni de funciones. Maqueta C7 a C7d.

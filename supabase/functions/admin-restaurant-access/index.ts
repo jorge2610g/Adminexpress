@@ -37,6 +37,19 @@ const accessSource = "restaurant_panel_access";
 // deno-lint-ignore no-explicit-any
 type Service = any;
 
+/** En Prueba solo entran las cuentas del grupo de probadores: sin él, el portal rechaza el acceso. */
+async function joinPreviewGroup(service: Service, userId: string): Promise<boolean> {
+  const { data: group } = await service.from("audit_test_groups")
+    .select("id").eq("slug", "qa-core").eq("active", true).maybeSingle();
+  if (!group) return false;
+  const { error } = await service.from("audit_test_group_members").upsert(
+    { group_id: group.id, user_id: userId, role: "passenger", enabled: true },
+    { onConflict: "user_id" },
+  );
+  if (error) console.error(error);
+  return !error;
+}
+
 /** Cuenta de Express para el acceso temporal del entorno. Se crea la primera vez; nadie conoce su contraseña. */
 async function temporaryAccount(
   service: Service,
@@ -138,6 +151,9 @@ Deno.serve(async (req: Request) => {
       const access = await temporaryAccount(service, environment, merchant.zone_id);
       if ("error" in access) return json({ error: access.error }, 500);
       const { userId: accessUserId, email } = access;
+      if (environment === "preview" && !(await joinPreviewGroup(service, accessUserId))) {
+        return json({ error: "No se pudo preparar el acceso de Prueba" }, 500);
+      }
 
       // La cuenta temporal solo pertenece al local que se abre ahora.
       const { error: clearError } = await service.from("marketplace_merchant_users")
