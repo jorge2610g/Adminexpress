@@ -1,3 +1,7 @@
+## 2026-12-25 · Si el servidor cierra la sesión, el panel sale solo al ingreso
+
+- Al detectar `session_closed` (al abrir, al volver, cada 30 s o en cualquier petición) se cierra la sesión local y queda el ingreso con «Tu sesión se cerró. Vuelve a entrar.». Necesita la parte del servidor (`session_alive_v1` y el 401), que va en Expressdelivery.
+
 ## 2026-12-25 · «Ir al panel del restaurante» en Prueba, reportado por el propietario
 
 - El portal decía «Esta cuenta pertenece a otro entorno»: la cuenta temporal de Prueba no estaba en el grupo de probadores. `admin-restaurant-access` la agrega en cada entrada. Edge Function ya desplegada; sin cambios en la web.
