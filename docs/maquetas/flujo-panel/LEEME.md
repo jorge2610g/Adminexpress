@@ -45,7 +45,7 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 
 ## Fotos del envío (ficha de un envío, P4)
 
-La ficha de un envío (de empresa o pedido en la app) muestra «Al recoger» y «Al entregar», una al lado de la otra, con su hora; al tocarlas se abren en grande. Sin foto: el motivo del repartidor, «Todavía no» o «No se tomó». No aparece en viajes, fletes ni pedidos. Código: `admin_service_photos.dart`.
+La ficha de un envío (de empresa, pedido en la app o repartidor que pide un restaurante, P22) muestra «Al recoger» y «Al entregar», una al lado de la otra, con su hora; al tocarlas se abren en grande. Sin foto: el motivo del repartidor, «Todavía no» o «No se tomó». No aparece en viajes, fletes ni pedidos con menú, ni en una solicitud de restaurante ya terminada y sin registro (de antes o con una app vieja). El administrador ve las dos; el local, solo la de entrega. Código: `admin_service_photos.dart`.
 
 ## La propuesta: un solo lugar para los cuatro servicios
 
