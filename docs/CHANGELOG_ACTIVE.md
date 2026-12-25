@@ -1,4 +1,4 @@
-## 2026-12-24 · Express Admin 1.1.8 (56), pedida por el propietario (#PEND)
+## 2026-12-24 · Express Admin 1.1.8 (56), pedida por el propietario (#399)
 
 - Lleva a Android las fotos de los pedidos de restaurante y súper en la ficha del servicio, ya publicadas en la web.
 
