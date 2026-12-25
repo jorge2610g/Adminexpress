@@ -31,6 +31,7 @@ const pinta=()=>{const esc=document.getElementById('esc'),sc={};esc.querySelecto
  if(foco){const e=[...esc.querySelectorAll('[data-f]')].find(q=>q.dataset.f===foco[1]&&q.closest('.m').dataset.v===foco[0]);if(e){e.focus();try{e.setSelectionRange(foco[2],foco[2])}catch(_){}}}
  document.querySelectorAll('#ind button.p').forEach(x=>x.setAttribute('aria-current',x.dataset.a==='salta:'+S.cod));
  document.querySelectorAll('[data-vi]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.vi===S.vista));
+ if(typeof mAplica==='function')mAplica();
  const p=PAN[S.cod];document.getElementById('cod').innerHTML=`<b>${p.c}</b> · ${h(p.n)} ${p.pr?'<span class="prp">Propuesta</span>':'<span class="ch">Como está hoy</span>'}`};
 const salta=c=>{const p=PAN[c];if(!p)return;if(S.demo){Object.assign(S,{demo:0,zona:'Iquique',pais:'Chile',svs:document.querySelector('[data-s=svs]').value})}const eraTel=S.vista;Object.assign(S,{cod:c,dg:[],mn:null,men:false,fil:false,snk:null,rol:'admin',amb:'Producción',sel:null,prop:!!p.pr,cfg:c[0]==='Q',red:c[0]==='R',env:[],con:con0(),sol:sol0(),cli:cli0(),sos:sos0(),sosp:sosp0(),din:din0(),v:{},peds:pedidos0()});if(p.pre)p.pre();if(p.dg)S.dg=[p.dg];S.uk='';if(p.pre&&eraTel==='dos')S.vista='dos';document.getElementById('marco').classList.remove('idx')};
 // Moverse por el menú del panel conserva el menú propuesto y los pedidos ya tocados.

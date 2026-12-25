@@ -152,3 +152,6 @@ button.oc:hover,button.li:hover{background:#f8fbff}
 .tel .card .cab2>div:first-child{flex:1 1 150px}.dosb .cif>div{padding:10px 9px}.dosb .cif b{font-size:15px}.cr{min-height:42px}.cr p{font-size:14px;font-weight:700;color:#475569}.tel .cr>div:first-child{flex:1 1 150px}.tel .cr{gap:6px}.fr .ch{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .px>.t,.px>.s{display:block}.pa.ne{background:#eef2f7;color:#64748b}.dc .ib{width:34px;height:36px}.tel .dg .cif{grid-template-columns:repeat(3,minmax(0,1fr))}.tel .dg .cif>div{padding:9px 10px;border-left:1px solid var(--ln);border-top:0}.tel .dg .cif>div:nth-child(3n+1){border-left:0}.tel .dg .cif>div:nth-child(n+4){border-top:1px solid var(--ln)}.tel .dg .cif b{font-size:14.5px}
 .g>.sec{margin:0}
+/* mapa de Adicionales: líneas y nombres del mismo tamaño a cualquier acercamiento (--iz); el panal aparece al acercar (--ha, --hb) */
+svg[data-lienzo] .zcal{stroke-width:calc(5px * var(--iz,1))}svg[data-lienzo] .zave{stroke-width:calc(7px * var(--iz,1))}svg[data-lienzo] .znom{font-size:calc(8px * var(--iz,1))}svg[data-lienzo][data-n="0"] .znom text:not(.l0){display:none}
+svg[data-lienzo] .zha{fill-opacity:var(--ha,0);pointer-events:none}svg[data-lienzo] .zhb{fill-opacity:var(--hb,0);pointer-events:none}
