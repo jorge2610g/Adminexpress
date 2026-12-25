@@ -1,3 +1,7 @@
+## 2026-12-24 · Fotos de los pedidos de restaurante y súper en la ficha del servicio
+
+- La ficha de un pedido hecho en la app con repartidor muestra «Fotos del pedido» (al recoger y al entregar), igual que la de un envío. Lee `admin_order_photos_v1` (migración `20261228080000` de Expressdelivery, aplicada): sin la función, sin repartidor o en pedidos anteriores, la ficha sigue igual. Maqueta con su ejemplo.
+
 ## 2026-12-24 · Ficha del conductor: fotos del vehículo y «Pedir otra foto»; el aviso «Documento por revisar» abre su ficha. Migración `20261226090000` de Expressdelivery, aplicada.
 
 ## 2026-12-24 · Express Admin 1.1.7 (55), pedida por el propietario (#397)

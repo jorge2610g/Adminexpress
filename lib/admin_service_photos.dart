@@ -8,7 +8,7 @@ import 'core/supabase_client.dart';
 Future<String> _shipmentPhotoUrl(String path) => supabase.storage.from('parcel-evidence').createSignedUrl(path, 600);
 
 /// «Al recoger» y «Al entregar», una al lado de la otra, con su hora en la ciudad.
-/// [photos] es lo que devuelve `admin_shipment_photos_v1`.
+/// [photos] es lo que devuelve `admin_shipment_photos_v1` o `admin_order_photos_v1`.
 class ServicePhotos extends StatelessWidget {
   final ServiceRow row;
   final Map<String, dynamic> photos;
@@ -38,7 +38,7 @@ class ServicePhotos extends StatelessWidget {
             height: height,
             tooltip: 'Ver foto',
             resolver: _shipmentPhotoUrl,
-            onTap: () => _open(context, path, '$title · Envío #${row['ref']}'),
+            onTap: () => _open(context, path, '$title · ${serviceHasMerchant(row) ? 'Pedido' : 'Envío'} #${row['ref']}'),
           ),
         )
       else

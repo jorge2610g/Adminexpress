@@ -43,9 +43,9 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 
 - **R35, «Servicios y precios › Adicionales» (2026-12-24; APROBADA por el propietario y aplicada en el panel):** monto extra por zona y horario. «Dibujar zona»: se marcan los bordes con toques y el polígono se rellena de cuadritos de panal; todos los de una zona pagan lo mismo. Solo cuenta para precio fijo, no para ofertados (propietario, 2026-12-24). Con tope por día y máximo por conductor. Lo paga Express y va a la billetera del conductor sin poder retirarse. Lo que ve el conductor es la pantalla 12 de la maqueta del conductor. Un solo «Guardar» bajo el mapa (oculto al dibujar o editar), con «Tienes cambios sin guardar». El horario elegido se edita o borra desde los tres puntos; el lápiz cambia el nombre de la zona; «Otro monto» admite otro valor. Los horarios no cruzan la medianoche. El editor se ve aunque esté apagado. R36 muestra el aviso y «Recargar» cuando alguien más guardó antes.
 
-## Fotos del envío (ficha de un envío, P4)
+## Fotos del envío y del pedido (ficha, P4 y P23)
 
-La ficha de un envío (de empresa, pedido en la app o repartidor que pide un restaurante, P22) muestra «Al recoger» y «Al entregar», una al lado de la otra, con su hora; al tocarlas se abren en grande. Sin foto: el motivo del repartidor, «Todavía no» o «No se tomó». No aparece en viajes, fletes ni pedidos con menú, ni en una solicitud de restaurante ya terminada y sin registro (de antes o con una app vieja). El administrador ve las dos; el local, solo la de entrega. Código: `admin_service_photos.dart`.
+La ficha de un envío (de empresa, pedido en la app o repartidor que pide un restaurante, P22) muestra «Al recoger» y «Al entregar», una al lado de la otra, con su hora; al tocarlas se abren en grande. Sin foto: el motivo del repartidor, «Todavía no» o «No se tomó». En un pedido de restaurante o súper con repartidor (P23) la sección se llama «Fotos del pedido», y no aparece sin repartidor ni en un pedido cerrado sin registro. No aparece en viajes ni fletes, ni en una solicitud de restaurante ya terminada y sin registro (de antes o con una app vieja). El administrador ve las dos; el local, solo la de entrega. Código: `admin_service_photos.dart`.
 
 ## La propuesta: un solo lugar para los cuatro servicios
 

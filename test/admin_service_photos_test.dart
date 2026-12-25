@@ -39,10 +39,10 @@ void main() {
       http.Response json(Object? body, [int code = 200]) =>
           http.Response(jsonEncode(body), code, headers: {'content-type': 'application/json'}, request: request);
       if (path.contains('/object/sign/')) return json({'signedURL': '/object/sign/x.jpg?token=1'});
-      if (name == 'admin_shipment_photos_v1' && _fails) return json({'message': 'no existe', 'code': 'PGRST202'}, 404);
+      if ((name == 'admin_shipment_photos_v1' || name == 'admin_order_photos_v1') && _fails) return json({'message': 'no existe', 'code': 'PGRST202'}, 404);
       return json(switch (name) {
         'admin_service_detail_v1' => _row,
-        'admin_shipment_photos_v1' => _photos,
+        'admin_shipment_photos_v1' || 'admin_order_photos_v1' => _photos,
         _ => null,
       });
     }));
@@ -142,8 +142,39 @@ void main() {
     });
   }
 
-  testWidgets('viajes, fletes, pedidos y entregas antiguas no piden fotos', (tester) async {
-    for (final (kind, service) in [('ride', 'viaje'), ('order', 'rest'), ('order', 'super'), ('delivery', 'envio')]) {
+  testWidgets('pedido de restaurante o súper con repartidor: las dos fotos', (tester) async {
+    for (final service in ['rest', 'super']) {
+      _calls.clear();
+      _row = _service('fin', kind: 'order', service: service);
+      _photos = {
+        'pickup': _photo(path: 'd/order-proof/e-pickup.jpg', at: '2026-12-24T15:10:00Z'),
+        'delivery': _photo(path: 'd/order-proof/e-delivery.jpg', at: '2026-12-24T15:36:00Z'),
+      };
+      await open(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Fotos del pedido'), findsOneWidget, reason: service);
+      expect(find.text('Fotos del envío'), findsNothing);
+      expect(_sent('admin_order_photos_v1').single, {'p_channel': 'preview', 'p_order_id': _id});
+      expect(_sent('admin_shipment_photos_v1'), isEmpty);
+      await tester.ensureVisible(find.byKey(const ValueKey('photo-delivery')));
+      await tester.tap(find.byKey(const ValueKey('photo-delivery')));
+      await settle(tester);
+      expect(find.text('Al entregar · Pedido #AB12CD'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('pedido sin repartidor o anterior: la ficha sigue igual', (tester) async {
+    _row = _service('fin', kind: 'order', service: 'rest');
+    _photos = null;
+    await open(tester);
+    expect(_sent('admin_order_photos_v1'), hasLength(1));
+    expect(find.text('Fotos del pedido'), findsNothing);
+    expect(find.text('Recorrido'), findsOneWidget);
+  });
+
+  testWidgets('viajes, fletes y entregas antiguas no piden fotos', (tester) async {
+    for (final (kind, service) in [('ride', 'viaje'), ('delivery', 'envio')]) {
       _row = _service('fin', kind: kind, service: service);
       await open(tester);
       expect(find.text('Recorrido'), findsOneWidget, reason: '$kind $service');
@@ -151,6 +182,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }
     expect(_sent('admin_shipment_photos_v1'), isEmpty);
+    expect(_sent('admin_order_photos_v1'), isEmpty);
   });
 }
 
