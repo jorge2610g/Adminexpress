@@ -135,9 +135,11 @@ const _orderSteps = [('Pedido', ['nuevo', 'pago']), ('Preparando', ['prep']), ('
   return (steps.map((s) => s.$1).toList(), steps.indexWhere((s) => s.$2.contains(p['state'])));
 }
 
-/// Solo los envíos (de empresa, de la app o repartidor que pide un restaurante) llevan fotos
-/// de recogida y de entrega.
-bool serviceMayHavePhotos(ServiceRow p) => p['kind'] == 'ride' && p['service'] == 'envio';
+/// Llevan fotos de recogida y de entrega los envíos (de empresa, de la app o repartidor que
+/// pide un restaurante) y los pedidos de restaurante y súper con repartidor. En un pedido
+/// sin repartidor el servidor no devuelve nada.
+bool serviceMayHavePhotos(ServiceRow p) =>
+    serviceHasMerchant(p) || (p['kind'] == 'ride' && p['service'] == 'envio');
 
 /// Qué se dice de una etapa (`pickup` o `delivery`) sin foto.
 String servicePhotoMissing(ServiceRow p, String stage, String skipReason) {

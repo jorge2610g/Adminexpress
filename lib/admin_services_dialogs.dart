@@ -792,13 +792,16 @@ class _ServiceDialogState extends State<ServiceDialog> {
     if (mounted) setState(() { pin = value; pinFailed = failed; });
   }
 
-  /// Fotos del envío. Si la función no existe o falla, la ficha sigue igual sin la sección
+  /// Fotos del envío o del pedido. Si la función no existe o falla, la ficha sigue igual sin la sección
   /// (o con lo último que se leyó).
   Future<void> _loadPhotos(ServiceRow p) async {
     if (!serviceMayHavePhotos(p)) return;
     try {
-      final raw = await supabase.rpc('admin_shipment_photos_v1',
-          params: {'p_channel': widget.channel, 'p_ride_request_id': p['id']});
+      final raw = serviceHasMerchant(p)
+          ? await supabase.rpc('admin_order_photos_v1',
+              params: {'p_channel': widget.channel, 'p_order_id': p['id']})
+          : await supabase.rpc('admin_shipment_photos_v1',
+              params: {'p_channel': widget.channel, 'p_ride_request_id': p['id']});
       if (mounted) setState(() => photos = raw is Map ? Map<String, dynamic>.from(raw) : null);
     } catch (_) {}
   }
@@ -925,7 +928,8 @@ class _ServiceDialogState extends State<ServiceDialog> {
             if (const {'busca', 'asig', 'curso'}.contains(p['state'])) _ServiceMap(key: ValueKey('map-${p['id']}-${p['state']}'), row: p),
             _route(p),
             if (photos != null)
-              _section('Fotos del envío', Icons.photo_camera_outlined, [ServicePhotos(row: p, photos: photos!)]),
+              _section(serviceHasMerchant(p) ? 'Fotos del pedido' : 'Fotos del envío', Icons.photo_camera_outlined,
+                  [ServicePhotos(row: p, photos: photos!)]),
             if (p['items'] is List && (p['items'] as List).isNotEmpty) _items(p),
           ];
           final right = [_people(p), _payment(p)];
