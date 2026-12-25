@@ -1,3 +1,7 @@
+## 2026-12-24 · Express Admin 1.1.8 (56), pedida por el propietario (#399)
+
+- Lleva a Android las fotos de los pedidos de restaurante y súper en la ficha del servicio, ya publicadas en la web.
+
 ## 2026-12-24 · Fotos de los pedidos de restaurante y súper en la ficha del servicio
 
 - La ficha de un pedido hecho en la app con repartidor muestra «Fotos del pedido» (al recoger y al entregar), igual que la de un envío. Lee `admin_order_photos_v1` (migración `20261228080000` de Expressdelivery, aplicada): sin la función, sin repartidor o en pedidos anteriores, la ficha sigue igual. Maqueta con su ejemplo.
