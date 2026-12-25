@@ -43,6 +43,10 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 
 - **R35, «Servicios y precios › Adicionales» (2026-12-24; APROBADA por el propietario y aplicada en el panel):** monto extra por zona y horario. «Dibujar zona»: se marcan los bordes con toques y el polígono se rellena de cuadritos de panal; todos los de una zona pagan lo mismo. Solo cuenta para precio fijo, no para ofertados (propietario, 2026-12-24). Con tope por día y máximo por conductor. Lo paga Express y va a la billetera del conductor sin poder retirarse. Lo que ve el conductor es la pantalla 12 de la maqueta del conductor. Un solo «Guardar» bajo el mapa (oculto al dibujar o editar), con «Tienes cambios sin guardar». El horario elegido se edita o borra desde los tres puntos; el lápiz cambia el nombre de la zona; «Otro monto» admite otro valor. Los horarios no cruzan la medianoche. El editor se ve aunque esté apagado. R36 muestra el aviso y «Recargar» cuando alguien más guardó antes.
 
+## Fotos del envío (ficha de un envío, P4)
+
+La ficha de un envío (de empresa o pedido en la app) muestra «Al recoger» y «Al entregar», una al lado de la otra, con su hora; al tocarlas se abren en grande. Sin foto: el motivo del repartidor, «Todavía no» o «No se tomó». No aparece en viajes, fletes ni pedidos. Código: `admin_service_photos.dart`.
+
 ## La propuesta: un solo lugar para los cuatro servicios
 
 Hasta la 1.1.0 (pantallas A a J), viajes, despacho manual, pedidos de restaurante y envíos directos estaban en cuatro lugares, y los envíos no se podían abrir.

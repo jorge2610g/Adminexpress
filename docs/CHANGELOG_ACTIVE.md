@@ -1,4 +1,8 @@
-## 2026-12-24 · Ficha del conductor: fotos del vehículo y «Pedir otra foto»; el aviso «Documento por revisar» abre su ficha. Necesita la migración `20261226090000` de Expressdelivery.
+## 2026-12-24 · Ficha del conductor: fotos del vehículo y «Pedir otra foto»; el aviso «Documento por revisar» abre su ficha. Migración `20261226090000` de Expressdelivery, aplicada.
+
+## 2026-12-24 · Fotos del envío en la ficha del servicio
+
+- La ficha de un envío (de empresa o de la app) muestra «Al recoger» y «Al entregar», con su hora y en grande; sin foto, el motivo, «Todavía no» o «No se tomó». Lee `admin_shipment_photos_v1` y el bucket privado `parcel-evidence` (migración en Expressdelivery); si la función falta o falla, la ficha sigue igual. Maqueta igual.
 
 ## 2026-12-24 · Adicionales por zona y hora en «Servicios y precios» (maqueta R35)
 
