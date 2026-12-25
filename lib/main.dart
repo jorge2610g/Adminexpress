@@ -2,16 +2,21 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'core/admin_friendly_error.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'admin_panel.dart';
 import 'admin_push.dart';
 import 'core/admin_theme.dart';
+import 'core/session_closed_guard.dart';
 import 'core/supabase_client.dart';
 import 'partner_panel.dart';
 
 const adminExpressVersion = 'Adminexpress v1.1.8 · build 56';
+
+final _navigatorKey = GlobalKey<NavigatorState>();
+final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,7 +27,9 @@ Future<void> main() async {
     await Supabase.initialize(
       url: supabaseUrl,
       publishableKey: supabasePublishableKey,
-    );  } catch (e) {
+      httpClient: SessionClosedHttpClient(http.Client()),
+    );
+  } catch (e) {
     startupError = e;
   }
 
@@ -37,6 +44,8 @@ class AdminExpressApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
+      scaffoldMessengerKey: _messengerKey,
       title: 'Adminexpress · Central',
       debugShowCheckedModeBanner: false,
       theme: adminTheme(),
@@ -97,6 +106,12 @@ class _AdminAuthGateState extends State<_AdminAuthGate> {
   @override
   void initState() {
     super.initState();
+    SessionClosedGuard.instance.attach(
+      navigatorKey: _navigatorKey,
+      messengerKey: _messengerKey,
+      // Lo mismo que [_logout].
+      beforeSignOut: const [adminPushStop],
+    );
     subscription = supabase.auth.onAuthStateChange.listen((change) {
       // Renovar la sesión o guardar una preferencia no reinicia un panel ya abierto:
       // se perdía la sección y la zona que se estaban viendo.
@@ -112,6 +127,7 @@ class _AdminAuthGateState extends State<_AdminAuthGate> {
 
   @override
   void dispose() {
+    SessionClosedGuard.instance.detach();
     subscription?.cancel();
     super.dispose();
   }
