@@ -1,3 +1,7 @@
+## 2026-12-25 · Interruptor «Llamadas con Stream» en «Durante el viaje» (#400, con Expressdelivery #1192)
+
+- Nueva fila `stream_calls_enabled` después de «Llamada gratis por internet», también en la maqueta. Encendido solo en Prueba; migración `20261229080000` de Expressdelivery aplicada.
+
 ## 2026-12-24 · Express Admin 1.1.8 (56), pedida por el propietario (#399)
 
 - Lleva a Android las fotos de los pedidos de restaurante y súper en la ficha del servicio, ya publicadas en la web.

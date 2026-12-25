@@ -613,6 +613,7 @@ class _AdminTripRulesPageState extends State<AdminTripRulesPage> {
               'Durante el viaje',
               [
                 'zego_calls_enabled',
+                'stream_calls_enabled',
                 'call_normal_enabled',
                 'call_whatsapp_enabled',
                 'auto_trip_messages_enabled',

@@ -676,6 +676,7 @@ G('Q','Configuración ordenada',true);
 const FU={
 msj:['Mensajes automáticos del viaje','Avisos que el sistema escribe solo en el chat: «tu conductor va en camino», «llegó».',[1,1,1]],
 llI:['Llamada gratis por internet','Aparece en la ventana Llamar, en viajes y envíos.',[1,1,1]],
+llS:['Llamadas con Stream','Usa el servicio nuevo en lugar de ZEGO. Encendido solo en Prueba mientras se comprueba.',[0,0,1]],
 llN:['Llamada normal','Abre el teléfono con el número de la otra persona. Apagada, el número no se entrega.',[0,0,0]],
 llW:['Mensaje por WhatsApp','Aparece en la ventana Llamar. Si las tres están apagadas, el botón Llamar desaparece.',[1,1,1]],
 mult:['Varios mototaxis a la vez','Un pasajero con un viaje activo puede pedir otro, pagando con QR.',[0,0,1]],
@@ -732,7 +733,7 @@ P('Q2','Reglas de viajes','Reglas de viajes',()=>{const t=gv('t',TR[0][0]),pc=gv
   +card(tit('Precio fijo','Se ofrece a un conductor a la vez.')+F('Segundos para aceptar','30',{h:'Entre 10 y 120. Si no acepta, pasa al siguiente.'}))
   +card(tit('Con ofertas')+fs(F('Solicitud · seg','180',{h:'Cuánto la ve el conductor.'}),F('Oferta · seg','20',{h:'Cuánto dura la del conductor.'}),F('Solicitudes','20',{h:'Cuántas ve a la vez.'}),F('Oferta mínima','1'),F('Oferta máxima','9999',{h:'En Chile no se aplica: los pesos son más altos.'}))+GUA()),
  Programados:()=>card(tit('Viajes programados')+Tg('Permitir viajes programados','Todas las ciudades.',1)+F('Avisar a conductores · minutos antes','10')+GUA())+aqui()+gr('Precio','','progF'),
- 'Durante el viaje':()=>aqui()+gr('Contacto','Lo que aparece en la ventana Llamar.','llI','llN','llW')+gr('Viaje','','msj','mult',F('Viajes a la vez por pasajero','3',{h:'Entre 2 y 5. Vale para todas las ciudades.'}))+card(tit('Todas las ciudades')+Tg('Compartir viaje','Enlace para que un familiar siga el viaje.',1)+Tg('Calificaciones','Estrellas al terminar.',1)+Tg('Comentario en la calificación','',1)+GUA())};
+ 'Durante el viaje':()=>aqui()+gr('Contacto','Lo que aparece en la ventana Llamar.','llI','llS','llN','llW')+gr('Viaje','','msj','mult',F('Viajes a la vez por pasajero','3',{h:'Entre 2 y 5. Vale para todas las ciudades.'}))+card(tit('Todas las ciudades')+Tg('Compartir viaje','Enlace para que un familiar siga el viaje.',1)+Tg('Calificaciones','Estrellas al terminar.',1)+Tg('Comentario en la calificación','',1)+GUA())};
  return pag(ph('Reglas de viajes','Cómo se busca conductor y qué pasa durante el viaje.'),tabs('t',TR),X[t]())});
 P('Q3','Reglas de viajes · durante el viaje','Reglas de viajes',null,{base:'Q2',pre:()=>S.v['Q2·t']='Durante el viaje'});
 
