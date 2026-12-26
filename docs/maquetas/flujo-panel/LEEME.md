@@ -50,6 +50,19 @@ Todos los nombres, montos, teléfonos y correos son inventados.
   - **Fase 2, aprendizaje** (R40; R41 ciudad con pocos datos): compara cuántos viajes se tomaron con y sin adicional por día y hora, propone programas y, si se enciende «Programar solo lo que ya funcionó» (empieza apagado), los programa solo.
   - Todos los números son de ejemplo.
 
+## R42 a R44, «Ofertado y precio fijo» (PROPUESTA, 2026-12-26; sin aprobar, no está en el panel)
+
+R42 es una subpestaña de «Servicios y precios»; R43, la lista de qué eligió cada conductor; R44, el bloque «Cómo trabaja» de la ficha (solo lectura). Números de ejemplo.
+
+- El conductor enciende Ofertado, Precio fijo o los dos (al menos uno). Nadie está obligado al precio fijo.
+- Ofertado: paga su plan, sin cupones ni adicionales.
+- Precio fijo: sin plan. Recarga antes; la comisión (0 a 30 %, ejemplo 10 % del valor completo) se descuenta al terminar cada viaje y no queda debiendo: un viaje solo se le ofrece si su saldo alcanza para la comisión, además del saldo mínimo. Tiene cupones y adicionales.
+- Con los dos: plan para ofertados y comisión solo en los fijos. Plan vencido: siguen los fijos si hay saldo. Sin saldo: siguen los ofertados si hay plan.
+- Saldo bajo el mínimo (Bs 5): Precio fijo queda en pausa hasta recargar; aviso de saldo bajo en Bs 10. No se corta un viaje en curso.
+- Envíos y pedidos de restaurante: sin comisión, como hoy.
+- Interruptor por ciudad «El conductor elige cómo trabaja»: apagado en Producción y encendido en Prueba; en Producción pide confirmar.
+- **Si se aprueba, los adicionales por barrio pasan a contar solo en precio fijo.** Hoy cuentan en ambos, y R35 a R41 lo siguen diciendo así.
+
 ## Ventana «Pedido»: comisiones y liquidación (C7, C7b a C7d)
 
 Se abre al tocar un pedido en «Pedidos» (C6) y desde su ficha con «Comisiones y liquidación» (P2, P5). En orden: estado y pago, «Cómo se repartió el dinero» (lo que pagó el cliente, quién lo cobró y partes que suman el total), «Quién le debe a quién» (solo saldos mayores que cero y qué pasa con cada uno), «Qué falta hacer» y «Conversación y comprobantes» (plegada con más de 4 mensajes). Marcar una deuda como pagada siempre pide confirmar (C7c); sin deudas, «Todo saldado» (C7d). Código: `admin_order_accounts.dart`.
