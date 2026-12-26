@@ -42,7 +42,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
   bool _howOpen = false;
   Map<String, dynamic> status = const {};
   List<Map<String, dynamic>> releases = const [];
-  List<Map<String, dynamic>> buildHistory = const [];
+  Map<String, dynamic>? noticeBuild;
   List<Map<String, dynamic>> distributions = const [];
   int request = 0;
   Map<String, dynamic> publishedRelease = const {};
@@ -120,17 +120,12 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
             .whereType<Map>()
             .map((row) => Map<String, dynamic>.from(row))
             .toList();
-        // Muestra la última build interna firmada y lista, aunque Play todavía no
-        // la confirme: así el panel se actualiza al lanzar cada build interna.
-        // Las acciones de aviso siguen exigiendo la confirmación de Play en el servidor.
-        final signedReady = androidRows.where((row) =>
-            row['status'] == 'ready' &&
-            row['signing_mode'] == 'production' &&
-            row['artifact_type'] == 'single-app-candidate-apk+aab').toList()
-          ..sort((a, b) =>
-              (int.tryParse(b['build_number']?.toString() ?? '') ?? 0)
-                  .compareTo(int.tryParse(a['build_number']?.toString() ?? '') ?? 0));
-        buildHistory = signedReady.take(1).toList();
+        // El aviso (normal o crítico) es el de la versión que Google Play confirmó en
+        // Producción. Una build más nueva en prueba interna no ocupa su lugar.
+        final verifiedId = status['production_verified_build_job_id']?.toString();
+        final inPlay = androidRows
+            .where((row) => verifiedId != null && row['id']?.toString() == verifiedId);
+        noticeBuild = inPlay.isEmpty ? null : inPlay.first;
         releases = androidRows
             .where((row) => row['artifact_type'] == 'apk+aab')
             .take(15)
@@ -957,7 +952,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
     final storeVersion = versionOf(playSync) ?? versionOf(publishedRelease) ?? '—';
     final storeDetail = 'build ${storeBuildNumber ?? '—'}'
         '${'${playSync['build_number']}' != '$storeBuildNumber' ? '' : playSync['available_to_all'] == true ? ' · 100 %' : ' · ${playSync['status'] ?? 'en reparto'}'}';
-    final noticeBuild = buildHistory.isEmpty ? null : buildHistory.first;
+    final noticeBuild = this.noticeBuild;
     final syncTime = playSync['observed_at']?.toString();
     final failedFirst = error != null && status.isEmpty;
 
@@ -1056,7 +1051,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
                         : !certified
                             ? 'Registra las pruebas realizadas para habilitar “Aprobar”.'
                             : candidateAlreadyInPlay
-                                ? 'Google Play ya confirmó esta versión en Producción. No vuelvas a aprobarla ni promoverla; configura el aviso en «Cómo se muestra».'
+                                ? 'Google Play ya confirmó esta versión en Producción. No vuelvas a aprobarla ni promoverla; configura el aviso en «Aviso y actualización crítica».'
                                 : !buildNumberMatchesGate
                                     ? 'Aprobación detenida: esta candidata es build ${candidateBuildNumber ?? '—'}, Play figura en ${storeBuildNumber ?? '—'} y el código reservado es ${nextBuildNumber ?? '—'}: la candidata debe ser mayor que Play y menor que el reservado. Sincroniza el estado real de Play antes de aprobar o promover.'
                                     : !approved
@@ -1110,7 +1105,7 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
             OutlinedButton.icon(
               onPressed: canManage && !busy && noticeBuild != null ? () => _configureDistribution(noticeBuild) : null,
               icon: const Icon(Icons.tune_rounded, size: 18),
-              label: const Text('Cómo se muestra'),
+              label: const Text('Aviso y actualización crítica'),
             ),
             if (noticeBuild?['aab_url'] != null)
               TextButton(onPressed: () => _open(noticeBuild!['aab_url']?.toString()), child: const Text('Ver AAB')),
@@ -1123,6 +1118,12 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
                     'Build ${noticeBuild['build_number']}. No modifica Google Play ni envía avisos al teléfono.',
             style: _small,
           ),
+          if (open && noticeBuild != null)
+            Text(
+              'La $nextCandidateVersion todavía no está en Producción. Cuando Google Play la confirme, '
+              'aquí podrás hacerla crítica.',
+              style: _small,
+            ),
           if (syncTime != null)
             Text(
               'Play sincronizado ${DateTime.tryParse(syncTime)?.toLocal().toString().substring(0, 16) ?? syncTime}',

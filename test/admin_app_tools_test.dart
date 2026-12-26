@@ -45,6 +45,33 @@ void main() {
     });
   }
 
+  testWidgets('versiones: la crítica se abre aunque haya otra versión en prueba interna', (tester) async {
+    Map<String, dynamic> job(String id, String version, int build) => {
+          'id': id, 'version_name': version, 'build_number': build, 'platform': 'android',
+          'status': 'ready', 'signing_mode': 'production', 'artifact_type': 'single-app-candidate-apk+aab',
+        };
+    await pump(tester, AdminSingleAppReleasePage(productionAccess: true, rpc: (n, p) async => switch (n) {
+          'admin_single_app_release_status' => {
+              'production_store_build': 208,
+              'production_verified_build_job_id': 'play',
+              'next_google_play_build': 216,
+              'candidate': job('interna', '1.6.26', 215),
+              'play_sync': {'build_number': 208, 'version_name': '1.6.19', 'available_to_all': true},
+            },
+          'admin_build_list' => [job('interna', '1.6.26', 215), job('play', '1.6.19', 208)],
+          'admin_android_update_distributions' => [
+              {'build_job_id': 'play', 'channel': 'production', 'is_current': true, 'is_critical': true},
+            ],
+          _ => await release(n, p),
+        }), 390);
+    expect(find.text('Obligatorio'), findsOneWidget);
+    expect(find.textContaining('La 1.6.26 todavía no está en Producción'), findsOneWidget);
+    await tester.tap(find.text('Aviso y actualización crítica'));
+    await tester.pumpAndSettle();
+    expect(find.text('Actualización crítica'), findsOneWidget);
+    expect(find.text('Express 1.6.19 · Build 208'), findsOneWidget);
+  });
+
   testWidgets('versiones: sin permiso no se ofrece el aviso; con él, un solo diálogo', (tester) async {
     await pump(tester, AdminSingleAppReleasePage(productionAccess: true, rpc: release), 1200);
     expect(find.text('Enviar aviso'), findsNothing);
