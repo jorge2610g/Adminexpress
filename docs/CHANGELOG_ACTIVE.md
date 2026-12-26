@@ -1,3 +1,7 @@
+## 2026-12-26 · Texto de «Llamadas con Stream» (PR #413)
+
+- El interruptor dice qué hace ahora: Stream es el servicio principal, ZEGO entra solo si Stream se cae (Expressdelivery #1239) y en Producción se enciende cuando la app nueva sea obligatoria. Panel y maqueta.
+
 ## 2026-12-26 · Plan sin comisión, o precio fijo con comisión y límite de deuda (PR #411)
 
 - «Ofertado y precio fijo» (R42, R43): con plan el conductor elige y no paga comisión; sin plan recibe solo precio fijo con comisión y puede deber hasta «Cuánto puede deber». Se quitan el saldo mínimo y el aviso de saldo bajo. Nuevos grupos (Sin plan, con plan y En pausa por deuda), «Deuda total» y «Debe Bs X» en la lista.

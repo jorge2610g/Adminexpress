@@ -4,7 +4,7 @@ G('Q','Configuración ordenada',true);
 const FU={
 msj:['Mensajes automáticos del viaje','Avisos que el sistema escribe solo en el chat: «tu conductor va en camino», «llegó».',[1,1,1]],
 llI:['Llamada gratis por internet','Aparece en la ventana Llamar, en viajes y envíos.',[1,1,1]],
-llS:['Llamadas con Stream','Usa el servicio nuevo en lugar de ZEGO. Encendido solo en Prueba mientras se comprueba.',[0,0,1]],
+llS:['Llamadas con Stream','Stream es el servicio principal; ZEGO entra solo si Stream se cae. En Producción, enciéndelo cuando la app nueva sea obligatoria.',[0,0,1]],
 llN:['Llamada normal','Abre el teléfono con el número de la otra persona. Apagada, el número no se entrega.',[0,0,0]],
 llW:['Mensaje por WhatsApp','Aparece en la ventana Llamar. Si las tres están apagadas, el botón Llamar desaparece.',[1,1,1]],
 mult:['Varios mototaxis a la vez','Un pasajero con un viaje activo puede pedir otro, pagando con QR.',[0,0,1]],
