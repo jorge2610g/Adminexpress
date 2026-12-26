@@ -55,10 +55,10 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 R42 es una subpestaña de «Servicios y precios»; R43, la lista de conductores de cada grupo; R44, el bloque «Cómo trabaja» de la ficha (solo lectura). Números de ejemplo.
 
 - Con plan: el conductor elige ofertado, precio fijo o los dos, sin comisión. No necesita saldo.
-- Sin plan: solo precio fijo, con comisión por viaje (0 a 30 %, ejemplo 10 % del valor completo). Puede quedar debiendo hasta «Cuánto puede deber» (Bs 10 o CLP 1400); al llegar deja de recibir viajes hasta recargar. No se corta un viaje en curso.
+- Sin plan: solo precio fijo, con comisión por viaje (0 a 30 %, ejemplo 10 % del valor completo). Puede quedar debiendo hasta «Cuánto puede deber» (Bs 5 o CLP 1400); al llegar deja de recibir viajes hasta recargar. No se corta un viaje en curso.
 - Cupones y adicionales solo en viajes de precio fijo.
 - R42: comisión, cuánto puede deber, envíos, planes, ejemplo sin plan (con la línea del caso con plan), «Deuda total» y los grupos: Sin plan; con plan Solo ofertado, Solo precio fijo y Los dos; En pausa por deuda (también cuenta en Sin plan).
-- R43: el saldo negativo sale como «Debe Bs X» en rojo. R44: Recibe, Plan o «Sin plan · 10 %», Saldo o «Debe Bs X de Bs 10», comisiones del mes y en pausa.
+- R43: el saldo negativo sale como «Debe Bs X» en rojo. R44: Recibe, Plan o «Sin plan · 10 %», Saldo o «Debe Bs X de Bs 5», comisiones del mes y en pausa.
 - Interruptor por ciudad «El conductor elige cómo trabaja»: apagado en Producción y encendido en Prueba; en Producción pide confirmar. Apagado, todo sigue como hoy.
 - **Adicionales por barrio:** con esta función encendida cuentan solo en precio fijo; apagada, en precio fijo y ofertados.
 - Código: `lib/admin_pricing_modes.dart` (PR #410 y #411).
