@@ -39,6 +39,9 @@ class AdminExtrasApi {
     return Map<String, dynamic>.from(found);
   }
 
+  Future<void> setPlaceActive(String placeId, bool active) =>
+      supabase.rpc('admin_zone_extras_place_set_v1', params: {'p_place_id': placeId, 'p_active': active});
+
   Future<void> setEnabled(String zoneId, String channel, bool enabled) =>
       supabase.rpc('admin_feature_switch_scope_set_v1', params: {
         'p_key': 'driver_zone_extras_enabled',
@@ -95,6 +98,9 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
   LatLng? city;
   Json today = const {};
   List<ExtrasPlace> places = [];
+
+  /// Barrios que ya existen en el servidor: solo esos se pueden encender o apagar.
+  Set<String> stored = {};
   List<ExtrasSlot> slots = [];
   Set<int> days = {};
   bool paysRides = true, paysParcels = false;
@@ -194,6 +200,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
     demand = {...data.demand};
     savedDemand = data.demand;
     places = data.places;
+    stored = {for (final p in data.places) p.id};
     slots = data.slots;
     final same = slots.indexWhere((s) => s.start == at);
     slot = same < 0 ? 0 : same;
@@ -327,6 +334,22 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
       if (!ok || !mounted) return;
     }
     _change(() => demandOn = value);
+  }
+
+  Future<void> _setActive(String id, bool value) async {
+    final load = _load;
+    setState(() => busy = true);
+    try {
+      await widget.api.setPlaceActive(id, value);
+      // Sin releer: lo que está sin guardar no se pisa.
+      if (mounted && load == _load) {
+        setState(() => places = [for (final p in places) p.id == id ? p.copyWith(active: value) : p]);
+        if (byDemand) _refresh();
+      }
+    } catch (e) {
+      if (mounted && load == _load) _say('No se pudo guardar: ${friendlyError(e)}');
+    }
+    if (mounted && load == _load) setState(() => busy = false);
   }
 
   // ---------------------------------------------------------------- guardar
@@ -463,6 +486,21 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
     return null;
   }
 
+  // Un solo nodo: si no, el nombre se lo queda la fila y el interruptor queda sin nombre.
+  Widget _placeSwitch(ExtrasPlace place) => MergeSemantics(
+        child: Semantics(
+          label: 'Adicional de ${place.name}',
+          child: AdminSwitch(
+              value: place.active,
+              onChanged: _edit && stored.contains(place.id) ? (v) => _setActive(place.id, v) : null),
+        ),
+      );
+
+  String _placeText(ExtrasPlace place, num? amount) {
+    if (amount == null) return place.active ? 'Sin adicional' : 'Apagado';
+    return place.active ? _extra(amount) : 'Apagado · ${_extra(amount)}';
+  }
+
   Future<String?> _askName(String title, String start) async {
     final name = await showDialog<String>(
         context: context,
@@ -508,8 +546,8 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
     final bad = extrasPolygonError(d.name, d.points, city: city);
     if (bad != null) return _say(bad);
     _change(() {
-      final place = ExtrasPlace(d.id, d.name, d.points);
       final at = places.indexWhere((p) => p.id == d.id);
+      final place = at < 0 ? ExtrasPlace(d.id, d.name, d.points) : places[at].copyWith(points: d.points);
       places = at < 0 ? [...places, place] : ([...places]..[at] = place);
       selected = d.editing ? null : d.id;
       draft = null;
@@ -519,7 +557,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
   Future<void> _rename(ExtrasPlace place) async {
     final name = await _askName('Nombre del barrio', place.name);
     if (name == null || !mounted) return;
-    _change(() => places = [for (final p in places) p.id == place.id ? ExtrasPlace(p.id, name, p.points) : p]);
+    _change(() => places = [for (final p in places) p.id == place.id ? p.copyWith(name: name) : p]);
   }
 
   Future<void> _deletePlace(ExtrasPlace place) async {
@@ -654,8 +692,9 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
       );
 
   /// El mapa y, debajo, los botones de dibujo. Es el mismo en las dos subpestañas.
-  Widget _mapBlock(Map<String, num> amounts) {
+  Widget _mapBlock(Map<String, num> all) {
     final d = draft;
+    final amounts = {for (final e in all.entries) if (_place(e.key)?.active ?? true) e.key: e.value};
     return Column(key: _mapKey, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (d != null)
         _heading(
@@ -715,7 +754,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: _fetch,
+              onPressed: busy ? null : _fetch,
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Recargar (se pierde lo no guardado)'),
             ),
@@ -739,6 +778,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
     final current = slots.isEmpty ? null : slots[slot];
     final place = _place(selected);
     final amount = current?.amounts[selected];
+    final paying = current?.amounts.keys.where((id) => _place(id)?.active ?? false).length ?? 0;
     return AdminCard(
       title: 'Horario',
       subtitle: 'Cada horario tiene sus propios montos.',
@@ -779,8 +819,16 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
           if (places.isEmpty)
             _heading('Todavía no hay barrios', 'Toca «Dibujar barrio» y marca sus bordes en el mapa.')
           else if (current != null && place != null) ...[
-            _heading(place.name,
-                amount == null ? 'No paga adicional a esta hora. Elige cuánto.' : 'Paga ${_extra(amount)} por viaje.'),
+            _heading(
+                place.name,
+                !place.active
+                    ? amount == null
+                        ? 'Apagado. No paga nada.'
+                        : 'Apagado. Guarda ${_extra(amount)} para cuando lo enciendas.'
+                    : amount == null
+                        ? 'No paga adicional a esta hora. Elige cuánto.'
+                        : 'Paga ${_extra(amount)} por viaje.',
+                trailing: _placeSwitch(place)),
             if (_edit)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -806,7 +854,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
               ),
           ] else if (current != null)
             _heading(
-                '${current.amounts.length} ${current.amounts.length == 1 ? 'barrio' : 'barrios'} '
+                '$paying ${paying == 1 ? 'barrio' : 'barrios'} '
                     'con adicional de ${_slotLabel(current)}',
                 'Toca un barrio para poner o quitar su monto.')
           else
@@ -834,27 +882,30 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-                color: amounts[p.id] == null ? adminUiLine : extrasBlue,
+                color: amounts[p.id] == null || !p.active ? adminUiLine : extrasBlue,
                 borderRadius: BorderRadius.circular(10)),
           ),
           title: p.name,
-          subtitle: amounts[p.id] == null ? 'Sin adicional' : _extra(amounts[p.id]!),
-          value: _edit
-              ? PopupMenuButton<String>(
-                  tooltip: 'Opciones de ${p.name}',
-                  icon: const Icon(Icons.more_vert_rounded, size: 20),
-                  onSelected: (v) => switch (v) {
-                    'name' => _rename(p),
-                    'contour' => _editContour(p),
-                    _ => _deletePlace(p),
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'name', child: Text('Cambiar nombre')),
-                    PopupMenuItem(value: 'contour', child: Text('Editar contorno')),
-                    PopupMenuItem(value: 'delete', child: Text('Borrar barrio', style: TextStyle(color: svRed))),
-                  ],
-                )
-              : null,
+          subtitle: _placeText(p, amounts[p.id]),
+          value: Row(mainAxisSize: MainAxisSize.min, children: [
+            _placeSwitch(p),
+            if (widget.canEdit)
+              PopupMenuButton<String>(
+                enabled: _edit,
+                tooltip: 'Opciones de ${p.name}',
+                icon: const Icon(Icons.more_vert_rounded, size: 20),
+                onSelected: (v) => switch (v) {
+                  'name' => _rename(p),
+                  'contour' => _editContour(p),
+                  _ => _deletePlace(p),
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'name', child: Text('Cambiar nombre')),
+                  PopupMenuItem(value: 'contour', child: Text('Editar contorno')),
+                  PopupMenuItem(value: 'delete', child: Text('Borrar barrio', style: TextStyle(color: svRed))),
+                ],
+              ),
+          ]),
           onTap: () => setState(() {
             selected = p.id;
             _showMap(fit: p.points);

@@ -39,7 +39,8 @@ class _Api extends AdminExtrasApi {
   _Api({this.saveError});
 
   bool enabled = true, demandOn = false;
-  Object? saveError, demandError, stopError;
+  Object? saveError, demandError, stopError, placeError;
+  final placeSet = <(String, bool)>[];
   Json? raw, liveRaw;
   List<Json> places = [
     {'id': _a, 'name': 'Centro', 'polygon': _square(-14.833, -64.900)},
@@ -125,7 +126,9 @@ class _Api extends AdminExtrasApi {
   Future<Json> save(String zoneId, String channel, Json config) async {
     if (saveError != null) throw saveError!;
     saved.add(config);
-    places = [for (final p in rowList(config['places'])) p];
+    // Como el servidor: guardar no toca el interruptor de cada barrio.
+    final off = {for (final p in places) if (p['active'] == false) p['id']};
+    places = [for (final p in rowList(config['places'])) {...p, if (off.contains(p['id'])) 'active': false}];
     slots = [for (final s in rowList(config['slots'])) s];
     demandOn = (config['demand'] as Map)['on'] == true;
     return _data();
@@ -144,6 +147,13 @@ class _Api extends AdminExtrasApi {
     stopped.add(eventId);
     active = [];
     return _live();
+  }
+
+  @override
+  Future<void> setPlaceActive(String placeId, bool active) async {
+    if (placeError != null) throw placeError!;
+    placeSet.add((placeId, active));
+    places = [for (final p in places) p['id'] == placeId ? {...p, 'active': active} : p];
   }
 
   @override
@@ -211,6 +221,22 @@ Future<void> _menu(WidgetTester tester, String place, String option) async {
   await tester.tap(find.text(option));
   await tester.pumpAndSettle();
 }
+
+Finder _switchOf(String place) => find.descendant(
+    of: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Adicional de $place'),
+    matching: find.byType(AdminSwitch));
+
+Finder _rowSwitch(String id) =>
+    find.descendant(of: find.byKey(ValueKey('extras-place-$id')), matching: find.byType(AdminSwitch));
+
+Future<void> _flip(WidgetTester tester, Finder sw) async {
+  await tester.ensureVisible(sw);
+  await tester.pumpAndSettle();
+  await tester.tap(sw);
+  await tester.pumpAndSettle();
+}
+
+Map<String, num> _painted(WidgetTester tester) => tester.widget<ExtrasMap>(find.byType(ExtrasMap)).amounts;
 
 /// Cierra la pestaña para que no quede el reloj de refresco.
 Future<void> _close(WidgetTester tester) => tester.pumpWidget(const SizedBox());
@@ -410,6 +436,84 @@ void main() {
     expect(find.text('1 barrio con adicional de 12:00 a 14:00'), findsOneWidget);
   });
 
+  testWidgets('apagar un barrio va al momento, sin guardar ni perder lo pendiente', (tester) async {
+    final api = _Api();
+    await _show(tester, api);
+    await _press(tester, '12:00 a 14:00');
+    await _tapAt(tester, _screen(tester, const LatLng(-14.833, -64.89)));
+    await _press(tester, '+ Bs 3');
+    expect(_painted(tester), {_a: 2, _b: 3});
+    final handle = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('Adicional de Centro'), findsOneWidget);
+    handle.dispose();
+    await _flip(tester, _rowSwitch(_a));
+    expect(api.placeSet, [(_a, false)]);
+    expect(api.reads, 1);
+    expect(api.saved, isEmpty);
+    expect(find.text('Apagado · + Bs 2'), findsOneWidget);
+    expect(_painted(tester), {_b: 3});
+    expect(find.text('Paga + Bs 3 por viaje.'), findsOneWidget);
+    expect(find.text('Tienes cambios sin guardar.'), findsOneWidget);
+    // El interruptor junto al título del barrio elegido.
+    final title = _switchOf('Norte').first;
+    await _flip(tester, title);
+    expect(find.text('Apagado. Guarda + Bs 3 para cuando lo enciendas.'), findsOneWidget);
+    await _press(tester, 'Quitar monto');
+    expect(find.text('Apagado. No paga nada.'), findsOneWidget);
+    await _press(tester, '+ Bs 1');
+    await _press(tester, 'Guardar');
+    final sent = api.saved.single;
+    expect((sent['places'] as List).map((p) => (p as Map).keys), everyElement(['id', 'name', 'polygon']));
+    expect((sent['slots'] as List)[1]['zones'], [
+      {'place_id': _a, 'amount': 2},
+      {'place_id': _b, 'amount': 1},
+    ]);
+    expect(_painted(tester), isEmpty);
+    expect(find.text('0 barrios con adicional de 12:00 a 14:00'), findsOneWidget);
+    await _flip(tester, _rowSwitch(_a));
+    expect(api.placeSet.last, (_a, true));
+    expect(_painted(tester), {_a: 2});
+    expect(find.text('Tienes cambios sin guardar.'), findsNothing);
+  });
+
+  testWidgets('si apagar un barrio falla, queda encendido', (tester) async {
+    final api = _Api()..placeError = Exception('network');
+    await _show(tester, api);
+    await _press(tester, '12:00 a 14:00');
+    await _flip(tester, _rowSwitch(_a));
+    expect(find.textContaining('No se pudo guardar:'), findsOneWidget);
+    expect(tester.widget<AdminSwitch>(_rowSwitch(_a)).value, isTrue);
+    expect(tester.widget<AdminSwitch>(_rowSwitch(_a)).onChanged, isNotNull);
+    expect(_painted(tester), {_a: 2});
+  });
+
+  testWidgets('un barrio sin guardar no se enciende ni apaga; renombrar conserva apagado', (tester) async {
+    final api = _Api();
+    api.places[1] = {...api.places[1], 'active': false};
+    await _show(tester, api);
+    expect(tester.widget<AdminSwitch>(_rowSwitch(_b)).value, isFalse);
+    await _menu(tester, 'Norte', 'Cambiar nombre');
+    await tester.enterText(find.byKey(const ValueKey('extras-text')), 'Mercado');
+    await _press(tester, 'Aceptar');
+    expect(tester.widget<AdminSwitch>(_rowSwitch(_b)).value, isFalse);
+    await _menu(tester, 'Mercado', 'Editar contorno');
+    await _press(tester, 'Listo');
+    expect(tester.widget<AdminSwitch>(_rowSwitch(_b)).value, isFalse);
+
+    await _startBarrio(tester, 'Nuevo');
+    for (final (x, y) in [(-100, -100), (100, -100), (100, 100)]) {
+      await _tapMap(tester, x.toDouble(), y.toDouble());
+    }
+    await _press(tester, 'Listo');
+    // Junto al título (sin horario elegido no sale) y en la lista.
+    List<bool> ready() =>
+        [for (final w in tester.widgetList<AdminSwitch>(_switchOf('Nuevo'))) w.onChanged != null];
+    expect(ready(), [false, false]);
+    await _press(tester, 'Guardar');
+    expect(ready(), [true]);
+    expect(api.placeSet, isEmpty);
+  });
+
   testWidgets('interruptor: Producción confirma, Prueba no; apagado se dice claro', (tester) async {
     final api = _Api()..enabled = false;
     await _show(tester, api);
@@ -443,6 +547,7 @@ void main() {
     expect(find.text('Guardar'), findsNothing);
     expect(find.text('Dibujar barrio'), findsNothing);
     expect(find.byTooltip('Opciones de Centro'), findsNothing);
+    expect(tester.widget<AdminSwitch>(_rowSwitch(_a)).onChanged, isNull);
     await _press(tester, 'Por demanda');
     expect(find.text('Apagar'), findsNothing);
     await _close(tester);
@@ -592,11 +697,12 @@ void main() {
     expect((api.saved.single['slots'] as List).single, {'start': 420, 'end': 540, 'zones': []});
   });
 
-  testWidgets('teléfono de 390 px sin desbordes', (tester) async {
+  testWidgets('teléfono de 360 px sin desbordes', (tester) async {
     final api = _Api()
       ..demandOn = true
       ..active = [_active()];
-    await _show(tester, api, width: 390, height: 844);
+    api.places[0] = {...api.places[0], 'name': 'Barrio con un nombre muy largo de sesenta letras para probar', 'active': false};
+    await _show(tester, api, width: 360, height: 800);
     ScrollPosition position() => tester.state<ScrollableState>(find.byType(Scrollable).first).position;
     Future<void> scroll() async {
       for (var y = 0.0; y <= position().maxScrollExtent; y += 500) {

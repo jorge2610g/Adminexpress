@@ -1,3 +1,7 @@
+## 2026-12-26 · Adicionales: interruptor por barrio
+
+- Cada barrio se enciende o apaga al momento (sin «Guardar»); apagado no paga por horario ni por demanda y conserva su monto y su dibujo. Usa `admin_zone_extras_place_set_v1` (Expressdelivery #1223), aplicada y probada en el servidor; falta probar la pantalla con una sesión real. Maqueta actualizada.
+
 ## 2026-12-26 · Adicionales por barrio: por horario y por demanda (PR #407)
 
 - Las zonas pasan de cuadritos a barrios dibujados en el mapa (claro, como el panel; montos en píldora azul), comunes a «Por horario» y «Por demanda»; vale para precio fijo y ofertados y, si coinciden, se paga solo el mayor.
