@@ -170,3 +170,5 @@ svg[data-lienzo] .zha{fill-opacity:var(--ha,0);pointer-events:none}svg[data-lien
 .prop{padding:12px 0;border-top:1px solid var(--ln)}.prop .t{margin-top:6px}.prop .wr{margin-top:9px}.prop.q .t,.prop.x .t{color:var(--mu)}.prop .ch{white-space:normal}
 .dg[aria-label="¿Por qué se encendió?"] .bt,.dg[aria-label="¿Por qué se encendió?"] .ib{min-height:44px;min-width:44px}
 .sw.zsw{align-self:center}.sw.zsw::before{content:"";position:absolute;inset:-9px -2px}.sw:disabled{opacity:.45}
+/* Ofertado y precio fijo: cuenta de ejemplo */
+.ejm>div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--ln);font-size:13.5px;font-weight:600}.ejm>div:first-child{border-top:0}.ejm b{white-space:nowrap}.ejm>.tot{font-weight:800;font-size:15px}

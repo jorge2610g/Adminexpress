@@ -1,3 +1,7 @@
+## 2026-12-26 · Maqueta: ofertado y precio fijo (propuesta, no está en el panel)
+
+- R42 a R44: el conductor elige qué viajes recibe. Ofertado con plan y sin beneficios; precio fijo con saldo prepago, comisión por viaje, cupones y adicionales. Solo maqueta.
+
 ## 2026-12-26 · Adicionales: interruptor por barrio
 
 - Cada barrio se enciende o apaga al momento (sin «Guardar»); apagado no paga por horario ni por demanda y conserva su monto y su dibujo. Usa `admin_zone_extras_place_set_v1` (Expressdelivery #1223), aplicada y probada en el servidor; falta probar la pantalla con una sesión real. Maqueta actualizada.
