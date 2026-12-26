@@ -1,4 +1,4 @@
-## 2026-12-26 · Adicionales por barrio: por horario y por demanda (PR pendiente)
+## 2026-12-26 · Adicionales por barrio: por horario y por demanda (PR #407)
 
 - Las zonas pasan de cuadritos a barrios dibujados en el mapa (claro, como el panel), comunes a «Por horario» y «Por demanda»; vale para precio fijo y ofertados y, si coinciden, se paga solo el mayor.
 - «Por demanda»: ajustes, «Ahora mismo», «¿Por qué?», apagar y «Lo que pasó hoy», con refresco cada 30 s.
@@ -231,7 +231,7 @@
 
 - `docs/maquetas/flujo-panel/`: 133 pantallas en computadora y teléfono, con lo que existe hoy y la propuesta «Pedidos y viajes» para manejar viajes, envíos, restaurante y súper en una sola lista. Sin cambios en el panel ni en el servidor.
 
-## 2026-12-21 · Agente revisor renombrado a `explorador` (PR pendiente)
+## 2026-12-21 · Agente revisor renombrado a `explorador` (PR #407)
 
 - El agente `explore` (Haiku) pasa a llamarse `explorador` (`.claude/agents/explorador.md`) para no confundirse con el agente «Explore» que trae Claude Code. Sin cambios en el panel.
 
@@ -247,27 +247,27 @@
 
 - Panel: en el editor de zona, «Barra de la app» ordena Viajes, Restaurante, Envíos y Supermercado (subir/bajar, estado, vista previa, «Guardar orden» y «Volver al orden normal») por zona y entorno. Usa las RPC `admin_zone_service_bar_order_v1` y `admin_set_zone_service_bar_order_v1`.
 
-## 2026-12-20 · Delivery: banners, categorías y secciones por servicio (PR pendiente)
+## 2026-12-20 · Delivery: banners, categorías y secciones por servicio (PR #407)
 
 - Panel: «Banners y categorías» tiene selector General | Restaurantes | Supermercado. Cada servicio edita sus propios banners (ahora con foto), secciones del inicio y «Categorías del servicio» (nombre, etiqueta, foto, orden, activa, disponible). El editor del comercio suma «Categorías del local» (chips de su servicio). Usa las RPC `_v2` y de categorías de servicio.
 
-## 2026-12-20 · Delivery: encabezados propios y alta de comercios por el administrador (PR pendiente)
+## 2026-12-20 · Delivery: encabezados propios y alta de comercios por el administrador (PR #407)
 
 - Panel: Restaurantes y Supermercado tienen encabezado y conteo propios (sin «Express Market / configuración compartida»); los botones y diálogos dicen supermercado en esa pestaña. El editor del comercio suma «Crear cuenta de acceso» (Edge `admin-create-app-user`, solo super_admin): muestra la contraseña temporal una vez y vincula el correo como dueño. Solicitudes y requisitos de restaurantes quedan ocultos con `kMerchantSelfSignupEnabled = false` (se muestran si hay solicitudes pendientes).
 
-## 2026-12-20 · Delivery: pestaña Supermercado separada de Restaurantes (PR pendiente)
+## 2026-12-20 · Delivery: pestaña Supermercado separada de Restaurantes (PR #407)
 
 - Panel: en Delivery hay una pestaña nueva «Supermercado» tras «Restaurantes». Restaurantes lista solo comercios con category_key distinto de `markets`; Supermercado solo `markets`, con las mismas tarjetas y acciones, y «Nuevo comercio» crea con la categoría de cada pestaña. Solicitudes, demos y requisitos de restaurantes quedan solo en Restaurantes. Los botones del Resumen apuntan a las pestañas desplazadas.
 
-## 2026-12-20 · El panel muestra el motivo real de los errores del servidor (PR pendiente)
+## 2026-12-20 · El panel muestra el motivo real de los errores del servidor (PR #407)
 
 - Panel: `friendlyError` muestra el mensaje en español de las funciones del servidor (`raise exception`, código P0001), p. ej. «No existe una cuenta Express con ese correo». Los demás errores SQL siguen con el mensaje genérico.
 
-## 2026-12-20 · Módulos y Market respetan «Mostrar datos» Prueba/Producción (PR pendiente)
+## 2026-12-20 · Módulos y Market respetan «Mostrar datos» Prueba/Producción (PR #407)
 
 - Panel: Servicios (sección 16) y Requisitos de comercios pasan al selector «Mostrar datos» y usan las funciones `_env_v1`. Market (ajustes, categorías, banners, secciones de inicio, fase 2) y la ficha del local leen y guardan solo el entorno elegido y conservan el otro. El editor de zona agrega el estado de Restaurante y Supermercado (Activo / Muy pronto / Oculto) con `admin_zone_market_modules_v1` y `admin_set_zone_market_module_v1`.
 
-## 2026-12-20 · Interruptores de liberar pedido y nuevo inicio del pasajero (PR pendiente)
+## 2026-12-20 · Interruptores de liberar pedido y nuevo inicio del pasajero (PR #407)
 
 - Panel: dos interruptores por alcance nuevos en Control de funciones: `marketplace_pickup_release_enabled` (grupo Restaurantes) y `passenger_service_bar_enabled` (grupo Pasajero). Ya existen en el backend de Expressdelivery: Prueba encendido, Producción apagado.
 
