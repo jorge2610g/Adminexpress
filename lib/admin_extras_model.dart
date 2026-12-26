@@ -21,12 +21,18 @@ class ExtrasIncomplete implements Exception {
 String extrasError(Object? e) => e is ExtrasIncomplete ? e.message : friendlyError(e);
 
 class ExtrasPlace {
-  const ExtrasPlace(this.id, this.name, this.points);
+  const ExtrasPlace(this.id, this.name, this.points, {this.active = true});
   final String id;
   final String name;
 
   /// Anillo exterior sin repetir el primero. No se modifica: se reemplaza.
   final List<LatLng> points;
+
+  /// Interruptor del barrio. Se cambia al momento, con su propia llamada: no viaja al guardar.
+  final bool active;
+
+  ExtrasPlace copyWith({String? name, List<LatLng>? points, bool? active}) =>
+      ExtrasPlace(id, name ?? this.name, points ?? this.points, active: active ?? this.active);
 
   Json toJson() => {
         'id': id,
@@ -95,7 +101,7 @@ class ExtrasData {
             ExtrasPlace(_text(_map(p)['id']), _text(_map(p)['name']), [
               for (final point in _list(_map(p)['polygon']))
                 LatLng(_num(_list(point)[0]).toDouble(), _num(_list(point)[1]).toDouble()),
-            ]),
+            ], active: _map(p)['active'] != false),
         ];
         final slots = [
           for (final s in _list(data['slots']))
