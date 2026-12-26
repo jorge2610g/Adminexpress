@@ -19,6 +19,7 @@ import 'admin_passenger_identity.dart';
 import 'admin_drivers_board.dart';
 import 'admin_people_board.dart';
 import 'admin_person_money.dart';
+import 'admin_pricing_modes.dart';
 import 'admin_services_dialogs.dart';
 import 'admin_services_model.dart';
 import 'admin_driver_email_change.dart';
@@ -385,6 +386,9 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
 
   /// Lo que se ve arriba y en Resumen, Viajes, Dinero e Historial. Vacío si no se pudo leer.
   Map<String, dynamic> summary = const {};
+
+  /// «Cómo trabaja». Vacío si está apagado o no se pudo leer.
+  Map<String, dynamic> workModes = const {};
   String? _tab;
 
   /// Estado de cada foto del vehículo; nulo = no se pudo leer (solo se pueden ver).
@@ -474,6 +478,11 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
         loadedSummary = _map(await supabase.rpc('admin_driver_summary_v1',
             params: {'p_driver_id': widget.userId, 'p_channel': widget.channel}));
       } catch (_) {}
+      Map<String, dynamic> loadedWorkModes = const {};
+      try {
+        loadedWorkModes = _map(await supabase.rpc('admin_driver_work_card_v1',
+            params: {'p_driver_id': widget.userId, 'p_channel': widget.channel}));
+      } catch (_) {}
       Map<String, dynamic>? loadedVehiclePhotos;
       try {
         loadedVehiclePhotos = _map(await supabase.rpc('admin_driver_vehicle_photos_v1',
@@ -501,6 +510,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
       setState(() {
         detail = loaded;
         summary = loadedSummary;
+        workModes = loadedWorkModes;
         vehiclePhotoReview = loadedVehiclePhotos;
         _reads++;
         _tab ??= widget.initialTab ?? (_text(driver['approval_status'], '') == 'pending' ? 'Documentos' : 'Resumen');
@@ -1797,6 +1807,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
             ),
     );
     return [
+      AdminDriverWorkCard(workModes),
       LayoutBuilder(builder: (_, box) => box.maxWidth < 680
           ? Column(children: [checks, performance, where])
           : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

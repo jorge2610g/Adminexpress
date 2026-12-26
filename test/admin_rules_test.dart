@@ -179,6 +179,7 @@ void main() {
       'lib/admin_panel.dart',
       'lib/admin_config_pages.dart',
       'lib/admin_pricing_extras.dart',
+      'lib/admin_pricing_modes.dart',
       'lib/admin_pricing_places.dart',
       'lib/admin_pricing_rules.dart',
     ].map((f) => File(f).readAsStringSync()).join();

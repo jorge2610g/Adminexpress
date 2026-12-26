@@ -731,7 +731,7 @@ void main() {
 
   test('la pestaña va entre Demanda y Cobros y solo para el administrador central', () {
     List<String> tabs(String role) => pricingTabs(role: role, allowed: (_) => true).keys.toList();
-    expect(tabs('super_admin'), ['services', 'places', 'demand', 'extras', 'charges', 'rules']);
+    expect(tabs('super_admin'), ['services', 'places', 'demand', 'extras', 'modes', 'charges', 'rules']);
     expect(tabs('operator'), isNot(contains('extras')));
     expect(tabs('zone_monitor'), isNot(contains('extras')));
     expect(AdminPricingPage.labels['extras'], 'Adicionales');
