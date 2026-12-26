@@ -1,3 +1,7 @@
+## 2026-12-26 · «Actualización crítica» vuelve a abrirse (PR #415)
+
+- «App y pruebas → Versiones»: con una versión más nueva en prueba interna, el panel tomaba esa y no dejaba abrir el aviso ni la actualización crítica de la que está en Google Play. Ahora usa siempre la confirmada en Producción; el botón se llama «Aviso y actualización crítica». Panel y maqueta (R32).
+
 ## 2026-12-26 · Express Admin 1.1.9 (57), pedida por el propietario (PR #414)
 
 - Lleva a Android lo publicado en la web desde la 1.1.8: adicionales por barrio, ofertado y precio fijo, mapas con Mapbox, liquidaciones claras, «Llamadas con Stream» y la salida al cerrarse la sesión.
