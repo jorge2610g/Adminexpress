@@ -9,7 +9,7 @@ import 'core/supabase_client.dart';
 String? validateDriverNewEmail(String raw, String currentEmail) {
   final email = raw.trim().toLowerCase();
   if (email.isEmpty) return 'Escribe el correo nuevo.';
-  if (email.length > 254 || !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+  if (email.length > 254 || !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$').hasMatch(email)) {
     return 'Correo no válido.';
   }
   if (email == currentEmail.trim().toLowerCase()) {
@@ -22,6 +22,15 @@ const driverEmailChangeExplanation =
     'El conductor conserva su billetera, viajes y suscripción y entrará con el correo nuevo. '
     'El correo anterior queda libre: si se vuelve a usar, será una cuenta nueva solo de pasajero. '
     'Se cerrarán sus sesiones abiertas.';
+
+/// Aviso cuando el correo nuevo lo ocupa una cuenta vacía.
+String emptyAccountDetail(Object? name, Object? createdAt) {
+  final who = (name?.toString().trim() ?? '').isEmpty ? 'Cuenta sin nombre' : name.toString().trim();
+  final date = DateTime.tryParse(createdAt?.toString() ?? '')?.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final when = date == null ? '' : ', creada el ${two(date.day)}/${two(date.month)}/${date.year}';
+  return '$who$when. No tiene viajes, pedidos ni saldo.';
+}
 
 /// Resultado del diálogo: correo que quedó en la cuenta (si cambió) y contraseña temporal.
 class DriverEmailChangeOutcome {
@@ -92,6 +101,9 @@ class _DriverEmailChangeDialogState extends State<_DriverEmailChangeDialog> {
   bool _busy = false;
   String? _fieldError;
   String? _serverError;
+  /// Datos de la cuenta vacía que ocupa el correo escrito; null en el estado normal.
+  Map<String, dynamic>? _emptyHolder;
+  final _noticeKey = GlobalKey();
 
   @override
   void dispose() {
@@ -107,18 +119,22 @@ class _DriverEmailChangeDialogState extends State<_DriverEmailChangeDialog> {
       return;
     }
     final newEmail = _email.text.trim().toLowerCase();
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Confirmar cambio de correo'),
-        content: Text('¿Cambiar el correo de este conductor a $newEmail? Se cerrarán sus sesiones abiertas.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Volver')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sí, cambiar correo')),
-        ],
-      ),
-    );
-    if (sure != true || !mounted || _busy) return;
+    // Con el aviso de cuenta vacía a la vista, el botón ya es la confirmación.
+    final release = _emptyHolder != null;
+    if (!release) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Confirmar cambio de correo'),
+          content: Text('¿Cambiar el correo de este conductor a $newEmail? Se cerrarán sus sesiones abiertas.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Volver')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sí, cambiar correo')),
+          ],
+        ),
+      );
+      if (sure != true || !mounted || _busy) return;
+    }
     setState(() {
       _busy = true;
       _fieldError = null;
@@ -129,6 +145,7 @@ class _DriverEmailChangeDialogState extends State<_DriverEmailChangeDialog> {
         'user_id': widget.userId,
         'new_email': newEmail,
         'generate_password': _generate,
+        if (release) 'release_empty': true,
       });
       final data = result.data is Map ? Map<String, dynamic>.from(result.data as Map) : <String, dynamic>{};
       if (result.status < 200 || result.status >= 300) {
@@ -146,9 +163,14 @@ class _DriverEmailChangeDialogState extends State<_DriverEmailChangeDialog> {
       );
     } catch (e) {
       var message = e.toString().replaceFirst('Bad state: ', '');
+      Map<String, dynamic>? emptyHolder;
       if (e is FunctionException && e.details is Map) {
         final details = e.details as Map;
         if (details['error'] != null) message = details['error'].toString();
+        if (details['code'] == 'empty_account') {
+          final holder = details['holder'];
+          emptyHolder = holder is Map ? Map<String, dynamic>.from(holder) : <String, dynamic>{};
+        }
         // Si el servidor ya cambió el correo, se refleja igual en la ficha.
         final changed = details['email']?.toString();
         if (changed != null && changed.isNotEmpty && mounted) {
@@ -159,10 +181,38 @@ class _DriverEmailChangeDialogState extends State<_DriverEmailChangeDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _serverError = message;
+          _emptyHolder = emptyHolder;
+          _serverError = emptyHolder == null ? message : null;
         });
+        if (emptyHolder != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final notice = _noticeKey.currentContext;
+            if (notice != null) Scrollable.ensureVisible(notice);
+          });
+        }
       }
     }
+  }
+
+  Widget _emptyNotice(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      key: _noticeKey,
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: colors.tertiaryContainer, borderRadius: BorderRadius.circular(10)),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: colors.onTertiaryContainer),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Ese correo tiene una cuenta vacía', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(emptyAccountDetail(_emptyHolder?['name'], _emptyHolder?['created_at'])),
+          const SizedBox(height: 4),
+          const Text('Pide al conductor que cierre sesión en la app antes de seguir.'),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -182,6 +232,9 @@ class _DriverEmailChangeDialogState extends State<_DriverEmailChangeDialog> {
                 enabled: !_busy,
                 keyboardType: TextInputType.emailAddress,
                 autofocus: true,
+                onChanged: (_) {
+                  if (_emptyHolder != null) setState(() => _emptyHolder = null);
+                },
                 decoration: InputDecoration(labelText: 'Correo nuevo', errorText: _fieldError),
               ),
               const SizedBox(height: 8),
@@ -200,13 +253,18 @@ class _DriverEmailChangeDialogState extends State<_DriverEmailChangeDialog> {
                 const SizedBox(height: 10),
                 Text(_serverError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ],
+              if (_emptyHolder != null) _emptyNotice(context),
               if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
             ]),
           ),
         ),
         actions: [
           TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Cancelar')),
-          FilledButton(onPressed: _busy ? null : _submit, child: const Text('Cambiar correo')),
+          FilledButton(
+            onPressed: _busy ? null : _submit,
+            child: Text(_emptyHolder == null ? 'Cambiar correo' : 'Borrar cuenta vacía y cambiar correo',
+                textAlign: TextAlign.center),
+          ),
         ],
       ),
     );

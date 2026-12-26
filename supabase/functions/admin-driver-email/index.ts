@@ -86,9 +86,41 @@ Deno.serve(async req => {
   if (oldEmail.toLowerCase() === newEmail) {
     return respond({ error: 'El correo nuevo es igual al actual.' }, 400);
   }
+  // El correo lo ocupa otra cuenta: solo se borra si está vacía y el panel lo confirma.
+  let released = false;
   if (check.email_in_use === true) {
-    return respond({ error: 'Ese correo ya pertenece a otra cuenta de Express.' }, 409);
+    const { data: holder, error: holderError } = await admin.rpc('admin_email_holder_status', {
+      p_driver_id: userId,
+      p_email: newEmail,
+    });
+    if (holderError || !holder || holder.found !== true) {
+      return respond({ error: 'Ese correo ya pertenece a otra cuenta de Express.' }, 409);
+    }
+    if (holder.empty !== true) {
+      return respond({
+        code: 'account_in_use',
+        error: 'Ese correo ya pertenece a otra cuenta de Express que tiene actividad o un teléfono distinto. No se puede usar.',
+      }, 409);
+    }
+    if (body.release_empty !== true) {
+      return respond({
+        code: 'empty_account',
+        error: 'Ese correo tiene una cuenta vacía. Se puede borrar para cambiar el correo.',
+        holder: { name: holder.name ?? null, created_at: holder.created_at ?? null },
+      }, 409);
+    }
+    const { error: releaseError } = await admin.rpc('admin_release_empty_account', {
+      p_driver_id: userId,
+      p_email: newEmail,
+      p_actor: identity.user.id,
+    });
+    if (releaseError) {
+      return respond({ error: 'No se pudo borrar la cuenta vacía. No se cambió nada; intenta de nuevo.' }, 409);
+    }
+    released = true;
   }
+  const afterRelease = (message: string) =>
+    released ? `La cuenta vacía ya se borró, pero el correo no se cambió; puedes reintentar. ${message}` : message;
   // Sin identidad de correo y sin Gmail, el conductor no tendría cómo entrar: se fuerza contraseña.
   if (check.has_email_identity !== true && !/@(gmail|googlemail)\.com$/.test(newEmail)) generatePassword = true;
 
@@ -104,7 +136,11 @@ Deno.serve(async req => {
   // falla después, el correo no cambió y se puede reintentar sin problema.
   const { data: pre, error: preError } = await finalize('pre');
   if (preError) {
-    return respond({ error: 'No se pudieron quitar los accesos del correo anterior. No se cambió nada; intenta de nuevo.' }, 500);
+    return respond({
+      error: afterRelease(released
+        ? 'No se pudieron quitar los accesos del correo anterior.'
+        : 'No se pudieron quitar los accesos del correo anterior. No se cambió nada; intenta de nuevo.'),
+    }, 500);
   }
 
   // (c) Cambio del correo.
@@ -115,9 +151,9 @@ Deno.serve(async req => {
   if (updateError) {
     const msg = String(updateError.message ?? '').toLowerCase();
     if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
-      return respond({ error: 'Ese correo ya pertenece a otra cuenta de Express.' }, 409);
+      return respond({ error: afterRelease('Ese correo ya pertenece a otra cuenta de Express.') }, 409);
     }
-    return respond({ error: 'Supabase no pudo actualizar el correo. Intenta de nuevo.' }, 400);
+    return respond({ error: afterRelease('Supabase no pudo actualizar el correo. Intenta de nuevo.') }, 400);
   }
 
   // (d) Repetición idempotente por si hubo un inicio de sesión con Google entre (b) y (c).
