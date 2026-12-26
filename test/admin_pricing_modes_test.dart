@@ -6,6 +6,7 @@ import 'package:adminexpress/admin_pricing_model.dart';
 import 'package:adminexpress/admin_pricing_modes.dart';
 import 'package:adminexpress/admin_pricing_page.dart';
 import 'package:adminexpress/admin_rules.dart';
+import 'package:adminexpress/admin_services_model.dart' show svRed;
 import 'package:adminexpress/core/admin_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +27,7 @@ class _Api extends AdminModesApi {
   final switched = <(String, String, bool)>[];
   final asked = <String>[];
   List<Json> list = [
-    {'driver_id': 'd9', 'name': 'Hugo Salas', 'offered': false, 'fixed': true, 'balance': 3, 'paused': true},
+    {'driver_id': 'd9', 'name': 'Hugo Salas', 'offered': false, 'fixed': true, 'balance': -10, 'paused': true, 'has_plan': false, 'plan': null},
   ];
 
   Json _data() => {
@@ -37,11 +38,13 @@ class _Api extends AdminModesApi {
             ? settings
             : {
                 'percent': 10.00,
-                'min_balance': currency == 'CLP' ? 700 : 5,
-                'low_balance': currency == 'CLP' ? 1400 : 10,
+                'debt_limit': currency == 'CLP' ? 1400 : 10,
+                // El servidor los sigue mandando por compatibilidad; el panel no los usa.
+                'min_balance': 0,
+                'low_balance': 0,
                 'parcels_commission': false,
               },
-        'counts': {'offered': 2, 'fixed': 4, 'both': 6, 'paused': 1},
+        'counts': {'no_plan': 5, 'offered': 2, 'fixed': 4, 'both': 6, 'paused': 1, 'debt_total': currency == 'CLP' ? 5600 : 23.5},
       };
 
   @override
@@ -177,6 +180,12 @@ void main() {
         findsOneWidget);
     expect(find.text('Apagado: los envíos siguen como hoy, sin comisión.'), findsOneWidget);
     expect(find.text('Paga su plan. Sin cupones ni adicionales.'), findsOneWidget);
+    expect(find.text('Con plan: elige ofertado, precio fijo o los dos, sin comisión.\n'
+        'Sin plan: solo precio fijo, con comisión por viaje.'), findsOneWidget);
+    expect(find.text('Al llegar a este monto deja de recibir viajes hasta recargar.'), findsOneWidget);
+    expect(find.text('Con plan: se queda con todo, sin comisión.'), findsOneWidget);
+    expect(find.textContaining('Saldo mínimo'), findsNothing);
+    expect(find.textContaining('Recarga antes'), findsNothing);
     expect(find.text('Ver los planes'), findsOneWidget);
     expect(find.text('Viaje de Bs 7 con cupón de Bs 2, sin adicionales.'), findsOneWidget);
     expect(find.text('− Bs 0,70'), findsOneWidget);
@@ -188,8 +197,8 @@ void main() {
     await _press(tester, 'Guardar');
     final (version, sent) = api.saved.single;
     expect(version, 3);
-    expect(sent, {'percent': 10, 'min_balance': 5, 'low_balance': 10, 'parcels_commission': false});
-    expect([sent['percent'], sent['min_balance'], sent['low_balance']], everyElement(isA<num>()));
+    expect(sent, {'percent': 10, 'debt_limit': 10, 'parcels_commission': false});
+    expect([sent['percent'], sent['debt_limit']], everyElement(isA<num>()));
     expect(find.text('Precio fijo guardado.'), findsOneWidget);
     // El siguiente guardado manda la versión nueva.
     await _press(tester, 'Guardar');
@@ -214,16 +223,18 @@ void main() {
     expect(_canSave(tester), isFalse);
 
     await tester.enterText(_fieldNamed('Comisión de Express · %'), '10');
-    await tester.enterText(_fieldNamed('Avisar cuando queden · Bs'), '4');
+    await tester.enterText(_fieldNamed('Cuánto puede deber · Bs'), '1001');
     await tester.pump();
-    expect(find.textContaining('El aviso debe ser igual o mayor que el saldo mínimo'), findsOneWidget);
+    expect(find.text('Lo que puede deber debe estar entre 0 y Bs 1.000.'), findsOneWidget);
     expect(_canSave(tester), isFalse);
 
-    await tester.enterText(_fieldNamed('Avisar cuando queden · Bs'), '10');
-    await tester.enterText(_fieldNamed('Saldo mínimo para recibir · Bs'), '1001');
+    await tester.enterText(_fieldNamed('Cuánto puede deber · Bs'), '');
     await tester.pump();
-    expect(find.text('El saldo mínimo debe estar entre 0 y Bs 1.000.'), findsOneWidget);
     expect(_canSave(tester), isFalse);
+
+    await tester.enterText(_fieldNamed('Cuánto puede deber · Bs'), '0');
+    await tester.pump();
+    expect(_canSave(tester), isTrue);
     expect(api.saved, isEmpty);
   });
 
@@ -233,10 +244,14 @@ void main() {
     expect(find.text('CLP 350'), findsNothing);
     expect(find.text('− CLP 350'), findsOneWidget);
     expect(find.text('CLP 3.150'), findsOneWidget);
-    await tester.enterText(_fieldNamed('Avisar cuando queden · CLP'), '1.500');
+    expect(find.text('CLP 5.600'), findsOneWidget);
+    await tester.enterText(_fieldNamed('Cuánto puede deber · CLP'), '100.001');
+    await tester.pump();
+    expect(find.text('Lo que puede deber debe estar entre 0 y CLP 100.000.'), findsOneWidget);
+    await tester.enterText(_fieldNamed('Cuánto puede deber · CLP'), '1.500');
     await tester.pump();
     await _press(tester, 'Guardar');
-    expect(api.saved.single.$2, {'percent': 10, 'min_balance': 700, 'low_balance': 1500, 'parcels_commission': false});
+    expect(api.saved.single.$2, {'percent': 10, 'debt_limit': 1500, 'parcels_commission': false});
   });
 
   testWidgets('el error del servidor se muestra tal cual', (tester) async {
@@ -261,7 +276,7 @@ void main() {
     await tester.pumpAndSettle();
     await _press(tester, 'Encender');
     expect(api.switched.single, ('tr', 'production', true));
-    expect(find.textContaining('Cada conductor activa Ofertado, Precio fijo o los dos.'), findsOneWidget);
+    expect(find.textContaining('Con plan el conductor elige; sin plan recibe solo precio fijo.'), findsOneWidget);
   });
 
   testWidgets('en Prueba se enciende sin preguntar', (tester) async {
@@ -276,13 +291,16 @@ void main() {
     final api = _Api();
     final opened = <String>[];
     await _show(tester, api, onOpenDriver: (id) async => opened.add(id));
-    for (final label in ['Solo ofertado', 'Solo precio fijo', 'Los dos']) {
-      expect(find.text(label), findsOneWidget);
+    for (final label in ['Sin plan', 'Con plan', 'Solo ofertado', 'Solo precio fijo', 'Los dos', 'Deuda total']) {
+      expect(find.text(label), findsOneWidget, reason: label);
     }
-    await _press(tester, 'En pausa por saldo');
+    expect(find.text('Bs 23,50'), findsOneWidget);
+    await _press(tester, 'En pausa por deuda');
     expect(api.asked, ['paused']);
     expect(find.text('Trinidad · Producción'), findsOneWidget);
-    expect(find.text('Saldo Bs 3 · En pausa'), findsOneWidget);
+    final debt = find.text('Debe Bs 10');
+    expect(tester.widget<Text>(debt).style?.color, svRed);
+    expect(find.text('En pausa'), findsOneWidget);
     await _press(tester, 'Hugo Salas');
     expect(opened, ['d9']);
     await _press(tester, 'Cerrar');
@@ -292,17 +310,36 @@ void main() {
         'name': 'Marta Rojas',
         'offered': true,
         'fixed': false,
+        'balance': 4,
+        'has_plan': true,
         'plan': {'name': 'Plan Regalo', 'expires_at': DateTime.now().add(const Duration(days: 2, hours: 1)).toIso8601String()},
       },
-      {'driver_id': 'd2', 'name': 'Iván Lagos', 'offered': true, 'fixed': false, 'plan': null},
+      {'driver_id': 'd2', 'name': 'Iván Lagos', 'offered': true, 'fixed': false, 'has_plan': true, 'plan': null},
     ];
     await _press(tester, 'Solo ofertado');
-    expect(find.text('Plan Regalo · 2 días'), findsOneWidget);
-    expect(find.text('Sin plan'), findsOneWidget);
+    expect(find.text('Con plan: Solo ofertado'), findsOneWidget);
+    expect(find.text('Plan Regalo · 2 días · Saldo Bs 4'), findsOneWidget);
     await _press(tester, 'Cerrar');
     api.list = [];
-    await _press(tester, 'Los dos');
+    await _press(tester, 'Sin plan');
+    expect(api.asked.last, 'no_plan');
     expect(find.text('Nadie en esta lista.'), findsOneWidget);
+  });
+
+  testWidgets('teléfono de 360 px y letra grande sin desbordes', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final api = _Api(currency: 'CLP');
+    await _show(tester, api, width: 360, height: 740, onOpenPlans: () {});
+    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    for (var y = 0.0; y <= position.maxScrollExtent; y += 300) {
+      position.jumpTo(y);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+    await _press(tester, 'En pausa por deuda');
+    expect(find.text('Debe CLP 10'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('teléfono de 320 px sin desbordes, también la lista', (tester) async {
@@ -312,8 +349,9 @@ void main() {
           'driver_id': 'd1',
           'name': 'Un conductor con un nombre muy largo para probar el ancho',
           'fixed': true,
-          'balance': 1234567,
+          'balance': -1234567,
           'paused': true,
+          'has_plan': false,
         },
       ];
     await _show(tester, api, width: 320, height: 700, onOpenPlans: () {});
@@ -323,8 +361,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
-    await _press(tester, 'En pausa por saldo');
-    expect(find.text('Saldo CLP 1.234.567 · En pausa'), findsOneWidget);
+    await _press(tester, 'En pausa por deuda');
+    expect(find.text('Debe CLP 1.234.567'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -337,25 +375,49 @@ void main() {
             body: SingleChildScrollView(child: AdminDriverWorkCard(data, now: DateTime.utc(2026, 12, 26, 12))))));
   }
 
-  testWidgets('la ficha muestra cómo trabaja', (tester) async {
+  testWidgets('la ficha muestra cómo trabaja con plan', (tester) async {
     await pumpCard(tester, {
       'enabled': true,
       'offered': true,
       'fixed': false,
+      'has_plan': true,
       'plan': {'name': 'Plan Semanal', 'expires_at': '2026-12-30T13:00:00Z'},
       'currency': 'BOB',
       'balance': 184,
+      'debt_limit': 10,
       'month_commissions': 0,
     });
-    for (final text in ['Cómo trabaja', 'Ofertado: sí', 'Precio fijo: no', 'Semanal · 4 días', 'Bs 184', '—']) {
+    for (final text in ['Cómo trabaja', 'Recibe', 'Solo ofertado', 'Semanal · 4 días', 'Bs 184', '—']) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(find.text('En pausa por deuda'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sin plan la ficha muestra comisión, deuda y pausa, también con letra grande', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpCard(tester, {
+      'enabled': true,
+      'offered': false,
+      'fixed': true,
+      'has_plan': false,
+      'plan': null,
+      'percent': 10,
+      'paused': true,
+      'currency': 'BOB',
+      'balance': -9.5,
+      'debt_limit': 10,
+    }, width: 360);
+    for (final text in ['Solo precio fijo', 'Sin plan · 10 %', 'Debe Bs 9,50 de Bs 10', 'En pausa por deuda']) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a un operador no le salen saldo ni comisiones', (tester) async {
-    await pumpCard(tester, {'enabled': true, 'offered': false, 'fixed': true, 'plan': null, 'currency': 'BOB'});
-    expect(find.text('Sin plan'), findsOneWidget);
+  testWidgets('a un operador no le salen saldo ni comisiones; sin plan exigido se dice', (tester) async {
+    await pumpCard(tester, {'enabled': true, 'offered': false, 'fixed': true, 'has_plan': true, 'plan': null, 'currency': 'BOB'});
+    expect(find.text('No se exige en la ciudad'), findsOneWidget);
     expect(find.text('Saldo'), findsNothing);
     expect(find.text('Comisiones este mes'), findsNothing);
   });
@@ -385,7 +447,7 @@ void main() {
       expect(find.text('¿Puede recibir pedidos?'), findsOneWidget);
       expect(find.text('Cómo trabaja'), enabled ? findsOneWidget : findsNothing);
       expect(find.text('Bs 126'), enabled ? findsOneWidget : findsNothing);
-      expect(find.text('Precio fijo en pausa por saldo'), findsOneWidget);
+      expect(find.text('En pausa por deuda'), findsOneWidget);
     });
   }
 
@@ -409,6 +471,6 @@ void main() {
     expect(tabs('zone_monitor'), isNot(contains('modes')));
     expect(AdminPricingPage.labels['modes'], 'Ofertado y precio fijo');
     expect(adminRuleTitle('driver_work_modes_enabled'), 'El conductor elige cómo trabaja');
-    expect(driverIssueName('saldo'), 'Precio fijo en pausa por saldo');
+    expect(driverIssueName('saldo'), 'En pausa por deuda');
   });
 }

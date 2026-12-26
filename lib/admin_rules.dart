@@ -55,7 +55,7 @@ const adminRuleTexts = <String, (String, String)>{
   'driver_zone_extras_enabled': ('Adicionales por zona y hora',
       'Express paga al conductor un extra por barrio. Se configura en Servicios y precios.'),
   'driver_work_modes_enabled': ('El conductor elige cómo trabaja',
-      'Cada conductor activa Ofertado, Precio fijo o los dos. Se configura en Servicios y precios.'),
+      'Con plan elige y no paga comisión; sin plan, solo precio fijo con comisión. Se configura en Servicios y precios.'),
   'rain_surcharge_enabled': ('Cobrar adicional por lluvia',
       'Suma al precio cuando está lloviendo. Es todo para el conductor.'),
   'marketplace_courier_live_map_enabled': ('Mapa en vivo del repartidor', 'El local ve por dónde va su pedido.'),

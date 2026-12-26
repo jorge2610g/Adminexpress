@@ -1,3 +1,9 @@
+## 2026-12-26 · Plan sin comisión, o precio fijo con comisión y límite de deuda (PR #411)
+
+- «Ofertado y precio fijo» (R42, R43): con plan el conductor elige y no paga comisión; sin plan recibe solo precio fijo con comisión y puede deber hasta «Cuánto puede deber». Se quitan el saldo mínimo y el aviso de saldo bajo. Nuevos grupos (Sin plan, con plan y En pausa por deuda), «Deuda total» y «Debe Bs X» en la lista.
+- Ficha del conductor, «Cómo trabaja» (R44): qué recibe, plan o sin plan, saldo o deuda, comisiones del mes y pausa. En Conductores, «En pausa por deuda».
+- Maqueta R42 a R44 al día. Depende de la migración nueva de Expressdelivery; falta probarlo con una sesión real.
+
 ## 2026-12-26 · Ofertado y precio fijo (PR #410)
 
 - «Servicios y precios» › «Ofertado y precio fijo» (R42, R43): interruptor «El conductor elige cómo trabaja» por ciudad y entorno, comisión, saldo mínimo, aviso de saldo bajo, envíos con comisión, ejemplo de la cuenta y qué eligió cada conductor. Solo super administrador.
