@@ -50,19 +50,18 @@ Todos los nombres, montos, teléfonos y correos son inventados.
   - **Fase 2, aprendizaje** (R40; R41 ciudad con pocos datos): compara cuántos viajes se tomaron con y sin adicional por día y hora, propone programas y, si se enciende «Programar solo lo que ya funcionó» (empieza apagado), los programa solo.
   - Todos los números son de ejemplo.
 
-## R42 a R44, «Ofertado y precio fijo» (2026-12-26, en el panel)
+## R42 a R44, «Ofertado y precio fijo»: plan o comisión (2026-12-26, en el panel)
 
-R42 es una subpestaña de «Servicios y precios»; R43, la lista de qué eligió cada conductor; R44, el bloque «Cómo trabaja» de la ficha (solo lectura). Números de ejemplo.
+R42 es una subpestaña de «Servicios y precios»; R43, la lista de conductores de cada grupo; R44, el bloque «Cómo trabaja» de la ficha (solo lectura). Números de ejemplo.
 
-- El conductor enciende Ofertado, Precio fijo o los dos (al menos uno). Nadie está obligado al precio fijo.
-- Ofertado: paga su plan, sin cupones ni adicionales.
-- Precio fijo: sin plan. Recarga antes; la comisión (0 a 30 %, ejemplo 10 % del valor completo) se descuenta al terminar cada viaje y no queda debiendo: un viaje solo se le ofrece si su saldo alcanza para la comisión, además del saldo mínimo. Tiene cupones y adicionales.
-- Con los dos: plan para ofertados y comisión solo en los fijos. Plan vencido: siguen los fijos si hay saldo. Sin saldo: siguen los ofertados si hay plan.
-- Saldo bajo el mínimo (Bs 5): Precio fijo queda en pausa hasta recargar; aviso de saldo bajo en Bs 10. No se corta un viaje en curso.
-- Envíos y pedidos de restaurante: sin comisión, como hoy.
-- Interruptor por ciudad «El conductor elige cómo trabaja»: apagado en Producción y encendido en Prueba; en Producción pide confirmar.
+- Con plan: el conductor elige ofertado, precio fijo o los dos, sin comisión. No necesita saldo.
+- Sin plan: solo precio fijo, con comisión por viaje (0 a 30 %, ejemplo 10 % del valor completo). Puede quedar debiendo hasta «Cuánto puede deber» (Bs 10 o CLP 1400); al llegar deja de recibir viajes hasta recargar. No se corta un viaje en curso.
+- Cupones y adicionales solo en viajes de precio fijo.
+- R42: comisión, cuánto puede deber, envíos, planes, ejemplo sin plan (con la línea del caso con plan), «Deuda total» y los grupos: Sin plan; con plan Solo ofertado, Solo precio fijo y Los dos; En pausa por deuda (también cuenta en Sin plan).
+- R43: el saldo negativo sale como «Debe Bs X» en rojo. R44: Recibe, Plan o «Sin plan · 10 %», Saldo o «Debe Bs X de Bs 10», comisiones del mes y en pausa.
+- Interruptor por ciudad «El conductor elige cómo trabaja»: apagado en Producción y encendido en Prueba; en Producción pide confirmar. Apagado, todo sigue como hoy.
 - **Adicionales por barrio:** con esta función encendida cuentan solo en precio fijo; apagada, en precio fijo y ofertados.
-- Código: `lib/admin_pricing_modes.dart` (PR #410). Servidor: Expressdelivery #1225 y #1226. «En pausa» de un conductor con los dos modos se ve en la lista R43, no en el bloque R44.
+- Código: `lib/admin_pricing_modes.dart` (PR #410 y #411).
 
 ## Ventana «Pedido»: comisiones y liquidación (C7, C7b a C7d)
 

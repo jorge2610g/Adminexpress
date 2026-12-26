@@ -27,7 +27,7 @@ const _issueNames = <String, String>{
   'documento': 'Ver documento',
   'deuda': 'Deuda sobre el tope',
   'plan': 'Sin plan vigente',
-  'saldo': 'Precio fijo en pausa por saldo',
+  'saldo': 'En pausa por deuda',
   'sin_servicios': 'Sin servicios',
   'sin_avisos': 'Sin avisos',
   'sin_documentos': 'Sin documentos',

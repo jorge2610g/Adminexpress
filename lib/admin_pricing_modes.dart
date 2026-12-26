@@ -71,12 +71,19 @@ String modesPlanText(Object? plan, DateTime now) {
   return '$name · ${days < 1 ? 'vence hoy' : '$days ${days == 1 ? 'día' : 'días'}'}';
 }
 
-const _groups = [
+/// «Debe Bs 3», o `null` si no debe nada.
+String? modesDebtText(Object? balance, String currency) =>
+    balance is num && balance < 0 ? 'Debe ${adminMoney(-balance, currency)}' : null;
+
+typedef _Group = (String, String, IconData);
+
+const _noPlan = ('no_plan', 'Sin plan', Icons.block_rounded);
+const _withPlan = [
   ('offered', 'Solo ofertado', Icons.swap_vert_rounded),
   ('fixed', 'Solo precio fijo', Icons.sell_outlined),
   ('both', 'Los dos', Icons.done_all_rounded),
-  ('paused', 'En pausa por saldo', Icons.schedule_rounded),
 ];
+const _paused = ('paused', 'En pausa por deuda', Icons.schedule_rounded);
 
 /// «Servicios y precios › Ofertado y precio fijo».
 class AdminPricingModesTab extends StatefulWidget {
@@ -104,7 +111,7 @@ class AdminPricingModesTab extends StatefulWidget {
 }
 
 class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
-  final percent = TextEditingController(), minimum = TextEditingController(), low = TextEditingController();
+  final percent = TextEditingController(), debtLimit = TextEditingController();
   Object? error, saveError;
   bool loaded = false, busy = false, enabled = false, parcels = false;
   String currency = 'BOB';
@@ -131,8 +138,7 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
   @override
   void dispose() {
     percent.dispose();
-    minimum.dispose();
-    low.dispose();
+    debtLimit.dispose();
     super.dispose();
   }
 
@@ -162,8 +168,7 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
     enabled = data['enabled'] == true;
     counts = Map<String, dynamic>.from(data['counts'] as Map);
     percent.text = _numText(settings['percent']);
-    minimum.text = _numText(settings['min_balance']);
-    low.text = _numText(settings['low_balance']);
+    debtLimit.text = _numText(settings['debt_limit']);
     parcels = settings['parcels_commission'] == true;
     loaded = true;
     error = null;
@@ -178,8 +183,8 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
     if (widget.channel == 'production') {
       final ok = await adminConfirm(context,
           title: '${value ? 'Encender' : 'Apagar'} en $_where',
-          text: '«El conductor elige cómo trabaja». ${value ? 'Los conductores reales podrán elegir Ofertado, '
-              'Precio fijo o los dos.' : 'Todos los conductores vuelven a trabajar como hoy.'}',
+          text: '«El conductor elige cómo trabaja». ${value ? 'Los conductores reales con plan eligen Ofertado, '
+              'Precio fijo o los dos; sin plan reciben solo precio fijo, con comisión.' : 'Todos los conductores vuelven a trabajar como hoy.'}',
           action: value ? 'Encender' : 'Apagar',
           danger: !value);
       if (!ok || !mounted) return;
@@ -203,17 +208,15 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
     if (mounted && load == _load) setState(() => busy = false);
   }
 
-  /// Tope de los saldos, el mismo del servidor.
-  num get _maxBalance => currency == 'CLP' ? 100000 : 1000;
+  /// Tope de la deuda, el mismo del servidor.
+  num get _maxDebt => currency == 'CLP' ? 100000 : 1000;
 
   /// Lo que impide guardar, o `null`.
   String? get _problem {
     if (modesPercent(percent.text) == null) return 'La comisión debe estar entre 0 y 30 %.';
-    final max = _maxBalance, top = adminMoney(max, currency);
-    final min = parseAdminMoney(minimum.text, currency), warn = parseAdminMoney(low.text, currency);
-    if (min == null || min > max) return 'El saldo mínimo debe estar entre 0 y $top.';
-    if (warn == null || warn < min || warn > max) {
-      return 'El aviso debe ser igual o mayor que el saldo mínimo, y como máximo $top.';
+    final limit = parseAdminMoney(debtLimit.text, currency);
+    if (limit == null || limit > _maxDebt) {
+      return 'Lo que puede deber debe estar entre 0 y ${adminMoney(_maxDebt, currency)}.';
     }
     return null;
   }
@@ -222,8 +225,7 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
     if (_problem != null) return;
     final settings = <String, dynamic>{
       'percent': _plain(modesPercent(percent.text)!),
-      'min_balance': _plain(parseAdminMoney(minimum.text, currency)!),
-      'low_balance': _plain(parseAdminMoney(low.text, currency)!),
+      'debt_limit': _plain(parseAdminMoney(debtLimit.text, currency)!),
       'parcels_commission': parcels,
     };
     final load = _load;
@@ -288,7 +290,7 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
         _switchRow(
             'El conductor elige cómo trabaja',
             enabled
-                ? 'Encendido en $_where. Cada conductor activa Ofertado, Precio fijo o los dos.'
+                ? 'Encendido en $_where. Con plan el conductor elige; sin plan recibe solo precio fijo.'
                 : 'Apagado en $_where: todo sigue como hoy. Puedes dejar todo preparado.',
             15,
             enabled,
@@ -311,14 +313,13 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
             : currency;
     final problem = _problem;
     return AdminCard(
-      title: 'Precio fijo',
-      subtitle: 'Sin plan. Recarga antes y la comisión se descuenta al terminar cada viaje.',
+      title: 'Plan o comisión',
+      subtitle: 'Con plan: elige ofertado, precio fijo o los dos, sin comisión.\n'
+          'Sin plan: solo precio fijo, con comisión por viaje.',
       children: [
-        _field(percent, 'Comisión de Express · %', 'De 0 a 30, sobre el valor completo del viaje.'),
-        const SizedBox(height: 14),
         AdminFields([
-          _field(minimum, 'Saldo mínimo para recibir · $unit', 'Con menos, queda en pausa hasta recargar.'),
-          _field(low, 'Avisar cuando queden · $unit', 'Aviso de saldo bajo al conductor.'),
+          _field(percent, 'Comisión de Express · %', 'De 0 a 30, sobre el valor completo del viaje.'),
+          _field(debtLimit, 'Cuánto puede deber · $unit', 'Al llegar a este monto deja de recibir viajes hasta recargar.'),
         ]),
         const SizedBox(height: 10),
         _switchRow(
@@ -392,7 +393,7 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
     final pc = modesPercent(percent.text);
     final sum = pc == null ? null : modesExample(fare: fare, coupon: coupon, percent: pc, currency: currency);
     return AdminCard(
-      title: 'Ejemplo',
+      title: 'Ejemplo sin plan',
       subtitle: 'Viaje de ${_money(fare)} con cupón de ${_money(coupon)}, sin adicionales.',
       children: [
         if (sum == null)
@@ -403,6 +404,11 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
           _line('Express pone (cupón)', _money(coupon)),
           _line('Comisión Express ${_numText(pc)} %', _money(-sum.commission)),
           _line('El conductor gana', _money(sum.driver), total: true),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: const Text('Con plan: se queda con todo, sin comisión.',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: adminUiInk)),
+          ),
           SvNote(
               'A Express le queda: comisión ${_money(sum.commission)} − cupón ${_money(coupon)} = '
               '${_money(sum.express)}.\n'
@@ -414,23 +420,37 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
     );
   }
 
-  Widget _countsCard() => AdminCard(
-        title: 'Qué eligieron los conductores',
-        subtitle: 'Toca para ver quiénes. «En pausa» también cuenta en su modo.',
-        children: [
-          for (final (key, label, icon) in _groups)
-            AdminRow(
-              icon: icon,
-              title: label,
-              onTap: () => _showPeople(key, label),
-              value: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('${counts[key] ?? 0}',
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: adminUiInk)),
-                const Icon(Icons.chevron_right_rounded, size: 20, color: adminUiMuted),
-              ]),
-            ),
-        ],
+  Widget _countsCard() {
+    final debt = counts['debt_total'];
+    Widget row(_Group group, {String? dialog}) {
+      final (key, label, icon) = group;
+      return AdminRow(
+        icon: icon,
+        title: label,
+        onTap: () => _showPeople(key, dialog ?? label),
+        value: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('${counts[key] ?? 0}',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: adminUiInk)),
+          const Icon(Icons.chevron_right_rounded, size: 20, color: adminUiMuted),
+        ]),
       );
+    }
+
+    return AdminCard(
+      title: 'Conductores',
+      subtitle: 'Toca para ver quiénes. «En pausa» también cuenta en «Sin plan».',
+      children: [
+        _line('Deuda total', adminMoney(debt is num ? debt : 0, currency), total: true),
+        row(_noPlan),
+        const Padding(
+          padding: EdgeInsets.only(top: 10, bottom: 2),
+          child: Text('Con plan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: adminUiMuted)),
+        ),
+        for (final group in _withPlan) row(group, dialog: 'Con plan: ${group.$2}'),
+        row(_paused),
+      ],
+    );
+  }
 
   Future<void> _showPeople(String group, String title) => showDialog<void>(
         context: context,
@@ -460,13 +480,25 @@ class _PeopleDialog extends StatefulWidget {
 class _PeopleDialogState extends State<_PeopleDialog> {
   late Future<List<Json>> people = widget.load();
 
-  String _detail(Json p) => [
-        // `plan` llega con la lista; sin ese dato no se afirma nada.
-        if (p['offered'] == true && p.containsKey('plan'))
-          p['plan'] is Map ? 'Plan ${modesPlanText(p['plan'], DateTime.now())}' : 'Sin plan',
-        if (p['fixed'] == true && p['balance'] is num) 'Saldo ${adminMoney(p['balance'], widget.currency)}',
-        if (p['paused'] == true) 'En pausa',
-      ].join(' · ');
+  String _detail(Json p) {
+    final plan = p['plan'], balance = p['balance'];
+    return [
+      // Sin esos datos no se afirma nada; con `has_plan` y sin plan, la ciudad no lo exige.
+      if (plan is Map)
+        'Plan ${modesPlanText(plan, DateTime.now())}'
+      else if (p['has_plan'] == false)
+        'Sin plan',
+      if (balance is num && balance >= 0) 'Saldo ${adminMoney(balance, widget.currency)}',
+    ].join(' · ');
+  }
+
+  List<Widget> _flags(Json p) {
+    final debt = modesDebtText(p['balance'], widget.currency);
+    return [
+      if (debt != null) SvChip(debt, svRed),
+      if (p['paused'] == true) const SvChip('En pausa', svAmber),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -501,6 +533,7 @@ class _PeopleDialogState extends State<_PeopleDialog> {
                       leading: PersonAvatar('${p['name'] ?? 'Conductor'}'),
                       title: '${p['name'] ?? 'Conductor'}',
                       subtitle: _detail(p),
+                      chips: _flags(p),
                       last: p == rows.last,
                       onTap: widget.onOpenDriver == null ? null : () => widget.onOpenDriver!('${p['driver_id']}'),
                     ),
@@ -526,7 +559,15 @@ class AdminDriverWorkCard extends StatelessWidget {
     if (data['enabled'] != true) return const SizedBox.shrink();
     final currency = '${data['currency'] ?? ''}';
     final month = data['month_commissions'];
-    Widget chip(String label, bool on) => SvChip('$label: ${on ? 'sí' : 'no'}', on ? svGreen : svGray);
+    final plan = data['plan'];
+    final hasPlan = data['has_plan'] is bool ? data['has_plan'] as bool : plan is Map;
+    final offered = data['offered'] == true, fixed = data['fixed'] == true;
+    final percent = data['percent'], balance = data['balance'], limit = data['debt_limit'];
+    var saldo = balance is num ? adminMoney(balance, currency) : '—';
+    final debt = modesDebtText(balance, currency);
+    if (debt != null) {
+      saldo = !hasPlan && limit is num ? '$debt de ${adminMoney(limit, currency)}' : debt;
+    }
     return AdminCard(children: [
       const Row(children: [
         Icon(Icons.swap_horiz_rounded, size: 18, color: adminUiBlue),
@@ -535,18 +576,34 @@ class AdminDriverWorkCard extends StatelessWidget {
             child:
                 Text('Cómo trabaja', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: adminUiInk))),
       ]),
-      const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        chip('Ofertado', data['offered'] == true),
-        chip('Precio fijo', data['fixed'] == true),
-      ]),
       const SizedBox(height: 10),
       AdminInfoGrid([
-        ('Plan vigente', modesPlanText(data['plan'], now ?? DateTime.now())),
-        if (data.containsKey('balance')) ('Saldo', adminMoney(data['balance'], currency)),
+        (
+          'Recibe',
+          offered && fixed
+              ? 'Ofertado y precio fijo'
+              : offered
+                  ? 'Solo ofertado'
+                  : fixed
+                      ? 'Solo precio fijo'
+                      : 'Nada'
+        ),
+        (
+          'Plan',
+          !hasPlan
+              ? 'Sin plan${percent is num ? ' · ${_numText(percent)} %' : ''}'
+              : plan is Map
+                  ? modesPlanText(plan, now ?? DateTime.now())
+                  : 'No se exige en la ciudad'
+        ),
+        if (data.containsKey('balance')) ('Saldo', saldo),
         if (data.containsKey('month_commissions'))
           ('Comisiones este mes', month is num && month != 0 ? adminMoney(month, currency) : '—'),
       ]),
+      if (data['paused'] == true) ...[
+        const SizedBox(height: 10),
+        const SvChip('En pausa por deuda', svRed),
+      ],
     ]);
   }
 }
