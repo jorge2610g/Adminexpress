@@ -1,3 +1,11 @@
+## 2026-12-26 · Adicionales por barrio: por horario y por demanda (PR #407)
+
+- Las zonas pasan de cuadritos a barrios dibujados en el mapa (claro, como el panel; montos en píldora azul), comunes a «Por horario» y «Por demanda»; vale para precio fijo y ofertados y, si coinciden, se paga solo el mayor.
+- «Por demanda»: ajustes, «Ahora mismo», «¿Por qué?», apagar y «Lo que pasó hoy», con refresco cada 30 s.
+- Necesita la migración `20261231140000` de Expressdelivery (sin aplicar); con el servidor anterior avisa «Actualizando el sistema». No probado contra el servidor real.
+- Maqueta R35, R35b, R35c y R36 a R39.
+- Todos los mapas del panel pasan a Mapbox streets-v12 (`AdminMapTiles`), con logo y «© Mapbox © OpenStreetMap». Los despliegues necesitan el secreto `MAPBOX_PUBLIC_TOKEN`; sin él avisan y queda OpenStreetMap.
+
 ## 2026-12-25 · Maqueta: adicionales que se encienden solos (PROPUESTA, sin aplicar)
 
 - R37 a R41: «Por demanda» (se enciende donde hay más pasajeros distintos pidiendo que conductores libres) y «Lo aprendido» (repite los días y horas que dieron resultado). El propietario pidió empezar por la demanda.

@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'admin_marketplace_phase2.dart';
 import 'admin_service_photos.dart';
 import 'admin_services_model.dart';
+import 'core/admin_map_tiles.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_page_visibility.dart';
 import 'core/supabase_client.dart';
@@ -1306,7 +1307,7 @@ class _ServiceMapState extends State<_ServiceMap> {
               : CameraFit.coordinates(coordinates: all, padding: const EdgeInsets.all(38), maxZoom: 16),
         ),
         children: [
-          TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.express.delivery'),
+          const AdminMapTiles(),
           if (a != null && b != null) PolylineLayer(polylines: [Polyline(points: road ?? [a, b], strokeWidth: 4, color: svBlue)]),
           MarkerLayer(markers: [
             if (a != null) pin(a, serviceHasMerchant(p) ? Icons.storefront_rounded : Icons.trip_origin_rounded, serviceKindOf(p).color),

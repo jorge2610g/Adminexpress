@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'admin_alerts_module.dart';
 import 'admin_drivers_board.dart' show driverVehicleName;
 import 'admin_module_ui.dart';
+import 'core/admin_map_tiles.dart';
 import 'core/admin_controls.dart';
 import 'admin_people_board.dart';
 import 'admin_services_dialogs.dart' show SvNote;
@@ -219,7 +220,7 @@ class _AdminEmergenciesTabState extends State<AdminEmergenciesTab> {
                 : FlutterMap(
                     options: MapOptions(initialCenter: LatLng(lat, lng), initialZoom: 15),
                     children: [
-                      TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.express.delivery'),
+                      const AdminMapTiles(),
                       MarkerLayer(markers: [
                         Marker(
                             point: LatLng(lat, lng),

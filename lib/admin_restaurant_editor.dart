@@ -11,6 +11,7 @@ import 'admin_image_upload_field.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'admin_service_home.dart';
 import 'business_hours.dart';
+import 'core/admin_map_tiles.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
 import 'core/admin_restaurant_ui.dart';
@@ -913,10 +914,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                 onTap: (_, p) => _pickPoint(p),
               ),
               children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'online.expressviajes.admin',
-                ),
+                const AdminMapTiles(),
                 if (_point != null)
                   MarkerLayer(markers: [
                     Marker(
@@ -928,6 +926,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                           size: 44, color: Color(0xFFC2413B)),
                     ),
                   ]),
+                const AdminMapAttribution(),
               ],
             ),
           ),

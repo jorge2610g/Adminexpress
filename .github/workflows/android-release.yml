@@ -48,6 +48,12 @@ jobs:
           flutter pub get
           flutter test --no-pub test/admin_push_test.dart test/restaurant_panel_links_test.dart test/admin_settlements_page_test.dart test/admin_app_update_test.dart test/admin_version_label_test.dart
           bash tool/firebase_config.sh
+      - name: Aviso si falta el token de Mapbox
+        env:
+          MAPBOX_PUBLIC_TOKEN: ${{ secrets.MAPBOX_PUBLIC_TOKEN }}
+        run: |
+          [ -n "$MAPBOX_PUBLIC_TOKEN" ] || echo "::warning::Falta el secreto MAPBOX_PUBLIC_TOKEN: los mapas del panel saldrán con OpenStreetMap."
+
       - name: Preparar la firma
         shell: bash
         env:
@@ -82,14 +88,14 @@ jobs:
           export ADMIN_KEYSTORE="$LLAVE" ADMIN_KEYSTORE_PASS="$PASS" ADMIN_KEY_ALIAS="$ALIAS"
           VERSION="$(sed -n 's/^version: //p' pubspec.yaml)"
           if [ "$ACCION" = apk ]; then
-            flutter build apk --release --no-pub --target-platform android-arm,android-arm64
+            flutter build apk --release --no-pub --target-platform android-arm,android-arm64 --dart-define="MAPBOX_PUBLIC_TOKEN=${{ secrets.MAPBOX_PUBLIC_TOKEN }}"
             FINAL="salida/Express-Admin-$VERSION.apk"
             cp build/app/outputs/flutter-apk/app-release.apk "$FINAL"
             "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$FINAL" | tee "$RUNNER_TEMP/firmado.txt"
             ESPERADO="$(keytool -printcert -file upload_certificate.pem | sed -n 's/.*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')"
             grep -q "$ESPERADO" "$RUNNER_TEMP/firmado.txt"
           else
-            flutter build appbundle --release --no-pub
+            flutter build appbundle --release --no-pub --dart-define="MAPBOX_PUBLIC_TOKEN=${{ secrets.MAPBOX_PUBLIC_TOKEN }}"
             FINAL="salida/Express-Admin-$VERSION.aab"
             cp build/app/outputs/bundle/release/app-release.aab "$FINAL"
             jarsigner -verify "$FINAL" | grep -q 'jar verified'

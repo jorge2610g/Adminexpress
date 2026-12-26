@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
+import 'core/admin_map_tiles.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
@@ -1782,7 +1783,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
               child: SizedBox(
                 height: 170,
                 child: FlutterMap(options: MapOptions(initialCenter: LatLng(lat, lng), initialZoom: 15), children: [
-                  TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.express.delivery'),
+                  const AdminMapTiles(),
                   MarkerLayer(markers: [
                     Marker(point: LatLng(lat, lng), width: 36, height: 36,
                         child: Container(
