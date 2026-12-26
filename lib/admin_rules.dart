@@ -53,7 +53,7 @@ const adminRuleTexts = <String, (String, String)>{
   'driver_withdrawals_enabled': ('Retiro de saldo del conductor',
       'El conductor puede pedir su dinero. Mínimos y comisión están en Retiros.'),
   'driver_zone_extras_enabled': ('Adicionales por zona y hora',
-      'Express paga al conductor un extra por servicios a precio fijo. Las zonas están en Servicios y precios.'),
+      'Express paga al conductor un extra (precio fijo y ofertados) por barrio. Se configura en Servicios y precios.'),
   'rain_surcharge_enabled': ('Cobrar adicional por lluvia',
       'Suma al precio cuando está lloviendo. Es todo para el conductor.'),
   'marketplace_courier_live_map_enabled': ('Mapa en vivo del repartidor', 'El local ve por dónde va su pedido.'),
