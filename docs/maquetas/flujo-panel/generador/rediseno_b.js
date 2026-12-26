@@ -392,14 +392,14 @@ const moEj=pc=>{const tri=mTri(),v=tri?7:3500,cu=tri?2:1000,com=Math.round(v*pc)
  return`<div class="ejm">${fila('Valor del viaje',mo$(v))}${fila('El pasajero paga',mo$(v-cu))}${fila('Express pone (cupón)',mo$(cu))}${fila(`Comisión Express ${String(pc).replace('.',',')} %`,mo$(-com))}${fila('El conductor gana',mo$(v-com),'tot')}</div>`
  +`<p style="font-size:13px;font-weight:700;margin-top:10px">Con plan: se queda con todo, sin comisión.</p><div style="height:10px"></div>`+nota(`<span>A Express le queda: comisión ${mo$(com)} − cupón ${mo$(cu)} = <b>${mo$(ex)}</b>.<br><b>${ex<0?`Express pone ${mo$(-ex)} en este viaje.`:ex>0?`Express gana ${mo$(ex)} en este viaje.`:'Express no gana ni pone en este viaje.'}</b></span>`,ex<0?'am':'ve','info_outline_rounded')};
 // Conductores de ejemplo: plan, qué recibe y saldo (negativo = debe). «En pausa»: sin plan y ya no le alcanza para otra comisión.
-const moTope=()=>mTri()?10:1400;
+const moTope=()=>mTri()?5:1400;
 const moL=()=>{const t=mTri(),v=(a,b2)=>t?a:b2;return[
  {id:'c1',n:'Julio Araya',con:1,m:'Los dos',plan:'Semanal · 4 días',sal:v(368,18400),com:0},
  {id:'c5',n:'Rosa Díaz',con:1,m:'Los dos',plan:'Mensual · 19 días',sal:v(184,9200),com:0},
  {id:'c2',n:'Marta Rojas',con:1,m:'Solo ofertado',plan:'Regalo · 2 días',sal:v(-4,-600)},
  {id:'c4',n:'Iván Lagos',con:1,m:'Solo ofertado',plan:'Diario · vence hoy',sal:v(0,0)},
  {n:'Nilo Vaca',con:1,m:'Solo precio fijo',plan:'Semanal · 6 días',sal:v(12,1500)},
- {id:'c3',n:'Pedro Soto',con:0,m:'Solo precio fijo',pausa:1,sal:v(-10,-1400),com:v(63,6300)},
+ {id:'c3',n:'Pedro Soto',con:0,m:'Solo precio fijo',pausa:1,sal:v(-5,-1400),com:v(63,6300)},
  {n:'Hugo Salas',con:0,m:'Solo precio fijo',sal:v(-3.5,-490)}]};
 // Grupos de la lista: clave, título de la ventana, nombre en la tarjeta, icono y quiénes.
 const MOG=[['Sin plan','Sin plan','block',x=>!x.con],['Con plan: Solo ofertado','Solo ofertado','swap_vert_rounded',x=>x.con&&x.m==='Solo ofertado'],['Con plan: Solo precio fijo','Solo precio fijo','sell_outlined',x=>x.con&&x.m==='Solo precio fijo'],['Con plan: Los dos','Los dos','done_all_rounded',x=>x.con&&x.m==='Los dos'],['En pausa por deuda','En pausa por deuda','schedule_rounded',x=>x.pausa]];
@@ -414,7 +414,7 @@ const moFi=c=>{const x=moL().find(q=>q.id===c.id);if(!x)return'';
  return sec('Cómo trabaja','swap_horiz_rounded',ig([['Recibe',recibe],['Plan',x.con?x.plan:'Sin plan · 10 %'],['Saldo',saldo],['Comisiones este mes',x.com?mo$(x.com):'—']])+(x.pausa?`<div style="margin-top:8px">${chip('En pausa por deuda',RO)}</div>`:''))};
 const modosR=()=>{const a=moOn(),tri=mTri(),mon=tri?'Bs':'CLP',txt=gv('Comisión de Express · %','10').trim(),pc=Number(txt.replace(',','.')),mal=!txt||!(pc>=0&&pc<=30);
  const sw=card(`<div class="tg w"><span style="font-size:15px">El conductor elige cómo trabaja<small>${a?`Encendido en ${h(lug())}. Con plan el conductor elige; sin plan recibe solo precio fijo.`:`Apagado en ${h(lug())}: todo sigue como hoy. Puedes dejar todo preparado.`}</small></span><button class="sw zsw ${a?'on':''}" role="switch" aria-checked="${a}" aria-label="El conductor elige cómo trabaja"${act('a:moSw')}></button></div>`);
- const fijo=card(tit('Plan o comisión')+'<p class="sub" style="margin:-6px 0 12px">Con plan: elige ofertado, precio fijo o los dos, sin comisión.<br>Sin plan: solo precio fijo, con comisión por viaje.</p>'+fs(F('Comisión de Express · %','10',{live:1,h:'De 0 a 30, sobre el valor completo del viaje.'}),F(`Cuánto puede deber · ${mon}`,tri?'10':'1400',{h:'Al llegar a este monto deja de recibir viajes hasta recargar.'}))+(mal?'<div style="height:8px"></div>'+nota('La comisión debe estar entre 0 y 30 %.','ro','error_outline_rounded'):'')+'<div style="height:6px"></div>'+Tg('Envíos con comisión','Apagado: los envíos siguen como hoy, sin comisión.')+'<div style="height:8px"></div>'+b(`f|save_outlined|Guardar|ok:Precio fijo guardado.|${mal?1:''}`));
+ const fijo=card(tit('Plan o comisión')+'<p class="sub" style="margin:-6px 0 12px">Con plan: elige ofertado, precio fijo o los dos, sin comisión.<br>Sin plan: solo precio fijo, con comisión por viaje.</p>'+fs(F('Comisión de Express · %','10',{live:1,h:'De 0 a 30, sobre el valor completo del viaje.'}),F(`Cuánto puede deber · ${mon}`,tri?'5':'1400',{h:'Al llegar a este monto deja de recibir viajes hasta recargar.'}))+(mal?'<div style="height:8px"></div>'+nota('La comisión debe estar entre 0 y 30 %.','ro','error_outline_rounded'):'')+'<div style="height:6px"></div>'+Tg('Envíos con comisión','Apagado: los envíos siguen como hoy, sin comisión.')+'<div style="height:8px"></div>'+b(`f|save_outlined|Guardar|ok:Precio fijo guardado.|${mal?1:''}`));
  const ofe=card(tit('Ofertado','Paga su plan. Sin cupones ni adicionales.')+b('o s|workspace_premium_outlined|Ver los planes|a:irR:Dinero:Suscripciones'));
  const ej=card(tit('Ejemplo sin plan',`Viaje de ${mo$(tri?7:3500)} con cupón de ${mo$(tri?2:1000)}, sin adicionales.`)+(mal?'<p class="sub">Corrige la comisión para ver la cuenta.</p>':moEj(pc)));
  const xs=S.caso==='vacio'?[]:moL(),deuda=xs.reduce((n,x)=>n+Math.max(0,-x.sal),0),
@@ -424,5 +424,5 @@ const modosR=()=>{const a=moOn(),tri=mTri(),mon=tri?'Bs':'CLP',txt=gv('Comisión
 const enMo=()=>{Object.assign(S,{demo:1,zona:'Trinidad',pais:'Bolivia'});S.v['R18·m']='Ofertado y precio fijo'};
 PR('R42','Ofertado y precio fijo','Servicios y precios','R18',null,enMo);
 PR('R43','Qué eligieron los conductores','Servicios y precios','R18','moL:Sin plan',enMo);
-// En la ficha de ejemplo, Pedro Soto no tiene plan y debe Bs 10 (el saldo de la maqueta va en pesos: Bs 1 = 100).
-PR('R44','Conductor · cómo trabaja','Conductores','R5','con:c3',()=>{Object.assign(S,{demo:1,zona:'Trinidad',pais:'Bolivia'});S.v.mof=1;S.con.find(c=>c.id==='c3').sal=-1000});
+// En la ficha de ejemplo, Pedro Soto no tiene plan y debe Bs 5 (el saldo de la maqueta va en pesos: Bs 1 = 100).
+PR('R44','Conductor · cómo trabaja','Conductores','R5','con:c3',()=>{Object.assign(S,{demo:1,zona:'Trinidad',pais:'Bolivia'});S.v.mof=1;S.con.find(c=>c.id==='c3').sal=-500});
