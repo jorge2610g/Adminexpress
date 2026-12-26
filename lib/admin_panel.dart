@@ -14,6 +14,7 @@ import 'core/admin_page_visibility.dart';
 import 'core/admin_controls.dart';
 import 'core/admin_ui.dart';
 import 'core/admin_zone_clock.dart';
+import 'core/admin_zone_coverage_layer.dart';
 
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
@@ -27,6 +28,7 @@ import 'admin_csv_download.dart';
 import 'admin_trip_ranking_export.dart';
 import 'admin_runtime_scope.dart';
 import 'admin_cities_page.dart';
+import 'admin_environment_store.dart';
 import 'admin_control_sections.dart';
 import 'admin_alerts_emergencies.dart';
 import 'admin_alerts_integrity.dart';
@@ -640,7 +642,14 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     final services = loaded[1] as ({List<ServiceRow> rows, List<String> kinds});
     state['services'] = await _servicesForMap(services.rows, state);
     state['service_kinds'] = services.kinds;
-    final zones = await _liveZonesCached();
+    var zones = await _liveZonesCached();
+    final coverage = await _liveCoverageCached(liveZoneId);
+    if (coverage != null) {
+      zones = [
+        for (final zone in zones)
+          '${zone['id']}' == coverage.zoneId ? {...zone, ...coverage.fields} : zone,
+      ];
+    }
     await _attachDriverMapPhotos(state);
     await _attachTripPassengerPhotos(state);
     return (state: state, zones: zones);
@@ -723,6 +732,46 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     _liveZonesKey = key;
     _liveZonesAt = DateTime.now();
     return zones;
+  }
+
+  // Cobertura de la ciudad elegida (radio o polígono), de la misma fuente que «Ciudades».
+  ({String zoneId, Map<String, dynamic> fields})? _liveCoverageCache;
+  String _liveCoverageKey = '';
+  DateTime? _liveCoverageAt;
+
+  Future<({String zoneId, Map<String, dynamic> fields})?> _liveCoverageCached(String? zoneId) async {
+    if (zoneId == null) return null;
+    final channel = _sectionChannel(1);
+    final key = '$channel|$zoneId';
+    final at = _liveCoverageAt;
+    if (_liveCoverageCache != null &&
+        _liveCoverageKey == key &&
+        at != null &&
+        DateTime.now().difference(at) < const Duration(minutes: 10)) {
+      return _liveCoverageCache;
+    }
+    try {
+      final Object? raw = channel == 'preview'
+          ? (await AdminEnvironmentStore('preview').previewList('service_zones'))
+              .where((row) => '${row['id']}' == zoneId)
+              .firstOrNull
+          : await supabase.rpc('admin_zone_coverage_get', params: {'p_zone_id': zoneId, 'p_channel': channel});
+      final row = _map(raw);
+      final coverage = (
+        zoneId: zoneId,
+        fields: <String, dynamic>{
+          for (final field in const ['coverage_mode', 'polygon', 'center_latitude', 'center_longitude', 'radius_km'])
+            if (row.containsKey(field)) field: row[field],
+        },
+      );
+      _liveCoverageCache = coverage;
+      _liveCoverageKey = key;
+      _liveCoverageAt = DateTime.now();
+      return coverage;
+    } catch (_) {
+      // Sin cobertura el mapa sigue; no se guarda el fallo y se vuelve a pedir en la próxima recarga.
+      return null;
+    }
   }
 
   // Rutas de fotos de conductores: cambian solo al subir una foto nueva, así que
@@ -1187,6 +1236,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       }
       _driversTab = target.kind == 'document' ? 'problema' : 'por_aprobar';
       selectedLiveTripId = null;
+      _liveFuture = null;
       _moduleTabs.remove(value);
       _localServices = null;
       revision++;
@@ -3570,7 +3620,6 @@ class _OperationsMapState extends State<_OperationsMap> {
 
     final zoneLat = _toDouble(widget.selectedZone?['center_latitude']);
     final zoneLng = _toDouble(widget.selectedZone?['center_longitude']);
-    final zoneRadiusKm = _toDouble(widget.selectedZone?['radius_km']);
     final fallback = zoneLat != null && zoneLng != null
         ? LatLng(zoneLat, zoneLng)
         : _center(
@@ -3618,22 +3667,7 @@ class _OperationsMapState extends State<_OperationsMap> {
       ),
       children: [
         const AdminMapTiles(),
-        if (!focused &&
-            zoneLat != null &&
-            zoneLng != null &&
-            zoneRadiusKm != null)
-          CircleLayer(
-            circles: [
-              CircleMarker(
-                point: LatLng(zoneLat, zoneLng),
-                radius: zoneRadiusKm * 1000,
-                useRadiusInMeter: true,
-                color: const Color(0x1F0B57D0),
-                borderColor: adminBlue,
-                borderStrokeWidth: 2,
-              ),
-            ],
-          ),
+        if (!focused) AdminZoneCoverageLayer(zone: widget.selectedZone, color: adminBlue),
         if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
         if (markers.isNotEmpty) MarkerLayer(markers: markers),
         const AdminMapAttribution(),

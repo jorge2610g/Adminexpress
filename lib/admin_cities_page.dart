@@ -19,6 +19,7 @@ import 'core/admin_friendly_error.dart';
 import 'core/admin_service_bar_order.dart';
 import 'core/admin_ui.dart';
 import 'core/admin_zone_coverage_label.dart';
+import 'core/admin_zone_coverage_layer.dart';
 import 'core/admin_zone_passenger_services.dart';
 import 'core/supabase_client.dart';
 import 'partner_panel.dart';

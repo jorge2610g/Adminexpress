@@ -24,12 +24,6 @@ LatLng? _point(Object? lat, Object? lng) {
   return y == null || x == null ? null : LatLng(y, x);
 }
 
-List<LatLng> _polygonOf(Object? raw) => [
-      if (raw is List)
-        for (final p in raw.whereType<Map>())
-          if (_point(p['lat'], p['lng']) != null) _point(p['lat'], p['lng'])!,
-    ];
-
 /// Mapa fijo, sin gestos: solo para reconocer el sector.
 class _MiniMap extends StatelessWidget {
   const _MiniMap({required this.height, this.center, this.radiusKm, this.polygons = const [], this.marks = const []});
@@ -288,10 +282,10 @@ class _CityCardState extends State<_CityCard> {
   Future<void> _coverage() async {
     if (zone['coverage_mode'] != 'polygon') return;
     await _try(() async {
-      if (_environment.isPreview) return _polygonOf(zone['polygon']);
+      if (_environment.isPreview) return adminCoveragePoints(zone['polygon']);
       final raw =
           await supabase.rpc('admin_zone_coverage_get', params: {'p_zone_id': zone['id'], 'p_channel': widget.channel});
-      return _polygonOf(raw is Map ? raw['polygon'] : null);
+      return adminCoveragePoints(raw is Map ? raw['polygon'] : null);
     }, (v) => polygon = v);
   }
 
@@ -371,11 +365,11 @@ class _RiskTab extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 14),
       child: _MiniMap(height: 320, polygons: [
         for (final r in rows)
-          if (r['active'] == true) (_polygonOf(r['polygon']), _blue),
+          if (r['active'] == true) (adminCoveragePoints(r['polygon']), _blue),
       ], marks: [
         for (final r in rows)
           if (r['active'] == true)
-            (_polygonOf(r['polygon']), _riskIcon(r['zone_type']), _securityTone(r['zone_type']?.toString())),
+            (adminCoveragePoints(r['polygon']), _riskIcon(r['zone_type']), _securityTone(r['zone_type']?.toString())),
       ]),
     );
     final list = AdminCard(children: [

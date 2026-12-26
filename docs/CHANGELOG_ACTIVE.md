@@ -1,3 +1,9 @@
+## 2026-12-26 · «En vivo» dibuja la zona real de la ciudad (PR #416)
+
+- Express Admin 1.1.11 (59), pedida por el propietario («lánzame de nuevo la APK»).
+
+- Una ciudad con zona dibujada salía en «En vivo» como un círculo, con el radio viejo. Ahora se dibuja su polígono, igual que en «Ciudades»; el círculo queda solo para las ciudades por radio. Si la cobertura no carga, no se dibuja nada. Panel y maqueta.
+
 ## 2026-12-26 · «Actualización crítica» vuelve a abrirse (PR #415)
 
 - Express Admin 1.1.10 (58), pedida por el propietario («genera APK»).

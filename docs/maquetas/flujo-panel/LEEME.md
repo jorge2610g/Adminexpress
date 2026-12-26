@@ -105,6 +105,8 @@ Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciu
 3. Solo el administrador principal reembolsa; si cancela un operador, el reembolso queda pendiente.
 4. Liberar mantiene el mismo viaje; no se le dice al pasajero que se canceló.
 
+**«En vivo» (2026-12-26):** sin un viaje enfocado, el mapa dibuja la zona de la ciudad elegida tal como está en «Ciudades» (polígono o radio).
+
 ## Cambiar la maqueta
 
 Se edita en `generador/`, nunca en `proyecto/index.html`:
