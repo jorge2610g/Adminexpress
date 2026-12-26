@@ -107,6 +107,8 @@ Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciu
 
 **«En vivo» (2026-12-26):** sin un viaje enfocado, el mapa dibuja la zona de la ciudad elegida tal como está en «Ciudades» (polígono o radio).
 
+**«Cambiar correo» (ficha del conductor, B19):** si el correo lo ocupa una cuenta vacía, al confirmar sale el aviso en la misma ventana y el botón pasa a «Borrar cuenta vacía y cambiar correo»; con actividad no se puede usar. Datos de ejemplo.
+
 ## Cambiar la maqueta
 
 Se edita en `generador/`, nunca en `proyecto/index.html`:

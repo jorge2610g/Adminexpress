@@ -1,3 +1,8 @@
+## 2026-12-26 · «Cambiar correo»: borrar la cuenta vacía que ocupa el correo (PR #417)
+
+- Si el correo nuevo lo ocupa una cuenta vacía (el conductor entró con Google y se creó sola una de pasajero), el panel avisa y ofrece «Borrar cuenta vacía y cambiar correo» en un paso. Con actividad, o con un teléfono distinto al del conductor, no se puede usar. Panel, función `admin-driver-email` y maqueta. Depende de la migración `20270101000000_liberar_correo_de_cuenta_vacia` de Expressdelivery.
+- El correo cortado al final (por ejemplo «@gmail.c») ya no se acepta.
+
 ## 2026-12-26 · «En vivo» dibuja la zona real de la ciudad (PR #416)
 
 - Express Admin 1.1.11 (59), pedida por el propietario («lánzame de nuevo la APK»).
