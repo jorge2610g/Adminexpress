@@ -3,6 +3,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'admin_module_ui.dart' show AdminDialogSection;
+import 'core/admin_controls.dart';
+import 'core/admin_map_tiles.dart';
 import 'core/admin_ui.dart';
 
 /// Pick exactly ONE authoritative geographic mode for the whole operating zone.
@@ -122,10 +124,7 @@ class AdminZoneCoverageEditor extends StatelessWidget {
               },
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.express.admin',
-              ),
+              const AdminMapTiles(),
               if (!isPolygon && _lat != null && _lng != null) ...[
                 CircleLayer(circles: [
                   CircleMarker(
@@ -173,6 +172,7 @@ class AdminZoneCoverageEditor extends StatelessWidget {
                       ),
                     ),
                 ]),
+              const AdminMapAttribution(),
             ],
           ),
         ),

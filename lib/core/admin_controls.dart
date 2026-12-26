@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'admin_map_tiles.dart';
 import 'admin_ui.dart';
 
 // Controles con las medidas de la maqueta que el tema de Flutter no permite cambiar.
@@ -205,14 +206,35 @@ class _RenderHeaderRow extends RenderBox
 class AdminMapAttribution extends StatelessWidget {
   const AdminMapAttribution({super.key});
 
+  /// El mismo logo que muestra la app.
+  static const _logo = 'https://cdn.prod.website-files.com/6050a76fa6a633d5d54ae714/'
+      '657a891ba7274ba4f8b3a168_img-main-logo.png';
+
   @override
-  Widget build(BuildContext context) => Align(
-        alignment: Alignment.bottomRight,
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(0, 0, 6, 4),
+  Widget build(BuildContext context) {
+    final mapbox = adminMapUsesMapbox;
+    const style = TextStyle(fontSize: 10, color: adminUiInk);
+    Widget chip(Widget child) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
           decoration: BoxDecoration(color: const Color(0xCCFFFFFF), borderRadius: BorderRadius.circular(4)),
-          child: const Text('OpenStreetMap contributors', style: TextStyle(fontSize: 10, color: adminUiInk)),
-        ),
-      );
+          child: child,
+        );
+    final credit = chip(Text(mapbox ? '© Mapbox © OpenStreetMap' : 'OpenStreetMap contributors', style: style));
+    return Align(
+      alignment: Alignment.bottomRight,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
+        child: !mapbox
+            ? credit
+            : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                chip(Image.network(_logo,
+                    height: 16,
+                    semanticLabel: 'Mapbox',
+                    errorBuilder: (_, __, ___) => const Text('mapbox', style: style))),
+                const Spacer(),
+                Flexible(flex: 4, child: Align(alignment: Alignment.bottomRight, child: credit)),
+              ]),
+      ),
+    );
+  }
 }

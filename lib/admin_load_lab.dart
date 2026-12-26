@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'core/admin_map_tiles.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -570,11 +571,7 @@ class _AdminLoadLabPageState extends State<AdminLoadLabPage> {
                     initialZoom: 13.5,
                   ),
                   children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.express.admin',
-                    ),
+                    const AdminMapTiles(),
                     MarkerLayer(
                       markers: [
                         ...drivers.map((row) {

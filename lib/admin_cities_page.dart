@@ -12,6 +12,7 @@ import 'admin_polygon_editor.dart';
 import 'admin_services_dialogs.dart' show SvChip, SvNote;
 import 'admin_services_model.dart';
 import 'admin_zone_coverage_editor.dart';
+import 'core/admin_map_tiles.dart';
 import 'core/admin_controls.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';

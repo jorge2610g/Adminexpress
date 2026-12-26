@@ -75,10 +75,7 @@ class _MiniMap extends StatelessWidget {
                   interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
                 ),
                 children: [
-                  TileLayer(
-                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.express.admin',
-                  ),
+                  const AdminMapTiles(),
                   if (radiusKm != null)
                     CircleLayer(circles: [
                       CircleMarker(

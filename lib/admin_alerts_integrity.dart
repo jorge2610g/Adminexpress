@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'admin_detail_dialogs.dart' show showAdminTripDetail;
 import 'admin_module_ui.dart';
+import 'core/admin_map_tiles.dart';
 import 'core/admin_controls.dart';
 import 'admin_people_board.dart';
 import 'admin_services_dialogs.dart' show SvChip, SvNote;
@@ -782,10 +783,7 @@ class _TrailMap extends StatelessWidget {
           child: FlutterMap(
             options: options,
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.express.admin',
-              ),
+              const AdminMapTiles(),
               PolylineLayer(polylines: [
                 if (approach.length >= 2)
                   Polyline(points: approach, strokeWidth: 3, color: const Color(0xFF98A2B3)),
@@ -820,6 +818,7 @@ class _TrailMap extends StatelessWidget {
                       child: const Icon(Icons.flag_rounded,
                           color: Color(0xFF101828), size: 24)),
               ]),
+              const AdminMapAttribution(),
             ],
           ),
         ),

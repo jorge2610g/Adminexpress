@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/admin_map_tiles.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'admin_push_target.dart';
@@ -3614,10 +3615,7 @@ class _OperationsMapState extends State<_OperationsMap> {
         initialZoom: camera.zoom,
       ),
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.express.delivery',
-        ),
+        const AdminMapTiles(),
         if (!focused &&
             zoneLat != null &&
             zoneLng != null &&

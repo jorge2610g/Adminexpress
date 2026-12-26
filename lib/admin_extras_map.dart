@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'admin_extras_geometry.dart';
 import 'admin_extras_model.dart';
+import 'core/admin_map_tiles.dart';
 import 'core/admin_controls.dart';
 import 'core/admin_ui.dart';
 
@@ -67,11 +68,11 @@ class ExtrasDraft {
 }
 
 // El panel solo tiene tema claro: mosaicos de siempre, barrios en azul con halo blanco.
-const extrasBlue = Color(0xFF0B57D0);
+const extrasBlue = adminUiBlue;
 const _ink = Color(0xFF0B2A5B);
 
 /// Relleno por nivel: a más adicional, azul más intenso.
-const _fills = [Color(0x0F0B57D0), Color(0x330B57D0), Color(0x520B57D0), Color(0x730B57D0)];
+const _fills = [Color(0x0A2563EB), Color(0x262563EB), Color(0x3D2563EB), Color(0x542563EB)];
 
 const _still = [(0, 0)];
 const _nudges = [(0, 0), (0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1)];
@@ -267,11 +268,7 @@ class _ExtrasMapState extends State<ExtrasMap> {
             onTap: (_, point) => _tap(point),
           ),
           children: [
-            widget.tiles ??
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.express.delivery.admin',
-                ),
+            widget.tiles ?? const AdminMapTiles(),
             Builder(builder: _layers),
             Align(
               alignment: Alignment.topRight,
@@ -468,8 +465,13 @@ class _ExtrasMapState extends State<ExtrasMap> {
                 height: 21,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(amount,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _ink, shadows: _halo)),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: ShapeDecoration(
+                        color: adminUiBlue, shape: StadiumBorder(side: BorderSide(color: Colors.white, width: 1.5))),
+                    child: Text(amount,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
+                  ),
                 ),
               ),
             Text(p.name,

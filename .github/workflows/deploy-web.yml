@@ -87,8 +87,14 @@ jobs:
             lib/admin_detail_dialogs.dart \
             lib/admin_control_sections.dart
 
+      - name: Aviso si falta el token de Mapbox
+        env:
+          MAPBOX_PUBLIC_TOKEN: ${{ secrets.MAPBOX_PUBLIC_TOKEN }}
+        run: |
+          [ -n "$MAPBOX_PUBLIC_TOKEN" ] || echo "::warning::Falta el secreto MAPBOX_PUBLIC_TOKEN: los mapas del panel saldrán con OpenStreetMap."
+
       - name: Build one Adminexpress web app
-        run: flutter build web --release --base-href /
+        run: flutter build web --release --base-href / --dart-define="MAPBOX_PUBLIC_TOKEN=${{ secrets.MAPBOX_PUBLIC_TOKEN }}"
 
       - name: Version browser entrypoints to prevent stale admin bundles
         shell: bash
