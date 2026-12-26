@@ -286,6 +286,20 @@ void main() {
     await _press(tester, 'Hugo Salas');
     expect(opened, ['d9']);
     await _press(tester, 'Cerrar');
+    api.list = [
+      {
+        'driver_id': 'd1',
+        'name': 'Marta Rojas',
+        'offered': true,
+        'fixed': false,
+        'plan': {'name': 'Plan Regalo', 'expires_at': DateTime.now().add(const Duration(days: 2, hours: 1)).toIso8601String()},
+      },
+      {'driver_id': 'd2', 'name': 'Iván Lagos', 'offered': true, 'fixed': false, 'plan': null},
+    ];
+    await _press(tester, 'Solo ofertado');
+    expect(find.text('Plan Regalo · 2 días'), findsOneWidget);
+    expect(find.text('Sin plan'), findsOneWidget);
+    await _press(tester, 'Cerrar');
     api.list = [];
     await _press(tester, 'Los dos');
     expect(find.text('Nadie en esta lista.'), findsOneWidget);

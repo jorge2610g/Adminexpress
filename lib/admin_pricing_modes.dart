@@ -61,6 +61,16 @@ num? modesPercent(String text) {
 num _plain(num n) => n == n.roundToDouble() ? n.toInt() : n;
 String _numText(Object? v) => v is num ? '${_plain(v)}'.replaceAll('.', ',') : '';
 
+/// «Semanal · 4 días»; «Sin plan» si no tiene uno vigente.
+String modesPlanText(Object? plan, DateTime now) {
+  if (plan is! Map) return 'Sin plan';
+  final name = '${plan['name'] ?? 'Plan'}'.replaceFirst(RegExp(r'^Plan\s+', caseSensitive: false), '');
+  final ends = DateTime.tryParse('${plan['expires_at']}');
+  if (ends == null) return name;
+  final days = ends.difference(now).inDays;
+  return '$name · ${days < 1 ? 'vence hoy' : '$days ${days == 1 ? 'día' : 'días'}'}';
+}
+
 const _groups = [
   ('offered', 'Solo ofertado', Icons.swap_vert_rounded),
   ('fixed', 'Solo precio fijo', Icons.sell_outlined),
@@ -451,6 +461,9 @@ class _PeopleDialogState extends State<_PeopleDialog> {
   late Future<List<Json>> people = widget.load();
 
   String _detail(Json p) => [
+        // `plan` llega con la lista; sin ese dato no se afirma nada.
+        if (p['offered'] == true && p.containsKey('plan'))
+          p['plan'] is Map ? 'Plan ${modesPlanText(p['plan'], DateTime.now())}' : 'Sin plan',
         if (p['fixed'] == true && p['balance'] is num) 'Saldo ${adminMoney(p['balance'], widget.currency)}',
         if (p['paused'] == true) 'En pausa',
       ].join(' · ');
@@ -508,16 +521,6 @@ class AdminDriverWorkCard extends StatelessWidget {
   final Json data;
   final DateTime? now;
 
-  String get _plan {
-    final plan = data['plan'];
-    if (plan is! Map) return 'Sin plan';
-    final name = '${plan['name'] ?? 'Plan'}'.replaceFirst(RegExp(r'^Plan\s+', caseSensitive: false), '');
-    final ends = DateTime.tryParse('${plan['expires_at']}');
-    if (ends == null) return name;
-    final days = ends.difference(now ?? DateTime.now()).inDays;
-    return '$name · ${days < 1 ? 'vence hoy' : '$days ${days == 1 ? 'día' : 'días'}'}';
-  }
-
   @override
   Widget build(BuildContext context) {
     if (data['enabled'] != true) return const SizedBox.shrink();
@@ -539,7 +542,7 @@ class AdminDriverWorkCard extends StatelessWidget {
       ]),
       const SizedBox(height: 10),
       AdminInfoGrid([
-        ('Plan vigente', _plan),
+        ('Plan vigente', modesPlanText(data['plan'], now ?? DateTime.now())),
         if (data.containsKey('balance')) ('Saldo', adminMoney(data['balance'], currency)),
         if (data.containsKey('month_commissions'))
           ('Comisiones este mes', month is num && month != 0 ? adminMoney(month, currency) : '—'),

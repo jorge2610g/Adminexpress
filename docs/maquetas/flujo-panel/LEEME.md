@@ -41,7 +41,7 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 - **Pedir otra foto (propietario, 2026-12-24):** en toda foto aprobada (perfil, documentos y vehículo) «Pedir otra foto» pide el motivo y avisa que el conductor queda desconectado hasta que mande la nueva (si está en un viaje, lo termina primero). Con una pedida no sale «Libre» sino «Falta que mande una foto», y «¿Puede recibir pedidos?» lo marca en rojo. Las fotos del vehículo se ven con su estado (Por revisar, Aprobada, Rechazada), se actualizan, aprueban, rechazan, cargan o piden; los datos del vehículo no cambian. Tocar el aviso «Documento por revisar» abre la ficha en Documentos.
 - La pestaña Documentos de la ficha (R7) es una simplificación: el panel conserva su visor de hoy, con cada foto, vista previa y datos leídos.
 
-- **R35, R35b, R35c y R36, «Servicios y precios › Adicionales por barrio» (propietario, 2026-12-25; aplicado en el panel; la migración `20261231140000` todavía sin aplicar):** las zonas son barrios (polígonos) comunes a «Por horario» y «Por demanda». El panel solo tiene tema claro y el mapa también: barrios con borde azul y halo blanco, relleno azul translúcido más intenso cuanto más paga y monto en píldora azul con texto blanco. Se elige un horario y se toca un barrio para ponerle o quitarle el monto. «Barrios»: cambiar nombre, editar contorno o borrar (avisa si tiene monto en un horario). Cada barrio tiene además un interruptor (en la lista y junto a su título) que se aplica al momento, sin «Guardar»: apagado no paga por horario ni por demanda, pero conserva su monto y su dibujo; uno recién dibujado se puede apagar después de guardarlo. Vale para precio fijo y ofertados; si coinciden horario y demanda, se paga solo el mayor. Topes, días y qué cuenta. R36: alguien más guardó antes.
+- **R35, R35b, R35c y R36, «Servicios y precios › Adicionales por barrio» (propietario, 2026-12-25; aplicado en el panel; la migración `20261231140000` todavía sin aplicar):** las zonas son barrios (polígonos) comunes a «Por horario» y «Por demanda». El panel solo tiene tema claro y el mapa también: barrios con borde azul y halo blanco, relleno azul translúcido más intenso cuanto más paga y monto en píldora azul con texto blanco. Se elige un horario y se toca un barrio para ponerle o quitarle el monto. «Barrios»: cambiar nombre, editar contorno o borrar (avisa si tiene monto en un horario). Cada barrio tiene además un interruptor (en la lista y junto a su título) que se aplica al momento, sin «Guardar»: apagado no paga por horario ni por demanda, pero conserva su monto y su dibujo; uno recién dibujado se puede apagar después de guardarlo. Vale para precio fijo y ofertados (solo precio fijo si el conductor elige cómo trabaja, R42); si coinciden horario y demanda, se paga solo el mayor. Topes, días y qué cuenta. R36: alguien más guardó antes.
   - **R35b dibujar y R35c corregir:** se tocan los bordes (un punto cerca de un barrio vecino se pega a él), se arrastra o toca un punto para moverlo, un punto chico añade otro, «Deshacer», «Quitar punto» y «Listo». De 3 a 400 puntos y sin lados cruzados.
   - El fondo es Mapbox streets-v12, como en el panel: dos capturas (`generador/fondo_mapbox*.webp`, la segunda es el detalle del centro al acercar) alineadas en Web Mercator con los barrios de prueba de Iquique, con el logo y «© Mapbox © OpenStreetMap».
 
@@ -50,7 +50,7 @@ Todos los nombres, montos, teléfonos y correos son inventados.
   - **Fase 2, aprendizaje** (R40; R41 ciudad con pocos datos): compara cuántos viajes se tomaron con y sin adicional por día y hora, propone programas y, si se enciende «Programar solo lo que ya funcionó» (empieza apagado), los programa solo.
   - Todos los números son de ejemplo.
 
-## R42 a R44, «Ofertado y precio fijo» (PROPUESTA, 2026-12-26; sin aprobar, no está en el panel)
+## R42 a R44, «Ofertado y precio fijo» (2026-12-26, en el panel)
 
 R42 es una subpestaña de «Servicios y precios»; R43, la lista de qué eligió cada conductor; R44, el bloque «Cómo trabaja» de la ficha (solo lectura). Números de ejemplo.
 
@@ -61,7 +61,8 @@ R42 es una subpestaña de «Servicios y precios»; R43, la lista de qué eligió
 - Saldo bajo el mínimo (Bs 5): Precio fijo queda en pausa hasta recargar; aviso de saldo bajo en Bs 10. No se corta un viaje en curso.
 - Envíos y pedidos de restaurante: sin comisión, como hoy.
 - Interruptor por ciudad «El conductor elige cómo trabaja»: apagado en Producción y encendido en Prueba; en Producción pide confirmar.
-- **Si se aprueba, los adicionales por barrio pasan a contar solo en precio fijo.** Hoy cuentan en ambos, y R35 a R41 lo siguen diciendo así.
+- **Adicionales por barrio:** con esta función encendida cuentan solo en precio fijo; apagada, en precio fijo y ofertados.
+- Código: `lib/admin_pricing_modes.dart` (PR #410). Servidor: Expressdelivery #1225 y #1226. «En pausa» de un conductor con los dos modos se ve en la lista R43, no en el bloque R44.
 
 ## Ventana «Pedido»: comisiones y liquidación (C7, C7b a C7d)
 
