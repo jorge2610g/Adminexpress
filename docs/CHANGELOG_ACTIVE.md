@@ -1,3 +1,7 @@
+## 2026-12-26 · Express Admin 1.1.9 (57), pedida por el propietario (PR #414)
+
+- Lleva a Android lo publicado en la web desde la 1.1.8: adicionales por barrio, ofertado y precio fijo, mapas con Mapbox, liquidaciones claras, «Llamadas con Stream» y la salida al cerrarse la sesión.
+
 ## 2026-12-26 · Texto de «Llamadas con Stream» (PR #413)
 
 - El interruptor dice qué hace ahora: Stream es el servicio principal, ZEGO entra solo si Stream se cae (Expressdelivery #1239) y en Producción se enciende cuando la app nueva sea obligatoria. Panel y maqueta.
