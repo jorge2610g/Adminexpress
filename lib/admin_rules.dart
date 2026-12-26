@@ -15,7 +15,7 @@ const adminRuleTexts = <String, (String, String)>{
       'Avisos que el sistema escribe solo en el chat: «tu conductor va en camino», «llegó».'),
   'zego_calls_enabled': ('Llamada gratis por internet', 'Aparece en la ventana Llamar, en viajes y envíos.'),
   'stream_calls_enabled': ('Llamadas con Stream',
-      'Usa el servicio nuevo en lugar de ZEGO. Encendido solo en Prueba mientras se comprueba.'),
+      'Stream es el servicio principal; ZEGO entra solo si Stream se cae. En Producción, enciéndelo cuando la app nueva sea obligatoria.'),
   'call_normal_enabled': ('Llamada normal',
       'Abre el teléfono con el número de la otra persona. Apagada, el número no se entrega.'),
   'call_whatsapp_enabled': ('Mensaje por WhatsApp',
