@@ -1,5 +1,7 @@
 ## 2026-12-26 · «Actualización crítica» vuelve a abrirse (PR #415)
 
+- Express Admin 1.1.10 (58), pedida por el propietario («genera APK»).
+
 - «App y pruebas → Versiones»: con una versión más nueva en prueba interna, el panel tomaba esa y no dejaba abrir el aviso ni la actualización crítica de la que está en Google Play. Ahora usa siempre la confirmada en Producción; el botón se llama «Aviso y actualización crítica». Panel y maqueta (R32).
 
 ## 2026-12-26 · Express Admin 1.1.9 (57), pedida por el propietario (PR #414)
