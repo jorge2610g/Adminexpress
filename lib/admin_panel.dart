@@ -1531,6 +1531,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       demandSummary: adminAccess['role'] == 'super_admin',
       allowPreview: allowPreview,
       onOpenLocalDelivery: _localServices != false && _sectionAllowed(23) ? () => _goTo(23) : null,
+      onOpenPlans: _sectionAllowed(22) ? () => _goTo(22) : null,
+      onOpenDriver: _readOnly ? null : (id) => _openDriverRecord(id, 16),
     );
   }
 

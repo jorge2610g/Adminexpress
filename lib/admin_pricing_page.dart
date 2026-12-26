@@ -7,6 +7,7 @@ import 'admin_pricing_charges.dart';
 import 'admin_pricing_demand.dart';
 import 'admin_pricing_extras.dart';
 import 'admin_pricing_model.dart';
+import 'admin_pricing_modes.dart';
 import 'admin_pricing_places.dart';
 import 'admin_pricing_services.dart';
 import 'admin_rules.dart';
@@ -125,6 +126,7 @@ Map<String, (int, int)> pricingTabs({required String? role, required bool Functi
     if (allowed(28)) 'demand': (28, 0),
     // Va con «Servicios» porque, como ella, se ve por Prueba o Producción.
     if (allowed(16) && role == 'super_admin') 'extras': (16, 1),
+    if (allowed(16) && role == 'super_admin') 'modes': (16, 2),
     if (allowed(8) && !operator) 'charges': (8, 1),
     if (allowed(44)) 'rules': (44, 0),
   };
@@ -148,10 +150,12 @@ class AdminPricingPage extends StatefulWidget {
     this.demandSummary = false,
     this.allowPreview = true,
     this.onOpenLocalDelivery,
+    this.onOpenPlans,
+    this.onOpenDriver,
     this.localName = 'Restaurantes y Súper',
   });
 
-  /// `services`, `places`, `fares` (operador), `demand`, `extras`, `charges` y `rules`.
+  /// `services`, `places`, `fares` (operador), `demand`, `extras`, `modes`, `charges` y `rules`.
   final List<String> tabs;
   final String selected;
   final ValueChanged<String> onSelected;
@@ -174,12 +178,17 @@ class AdminPricingPage extends StatefulWidget {
   final VoidCallback? onOpenLocalDelivery;
   final String localName;
 
+  /// Desde «Ofertado y precio fijo»: ir a los planes y abrir la ficha de un conductor.
+  final VoidCallback? onOpenPlans;
+  final Future<void> Function(String driverId)? onOpenDriver;
+
   static const labels = {
     'services': 'Servicios',
     'places': 'Lugares y horarios',
     'fares': 'Tarifas',
     'demand': 'Demanda',
     'extras': 'Adicionales',
+    'modes': 'Ofertado y precio fijo',
     'charges': 'Cobros',
     'rules': 'Reglas de viajes',
   };
@@ -245,6 +254,14 @@ class _AdminPricingPageState extends State<AdminPricingPage> {
         'demand' => AdminPricingDemandTab(zoneId: widget.zoneId, showSummary: widget.demandSummary),
         'extras' => _withData((d) => AdminPricingExtrasTab(
             zoneId: d.zoneId, zoneName: d.zoneName, channel: widget.channel, canEdit: widget.canEditRules)),
+        'modes' => _withData((d) => AdminPricingModesTab(
+              zoneId: d.zoneId,
+              zoneName: d.zoneName,
+              channel: widget.channel,
+              canEdit: widget.canEditRules,
+              onOpenPlans: widget.onOpenPlans,
+              onOpenDriver: widget.onOpenDriver,
+            )),
         'charges' => _withData((d) => AdminPricingChargesTab(data: d)),
         _ => AdminPricingTripRulesTab(
             channel: widget.rulesChannel,

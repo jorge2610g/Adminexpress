@@ -1,6 +1,8 @@
-## 2026-12-26 · Maqueta: ofertado y precio fijo (propuesta, no está en el panel)
+## 2026-12-26 · Ofertado y precio fijo (PR #410)
 
-- R42 a R44: el conductor elige qué viajes recibe. Ofertado con plan y sin beneficios; precio fijo con saldo prepago, comisión por viaje, cupones y adicionales. Solo maqueta.
+- «Servicios y precios» › «Ofertado y precio fijo» (R42, R43): interruptor «El conductor elige cómo trabaja» por ciudad y entorno, comisión, saldo mínimo, aviso de saldo bajo, envíos con comisión, ejemplo de la cuenta y qué eligió cada conductor. Solo super administrador.
+- Ficha del conductor: bloque «Cómo trabaja» (R44), de solo lectura. En Conductores, el motivo «Precio fijo en pausa por saldo».
+- Encendido en Prueba y apagado en Producción; apagado, la ficha y los conductores siguen como antes. Servidor: Expressdelivery #1225 y #1226. Falta probarlo con una sesión real.
 
 ## 2026-12-26 · Adicionales: interruptor por barrio
 

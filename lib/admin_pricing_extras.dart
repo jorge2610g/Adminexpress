@@ -305,7 +305,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
       final ok = await adminConfirm(context,
           title: '¿Encender los adicionales en ${widget.zoneName}?',
           text: 'Express empezará a pagar a los conductores de ${widget.zoneName} un adicional por cada servicio '
-              '(precio fijo y ofertados) recogido en los barrios que correspondan. Es dinero real.',
+              'recogido en los barrios que correspondan. Es dinero real.',
           action: 'Encender');
       if (!ok || !mounted) return;
     }
@@ -662,7 +662,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
   Widget _switchCard() => _bigSwitch(
       'Pagar adicionales por barrio',
       enabled
-          ? 'Encendido en $_where. Precio fijo y ofertados. Si coinciden horario y demanda, se paga solo el mayor.'
+          ? 'Encendido en $_where. Si coinciden horario y demanda, se paga solo el mayor.'
           : 'El interruptor está apagado en $_where: no se paga nada y los conductores no ven los barrios. '
               'Puedes dejar todo preparado.',
       'Pagar adicionales',
@@ -1060,7 +1060,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
 
   Widget _countsCard() => AdminCard(
         title: 'Qué cuenta',
-        subtitle: 'Precio fijo y ofertados. Vale para horario y demanda.',
+        subtitle: 'Vale para horario y demanda. Ofertados: solo si el conductor no elige cómo trabaja.',
         children: [
           _counts('Viajes', paysRides, (v) => paysRides = v),
           _counts('Envíos', paysParcels, (v) => paysParcels = v),
