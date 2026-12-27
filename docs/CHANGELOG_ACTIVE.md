@@ -1,3 +1,7 @@
+## 2026-12-27 · Elegir Socure o fotos a mano (Chile)
+
+- En la aprobación automática, debajo de «Quién lee el carné», la tarjeta «Verificar identidad en Chile» elige «Socure» o «Fotos a mano» (`socure_docv_enabled`). Solo sale con una ciudad de Chile o sin ciudad elegida, y avisa si falta encender la aprobación automática. No enciende nada ni cambia la base de datos.
+
 ## 2026-12-27 · Motivos de Socure en español
 
 - La aprobación automática muestra con palabras los motivos de la verificación con Socure (conductores de Chile), en lugar de códigos como `socure_rejected`. No cambia la versión ni la base de datos.
