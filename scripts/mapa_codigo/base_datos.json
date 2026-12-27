@@ -3283,6 +3283,15 @@
    "driver_profiles",
    "notifications"
   ],
+  "driver_photo_check_begin_v1": [
+   "driver_photo_checks"
+  ],
+  "driver_photo_check_save_v1": [
+   "driver_photo_checks"
+  ],
+  "driver_photo_check_status_v1": [
+   "driver_photo_checks"
+  ],
   "driver_photo_disconnect_v1": [
    "driver_profiles"
   ],
@@ -6051,6 +6060,11 @@
    "app_settings",
    "socure_docv_checks"
   ],
+  "socure_selfie_profile_v1": [
+   "driver_profiles",
+   "notifications",
+   "socure_docv_checks"
+  ],
   "special_fare_for_my_route": [
    "account_runtime_bindings",
    "service_zones"
@@ -6186,6 +6200,9 @@
   ],
   "trg_driver_vehicle_photo_answered_v1": [
    "driver_profiles"
+  ],
+  "trg_socure_docv_document_rejected": [
+   "socure_docv_checks"
   ],
   "trip_auto_chat_message_v1": [
    "app_settings",
@@ -6397,6 +6414,9 @@
    "driver_renewals",
    "socure_docv_checks"
   ],
+  "driver-photo-check": [
+   "driver_photo_checks"
+  ],
   "driver-subscription-admin": [
    "driver_subscription_settings"
   ],
@@ -6566,7 +6586,9 @@
   "socure-docv-webhook": [
    "driver_document_requirements",
    "driver_documents",
+   "driver_photo_checks",
    "driver_profiles",
+   "notifications",
    "socure_docv_checks",
    "users"
   ],
