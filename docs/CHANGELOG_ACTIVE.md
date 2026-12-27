@@ -1,3 +1,7 @@
+## 2026-12-27 · Interruptor «Revisar la foto de perfil del conductor»
+
+- En la aprobación automática se enciende por ciudad (`driver_photo_quality_enabled`, migración `20270122000000_interruptor_calidad_foto` de Expressdelivery). Encendido en Prueba y apagado en Producción; no enciende nada. No cambia la versión.
+
 ## 2026-12-27 · Motivo «foto de perfil mal sacada»
 
 - La aprobación automática muestra con palabras el motivo `photo_quality`: la foto de perfil del conductor no cumplió tres veces y la mira una persona. No cambia la versión ni la base de datos.
