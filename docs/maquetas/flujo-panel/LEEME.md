@@ -63,7 +63,7 @@ R42 es una subpestaña de «Servicios y precios»; R43, la lista de conductores 
 - **Adicionales por barrio:** con esta función encendida cuentan solo en precio fijo; apagada, en precio fijo y ofertados.
 - Código: `lib/admin_pricing_modes.dart` (PR #410 y #411).
 
-## R16b a R16f, «Cortes»: día, corte a mano y desglose (2026-12-26, depende de una migración sin aplicar)
+## R16b a R16f, «Cortes»: día, corte a mano y desglose (2026-12-26, en el panel desde el 2026-12-27)
 
 En «Restaurantes y Súper › Cortes», para los dos países. Números de ejemplo.
 
