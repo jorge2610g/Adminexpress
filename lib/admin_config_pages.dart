@@ -776,7 +776,7 @@ class AdminAutoApprovalPage extends StatelessWidget {
         zoneId: zoneId,
         canEdit: canEdit,
         groups: [
-          AdminRuleGroup('', const ['doc_review_shadow_enabled', 'doc_review_enforce_enabled'],
+          AdminRuleGroup('', const ['doc_review_shadow_enabled', 'doc_review_enforce_enabled', 'driver_photo_quality_enabled'],
               head: (context, rules, environment) => [
                     AdminApprovalModeCard(rules: rules, environment: environment, zoneId: zoneId, canEdit: canEdit),
                     const SizedBox(height: 8),

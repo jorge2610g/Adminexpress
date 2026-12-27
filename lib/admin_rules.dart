@@ -36,6 +36,8 @@ const adminRuleTexts = <String, (String, String)>{
       'El sistema lee la foto que sube el conductor y anota si algo no coincide.'),
   'doc_review_enforce_enabled': ('Frenar carnés repetidos',
       'Si el número ya está en otra cuenta, no puede conectarse hasta que lo resuelvas. Necesita «Leer carnés y licencias».'),
+  'driver_photo_quality_enabled': ('Revisar la foto de perfil del conductor',
+      'Rechaza la foto con gorra, lentes, audífonos u objetos, o mal sacada. Da 5 intentos cada 10 minutos.'),
   'whatsapp_verification_enabled': ('WhatsApp en cuentas nuevas',
       'Quien se registra confirma su número con un código por WhatsApp.'),
   'whatsapp_verification_critical_enabled': ('WhatsApp a todas las cuentas',
