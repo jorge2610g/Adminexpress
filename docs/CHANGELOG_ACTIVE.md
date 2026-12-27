@@ -3,6 +3,10 @@
 - «Restaurantes y Súper › Cortes», en Chile y Bolivia: tarjeta «Día del corte» (lunes a domingo, por ciudad y entorno), «Hacer corte ahora» con elección de locales y resumen antes de confirmar, y desglose por pedido en «Semana en curso» y en los cortes cerrados (privado de Express). La ficha del local usa el día elegido. Configurar y cortar: solo quien el servidor permite.
 - Depende de la migración `20270101010000_cortes_configurables_y_manuales` de Expressdelivery, aplicada el 2026-12-27. La pantalla se vio solo con datos inventados; falta probarla con una sesión real. En Android, con la próxima APK del panel. Maqueta R16b a R16f.
 
+## 2026-12-27 · Devolución automática del local (preparado, sin publicar)
+
+- Interruptor nuevo «Devolución automática del local» en las reglas de pedidos y, al reembolsar, el aviso «Mercado Pago está procesando la devolución» cuando aún no está confirmada. Panel y maqueta. Depende de la migración `20270102000000_devolucion_automatica_mercado_pago` y de las funciones de Expressdelivery, sin aplicar.
+
 ## 2026-12-26 · «Cambiar correo»: borrar la cuenta vacía que ocupa el correo (PR #417)
 
 - Si el correo nuevo lo ocupa una cuenta vacía (el conductor entró con Google y se creó sola una de pasajero), el panel avisa y ofrece «Borrar cuenta vacía y cambiar correo» en un paso. Con actividad, o con un teléfono distinto al del conductor, no se puede usar. Panel, función `admin-driver-email` y maqueta. Depende de la migración `20270101000000_liberar_correo_de_cuenta_vacia` de Expressdelivery.

@@ -172,6 +172,7 @@ Future<String> _sendRefund(String channel, Object? orderId) async {
   try {
     final res = await supabase.functions.invoke('admin-order-refund', body: {'order_id': orderId, 'channel': channel});
     final data = res.data is Map ? res.data as Map : const {};
+    if (data['pending'] == true) return 'Mercado Pago está procesando la devolución. Te avisamos si falla.';
     if (data['ok'] == true) return 'Reembolso hecho. El dinero vuelve por Mercado Pago.';
     return 'No se pudo reembolsar: ${svText(data['error'])}. Puedes repetirlo desde la ficha.';
   } catch (_) {

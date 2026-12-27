@@ -1844,6 +1844,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
               AdminRuleGroup('El local', [
                 'marketplace_courier_live_map_enabled',
                 'marketplace_pickup_release_enabled',
+                'marketplace_auto_refund_enabled',
               ]),
               AdminRuleGroup('El repartidor', [
                 'service_arrival_radius_enabled',

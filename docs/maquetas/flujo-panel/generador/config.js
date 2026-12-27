@@ -29,6 +29,7 @@ ret:['Retiro de saldo del conductor','El conductor puede pedir su dinero. Mínim
 llu:['Cobrar adicional por lluvia','Suma al precio cuando está lloviendo. Es todo para el conductor.',[0,0,0]],
 mapa:['Mapa en vivo del repartidor','El local ve por dónde va su pedido.',[0,0,1]],
 camb:['El local puede cambiar el pago','De transferencia a efectivo, o al revés, antes del retiro.',[0,0,1]],
+dev:['Devolución automática del local','Si el local cancela un pedido pagado con Mercado Pago, el dinero vuelve solo al cliente.',[0,0,1]],
 cerca:['Recoger y entregar solo cerca','El repartidor debe estar a menos de 200 m. Vale para restaurante, súper y envíos.',[0,0,0]],
 tut:['Videos obligatorios','Quien nunca completó un servicio debe verlos para poder conectarse.',[0,1,1]],
 luz:['Lluvia simulada en Iquique','Para ver el aviso y el cobro sin esperar a que llueva.',[0,0,0]],
@@ -77,7 +78,7 @@ Q('Q5','Conductores · app del conductor','Conductores','B18',[['Conductores','d
 Q('Q6','Clientes · registro y verificación','Clientes','B22',[['Clientes','people_rounded'],['Registro y verificación','verified_user_outlined']],[
  ()=>[ph('Registro y verificación','Qué se le pide a quien usa la app.'),aqui(),gr('Teléfono','Vale para pasajeros y conductores.','wa','waT'),gr('Identidad del pasajero','','selfie')]]);
 Q('Q7','Restaurantes · reglas de pedidos','Restaurantes y Delivery','C1',[['Módulo','storefront_rounded'],['Reglas de pedidos','tune_rounded']],[
- ()=>[ph('Reglas de pedidos','Restaurante, súper y envíos.'),aqui(),gr('El local','','mapa','camb'),gr('El repartidor','','cerca')]]);
+ ()=>[ph('Reglas de pedidos','Restaurante, súper y envíos.'),aqui(),gr('El local','','mapa','camb','dev'),gr('El repartidor','','cerca')]]);
 Q('Q8','Beneficios · reglas de cupones','Beneficios Express','D5',[['Beneficios','card_giftcard_outlined'],['Reglas','tune_rounded']],[
  ()=>[ph('Reglas de los cupones','Cómo se muestran y se reparten.'),aqui(),gr('Cupones','','cLis','cSec','cHor','cReg')]]);
 Q('Q9','Billeteras · reglas','Billeteras','E2',[['Billeteras','account_balance_wallet_outlined'],['Reglas','tune_rounded']],[

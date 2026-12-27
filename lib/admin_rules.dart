@@ -58,6 +58,8 @@ const adminRuleTexts = <String, (String, String)>{
       'Con plan elige y no paga comisión; sin plan, solo precio fijo con comisión. Se configura en Servicios y precios.'),
   'rain_surcharge_enabled': ('Cobrar adicional por lluvia',
       'Suma al precio cuando está lloviendo. Es todo para el conductor.'),
+  'marketplace_auto_refund_enabled': ('Devolución automática del local',
+      'Si el local cancela un pedido pagado con Mercado Pago, el dinero vuelve solo al cliente.'),
   'marketplace_courier_live_map_enabled': ('Mapa en vivo del repartidor', 'El local ve por dónde va su pedido.'),
   'marketplace_pickup_release_enabled': ('El local puede cambiar el pago',
       'De transferencia a efectivo, o al revés, antes del retiro.'),
