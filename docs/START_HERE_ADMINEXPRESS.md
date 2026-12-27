@@ -24,6 +24,8 @@ Panel de administración de Express. Hay **una sola web**: `https://admin.expres
 
 ## 3. Mapa del código
 
+Para ir directo a algo concreto, usar el mapa (skill `mapa-codigo`): `python3 scripts/mapa_codigo/mapa.py buscar tarifa`, `ver <archivo>` o `impacto <archivo o tabla>`. Con `--todos` incluye Expressdelivery y Express_Restaurante.
+
 | Archivo | Contenido |
 |---|---|
 | `lib/admin_panel.dart` | Estructura del panel, menú y secciones |
