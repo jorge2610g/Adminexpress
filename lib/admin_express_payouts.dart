@@ -4,22 +4,30 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
+import 'admin_cut_controls.dart';
 import 'core/admin_friendly_error.dart';
+import 'admin_module_ui.dart';
 import 'core/admin_money.dart';
 import 'core/admin_restaurant_ui.dart';
 import 'core/supabase_client.dart';
 
 /// Liquidaciones en Bolivia: Express recibió los pagos por QR y le paga a cada local a su
-/// propio QR. El corte se cierra solo los lunes.
+/// propio QR. El corte se cierra solo el día elegido, o a mano.
 class AdminExpressPayouts extends StatefulWidget {
   const AdminExpressPayouts({
     super.key,
     required this.data,
     required this.onReload,
+    this.header,
+    this.rpc = supabaseCutRpc,
   });
 
   final Map<String, dynamic> data;
   final VoidCallback onReload;
+
+  /// Tarjeta del día del corte; nula si el servidor aún no la tiene.
+  final Widget? header;
+  final CutRpc rpc;
 
   @override
   State<AdminExpressPayouts> createState() => _AdminExpressPayoutsState();
@@ -43,6 +51,40 @@ class _AdminExpressPayoutsState extends State<AdminExpressPayouts> {
   }
 
   String get _currency => widget.data['currency']?.toString() ?? '';
+
+  CutInfo? get _cut => widget.data['cut'] as CutInfo?;
+
+  /// Ventana de un corte cerrado con el desglose por pedido.
+  void _orderList(Map<String, dynamic> row) => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          insetPadding: const EdgeInsets.all(14),
+          titlePadding: adminTitlePadding(context),
+          title: AdminDialogHeader(child: Text('${row['merchant_name'] ?? 'Local'}')),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: AdminCutCharges(
+                rpc: widget.rpc,
+                cutId: row['id'],
+                express: true,
+                currency: _currency,
+                carriedIn: _n(row['carried_in']),
+                amount: _n(row['amount']),
+                fallback: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final order in _rows(row['orders']))
+                    _line(
+                        '#${cutOrderCode(order['id'])}',
+                        order['due'] == null ? '' : adminMoney(order['due'], _currency)),
+                ]),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar')),
+          ],
+        ),
+      );
 
   Map<String, dynamic>? _qr(Object? merchantId) {
     final all = widget.data['qr'];
@@ -282,6 +324,11 @@ class _AdminExpressPayoutsState extends State<AdminExpressPayouts> {
                 label: const Text('Pagar al QR del local')),
           ),
         ],
+        if (!open && _cut != null)
+          TextButton.icon(
+              onPressed: () => _orderList(row),
+              icon: const Icon(Icons.list_alt_rounded, size: 18),
+              label: const Text('Ver pedidos')),
         if (receipt.isNotEmpty)
           TextButton.icon(
               onPressed: () => _open(receipt, 'Comprobante'),
@@ -294,7 +341,10 @@ class _AdminExpressPayoutsState extends State<AdminExpressPayouts> {
   @override
   Widget build(BuildContext context) {
     final all = _rows(widget.data['payouts']);
-    final open = _rows(widget.data['open']);
+    final pendingOrders = _cut?.open;
+    final open = pendingOrders?.merchants ?? _rows(widget.data['open']);
+    final schedule = _cut?.schedule;
+    final closes = schedule == null ? 'Se cierra el lunes.' : 'Se cierra el ${schedule.nextLabel}.';
     final by = {
       for (final status in const ['pending', 'paid', 'carried'])
         status: all.where((p) => p['status'] == status).toList(),
@@ -308,8 +358,9 @@ class _AdminExpressPayoutsState extends State<AdminExpressPayouts> {
       ('paid', 'Pagados', by['paid']!.length),
       ('carried', 'En contra', by['carried']!.length),
     ];
-    const empty = {
-      'pending': 'No le debes a ningún local. Los cortes se crean solos cada lunes.',
+    final empty = {
+      'pending': 'No le debes a ningún local. Los cortes se crean solos cada '
+          '${cutDayName(schedule?.weekday ?? 1)}.',
       'open': 'Esta semana todavía no hay entregas por liquidar.',
       'paid': 'Todavía no hay pagos registrados.',
       'carried': 'Ningún local quedó con saldo en contra.',
@@ -329,6 +380,7 @@ class _AdminExpressPayoutsState extends State<AdminExpressPayouts> {
             icon: const Icon(Icons.refresh_rounded)),
       ]),
       const SizedBox(height: 8),
+      if (widget.header != null) widget.header!,
       RestKpi(
           label: 'Debes a los locales',
           value: adminMoney(due, _currency),
@@ -356,7 +408,18 @@ class _AdminExpressPayoutsState extends State<AdminExpressPayouts> {
               textAlign: TextAlign.center,
               style: const TextStyle(color: RestUi.muted, height: 1.4)),
         ),
-      for (final row in shown) _card(row, open: _filter == 'open'),
+      if (_filter == 'open' && pendingOrders != null)
+        for (final row in shown)
+          AdminCutWeekRow(
+            key: ValueKey(row['merchant_id']),
+            merchant: row,
+            express: true,
+            currency: pendingOrders.currency,
+            closes: closes,
+            note: _qr(row['merchant_id']) == null ? 'sin QR cargado' : '',
+          )
+      else
+        for (final row in shown) _card(row, open: _filter == 'open'),
     ]);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'admin_cut_controls.dart';
 import 'admin_module_ui.dart';
 import 'admin_people_board.dart';
 import 'admin_services_board.dart' show loadServices;
@@ -31,6 +32,9 @@ class StoreDetailData {
 
   /// Quién le debe a quién para el corte; `null` si no se pudo cargar.
   List<(String, String)>? cut;
+
+  /// Día del corte de la ciudad; sin él se supone lunes.
+  CutSchedule? schedule;
   String? error;
   StoreDetailData(this.merchant, {this.products, this.today, this.commission, this.cut, this.error});
 }
@@ -65,8 +69,13 @@ Future<StoreDetailData> loadStoreDetail(Map<String, dynamic> merchant, String ch
     if (c is Map) out.commission = num.tryParse('${c['commission_percent']}');
   } catch (_) {}
   try {
+    out.schedule = CutSchedule.parse(await supabase
+        .rpc('admin_marketplace_cut_schedule_v1', params: {'p_zone_id': zoneId, 'p_channel': channel}));
+  } catch (_) {}
+  try {
     out.cut = await loadStoreCut(
-        (rpc) => supabase.rpc(rpc, params: {'p_zone_id': zoneId, 'p_channel': channel}), merchant['id']);
+        (rpc) => supabase.rpc(rpc, params: {'p_zone_id': zoneId, 'p_channel': channel}), merchant['id'],
+        weekday: out.schedule?.weekday ?? 1);
   } catch (_) {}
   return out;
 }
@@ -74,16 +83,17 @@ Future<StoreDetailData> loadStoreDetail(Map<String, dynamic> merchant, String ch
 /// En Bolivia (`express_pays`) Express le paga al local y lo dice
 /// `admin_express_payouts_v1`; en el resto, `open_week` es lo que el local le debe
 /// a Express y `payable` lo que Express le debe al local.
-Future<List<(String, String)>?> loadStoreCut(Future<dynamic> Function(String rpc) call, Object? merchantId) async {
+Future<List<(String, String)>?> loadStoreCut(Future<dynamic> Function(String rpc) call, Object? merchantId,
+    {int weekday = 1}) async {
   final payouts = await call('admin_express_payouts_v1');
   if (payouts is! Map) return null;
   if (payouts['mode'] == 'express_pays') return storeCut(payouts, merchantId);
   final settlements = await call('admin_marketplace_settlements_v1');
-  return settlements is Map ? storeCut(settlements, merchantId) : null;
+  return settlements is Map ? storeCut(settlements, merchantId, weekday: weekday) : null;
 }
 
 /// Las cifras del corte de un local, buscado por su id.
-List<(String, String)> storeCut(Map data, Object? merchantId) {
+List<(String, String)> storeCut(Map data, Object? merchantId, {int weekday = 1}) {
   final currency = '${data['currency'] ?? ''}';
   Iterable<Map<String, dynamic>> mine(String key) => _maps(data[key]).where((r) => r['merchant_id'] == merchantId);
   num sum(Iterable<Map<String, dynamic>> rows) => rows.fold<num>(0, (a, r) => a + (num.tryParse('${r['amount']}') ?? 0));
@@ -96,15 +106,16 @@ List<(String, String)> storeCut(Map data, Object? merchantId) {
     ];
   }
   return [
-    ('El local le debe a Express (corte del lunes)', adminMoney(sum(mine('open_week')), currency)),
+    ('El local le debe a Express (corte del ${cutDayName(weekday)})', adminMoney(sum(mine('open_week')), currency)),
     ('Express le debe al local', adminMoney(sum(mine('payable')), currency)),
   ];
 }
 
-/// El lunes siguiente, cuando se cierran los cortes.
-String nextCutDay(DateTime now) {
-  final d = DateTime(now.year, now.month, now.day + 8 - now.weekday);
-  return 'Lunes ${'${d.day}'.padLeft(2, '0')}/${'${d.month}'.padLeft(2, '0')}';
+/// El próximo día de corte: el que diga el servidor o, si no, el lunes siguiente.
+String nextCutDay(DateTime now, [CutSchedule? schedule]) {
+  final d = schedule?.nextCut ?? DateTime(now.year, now.month, now.day + 8 - now.weekday);
+  final name = cutDayName(d.weekday);
+  return '${name[0].toUpperCase()}${name.substring(1)} ${'${d.day}'.padLeft(2, '0')}/${'${d.month}'.padLeft(2, '0')}';
 }
 
 /// Ficha de un local. Las acciones que abren otra pantalla cierran primero la ficha.
@@ -236,8 +247,8 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
 
   Widget _money() => AdminInfoGrid([
         ('Comisión', data!.commission == null ? '—' : '${data!.commission} %'),
-        ('Próximo corte', nextCutDay(zoneNow())),
-        ...data!.cut ?? const [('Corte del lunes', '—')],
+        ('Próximo corte', nextCutDay(zoneNow(), data!.schedule)),
+        ...data!.cut ?? [('Corte del ${cutDayName(data!.schedule?.weekday ?? 1)}', '—')],
       ]);
 
   Widget _hours() {

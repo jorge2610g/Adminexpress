@@ -242,3 +242,18 @@ return{...p,
  admin_settings_get:()=>({maintenance_mode:false,maintenance_message:'Estamos actualizando Express. Vuelve en unos minutos.',currency:'CLP',dispatch_mode:'broadcast',search_timeout_seconds:180,max_driver_request_radius_km:15,fixed_dispatch_seconds:30,offer_timeout_seconds:20,request_visible_seconds:180,max_visible_requests_driver:10,min_driver_offer:0,max_driver_offer:0,scheduled_rides_enabled:true,scheduled_publish_before_minutes:10,share_trip_enabled:true,ratings_enabled:true,rating_comment_enabled:true,extra_moto_trips_max:3}),
  admin_feature_switch_scopes_v1:()=>({switches:[],rules:[],zones:[{id:iq,name:'Iquique',country_code:'CL'},{id:tr,name:'Trinidad',country_code:'BO'}],log:[]}),
 };};}
+
+// Cortes: día configurable, corte a mano y desglose por pedido (Iquique paga el local; Trinidad paga Express).
+{const prev=exports.base;exports.base=o=>{const{tr,h}=o;const p=prev(o);let dia=1;
+const sch=()=>({weekday:dia,next_cut:['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'][dia-1],can_edit:true});
+const ped=(id,bo,due,x={})=>({id,at:h(30),total:bo?95:10390,payment_method:bo?'global_qr':'cash',products:bo?80:9000,extras:bo?5:500,commission_percent:10,commission:bo?8:900,service_fee:bo?0:190,donation:bo?0:100,delivery:bo?0:200,other:0,charged:bo?8:1390,due,...x});
+const abiertos=bo=>bo?[{merchant_id:'b1',merchant_name:'Almuerzos Demo',amount:-30,carried_in:-7,orders:[ped('d4e5f6aa',1,-23,{payment_method:'cash',service_fee:3,donation:2,charged:23,other:10})]},{merchant_id:'b2',merchant_name:'Local Demo',amount:155,carried_in:0,orders:[ped('a1b2c3aa',1,72),ped('b7c8d9aa',1,83,{commission:9,charged:9})]}]
+ :[{merchant_id:'m1',merchant_name:'Pizzería Demo',amount:2080,carried_in:0,orders:[ped('a1b2c3bb',0,1390),ped('d4e5f6bb',0,690,{extras:0,service_fee:0,donation:0,delivery:0,other:-100,charged:690,commission:790,products:7900})]},{merchant_id:'m2',merchant_name:'Sushi Demo',amount:1390,carried_in:0,orders:[ped('e7f8a9bb',0,1390)]}];
+return{...p,
+ admin_express_payouts_v1:b=>b.p_zone_id===tr?{mode:'express_pays',currency:'BOB',can_pay:true,qr:{},open:[],payouts:[{id:'p1',merchant_id:'b2',merchant_name:'Local Demo',week_start:'2026-12-14',week_end:'2026-12-20',collected:690,commission:120,carried_in:-30,amount:540,status:'pending',orders:[{id:'a1b2c3aa'}]}]}:{mode:'merchant_pays'},
+ admin_marketplace_cut_schedule_v1:sch,
+ admin_marketplace_cut_schedule_set_v1:b=>{dia=b.p_weekday;return sch()},
+ admin_marketplace_open_orders_v1:b=>{const bo=b.p_zone_id===tr;return{mode:bo?'express_pays':'merchant_pays',currency:bo?'BOB':'CLP',as_of:new Date().toISOString(),schedule:sch(),merchants:abiertos(bo)}},
+ admin_marketplace_make_cut_v1:b=>({created:b.p_expected.length}),
+ admin_marketplace_cut_charges_v1:b=>({orders:abiertos(b.p_cut_id==='p1').flatMap(m=>m.orders).slice(0,2)}),
+};};}
