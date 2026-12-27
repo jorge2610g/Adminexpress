@@ -63,6 +63,17 @@ R42 es una subpestaña de «Servicios y precios»; R43, la lista de conductores 
 - **Adicionales por barrio:** con esta función encendida cuentan solo en precio fijo; apagada, en precio fijo y ofertados.
 - Código: `lib/admin_pricing_modes.dart` (PR #410 y #411).
 
+## R16b a R16f, «Cortes»: día, corte a mano y desglose (2026-12-26, en el panel desde el 2026-12-27)
+
+En «Restaurantes y Súper › Cortes», para los dos países. Números de ejemplo.
+
+- R16b «Día del corte»: tarjeta arriba («Todos los lunes · Próximo corte: lunes 28/12») y ventana de «Cambiar». Cambiar el día no hace un corte.
+- R16c y R16d «Hacer corte ahora»: elegir locales y revisar antes de confirmar. Solo quien puede editar ve los botones.
+- R16e: un corte cerrado con el desglose por pedido. R16f: Trinidad, «Semana en curso» abierta por local.
+- R17 («Dinero») usa el día elegido. Las capturas son la vista «Las dos» a 1460 × 801.
+- El desglose es privado de Express: los locales no lo ven.
+- Código: `lib/admin_cut_controls.dart`. **Panel sin publicar.**
+
 ## Ventana «Pedido»: comisiones y liquidación (C7, C7b a C7d)
 
 Se abre al tocar un pedido en «Pedidos» (C6) y desde su ficha con «Comisiones y liquidación» (P2, P5). En orden: estado y pago, «Cómo se repartió el dinero» (lo que pagó el cliente, quién lo cobró y partes que suman el total), «Quién le debe a quién» (solo saldos mayores que cero y qué pasa con cada uno), «Qué falta hacer» y «Conversación y comprobantes» (plegada con más de 4 mensajes). Marcar una deuda como pagada siempre pide confirmar (C7c); sin deudas, «Todo saldado» (C7d). Código: `admin_order_accounts.dart`.

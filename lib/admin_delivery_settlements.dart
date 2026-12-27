@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import 'admin_cut_controls.dart';
 import 'admin_express_payouts.dart';
 import 'admin_module_ui.dart';
 import 'admin_people_board.dart';
@@ -15,21 +16,29 @@ import 'core/admin_restaurant_ui.dart';
 import 'core/admin_zone_clock.dart';
 import 'core/supabase_client.dart';
 
-/// Liquidaciones con los locales: lo que cada uno debe a Express (corte semanal) y lo que
-/// Express cobró por QR y debe entregarle.
+/// Liquidaciones con los locales: lo que cada uno debe a Express (cortes, automáticos o
+/// hechos a mano) y lo que Express cobró por QR y debe entregarle.
 class AdminDeliverySettlementsPage extends StatefulWidget {
   const AdminDeliverySettlementsPage({
     super.key,
     required this.channel,
     required this.zoneId,
+    this.zoneName = '',
     this.loader,
+    this.rpc,
   });
 
   final String channel;
   final String? zoneId;
 
+  /// Para decir a qué ciudad se aplica el día del corte.
+  final String zoneName;
+
   /// Solo para pruebas: datos sin servidor.
   final Future<Map<String, dynamic>> Function()? loader;
+
+  /// Solo para pruebas: funciones de los cortes sin servidor.
+  final CutRpc? rpc;
 
   @override
   State<AdminDeliverySettlementsPage> createState() =>
@@ -85,7 +94,22 @@ class _AdminDeliverySettlementsPageState
     if (old.zoneId != widget.zoneId || old.channel != widget.channel) _reload();
   }
 
-  void _reload() => _future = (widget.loader ?? _load)();
+  // Con llaves: `setState` no acepta un callback que devuelva el Future.
+  void _reload() {
+    _future = _fetch();
+  }
+
+  CutRpc get _rpc => widget.rpc ?? supabaseCutRpc;
+
+  Future<Map<String, dynamic>> _fetch() async {
+    final data = await (widget.loader ?? _load)();
+    final zone = widget.zoneId;
+    if (zone == null || (widget.loader != null && widget.rpc == null)) return data;
+    return {
+      ...data,
+      'cut': await loadCutInfo(_rpc, {'p_zone_id': zone, 'p_channel': widget.channel}),
+    };
+  }
 
   Future<Map<String, dynamic>> _load() async {
     if (widget.zoneId == null) return <String, dynamic>{};
@@ -287,7 +311,7 @@ class _AdminDeliverySettlementsPageState
       approve ? 'Confirmar dinero recibido' : 'Rechazar aviso',
       approve
           ? '¿Verificaste en la cuenta de Express que llegó el pago de $amount de '
-              '${cut['merchant_name']}? Se cierra el saldo de esa semana y queda registrado.'
+              '${cut['merchant_name']}? Se cierra el saldo de ese corte y queda registrado.'
           : '${cut['merchant_name']} podrá corregir y volver a informar el pago.',
       approve ? 'Sí, lo recibí' : 'Rechazar',
     );
@@ -311,7 +335,7 @@ class _AdminDeliverySettlementsPageState
     final yes = await _confirm(
       '¿Ya le pagaste al local?',
       'Se marcará como entregado ${adminMoney(order['due'], currency)} a '
-          '${row['merchant_name']} por el pedido #${_code(order['id'])}. '
+          '${row['merchant_name']} por el pedido #${cutOrderCode(order['id'])}. '
           'El local lo verá en el pedido.',
       'Sí, ya le pagué',
     );
@@ -331,21 +355,6 @@ class _AdminDeliverySettlementsPageState
       if (mounted) setState(() => _busy = false);
     }
   }
-
-  static String _code(Object? id) {
-    final text = '${id ?? ''}';
-    return (text.length > 6 ? text.substring(0, 6) : text).toUpperCase();
-  }
-
-  static String _payment(Object? method) => switch ('$method') {
-        'cash' => 'Efectivo',
-        'transfer' => 'Transferencia',
-        'deposit' => 'Depósito',
-        'mercado_pago' => 'Mercado Pago',
-        'global_qr' => 'QR de Express',
-        'wallet' => 'Billetera',
-        _ => '',
-      };
 
   Widget _receipt(String path) => FutureBuilder<String>(
         future: _receipts[path] ??= supabase.storage
@@ -421,13 +430,13 @@ class _AdminDeliverySettlementsPageState
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('#${_code(order['id'])} · ${settlementDate(order['at'])}',
+                        Text('#${cutOrderCode(order['id'])} · ${settlementDate(order['at'])}',
                             style: const TextStyle(
                                 fontSize: 13, fontWeight: FontWeight.w700)),
                         Text(
                             [
                               'Total ${adminMoney(order['total'], currency)}',
-                              _payment(order['payment_method']),
+                              cutPayment(order['payment_method']),
                             ].where((e) => e.isNotEmpty).join(' · '),
                             style: const TextStyle(
                                 fontSize: 12, color: RestUi.muted)),
@@ -447,7 +456,7 @@ class _AdminDeliverySettlementsPageState
     );
   }
 
-  Widget _cutCard(Map<String, dynamic> cut) {
+  Widget _cutCard(Map<String, dynamic> cut, bool breakdown) {
     final currency = cut['currency_code']?.toString() ?? '';
     final status = cut['status']?.toString() ?? 'pending';
     final (label, tone) = switch (status) {
@@ -463,7 +472,7 @@ class _AdminDeliverySettlementsPageState
     return RestCard(
       title: cut['merchant_name']?.toString() ?? 'Local',
       icon: Icons.storefront_outlined,
-      subtitle: 'Semana del ${settlementDate(cut['week_start'])} al '
+      subtitle: 'Del ${settlementDate(cut['week_start'])} al '
           '${settlementDate(cut['week_end'])}',
       trailing: RestChip(label, tone: tone),
       margin: const EdgeInsets.only(bottom: 12),
@@ -477,13 +486,13 @@ class _AdminDeliverySettlementsPageState
         if (value('service_fee') != 0)
           _line('Cargo de servicio', adminMoney(cut['service_fee'], currency)),
         if (value('delivery_spread') != 0)
-          _line('Diferencia del envío',
+          _line('Envío y otros cobros',
               adminMoney(cut['delivery_spread'], currency)),
         if (reference.isNotEmpty) ...[
           const Divider(height: 20),
           _line(
               'Informado el ${settlementDate(cut['reported_at'])}'
-              '${_payment(cut['payment_method']).isEmpty ? '' : ' · ${_payment(cut['payment_method'])}'}',
+              '${cutPayment(cut['payment_method']).isEmpty ? '' : ' · ${cutPayment(cut['payment_method'])}'}',
               reference,
               strong: true),
         ],
@@ -493,19 +502,28 @@ class _AdminDeliverySettlementsPageState
           const SizedBox(height: 8),
           _receipt(receipt),
         ],
-        if (orders.isNotEmpty) _orders(orders, currency),
+        if (breakdown)
+          AdminCutCharges(
+            rpc: _rpc,
+            cutId: cut['id'],
+            express: false,
+            currency: currency,
+            fallback: orders.isEmpty ? const SizedBox.shrink() : _orders(orders, currency),
+          )
+        else if (orders.isNotEmpty)
+          _orders(orders, currency),
       ]),
     );
   }
 
-  Widget _cutRow(Map<String, dynamic> cut, bool canReview) {
+  Widget _cutRow(Map<String, dynamic> cut, bool canReview, bool breakdown) {
     final status = cut['status']?.toString() ?? 'pending';
     final receipt = cut['receipt_path']?.toString() ?? '';
     void detail() => showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             insetPadding: const EdgeInsets.all(14),
-            content: SizedBox(width: 520, child: SingleChildScrollView(child: _cutCard(cut))),
+            content: SizedBox(width: 520, child: SingleChildScrollView(child: _cutCard(cut, breakdown))),
             actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cerrar'))],
           ),
         );
@@ -613,15 +631,42 @@ class _AdminDeliverySettlementsPageState
           );
         }
         final data = snapshot.data ?? const <String, dynamic>{};
-        if (data['mode'] == 'express_pays') {
-          return AdminExpressPayouts(
-              data: data,
-              onReload: () {
-                if (mounted) setState(_reload);
-              });
+        final express = data['mode'] == 'express_pays';
+        final info = data['cut'] as CutInfo?;
+        void reload() {
+          if (mounted) setState(_reload);
+        }
+
+        final header = info == null
+            ? null
+            : AdminCutHeader(
+                info: info,
+                rpc: _rpc,
+                zoneId: widget.zoneId!,
+                channel: widget.channel,
+                zoneName: widget.zoneName,
+                express: express,
+                onReload: reload,
+                // Lleva a lo que quedó por pagar.
+                onCutDone: () {
+                  if (!mounted) return;
+                  setState(() {
+                    _filter = 'open';
+                    _query = '';
+                    _reload();
+                  });
+                },
+              );
+        if (express) {
+          return AdminExpressPayouts(data: data, onReload: reload, header: header, rpc: _rpc);
         }
         final cuts = _rows(data['cuts']);
-        final week = _rows(data['open_week']);
+        final pending = info?.open;
+        final week = pending?.merchants ?? _rows(data['open_week']);
+        final schedule = info?.schedule;
+        final closes = schedule == null
+            ? 'Se cierra el lunes.'
+            : 'Se cierra el ${schedule.nextLabel}.';
         final payable = _rows(data['payable']);
         final canReview = data['can_review'] != false;
         final currency = data['currency']?.toString() ??
@@ -642,9 +687,9 @@ class _AdminDeliverySettlementsPageState
         })
             .where(match)
             .toList();
-        const empty = {
-          'open': 'No hay cortes esperando pago. Los cortes se crean solos cada lunes '
-              'con las entregas de la semana anterior.',
+        final empty = {
+          'open': 'No hay cortes esperando pago. Los cortes se crean solos cada '
+              '${cutDayName(schedule?.weekday ?? 1)} con lo entregado hasta el día anterior.',
           'review': 'No hay pagos informados por revisar.',
           'paid': 'Todavía no hay cortes pagados.',
           'payable': 'Express no debe dinero a ningún local.',
@@ -653,6 +698,7 @@ class _AdminDeliverySettlementsPageState
         return AdminModulePage(
           onRefresh: () async => setState(_reload),
           children: [
+            if (header != null) header,
             AdminFigures([
               ('Por cobrar', adminMoney(settlementSum(open), currency), svAmber),
               ('Cobrado este mes', adminMoney(paidThisMonth(cuts, zoneNow()), currency), svGreen),
@@ -676,7 +722,7 @@ class _AdminDeliverySettlementsPageState
                   ('open', 'Por pagar', waiting.length),
                   ('paid', 'Pagados', paid.length),
                   if (data.containsKey('payable')) ('payable', 'Por pagar al local', payable.length),
-                  if (data.containsKey('open_week')) ('week', 'Semana en curso', week.length),
+                  if (data.containsKey('open_week') || pending != null) ('week', 'Semana en curso', week.length),
                 ],
                 value: filter,
                 onChanged: (v) => setState(() => _filter = v),
@@ -686,16 +732,25 @@ class _AdminDeliverySettlementsPageState
                 PeopleEmpty(empty[filter]!, icon: Icons.receipt_long_outlined)
               else if (filter == 'payable')
                 for (final row in shown) _payableCard(row, currency)
+              else if (filter == 'week' && pending != null)
+                for (final row in shown)
+                  AdminCutWeekRow(
+                    key: ValueKey(row['merchant_id']),
+                    merchant: row,
+                    express: false,
+                    currency: pending.currency,
+                    closes: closes,
+                  )
               else if (filter == 'week') ...[
                 for (final row in shown)
                   AdminRow(
                     leading: storeIcon(const {}),
                     title: '${row['merchant_name']}',
-                    subtitle: '${row['orders'] == 1 ? '1 pedido' : '${row['orders']} pedidos'} · Se cierra el lunes.',
+                    subtitle: '${row['orders'] == 1 ? '1 pedido' : '${row['orders']} pedidos'} · $closes',
                     value: Text(adminMoney(row['amount'], currency), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                   ),
               ] else
-                for (final cut in shown) _cutRow(cut, canReview),
+                for (final cut in shown) _cutRow(cut, canReview, info != null),
             ]),
           ],
         );
