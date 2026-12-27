@@ -1,4 +1,4 @@
-## 2026-12-27 · Mapa del código
+## 2026-12-27 · Mapa del código (PR #423)
 
 - `scripts/mapa_codigo/mapa.py` dice en qué archivo está algo, quién lo usa, qué tablas toca y qué puede afectar un cambio, también en Expressdelivery y Express_Restaurante (`--todos`). Cada sesión en la nube instala Graphify y trae la skill `mapa-codigo`. No cambia el panel ni la base de datos.
 
