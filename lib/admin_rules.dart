@@ -78,6 +78,7 @@ const adminRuleTexts = <String, (String, String)>{
   'auto_approval_shadow_enabled': ('Aprobación automática (anotar)', ''),
   'auto_approval_real_enabled': ('Aprobación automática', ''),
   'didit_id_reader_enabled': ('Leer el carné con Didit', ''),
+  'socure_docv_enabled': ('Verificar identidad con Socure (Chile)', ''),
   'passenger_service_bar_enabled': ('Inicio con barra de servicios', ''),
 };
 

@@ -44,6 +44,33 @@ class _Server {
 }
 
 void main() {
+  testWidgets('identidad en Chile: Socure o fotos a mano, solo en ciudades de Chile', (tester) async {
+    final saved = <String>[];
+    final rules = _rules([
+      _rule('socure_docv_enabled', 'preview', true),
+      _rule('auto_approval_shadow_enabled', 'preview', true),
+      _rule('doc_review_shadow_enabled', 'preview', true),
+    ], saved);
+    await rules.load();
+    Widget card(String env, String? zone) => ListenableBuilder(
+        listenable: rules,
+        builder: (_, __) => AdminSocureModeCard(rules: rules, environment: env, zoneId: zone, canEdit: true));
+
+    await _show(tester, card('production', 'tr'));
+    expect(find.text('Verificar identidad en Chile'), findsNothing);
+
+    await _show(tester, card('preview', 'iq'));
+    expect(find.text('Socure'), findsOneWidget);
+    expect(find.textContaining('Socure todavía no funciona aquí'), findsNothing);
+
+    await _show(tester, card('production', 'iq'));
+    await tester.tap(find.text('Fotos a mano'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Socure').last);
+    await tester.pumpAndSettle();
+    expect(saved, ['socure_docv_enabled|production|iq|true']);
+  });
+
   test('gana la ciudad, luego el país, luego todas; sin regla está apagado', () async {
     final r = _rules([
       _rule('a', 'production', true),

@@ -694,6 +694,63 @@ class AdminApprovalModeCard extends StatelessWidget {
   }
 }
 
+/// Conductores nuevos de Chile: carnet y selfie con Socure o fotos a mano. No sale en ciudades de otro país.
+class AdminSocureModeCard extends StatelessWidget {
+  const AdminSocureModeCard({
+    super.key,
+    required this.rules,
+    required this.environment,
+    required this.zoneId,
+    required this.canEdit,
+  });
+
+  static const switchKey = 'socure_docv_enabled';
+
+  final AdminRulesController rules;
+  final String environment;
+  final String? zoneId;
+  final bool canEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    if (zoneId != null &&
+        !rules.zones.any((z) => '${z['id']}' == zoneId && '${z['country_code']}'.toUpperCase() == 'CL')) {
+      return const SizedBox.shrink();
+    }
+    final on = rules.enabled(switchKey, environment, zoneId);
+    final ready = rules.enabled('auto_approval_shadow_enabled', environment, zoneId) &&
+        rules.enabled('doc_review_shadow_enabled', environment, zoneId);
+    return AdminRuleCard(title: 'Verificar identidad en Chile', children: [
+      AdminDropdownField<bool>(
+        key: ValueKey('socure-$on-$environment-$zoneId'),
+        initialValue: on,
+        decoration: InputDecoration(
+          helperText: on && !ready
+              ? 'Socure todavía no funciona aquí: enciende también «Leer carnés y licencias» y la aprobación del sistema.'
+              : 'Si Socure falla o se acaba su crédito, el conductor sube las fotos a mano.',
+          helperMaxLines: 3,
+        ),
+        items: const [
+          DropdownMenuItem(value: true, child: Text('Socure')),
+          DropdownMenuItem(value: false, child: Text('Fotos a mano')),
+        ],
+        onChanged: canEdit && !rules.busy
+            ? (v) async {
+                try {
+                  await rules.set(environment, zoneId, {switchKey: v == true});
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text('No se pudo guardar: ${friendlyError(e)}')));
+                  }
+                }
+              }
+            : null,
+      ),
+    ]);
+  }
+}
+
 class AdminAutoApprovalPage extends StatelessWidget {
   const AdminAutoApprovalPage({
     super.key,
@@ -727,6 +784,7 @@ class AdminAutoApprovalPage extends StatelessWidget {
         ],
         after: (context, rules, environment) => [
           AdminApprovalModeCard(rules: rules, environment: environment, zoneId: zoneId, canEdit: canEdit, reader: true),
+          AdminSocureModeCard(rules: rules, environment: environment, zoneId: zoneId, canEdit: canEdit),
           AdminAutoApprovalSection(onOpenDriver: onOpenDriver),
           AdminDocumentReviewSection(toolsOnly: true, canEdit: canEdit),
         ],
