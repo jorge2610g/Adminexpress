@@ -23,6 +23,7 @@ void main() {
   test('motivos legibles con carné o licencia', () {
     expect(autoApprovalReasonText('identity_expired'), 'Carné: vencido');
     expect(autoApprovalReasonText('license_number_mismatch'), 'Licencia: el número leído no coincide con el tecleado');
+    expect(autoApprovalReasonText('identity_odd_look'), 'Carné: no se ve como uno oficial');
     expect(autoApprovalReasonText('face_unavailable'), 'Verificación facial no disponible');
     expect(autoApprovalReasonText('names_differ'), contains('nombre'));
     for (final code in ['rejected', 'review', 'number_mismatch', 'expired', 'data_missing']) {

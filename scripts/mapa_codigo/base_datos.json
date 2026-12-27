@@ -3114,6 +3114,11 @@
    "driver_profiles",
    "notifications"
   ],
+  "driver_document_retry_open_v1": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles"
+  ],
   "driver_fixed_on_v1": [
    "driver_work_modes"
   ],
@@ -3294,6 +3299,14 @@
   ],
   "driver_photo_disconnect_v1": [
    "driver_profiles"
+  ],
+  "driver_photo_quality_enabled_v1": [
+   "driver_profiles"
+  ],
+  "driver_photo_quality_retry_v1": [
+   "driver_profiles",
+   "driver_renewals",
+   "notifications"
   ],
   "driver_plan_turns_offered_on_v1": [
    "driver_work_modes"
@@ -5102,6 +5115,12 @@
    "notifications",
    "trips"
   ],
+  "one_device_per_account_v1": [
+   "admin_users",
+   "marketplace_merchant_users",
+   "sales_advisors",
+   "session_replacements"
+  ],
   "parcel_arrival_guard_v1": [
    "ride_requests"
   ],
@@ -5577,6 +5596,9 @@
   ],
   "register_push_subscription": [
    "push_subscriptions"
+  ],
+  "reject_closed_session_v1": [
+   "session_replacements"
   ],
   "release_benefit_coupon_for_cancelled_trip": [
    "benefit_coupon_reservations",

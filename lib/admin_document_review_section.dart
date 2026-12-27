@@ -11,6 +11,7 @@ typedef DocumentReviewAction = Future<Map<String, dynamic>> Function();
 const documentReviewReasonLabels = <String, String>{
   'number_duplicate': 'Número repetido en otra cuenta',
   'number_mismatch': 'El número leído no coincide con el tecleado',
+  'odd_look': 'No se ve como un carnet oficial',
   'name_mismatch': 'El nombre leído no coincide con el de la cuenta',
   'expired': 'Documento vencido (solo aviso)',
   'unreadable': 'No se pudo leer',
