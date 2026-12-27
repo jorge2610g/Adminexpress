@@ -120,6 +120,8 @@ Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciu
 
 **«Cambiar correo» (ficha del conductor, B19):** si el correo lo ocupa una cuenta vacía, al confirmar sale el aviso en la misma ventana y el botón pasa a «Borrar cuenta vacía y cambiar correo»; con actividad no se puede usar. Datos de ejemplo.
 
+**Formas de pedir un viaje:** interruptor en «Reglas de viajes» (R18). Un viaje puede no tener precio («Sin precio todavía»; al asignarlo a mano hay que escribir la tarifa, P6b) o no tener destino ni precio («Sin destino», «Precio acordado entre ellos», sin forma de pago ni PIN, P3b). Datos de ejemplo.
+
 ## Cambiar la maqueta
 
 Se edita en `generador/`, nunca en `proyecto/index.html`:

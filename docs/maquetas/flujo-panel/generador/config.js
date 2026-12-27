@@ -8,6 +8,7 @@ llS:['Llamadas con Stream','Stream es el servicio principal; ZEGO entra solo si 
 llN:['Llamada normal','Abre el teléfono con el número de la otra persona. Apagada, el número no se entrega.',[0,0,0]],
 llW:['Mensaje por WhatsApp','Aparece en la ventana Llamar. Si las tres están apagadas, el botón Llamar desaparece.',[1,1,1]],
 mult:['Varios mototaxis a la vez','Un pasajero con un viaje activo puede pedir otro, pagando con QR.',[0,0,1]],
+formasP:['Más formas de pedir un viaje','El pasajero puede pedir sin destino, dejar que el conductor proponga la tarifa u ofrecer menos que lo sugerido.',[0,0,1]],
 progF:['Programados con precio fijo','El viaje sale solo al conductor más cercano unos minutos antes. Apagado, va con ofertas.',[0,0,1]],
 flot:['Tarjeta flotante de ofertas','La oferta aparece sobre otras apps y con la pantalla bloqueada.',[1,1,1]],
 nav:['Navegación dentro de la app','Botón «Navegar» con voz y ruta. Apagado, solo queda Waze.',[1,1,1]],

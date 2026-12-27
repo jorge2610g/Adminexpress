@@ -2804,6 +2804,8 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
 
   static const _openStatuses = ['driver_assigned', 'driver_arriving', 'driver_waiting'];
 
+  bool _agreed = false;
+
   static const _supportCopy = {
     'reassign': ('Reasignar viaje', 'El viaje pasa al conductor que elijas. El conductor anterior vuelve a estar disponible.'),
     'release': ('Liberar viaje', 'El viaje se cancela y se vuelve a buscar conductor. El pasajero recibirá un aviso para pedir otro viaje.'),
@@ -2814,7 +2816,12 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
 
   Future<String?> _askReason(String action) async {
     final controller = TextEditingController();
-    final (title, warning) = _supportCopy[action]!;
+    var (title, warning) = _supportCopy[action]!;
+    // Un viaje sin destino no lleva PIN ni forma de pago.
+    if (_agreed && action == 'start') {
+      warning = 'Se inicia el viaje. Úsalo solo si el conductor y el pasajero ya están juntos.';
+    }
+    if (_agreed && action == 'complete') warning = 'El viaje se marca como completado.';
     final reason = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -3038,6 +3045,12 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
           final history = _maps(data['status_history']);
           final ratings = _maps(data['ratings']);
           final currency = _text(request['currency'], 'BOB');
+          final mode = request['pricing_mode']?.toString();
+          final agreed = _agreed = mode == 'agreed';
+          // Los viajes sin precio se dicen con palabras; los demás siguen con «—».
+          String fare(Object? value) => value == null && (mode == 'driver_offer' || agreed)
+              ? rideNoPrice(mode: mode, open: const {'searching', 'offers_received'}.contains(request['status']))
+              : _money(value, currency);
 
           return SingleChildScrollView(
             child: Column(
@@ -3057,7 +3070,7 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
                         child: Icon(Icons.south_rounded, size: 18, color: _detailMuted),
                       ),
                       Text(
-                        _text(request['destination_address'], 'Destino'),
+                        _text(request['destination_address'], agreed ? rideNoDestination : 'Destino'),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 12),
@@ -3090,14 +3103,16 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
                   child: Column(
                     children: [
                       _InfoGrid([
-                        ('Tarifa propuesta', _money(request['proposed_fare'], currency)),
-                        ('Tarifa final', _money(trip['final_fare'], currency)),
-                        ('Método solicitado', friendlyPaymentMethod(_text(request['payment_method']))),
-                        ('Estado de pago', friendlyStatus(_text(trip['payment_status']))),
+                        ('Tarifa propuesta', fare(request['proposed_fare'])),
+                        ('Tarifa final', fare(trip['final_fare'])),
+                        if (!agreed) ...[
+                          ('Método solicitado', friendlyPaymentMethod(_text(request['payment_method']))),
+                          ('Estado de pago', friendlyStatus(_text(trip['payment_status']))),
+                        ],
                         ('Modo de precio', friendlyPricingMode(_text(request['pricing_mode']))),
                         ('Demanda', '${friendlyDemand(_text(request['demand_level']))} · x${_text(request['demand_multiplier'], '1')}'),
                       ]),
-                      if (payments.isNotEmpty) ...[
+                      if (payments.isNotEmpty && !agreed) ...[
                         const Divider(height: 24),
                         ...payments.map(
                           (p) => ListTile(

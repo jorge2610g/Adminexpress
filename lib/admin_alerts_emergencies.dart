@@ -47,6 +47,10 @@ String _ago(Object? raw) {
 }
 
 /// «Viaje en moto», «Envío» o nada si la alerta no tiene viaje.
+/// Un viaje «sin destino» es el único que llega sin destino.
+String _noDestination(Map<String, dynamic> trip) =>
+    trip.containsKey('destination') && trip['destination'] == null ? rideNoDestination : '—';
+
 String emergencyService(Map<String, dynamic> detail) {
   final trip = _map(detail['trip']);
   if (trip.isNotEmpty) {
@@ -198,7 +202,7 @@ class _AdminEmergenciesTabState extends State<AdminEmergenciesTab> {
           else
             AdminInfoGrid([
               ('Desde', ride.isEmpty ? '' : friendlyAddress(_text(ride['origin'], '—'))),
-              ('Hasta', ride.isEmpty ? '' : friendlyAddress(_text(ride['destination'], '—'))),
+              ('Hasta', ride.isEmpty ? '' : friendlyAddress(_text(ride['destination'], _noDestination(trip)))),
               ('Conductor', driverName.isEmpty ? 'Sin conductor asignado' : driverName),
               ('Vehículo', [_text(driver['vehicle'], ''), _text(driver['plate'], '')].where((e) => e.isNotEmpty).join(' · ')),
             ]),
@@ -430,9 +434,11 @@ class _AdminEmergencyDetailDialogState extends State<AdminEmergencyDetailDialog>
             ('Estado', _tripStatus(_text(trip['status'], 'Sin estado'))),
             ('Servicio', trip['category'] == null ? '—' : friendlyService(_text(trip['category'], ''))),
             ('Origen', friendlyAddress(_text(trip['origin'], '—'))),
-            ('Destino', friendlyAddress(_text(trip['destination'], '—'))),
+            ('Destino', friendlyAddress(_text(trip['destination'], _noDestination(trip)))),
             ('Tarifa final',
-                trip['final_fare'] == null ? 'Sin tarifa final' : adminMoney(trip['final_fare'], _text(trip['currency'], ''))),
+                trip['final_fare'] != null
+                    ? adminMoney(trip['final_fare'], _text(trip['currency'], ''))
+                    : _noDestination(trip) == rideNoDestination ? rideNoPrice(mode: 'agreed') : 'Sin tarifa final'),
           ]),
         ])
       else if (delivery.isNotEmpty)
