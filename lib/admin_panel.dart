@@ -1832,6 +1832,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           channel: _sectionChannel(23),
           countryCode: adminCountryCode,
           zoneId: adminZoneId,
+          zoneName: _zoneNames[adminZoneId] ?? '',
           readOnly: _readOnly,
           settings: (extras) => AdminRulesPage(
             icon: Icons.tune_rounded,
@@ -1881,6 +1882,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         return AdminDeliverySettlementsPage(
           channel: _sectionChannel(31),
           zoneId: adminZoneId,
+          zoneName: _zoneNames[adminZoneId] ?? '',
         );
       case 35 || 25 || 29 || 36:
         final zone = adminZoneId;

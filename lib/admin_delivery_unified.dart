@@ -16,6 +16,7 @@ class AdminDeliveryUnifiedPage extends StatefulWidget {
   final String channel;
   final String? countryCode;
   final String? zoneId;
+  final String zoneName;
   final bool readOnly;
   final VoidCallback? onOpenServices;
   final void Function(String orderId)? onOpenOrder;
@@ -28,6 +29,7 @@ class AdminDeliveryUnifiedPage extends StatefulWidget {
     required this.channel,
     this.countryCode,
     this.zoneId,
+    this.zoneName = '',
     this.readOnly = false,
     this.onOpenServices,
     this.onOpenOrder,
@@ -137,6 +139,7 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
                 key: ValueKey('settlements-$_scope'),
                 channel: widget.channel,
                 zoneId: widget.zoneId,
+                zoneName: widget.zoneName,
               )),
           if (widget.settings != null)
             AdminModuleTab('Ajustes', Icons.tune_rounded, (_) => widget.settings!(_extras)),
