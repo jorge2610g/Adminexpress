@@ -2947,6 +2947,13 @@
    "document_review_cases",
    "document_review_jobs"
   ],
+  "driver_accept_agreed_ride_v1": [
+   "driver_profiles",
+   "notifications",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
   "driver_accept_fixed_dispatch_v1": [
    "driver_offers",
    "driver_profiles",
@@ -3130,6 +3137,12 @@
    "driver_documents",
    "driver_expiration_channel_settings",
    "driver_profiles"
+  ],
+  "driver_has_open_rejection_v1": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "driver_vehicle_photo_reviews"
   ],
   "driver_integrity_apply": [
    "admin_users",
@@ -3379,6 +3392,9 @@
   ],
   "driver_ride_block_v1": [
    "driver_trip_commissions"
+  ],
+  "driver_ride_counts_v1": [
+   "ride_requests"
   ],
   "driver_ride_money_v1": [
    "benefit_coupon_reservations",
@@ -5003,6 +5019,11 @@
    "shipment_photos",
    "trips"
   ],
+  "my_socure_docv_state_v1": [
+   "driver_document_requirements",
+   "driver_documents",
+   "socure_docv_checks"
+  ],
   "nearby_online_driver_markers": [
    "audit_test_group_members",
    "audit_test_groups",
@@ -5378,7 +5399,8 @@
    "marketplace_orders"
   ],
   "pg_temp.patch_fn": [
-   "feature_switch_scopes"
+   "payment_transactions",
+   "ride_requests"
   ],
   "phone_country_catalog": [
    "service_countries"
@@ -5626,6 +5648,9 @@
    "audit_test_group_members",
    "audit_test_groups"
   ],
+  "ride_agreed_no_offers_v1": [
+   "ride_requests"
+  ],
   "ride_dispatch_candidates": [
    "driver_distance_exemptions",
    "driver_profiles",
@@ -5635,6 +5660,9 @@
   ],
   "ride_request_matches_user_scope": [
    "ride_requests"
+  ],
+  "ride_request_modes_guard_v1": [
+   "zone_service_catalog"
   ],
   "ride_request_service_active_guard_v1": [
    "service_zones"
@@ -5985,6 +6013,38 @@
    "ride_requests",
    "trips"
   ],
+  "socure_docv_access_v1": [
+   "driver_profiles",
+   "service_zones",
+   "users"
+  ],
+  "socure_docv_current_v1": [
+   "driver_profiles",
+   "socure_docv_checks"
+  ],
+  "socure_docv_env_v1": [
+   "socure_docv_production_testers"
+  ],
+  "socure_docv_identity_check_v1": [
+   "document_review_cases",
+   "driver_documents",
+   "driver_profiles",
+   "socure_docv_checks"
+  ],
+  "socure_docv_number_pending_v1": [
+   "driver_document_requirements",
+   "driver_documents"
+  ],
+  "socure_docv_number_result_v1": [
+   "socure_docv_checks"
+  ],
+  "socure_docv_reserve_v1": [
+   "socure_docv_checks"
+  ],
+  "socure_docv_within_budget_v1": [
+   "app_settings",
+   "socure_docv_checks"
+  ],
   "special_fare_for_my_route": [
    "account_runtime_bindings",
    "service_zones"
@@ -6117,6 +6177,9 @@
   ],
   "trg_driver_renewal_close": [
    "driver_renewals"
+  ],
+  "trg_driver_vehicle_photo_answered_v1": [
+   "driver_profiles"
   ],
   "trip_auto_chat_message_v1": [
    "app_settings",
@@ -6322,9 +6385,11 @@
    "document_review_jobs",
    "driver_auto_approval_decisions",
    "driver_auto_approval_face_checks",
+   "driver_document_requirements",
    "driver_documents",
    "driver_profiles",
-   "driver_renewals"
+   "driver_renewals",
+   "socure_docv_checks"
   ],
   "driver-subscription-admin": [
    "driver_subscription_settings"
@@ -6484,6 +6549,17 @@
    "shipment_photos",
    "trip_share_links",
    "trips"
+  ],
+  "socure-docv-start": [
+   "driver_profiles",
+   "service_zones",
+   "socure_docv_checks",
+   "socure_docv_production_testers",
+   "users"
+  ],
+  "socure-docv-webhook": [
+   "socure_docv_checks",
+   "users"
   ],
   "weather-rain": [
    "weather_status"
