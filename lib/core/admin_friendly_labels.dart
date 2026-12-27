@@ -218,6 +218,8 @@ const Map<String, String> _pricingModeLabels = {
   'metered': 'Por distancia y tiempo',
   'auction': 'Subasta',
   'negotiated': 'Negociado',
+  'driver_offer': 'Tarifa propuesta por el conductor',
+  'agreed': 'Sin destino',
 };
 
 String friendlyPricingMode(String raw) =>

@@ -39,13 +39,39 @@ bool serviceHasMerchant(ServiceRow p) => p['kind'] == 'order';
 String serviceWho(ServiceRow p) => serviceIsRide(p) ? 'conductor' : 'repartidor';
 String serviceWhoTitle(ServiceRow p) => serviceIsRide(p) ? 'Conductor' : 'Repartidor';
 String serviceNoun(ServiceRow p) => serviceIsRide(p) ? 'viaje' : p['service'] == 'envio' ? 'envío' : 'pedido';
-String serviceMoney(ServiceRow p, [Object? value]) => adminMoney(value ?? p['total'], svText(p['currency']));
+String serviceMoney(ServiceRow p, [Object? value]) {
+  final amount = value ?? p['total'];
+  // Un viaje puede no tener precio: se dice con palabras, nunca «0» ni un guion.
+  if (amount == null && p['kind'] == 'ride') {
+    return rideNoPrice(
+        mode: serviceIsAgreed(p) ? 'agreed' : 'driver_offer', open: const {'busca', 'prog'}.contains(p['state']));
+  }
+  return adminMoney(amount, svText(p['currency']));
+}
+
+const rideNoDestination = 'Sin destino';
+
+/// Texto en lugar del precio de un viaje que no lo tiene: `agreed` nunca lo tiene;
+/// `driver_offer` no lo tiene hasta que se acepta una oferta.
+String rideNoPrice({Object? mode, bool open = true}) => switch (mode) {
+      'agreed' => 'Precio acordado entre ellos',
+      'driver_offer' when open => 'Sin precio todavía',
+      _ => 'Sin precio',
+    };
+
+/// Viaje «Sin destino». La lista del servidor no manda la forma de pedir: se
+/// reconoce porque es el único viaje que llega sin destino.
+bool serviceIsAgreed(ServiceRow p) =>
+    p['pricing_mode'] == 'agreed' || (p['kind'] == 'ride' && p.containsKey('destination') && svText(p['destination']).isEmpty);
+
+/// «Tarifa propuesta por el conductor» sin oferta aceptada: asignarlo a mano exige la tarifa.
+bool serviceNeedsFare(ServiceRow p) => p['kind'] == 'ride' && p['total'] == null && !serviceIsAgreed(p);
 bool serviceCan(ServiceRow p, String action) => p['can'] is List && (p['can'] as List).contains(action);
 
 String serviceFrom(ServiceRow p) => serviceHasMerchant(p) && svText(p['merchant_name']).isNotEmpty
     ? svText(p['merchant_name'])
     : friendlyAddress(svText(p['origin']));
-String serviceTo(ServiceRow p) => friendlyAddress(svText(p['destination']));
+String serviceTo(ServiceRow p) => serviceIsAgreed(p) ? rideNoDestination : friendlyAddress(svText(p['destination']));
 
 (String, Color) serviceState(ServiceRow p) {
   final ride = serviceIsRide(p);
@@ -121,7 +147,8 @@ List<ServiceButton> serviceButtons(ServiceRow p) {
     const ServiceButton('refund', Icons.payments_outlined, 'Reembolsar ahora', primary: true),
     const ServiceButton('refund_done', Icons.payments_outlined, 'Ya se devolvió', primary: true),
     const ServiceButton('cancel', Icons.cancel_outlined, 'Cancelar', danger: true),
-  ].where((b) => serviceCan(p, b.action)).toList();
+    // Un viaje sin destino no se asigna a mano: el servidor solo deja que lo acepte un conductor.
+  ].where((b) => serviceCan(p, b.action) && !(b.action == 'assign' && serviceIsAgreed(p))).toList();
 }
 
 const _rideSteps = [('Pedido', <String>[]), ('Buscando', ['busca', 'prog']), ('Asignado', ['asig']), ('En viaje', ['curso']), ('Completado', ['fin'])];
@@ -187,10 +214,12 @@ String serviceWhen(ServiceRow p, [DateTime? now]) {
   return 'hace ${minutes ~/ (60 * 24)} d';
 }
 
-String servicePay(ServiceRow p) => friendlyPaymentMethod(svText(p['payment_method']));
+// Un viaje sin destino no tiene forma ni estado de pago.
+String servicePay(ServiceRow p) => serviceIsAgreed(p) ? '' : friendlyPaymentMethod(svText(p['payment_method']));
 bool servicePaidOnline(ServiceRow p) => p['payment_status'] == 'paid' && p['payment_method'] != 'cash';
 
 String servicePayStatus(ServiceRow p) {
+  if (serviceIsAgreed(p)) return '';
   if (p['state'] == 'canc' && p['payment_status'] != 'paid' && p['payment_status'] != 'refunded') return 'Sin cobro';
   if (p['payment_method'] == 'wallet' && p['payment_status'] == 'pending') return 'Reservado';
   return friendlyStatus(svText(p['payment_status']));
@@ -219,7 +248,7 @@ String servicesCsv(List<ServiceRow> rows) {
       [
         svText(p['ref']), serviceKindOf(p).name, serviceState(p).$1, serviceDate(p['created_at'])?.toString().split('.').first,
         p['merchant_name'], friendlyAddress(svText(p['origin'])), serviceTo(p), p['customer_name'], p['customer_phone'], p['driver_name'],
-        p['total'], p['currency'], servicePay(p), servicePayStatus(p), serviceRefund(p)?.$1, p['reason'],
+        p['total'] ?? (p['kind'] == 'ride' ? serviceMoney(p) : null), p['currency'], servicePay(p), servicePayStatus(p), serviceRefund(p)?.$1, p['reason'],
       ],
   ];
   return '\uFEFF${lines.map((l) => l.map(cell).join(';')).join('\r\n')}';
@@ -228,4 +257,4 @@ String servicesCsv(List<ServiceRow> rows) {
 /// Solo se pide el PIN cuando todavía sirve: antes de abordar, o hasta entregar el pedido.
 bool serviceMayHavePin(ServiceRow p) => p['kind'] == 'order'
     ? const {'asig', 'curso'}.contains(p['state'])
-    : serviceIsRide(p) && p['state'] == 'asig';
+    : serviceIsRide(p) && p['state'] == 'asig' && !serviceIsAgreed(p);

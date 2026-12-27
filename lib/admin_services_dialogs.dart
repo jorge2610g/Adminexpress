@@ -13,6 +13,7 @@ import 'admin_service_photos.dart';
 import 'admin_services_model.dart';
 import 'core/admin_map_tiles.dart';
 import 'core/admin_friendly_error.dart';
+import 'core/admin_money.dart';
 import 'core/admin_page_visibility.dart';
 import 'core/supabase_client.dart';
 import 'core/admin_controls.dart';
@@ -226,9 +227,13 @@ class _AssignDialog extends StatefulWidget {
 
 class _AssignDialogState extends State<_AssignDialog> {
   late Future<List<Map<String, dynamic>>> drivers = _load();
-  final other = TextEditingController();
+  final other = TextEditingController(), fare = TextEditingController();
   String? driver, name, reason, error;
   bool busy = false;
+
+  /// «Tarifa propuesta por el conductor» sin precio: hay que escribirlo para asignar.
+  bool get needsFare => !widget.reassign && serviceNeedsFare(widget.row);
+  num get typedFare => parseAdminMoney(fare.text, svText(widget.row['currency'])) ?? 0;
 
   Future<List<Map<String, dynamic>>> _load() async {
     final value = await supabase.rpc('admin_service_drivers_v1', params: {'p_channel': widget.channel, 'p_id': widget.row['id']});
@@ -238,14 +243,25 @@ class _AssignDialogState extends State<_AssignDialog> {
   @override
   void dispose() {
     other.dispose();
+    fare.dispose();
     super.dispose();
   }
 
   Future<void> _send() async {
     setState(() { busy = true; error = null; });
     try {
-      await _act(widget.channel, widget.row, widget.reassign ? 'reassign' : 'assign',
-          driver: driver, reason: widget.reassign ? _Reasons.text(reason, other) : null);
+      if (needsFare) {
+        // `admin_service_action_v1` todavía no recibe la tarifa.
+        await supabase.rpc('admin_assign_ride_v2', params: {
+          'p_ride_request_id': widget.row['id'],
+          'p_driver_id': driver,
+          'p_final_fare': typedFare,
+          'p_channel': widget.channel,
+        });
+      } else {
+        await _act(widget.channel, widget.row, widget.reassign ? 'reassign' : 'assign',
+            driver: driver, reason: widget.reassign ? _Reasons.text(reason, other) : null);
+      }
       if (!mounted) return;
       final old = svText(widget.row['driver_name']);
       Navigator.pop(context, widget.reassign && old.isNotEmpty
@@ -259,7 +275,8 @@ class _AssignDialogState extends State<_AssignDialog> {
   @override
   Widget build(BuildContext context) {
     final p = widget.row, old = svText(p['driver_name']);
-    final ok = driver != null && (!widget.reassign || _Reasons.text(reason, other).length >= 5);
+    final ok = driver != null && (!needsFare || typedFare > 0) &&
+        (!widget.reassign || _Reasons.text(reason, other).length >= 5);
     return _Shell(
       title: widget.reassign ? 'Reasignar ${serviceWho(p)}' : 'Asignar a mano',
       subtitle: '${serviceKindOf(p).name} #${p['ref']} · ${serviceFrom(p)} → ${serviceTo(p)}',
@@ -275,6 +292,17 @@ class _AssignDialogState extends State<_AssignDialog> {
               svAmber, Icons.warning_amber_rounded)
         else if (widget.reassign)
           SvNote('$old queda libre y puede recibir otros servicios.', svBlue, Icons.info_outline_rounded),
+        if (needsFare) ...[
+          const SvNote('Este viaje todavía no tiene precio: escribe la tarifa.', svBlue, Icons.info_outline_rounded),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('assign-fare'),
+            controller: fare,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(labelText: 'Tarifa final', suffixText: svText(p['currency'])),
+          ),
+        ],
         const SizedBox(height: 6),
         FutureBuilder<List<Map<String, dynamic>>>(
           future: drivers,
@@ -393,10 +421,10 @@ class _ReasonDialogState extends State<_ReasonDialog> {
       'accept' => ('Aceptar por el local', 'El pedido pasa a preparación. Avísale al local: puede que no lo haya visto.'),
       'ready' => ('Listo · buscar repartidor', 'El sistema busca repartidor de inmediato.'),
       'start' => ride
-          ? ('Iniciar viaje', 'Se inicia el viaje sin el PIN de abordaje. Úsalo solo si el conductor y el pasajero ya están juntos.')
+          ? ('Iniciar viaje', 'Se inicia el viaje${serviceIsAgreed(p) ? '' : ' sin el PIN de abordaje'}. Úsalo solo si el conductor y el pasajero ya están juntos.')
           : ('Marcar retirado', 'Se marca sin el código de retiro. Úsalo solo si $driver ya tiene ${serviceHasMerchant(p) ? 'el pedido' : 'el paquete'}.'),
       'complete' => ride
-          ? ('Completar viaje', 'El viaje se marca como completado. Si el pago es en efectivo o QR, queda como pagado.')
+          ? ('Completar viaje', 'El viaje se marca como completado.${serviceIsAgreed(p) ? '' : ' Si el pago es en efectivo o QR, queda como pagado.'}')
           : ('Marcar entregado', 'Se marca sin el código de entrega. Úsalo solo si el cliente ya lo recibió. Si paga en efectivo, queda como pagado.'),
       'release' => ('Liberar ${ride ? 'el viaje' : 'el ${serviceNoun(p)}'}',
           '$driver deja este servicio y se busca otro ${serviceWho(p)} de inmediato. El ${serviceNoun(p)} no se cancela.'),
@@ -447,7 +475,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
         if (text.isNotEmpty) Text(text, style: const TextStyle(fontSize: 13.5, height: 1.4)),
         if (blocked) const SvNote('Primero hay que aprobar el pago.', svRed, Icons.error_outline_rounded),
         if (release) ...[
-          SvNote('${serviceIsRide(p) ? 'El pasajero' : 'El cliente'} ve «Buscando otro ${serviceWho(p)}» y conserva su precio y su pago.',
+          SvNote('${serviceIsRide(p) ? 'El pasajero' : 'El cliente'} ve «Buscando otro ${serviceWho(p)}» ${serviceIsAgreed(p) ? '' : ' y conserva su precio y su pago'}.',
               svBlue, Icons.visibility_outlined),
           CheckboxListTile(
             checkboxScaleFactor: 20 / 18,
@@ -500,9 +528,9 @@ class _ReasonDialogState extends State<_ReasonDialog> {
             ),
         ] else if (cancel && order && paid)
           const SvNote('El reembolso lo decide el administrador principal. Le llega un aviso en cuanto canceles.', svAmber, Icons.payments_outlined)
-        else if (cancel && p['payment_method'] == 'wallet')
+        else if (cancel && !serviceIsAgreed(p) && p['payment_method'] == 'wallet')
           const SvNote('El saldo reservado vuelve a estar disponible en la billetera.', svGreen, Icons.account_balance_wallet_outlined)
-        else if (cancel && p['payment_method'] == 'cash')
+        else if (cancel && !serviceIsAgreed(p) && p['payment_method'] == 'cash')
           const SvNote('Paga en efectivo: no hay nada que devolver.', svGray, Icons.payments_outlined),
         if (cancel && p['state'] == 'curso' && paidShop is num && paidShop > 0)
           SvNote('$driver ya pagó ${serviceMoney(p, paidShop)} al local. El local le devuelve ese dinero: queda anotado y los dos reciben el aviso.',
@@ -890,7 +918,7 @@ class _ServiceDialogState extends State<ServiceDialog> {
         Wrap(spacing: 6, runSpacing: 6, children: [
           SvChip(kind.name, kind.color, icon: kind.icon),
           SvChip(label, color),
-          SvChip('${servicePay(p)} · ${servicePayStatus(p)}', svGray),
+          if (!serviceIsAgreed(p)) SvChip('${servicePay(p)} · ${servicePayStatus(p)}', svGray),
           if (refund != null) SvChip(refund.$1, refund.$2),
         ]),
         _Steps(row: p),
@@ -1095,7 +1123,10 @@ class _ServiceDialogState extends State<ServiceDialog> {
               ] else if (p['payment_method'] != 'cash' && p['driver_payout'] is num)
                 (p['payment_method'] == 'global_qr' ? 'Express paga al repartidor' : 'El local paga al repartidor', serviceMoney(p, p['driver_payout'])),
             ]
-          : [('Precio', serviceMoney(p)), ('Forma de pago', servicePay(p)), ('Estado del pago', servicePayStatus(p))]),
+          : [
+              ('Precio', serviceMoney(p)),
+              if (!serviceIsAgreed(p)) ...[('Forma de pago', servicePay(p)), ('Estado del pago', servicePayStatus(p))],
+            ]),
       if (review)
         const SvNote('El cliente subió un comprobante. El local puede aprobarlo o lo apruebas tú.', svAmber, Icons.receipt_long_outlined),
       if (reviewError != null) SvNote(reviewError!, svRed, Icons.error_outline_rounded),

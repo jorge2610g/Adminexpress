@@ -11,6 +11,7 @@ import 'core/admin_dropdown_field.dart';
 import 'core/supabase_client.dart';
 import 'core/admin_controls.dart';
 import 'admin_environment_store.dart';
+import 'admin_services_model.dart' show rideNoDestination, rideNoPrice;
 import 'admin_driver_document_requirements.dart';
 
 const Color _blue = Color(0xFF2563EB);
@@ -169,6 +170,8 @@ class _AdminDispatchPageState extends State<AdminDispatchPage> {
     final fare = TextEditingController(
       text: ride['proposed_fare']?.toString() ?? '',
     );
+    // «Tarifa propuesta por el conductor» sin precio: hay que escribirlo.
+    final needsFare = ride['pricing_mode'] == 'driver_offer' && ride['proposed_fare'] == null;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -185,6 +188,11 @@ class _AdminDispatchPageState extends State<AdminDispatchPage> {
                       ' → ' +
                       (ride['destination_address'] ?? 'Destino').toString(),
                 ),
+                if (needsFare)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text('Este viaje todavía no tiene precio: escribe la tarifa.'),
+                  ),
                 const SizedBox(height: 14),
                 AdminDropdownField<String>(
                   initialValue: driverId,
@@ -208,6 +216,7 @@ class _AdminDispatchPageState extends State<AdminDispatchPage> {
                 _NumberField(
                   controller: fare,
                   label: 'Tarifa final',
+                  onChanged: (_) => setLocal(() {}),
                 ),
               ],
             ),
@@ -218,7 +227,7 @@ class _AdminDispatchPageState extends State<AdminDispatchPage> {
               child: const Text('Cancelar'),
             ),
             FilledButton(
-              onPressed: driverId == null
+              onPressed: driverId == null || (needsFare && !((_num(fare.text) ?? 0) > 0))
                   ? null
                   : () => Navigator.pop(dialogContext, true),
               child: const Text('Asignar'),
@@ -443,16 +452,18 @@ class _AdminDispatchPageState extends State<AdminDispatchPage> {
                       ) +
                       ' → ' +
                       friendlyAddress(
-                        (row['destination_address'] ?? 'Destino').toString(),
+                        (row['destination_address'] ??
+                                (row['pricing_mode'] == 'agreed' ? rideNoDestination : 'Destino'))
+                            .toString(),
                       ),
                   subtitle:
                       (row['passenger_name'] ?? 'Pasajero').toString() +
                       ' · ' +
-                      adminMoney(
-                        row['proposed_fare'],
-                        row['currency']?.toString(),
-                      ),
-                  onAssign: () => _assignRide(row, data.drivers),
+                      (row['proposed_fare'] == null
+                          ? rideNoPrice(mode: row['pricing_mode'])
+                          : adminMoney(row['proposed_fare'], row['currency']?.toString())),
+                  // Un viaje sin destino solo lo acepta un conductor.
+                  onAssign: row['pricing_mode'] == 'agreed' ? null : () => _assignRide(row, data.drivers),
                 ),
               ),
             const SizedBox(height: 22),
@@ -1400,16 +1411,19 @@ class _Header extends StatelessWidget {
 class _NumberField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
+  final ValueChanged<String>? onChanged;
 
   const _NumberField({
     required this.controller,
     required this.label,
+    this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
+      onChanged: onChanged,
       keyboardType: const TextInputType.numberWithOptions(
         decimal: true,
         signed: true,
@@ -1500,7 +1514,7 @@ class _DispatchItem extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final VoidCallback onAssign;
+  final VoidCallback? onAssign;
 
   const _DispatchItem({
     required this.icon,

@@ -4,6 +4,8 @@
 /// Las filas vienen de la RPC `admin_completed_trip_ranking_v1`.
 library;
 
+import 'admin_services_model.dart' show rideNoDestination, rideNoPrice;
+
 /// Encabezados en el orden en que salen en el archivo.
 const List<String> adminTripRankingHeaders = <String>[
   'Posición',
@@ -93,6 +95,8 @@ String adminTripsCsv(List<Map<String, dynamic>> rows) {
     adminTripsHeaders.map(adminCsvCell).join(';'),
   ];
   for (final row in rows) {
+    // Solo un viaje «sin destino» llega sin destino; tampoco tiene precio.
+    final agreed = row.containsKey('destination_address') && row['destination_address'] == null;
     lines.add(<Object?>[
       adminCsvDate(row['created_at']),
       row['status'],
@@ -100,8 +104,8 @@ String adminTripsCsv(List<Map<String, dynamic>> rows) {
       row['passenger_name'],
       row['driver_name'],
       row['pickup_address'],
-      row['destination_address'],
-      row['final_fare'],
+      agreed ? rideNoDestination : row['destination_address'],
+      agreed ? rideNoPrice(mode: 'agreed') : row['final_fare'],
       row['currency'] ?? row['currency_code'],
       row['payment_status'],
       adminCsvDate(row['completed_at']),

@@ -408,7 +408,8 @@ AdminRow _unservedRow(Map<String, dynamic> row, VoidCallback onTap) {
     icon: parcel ? Icons.inventory_2_outlined : Icons.local_taxi_rounded,
     color: parcel ? svPurple : svBlue,
     title: '${friendlyAddress(row['pickup_address']?.toString() ?? '')} · '
-        '${adminMoney(row['proposed_fare'], row['currency']?.toString())}',
+        // El servidor todavía no manda la forma de pedir de estas solicitudes: sin ella, «Sin precio».
+        '${row['proposed_fare'] != null ? adminMoney(row['proposed_fare'], row['currency']?.toString()) : rideNoPrice(mode: row['pricing_mode'], open: status == 'searching' || status == 'offers_received')}',
     subtitle: [
       'Pasajero: ${row['passenger_name'] ?? '—'}',
       notified == 0 ? 'Ningún conductor notificado' : '$notified notificados',
