@@ -2,7 +2,7 @@
 
 - Interruptor «Más formas de pedir un viaje» (`ride_request_modes_enabled`) en «Servicios y precios › Reglas de viajes».
 - Un viaje sin precio dice «Sin precio todavía»; uno sin destino dice «Sin destino» y «Precio acordado entre ellos», sin forma de pago ni PIN, y no se asigna a mano. Asignar uno sin precio exige escribir la tarifa. No cambia la versión ni la base de datos. Maqueta P3b, P6b y R18.
-- Depende de las migraciones `formas_de_pedir` y `pedir_sin_destino` de Expressdelivery. Probado con datos inventados; falta probarlo con una sesión real.
+- Depende de las migraciones `formas_de_pedir`, `pedir_sin_destino` y `panel_formas_de_pedir` de Expressdelivery (la última recibe la tarifa al asignar). Probado con datos inventados; falta probarlo con una sesión real.
 
 ## 2026-12-27 · Mapa del código siempre al día (PR #424)
 

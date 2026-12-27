@@ -194,9 +194,11 @@ void main() {
       _clean(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Asignar'));
       await settle(tester);
-      expect(_sent('admin_assign_ride_v2').single,
-          {'p_ride_request_id': _id, 'p_driver_id': 'd1', 'p_final_fare': 3500, 'p_channel': 'preview'});
-      expect(_sent('admin_service_action_v1'), isEmpty);
+      final sent = _sent('admin_service_action_v1').single;
+      expect(sent['p_action'], 'assign');
+      expect(sent['p_driver_id'], 'd1');
+      expect(sent['p_fare'], 3500);
+      expect(_sent('admin_assign_ride_v2'), isEmpty);
     });
   }
 
@@ -208,6 +210,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Asignar'));
     await settle(tester);
     expect(_sent('admin_service_action_v1').single['p_action'], 'assign');
+    expect(_sent('admin_service_action_v1').single.containsKey('p_fare'), isFalse);
     expect(_sent('admin_assign_ride_v2'), isEmpty);
   });
 

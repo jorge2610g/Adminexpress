@@ -155,7 +155,7 @@ Future<bool> runServiceAction(BuildContext context, {
 }
 
 Future<Map<String, dynamic>> _act(String channel, ServiceRow row, String action,
-    {String? driver, String? reason, bool exclude = false, String? refund}) async {
+    {String? driver, String? reason, bool exclude = false, String? refund, num? fare}) async {
   final value = await supabase.rpc('admin_service_action_v1', params: {
     'p_channel': channel,
     'p_id': row['id'],
@@ -164,6 +164,7 @@ Future<Map<String, dynamic>> _act(String channel, ServiceRow row, String action,
     'p_reason': reason,
     'p_exclude': exclude,
     'p_refund': refund,
+    if (fare != null) 'p_fare': fare,
   });
   return value is Map ? Map<String, dynamic>.from(value) : const {};
 }
@@ -250,18 +251,9 @@ class _AssignDialogState extends State<_AssignDialog> {
   Future<void> _send() async {
     setState(() { busy = true; error = null; });
     try {
-      if (needsFare) {
-        // `admin_service_action_v1` todavía no recibe la tarifa.
-        await supabase.rpc('admin_assign_ride_v2', params: {
-          'p_ride_request_id': widget.row['id'],
-          'p_driver_id': driver,
-          'p_final_fare': typedFare,
-          'p_channel': widget.channel,
-        });
-      } else {
-        await _act(widget.channel, widget.row, widget.reassign ? 'reassign' : 'assign',
-            driver: driver, reason: widget.reassign ? _Reasons.text(reason, other) : null);
-      }
+      await _act(widget.channel, widget.row, widget.reassign ? 'reassign' : 'assign',
+          driver: driver, reason: widget.reassign ? _Reasons.text(reason, other) : null,
+          fare: needsFare ? typedFare : null);
       if (!mounted) return;
       final old = svText(widget.row['driver_name']);
       Navigator.pop(context, widget.reassign && old.isNotEmpty
