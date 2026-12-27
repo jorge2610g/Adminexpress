@@ -1,6 +1,6 @@
-## 2026-12-27 · Devolución automática del local (preparado, sin publicar)
+## 2026-12-27 · Devolución automática del local (publicado)
 
-- Interruptor nuevo «Devolución automática del local» en las reglas de pedidos y, al reembolsar, el aviso «Mercado Pago está procesando la devolución» cuando aún no está confirmada. Panel y maqueta. Depende de la migración `20270102000000_devolucion_automatica_mercado_pago` y de las funciones de Expressdelivery, sin aplicar.
+- Interruptor nuevo «Devolución automática del local» en las reglas de pedidos y, al reembolsar, el aviso «Mercado Pago está procesando la devolución» cuando aún no está confirmada. Panel y maqueta. Depende de la migración `20270102000000_devolucion_automatica_mercado_pago` y de las funciones de Expressdelivery, ya aplicadas. Encendido en Prueba y, en Producción, solo en Iquique.
 
 ## 2026-12-26 · «Cambiar correo»: borrar la cuenta vacía que ocupa el correo (PR #417)
 
