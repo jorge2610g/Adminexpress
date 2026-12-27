@@ -6025,6 +6025,12 @@
   "socure_docv_env_v1": [
    "socure_docv_production_testers"
   ],
+  "socure_docv_finish_v1": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "socure_docv_checks"
+  ],
   "socure_docv_identity_check_v1": [
    "document_review_cases",
    "driver_documents",
@@ -6558,6 +6564,9 @@
    "users"
   ],
   "socure-docv-webhook": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
    "socure_docv_checks",
    "users"
   ],

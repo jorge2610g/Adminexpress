@@ -33,6 +33,7 @@ const autoApprovalReasonLabels = <String, String>{
   'face_low_similarity': 'La cara del perfil no se parece lo suficiente a la del carné',
   'face_same_image': 'La foto de perfil y la del carné son la misma',
   'approval_failed': 'No se pudo completar la aprobación',
+  'photo_quality': 'La foto de perfil no está bien sacada (sin polera, oscura, borrosa…)',
   // Conductores de Chile verificados con Socure.
   'socure_rejected': 'Socure no aprobó la identidad',
   'socure_review': 'Socure dejó la identidad en duda',
