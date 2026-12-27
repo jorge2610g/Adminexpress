@@ -1,3 +1,7 @@
+## 2026-12-27 · Motivos de Socure en español
+
+- La aprobación automática muestra con palabras los motivos de la verificación con Socure (conductores de Chile), en lugar de códigos como `socure_rejected`. No cambia la versión ni la base de datos.
+
 ## 2026-12-27 · Formas de pedir un viaje: el panel las entiende
 
 - Interruptor «Más formas de pedir un viaje» (`ride_request_modes_enabled`) en «Servicios y precios › Reglas de viajes».
