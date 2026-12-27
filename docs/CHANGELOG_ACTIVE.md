@@ -6,6 +6,7 @@
 ## 2026-12-27 · Express Admin 1.1.12 (60)
 
 - APK pedida por el propietario para que la app del panel se actualice desde ella misma. Lleva los Cortes configurables, el corte manual y el desglose por pedido (#418), la devolución automática de Mercado Pago (#419) y el arreglo de «Cambiar correo» (#417).
+- Queda escrita la regla del propietario en `AGENTS.md` y `CLAUDE.md`: «genera APK» es un solo paso y cada app llega sola a su destino.
 - Falta la prueba en teléfono.
 
 ## 2026-12-27 · Devolución automática del local (publicado)

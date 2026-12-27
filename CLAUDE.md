@@ -19,6 +19,11 @@
 
 > **App del panel (2026-12-23, pedida por el propietario):** `com.expressdelivery.admin` («Express Admin») es la app Android de este mismo panel, con el mismo código que la web, para recibir avisos en el teléfono. No es una segunda app de usuarios ni un entorno aparte. Igual que las demás, solo se genera cuando el propietario escribe «genera APK», y nunca se publica en Google Play sin su orden. Cada APK compilado con `accion: "apk"` se ofrece como actualización dentro de la propia app a todos los que entran al panel: subir siempre la versión y escribir `novedades`.
 
+> **«Genera APK» es un solo paso (propietario, 2026-12-27).** Se genera el APK de cada app que toca el cambio, sin que tenga que nombrarlas, y cada una llega sola a su destino:
+> - **Express Admin** (este repositorio): subir la versión en `pubspec.yaml` y `lib/main.dart`, y escribir `accion: "apk"` y `novedades` en `.github/release-request.json`. Al unir en `main`, se compila, se firma y se ofrece como actualización dentro de la propia app. No va a Google Play.
+> - **Express** (pasajeros y conductores) y **Express Aliados** (restaurantes): suben a la Prueba interna de Google Play. Los pasos están en sus repositorios.
+> - Producción, actualización crítica y avisos a usuarios siguen exigiendo una orden aparte.
+
 - **Una sola web administrativa:** https://admin.expressviajes.online/ (repositorio Adminexpress). No crear Admin Preview, sitio espejo, Vercel Preview, GitHub Pages externo ni una segunda URL para pruebas.
 - **Una sola aplicación Android oficial:** Expressdelivery, package `com.express.usuario1`. No crear, compilar, desplegar ni actualizar un APK con package `com.express.usuario.preview` o `com.express.usuario.qa`.
 - **Prueba y Producción son contextos internos de datos, NO aplicaciones ni despliegues independientes.** La cuenta autenticada determina el contexto en Supabase; nunca por URL, selector manual ni una APK diferente.
