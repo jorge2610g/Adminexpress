@@ -25,6 +25,9 @@ void main() {
     expect(autoApprovalReasonText('license_number_mismatch'), 'Licencia: el número leído no coincide con el tecleado');
     expect(autoApprovalReasonText('face_unavailable'), 'Verificación facial no disponible');
     expect(autoApprovalReasonText('names_differ'), contains('nombre'));
+    for (final code in ['rejected', 'review', 'number_mismatch', 'expired', 'data_missing']) {
+      expect(autoApprovalReasonText('socure_$code'), isNot(contains('_')));
+    }
     expect(autoApprovalReasonsText([]), 'Todo coincide');
     expect(autoApprovalDecisionText('would_approve', 'shadow'), 'Habría aprobado (sombra)');
     expect(autoApprovalDecisionText('manual_review', 'real'), 'Revisión manual');
