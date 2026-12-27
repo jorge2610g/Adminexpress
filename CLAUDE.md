@@ -95,6 +95,7 @@ Todo cambio de pantalla o de flujo del panel se hace a la vez en la maqueta (`do
 ## Mapa del código y skills (propietario, 2026-12-27)
 
 - **Consultar el mapa del código antes de cambiar algo.** Toda sesión usa la skill `mapa-codigo` (`python3 scripts/mapa_codigo/mapa.py buscar|ver|impacto …`) para ir al archivo concreto y ver qué puede dañarse, sin leer archivos enteros. Con `--todos` une Expressdelivery, Adminexpress y Express_Restaurante: usarlo al tocar la base de datos o una Edge Function. Es una guía: se confirma en el código. Graphify se instala solo al abrir una sesión en la nube (`.claude/hooks/session-start.sh`).
+- **Mantener el mapa al día en cada cambio (propietario, 2026-12-27).** Todo lo que se agregue, mejore o quite, sea de pasajero, conductor, restaurante o admin, queda reflejado en el mapa en el mismo PR. Las pantallas y servicios se leen solos: al terminar, comprobar con `mapa.py buscar` que lo nuevo sale y lo quitado no. Con una migración nueva: `mapa.py actualizar`, incluir `base_datos.json` y comprobar con `mapa.py revisar`; si es de Expressdelivery, repetirlo en los otros dos repositorios. Antes de consultar, traer lo último de `main`. Pasos en la skill `mapa-codigo`.
 - **Las skills del proyecto van en el repositorio**, en `.claude/skills/<nombre>/SKILL.md`: así las tienen todas las sesiones. Las de la cuenta del propietario ya llegan solas y no se copian aquí.
 
 ## Flujo de agentes: modelos fijos (propietario, 2026-12-24)
