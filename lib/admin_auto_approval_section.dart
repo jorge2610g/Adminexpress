@@ -14,6 +14,7 @@ const _docReasons = {
   'not_document': 'la foto no parece un documento',
   'wrong_type': 'no es del tipo pedido',
   'number_mismatch': 'el número leído no coincide con el tecleado',
+  'odd_look': 'no se ve como uno oficial',
   'expired': 'vencido',
   'expiry_unknown': 'no se pudo leer el vencimiento',
   'rut_invalid': 'RUT no válido',
