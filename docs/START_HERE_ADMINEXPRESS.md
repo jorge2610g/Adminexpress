@@ -71,7 +71,7 @@ Panel de administración de Express. Hay **una sola web**: `https://admin.expres
 - **Lluvia:** la medición del clima de Trinidad está apagada en el servidor desde el 2026-12-16 y el recargo también; encender el interruptor no cobra nada hasta reactivarla.
 - **Esperando al propietario:** las reglas de Demanda, y si el cobro al pasajero por cancelar vale durante los primeros 5 minutos (hoy) o después.
 - **Operadores:** 10 de los 21 módulos se pueden marcar pero todavía no dan acceso; el panel lo dice en cada uno.
-- **Cortes configurables y manuales (2026-12-26):** programados en el panel, **sin publicar**; dependen de la migración `20270101010000_cortes_configurables_y_manuales` de Expressdelivery, **sin aplicar**.
+- **Cortes configurables y manuales (2026-12-27):** en la web; migración `20270101010000_cortes_configurables_y_manuales` de Expressdelivery aplicada. Falta probarlos con una sesión real. Android los trae con la próxima APK.
 - Los pendientes del proyecto entero están en `Expressdelivery/docs/ESTADO_ACTUAL.md`.
 
 ## 7. Documentos
