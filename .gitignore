@@ -17,3 +17,7 @@ build/
 # Comprobación visual con datos inventados
 tool/comprobar/web/
 tool/comprobar/v/
+
+# Mapa del código (se genera solo)
+.mapa-codigo/
+__pycache__/

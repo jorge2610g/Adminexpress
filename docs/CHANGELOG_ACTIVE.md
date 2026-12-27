@@ -1,3 +1,7 @@
+## 2026-12-27 · Mapa del código (PR #423)
+
+- `scripts/mapa_codigo/mapa.py` dice en qué archivo está algo, quién lo usa, qué tablas toca y qué puede afectar un cambio, también en Expressdelivery y Express_Restaurante (`--todos`). Cada sesión en la nube instala Graphify y trae la skill `mapa-codigo`. No cambia el panel ni la base de datos.
+
 ## 2026-12-26 · Cortes: día configurable, corte manual y desglose por pedido (PR #418)
 
 - «Restaurantes y Súper › Cortes», en Chile y Bolivia: tarjeta «Día del corte» (lunes a domingo, por ciudad y entorno), «Hacer corte ahora» con elección de locales y resumen antes de confirmar, y desglose por pedido en «Semana en curso» y en los cortes cerrados (privado de Express). La ficha del local usa el día elegido. Configurar y cortar: solo quien el servidor permite.
