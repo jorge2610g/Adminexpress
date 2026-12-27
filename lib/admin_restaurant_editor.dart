@@ -453,9 +453,9 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     if (_categoryKey.isEmpty) return _snack('Elige la categoría.');
     for (final day in businessHourDayKeys) {
       for (final r in _hours[day]!) {
-        if (r.from.compareTo(r.to) >= 0) {
+        if (!businessRangeValid(r.from, r.to)) {
           return _snack(
-              '${businessHourDayNames[day]}: el cierre debe ser después de la apertura.');
+              '${businessHourDayNames[day]}: la apertura y el cierre no pueden ser la misma hora.');
         }
       }
     }
@@ -839,6 +839,13 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                               OutlinedButton(
                                   onPressed: () => _pickTime(day, i, false),
                                   child: Text(_hours[day]![i].to)),
+                              if (_hours[day]![i].to.compareTo('00:00') > 0 &&
+                                  businessRangeOvernight(_hours[day]![i].from,
+                                      _hours[day]![i].to))
+                                const Text('Cierra al día siguiente',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF667085))),
                               if (_hours[day]!.length > 1)
                                 IconButton(
                                     onPressed: () => setState(

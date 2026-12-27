@@ -3,6 +3,11 @@
 - «Restaurantes y Súper › Cortes», en Chile y Bolivia: tarjeta «Día del corte» (lunes a domingo, por ciudad y entorno), «Hacer corte ahora» con elección de locales y resumen antes de confirmar, y desglose por pedido en «Semana en curso» y en los cortes cerrados (privado de Express). La ficha del local usa el día elegido. Configurar y cortar: solo quien el servidor permite.
 - Depende de la migración `20270101010000_cortes_configurables_y_manuales` de Expressdelivery, aplicada el 2026-12-27. La pantalla se vio solo con datos inventados; falta probarla con una sesión real. En Android, con la próxima APK del panel. Maqueta R16b a R16f.
 
+## 2026-12-27 · Express Admin 1.1.13 (61): horarios que pasan la medianoche
+
+- En el editor del restaurante ya se puede cerrar a las 00:00 o de madrugada («Cierra al día siguiente»). Solo se rechaza abrir y cerrar a la misma hora. El servidor ya aceptaba esas horas.
+- APK para que la app del panel se actualice desde ella misma. Falta la prueba en teléfono.
+
 ## 2026-12-27 · Express Admin 1.1.12 (60)
 
 - APK pedida por el propietario para que la app del panel se actualice desde ella misma. Lleva los Cortes configurables, el corte manual y el desglose por pedido (#418), la devolución automática de Mercado Pago (#419) y el arreglo de «Cambiar correo» (#417).
