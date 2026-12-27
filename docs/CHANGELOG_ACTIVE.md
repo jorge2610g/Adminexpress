@@ -1,3 +1,7 @@
+## 2026-12-27 · Motivo «foto de perfil mal sacada»
+
+- La aprobación automática muestra con palabras el motivo `photo_quality`: la foto de perfil del conductor no cumplió tres veces y la mira una persona. No cambia la versión ni la base de datos.
+
 ## 2026-12-27 · Elegir Socure o fotos a mano (Chile)
 
 - En la aprobación automática, debajo de «Quién lee el carné», la tarjeta «Verificar identidad en Chile» elige «Socure» o «Fotos a mano» (`socure_docv_enabled`). Solo sale con una ciudad de Chile o sin ciudad elegida, y avisa si falta encender la aprobación automática. No enciende nada ni cambia la base de datos.
