@@ -16,7 +16,7 @@ Future<void> showBackupFares(BuildContext context, PricingData d) async {
     builder: (dialogContext) => StatefulBuilder(builder: (context, update) {
       Future<void> edit([Json? row]) async {
         if (!await _editFare(context, d, fares, row)) return;
-        final next = rowList(await supabase.rpc('admin_fare_list'))
+        final next = rowList(await supabase.rpc('admin_fare_list', params: {'p_channel': d.channel}))
             .where((f) => f['zone_id'] == null || '${f['zone_id']}' == d.zoneId)
             .toList();
         if (context.mounted) update(() => fares = next);
@@ -179,6 +179,7 @@ Future<bool> _editFare(BuildContext context, PricingData d, List<Json> existing,
           for (final e in fields.entries) 'p_${e.key}': numOf(e.value.text),
           'p_active': active,
           'p_price_mode': fareMode,
+          'p_channel': d.channel,
         });
         saved = true;
       } catch (e) {

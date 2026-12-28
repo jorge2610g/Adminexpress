@@ -6,7 +6,7 @@ import 'admin_pricing_model.dart';
 import 'admin_pricing_page.dart';
 import 'admin_pricing_service_dialog.dart';
 import 'admin_pricing_fare_dialog.dart';
-import 'admin_services_dialogs.dart' show SvChip, SvNote;
+import 'admin_services_dialogs.dart' show SvChip;
 import 'admin_services_model.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
@@ -193,11 +193,6 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
   Widget build(BuildContext context) => AdminModulePage(
         onRefresh: () async => widget.onChanged(),
         children: [
-          if (widget.channel == 'preview' && widget.canFares)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: SvNote(d.previewNote, svAmber, Icons.info_outline_rounded),
-            ),
           if (widget.canFares)
             AdminCard(children: [
               Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 10, runSpacing: 8, children: [

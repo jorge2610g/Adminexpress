@@ -40,7 +40,7 @@ String timeFareDaysLabel(List<int> days) {
 ///
 /// Cada tarifa tiene nombre, franja de horas, días y precios. Dentro de la
 /// franja reemplaza a la tarifa normal de la zona y el servicio; fuera de toda
-/// franja se usa la tarifa normal. Solo se guarda en Producción.
+/// franja se usa la tarifa normal. Cada entorno guarda las suyas.
 class AdminTimeFaresEditor extends StatefulWidget {
   const AdminTimeFaresEditor({
     super.key,
@@ -63,8 +63,6 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
   String _timezone = 'America/La_Paz';
   bool _loading = true;
   int _revision = 0;
-
-  bool get _isPreview => widget.channel == 'preview';
 
   List<String> get _services => widget.services
       .map((s) => (s['service_key'] ?? '').toString())
@@ -102,7 +100,7 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
   Future<void> _load() async {
     final revision = ++_revision;
     final zone = widget.zone['id']?.toString();
-    if (_isPreview || zone == null) {
+    if (zone == null) {
       setState(() {
         _rules.clear();
         _loading = false;
@@ -495,7 +493,7 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
   Widget build(BuildContext context) {
     return AdminCard(
       title: 'Horarios con precio propio',
-      trailing: _isPreview || _services.isEmpty
+      trailing: _services.isEmpty
           ? null
           : AdminSmallButtons(child: OutlinedButton.icon(
               onPressed: () => _edit(),
@@ -504,9 +502,7 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
             )),
       children: [
         const Divider(height: 1),
-        if (_isPreview)
-          const Text('Las tarifas por horario se administran con una cuenta de Producción.')
-        else if (_loading)
+        if (_loading)
           const LinearProgressIndicator()
         else if (_rules.isEmpty && _error == null)
           const Text('No hay horarios.'),

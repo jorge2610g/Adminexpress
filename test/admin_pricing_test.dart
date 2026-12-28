@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:adminexpress/admin_pricing_charges.dart';
 import 'package:adminexpress/admin_pricing_demand.dart';
 import 'package:adminexpress/admin_pricing_model.dart';
 import 'package:adminexpress/admin_pricing_page.dart';
@@ -197,11 +198,27 @@ void main() {
           {'up_to_km': 3, 'fare': null},
         ], 3, 1),
         isNull);
-    String note(double? preview) =>
-        PricingData(zone: const {}, services: const [], increment: 1, previewIncrement: preview).previewNote;
-    expect(note(1), contains('las mismas tarifas'));
-    expect(note(.5), contains('redondean distinto'));
-    expect(note(null), isNot(contains('las mismas')));
+  });
+
+  testWidgets('Prueba lee y guarda sus propios precios', (tester) async {
+    await loadPricing(channel: 'preview', countryCode: 'CL', zoneId: 'iq', canFares: true);
+    final data = PricingData(
+        zone: const {'id': 'iq', 'name': 'Iquique', 'currency_code': 'CLP'},
+        services: [_service('motorcycle', 'Moto Express')],
+        channel: 'preview');
+    await show(tester, AdminPricingChargesTab(data: data));
+    await show(tester, AdminPricingPlacesTab(data: data, rules: AdminRulesController(), canEditRules: false));
+    await show(tester, const AdminPricingDemandTab(zoneId: 'iq', channel: 'preview', showSummary: true));
+    for (final name in [
+      'admin_zone_cancellation_fee_get',
+      'admin_fare_rounding_get',
+      'admin_special_fare_list',
+      'admin_fare_time_rules_list',
+      'admin_dynamic_pricing_qa_state_scoped',
+      'admin_demand_summary_v1',
+    ]) {
+      expect(calls[name]?['p_channel'], 'preview', reason: name);
+    }
   });
 
   for (final (name, broken) in [('sin ajustes', <String, dynamic>{}), ('con ajustes incompletos', {'enabled': true})]) {

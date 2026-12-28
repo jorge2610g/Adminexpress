@@ -152,7 +152,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   bool get _canSend => _can('notifications.send') && adminAccess['role'] != 'zone_monitor';
 
   static const Set<int> _environmentFilteredSections = <int>{
-    0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 29, 30,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30,
     31, 33, 34, 35, 36, 39, 40, 41, 43, 44,
   };
 

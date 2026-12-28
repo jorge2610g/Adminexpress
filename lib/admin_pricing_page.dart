@@ -18,7 +18,7 @@ import 'core/supabase_client.dart';
 
 /// Lo que comparten las pestañas de «Servicios y precios» de la ciudad elegida.
 class PricingData {
-  const PricingData({required this.zone, required this.services, this.fares = const [], this.increment, this.previewIncrement, this.steps = const {}});
+  const PricingData({required this.zone, required this.services, this.fares = const [], this.increment, this.steps = const {}, this.channel = 'production'});
 
   final Json zone;
   final List<Json> services;
@@ -27,15 +27,9 @@ class PricingData {
   /// Redondeo de la moneda; `null` si no se pudo leer (la calculadora no muestra precio).
   final double? increment;
 
-  /// Redondeo de las cuentas de Prueba; solo se lee con ese entorno elegido.
-  final double? previewIncrement;
+  /// Prueba y Producción tienen cada una sus precios.
+  final String channel;
 
-  /// Las tarifas y tramos no tienen entorno; el redondeo sí.
-  String get previewNote => increment != null && previewIncrement == increment
-      ? 'Las cuentas de Prueba cobran las mismas tarifas que Producción.'
-      : previewIncrement == null || increment == null
-          ? 'Aquí ves los precios de Producción.'
-          : 'Aquí ves los precios de Producción. Las cuentas de Prueba redondean distinto.';
 
   /// Tramos por distancia de cada servicio; falta la clave si no se pudieron leer.
   final Map<String, List<Json>> steps;
@@ -76,25 +70,16 @@ Future<PricingData?> loadPricing(
   if (zone == null) return null;
   final services =
       rowList(await supabase.rpc('admin_zone_service_list_env_v1', params: {'p_zone_id': zoneId, 'p_channel': channel}));
-  if (!canFares) return PricingData(zone: zone, services: services);
-  // Las tarifas son las mismas para Prueba y Producción.
-  final fares = rowList(await supabase.rpc('admin_fare_list'))
+  if (!canFares) return PricingData(zone: zone, services: services, channel: channel);
+  final fares = rowList(await supabase.rpc('admin_fare_list', params: {'p_channel': channel}))
       .where((f) => f['zone_id'] == null || '${f['zone_id']}' == zoneId)
       .toList();
   double? increment;
   try {
     final raw = await supabase.rpc('admin_fare_rounding_get',
-        params: {'p_currency': '${zone['currency_code'] ?? 'BOB'}'.toUpperCase(), 'p_channel': 'production'});
+        params: {'p_currency': '${zone['currency_code'] ?? 'BOB'}'.toUpperCase(), 'p_channel': channel});
     increment = numOf((raw as Map)['increment']);
   } catch (_) {}
-  double? previewIncrement;
-  if (channel == 'preview') {
-    try {
-      final raw = await supabase.rpc('admin_fare_rounding_get',
-          params: {'p_currency': '${zone['currency_code'] ?? 'BOB'}'.toUpperCase(), 'p_channel': 'preview'});
-      previewIncrement = numOf((raw as Map)['increment']);
-    } catch (_) {}
-  }
   final steps = <String, List<Json>>{};
   await Future.wait([
     for (final s in services)
@@ -102,7 +87,7 @@ Future<PricingData?> loadPricing(
         final key = '${s['service_key']}';
         try {
           final raw = await supabase.rpc('admin_distance_fare_steps_get',
-              params: {'p_channel': 'production', 'p_zone_id': zoneId, 'p_service_key': key});
+              params: {'p_channel': channel, 'p_zone_id': zoneId, 'p_service_key': key});
           steps[key] = rowList((raw as Map)['steps']);
         } catch (_) {}
       }(),
@@ -112,7 +97,7 @@ Future<PricingData?> loadPricing(
       services: services,
       fares: fares,
       increment: increment,
-      previewIncrement: previewIncrement,
+      channel: channel,
       steps: steps);
 }
 
@@ -251,7 +236,7 @@ class _AdminPricingPageState extends State<AdminPricingPage> {
             AdminPricingPlacesTab(
             allowPreview: widget.allowPreview,data: d, rules: rules, canEditRules: widget.canEditRules)),
         'fares' => AdminOperatorFaresPage(zoneId: widget.zoneId ?? '', zoneName: widget.operatorZone ?? 'Mi zona'),
-        'demand' => AdminPricingDemandTab(zoneId: widget.zoneId, showSummary: widget.demandSummary),
+        'demand' => AdminPricingDemandTab(channel: widget.channel, zoneId: widget.zoneId, showSummary: widget.demandSummary),
         'extras' => _withData((d) => AdminPricingExtrasTab(
             zoneId: d.zoneId, zoneName: d.zoneName, channel: widget.channel, canEdit: widget.canEditRules)),
         'modes' => _withData((d) => AdminPricingModesTab(

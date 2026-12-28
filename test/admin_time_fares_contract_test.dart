@@ -13,13 +13,13 @@ void main() {
     expect(timeFareDaysLabel([1, 3, 5]), 'Lun, Mié, Vie');
   });
 
-  test('el editor usa las funciones del panel y solo escribe en Producción', () {
+  test('el editor usa las funciones del panel y guarda en el entorno elegido', () {
     final editor = File('lib/admin_time_fares.dart').readAsStringSync();
     expect(editor, contains("'admin_fare_time_rules_list'"));
     expect(editor, contains("'admin_fare_time_rule_upsert'"));
     expect(editor, contains("'admin_fare_time_rule_delete'"));
     expect(editor, contains("'p_channel': widget.channel"));
-    expect(editor, contains('bool get _isPreview => widget.channel == \'preview\';'));
+    expect(editor, isNot(contains('_isPreview')));
     expect(editor, contains('Tarifa nocturna'));
   });
 

@@ -243,6 +243,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
           'p_commission_percent': b.value('commission'),
           'p_active': b.active,
           'p_price_mode': b.mode,
+          'p_channel': widget.channel,
         });
       }
       if (!mounted) return;
@@ -330,11 +331,6 @@ class _ServiceDialogState extends State<_ServiceDialog> {
               child: SvNote('Este servicio cobra por tramos de distancia: reemplazan la base, el km y el mínimo.',
                   svAmber, Icons.stacked_line_chart_rounded),
             ),
-          if (widget.channel == 'preview')
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: SvNote(d.previewNote, svAmber, Icons.info_outline_rounded),
-            ),
           LayoutBuilder(builder: (_, c) {
             final all = shownBoxes;
             final two = all.length == 2 && c.maxWidth >= 520;
@@ -356,7 +352,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
                   content: SizedBox(
                     width: 560,
                     child: SingleChildScrollView(
-                      child: AdminDistanceFaresEditor(channel: 'production', zone: d.zone, services: [row!]),
+                      child: AdminDistanceFaresEditor(channel: widget.channel, zone: d.zone, services: [row!]),
                     ),
                   ),
                   actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))],
