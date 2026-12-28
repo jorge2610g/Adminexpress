@@ -14,7 +14,7 @@ import 'core/admin_zone_clock.dart';
 import 'core/supabase_client.dart';
 
 // «Portada y categorías › General»: las secciones que van debajo del mapa en el inicio con
-// los 4 servicios. El servidor las guarda enteras, por ciudad y entorno.
+// Restaurante o Súper activo. El servidor las guarda enteras, por ciudad y entorno.
 
 const _services = {'restaurants': 'Restaurante', 'markets': 'Súper'};
 const _kinds = {'categories': 'Categorías', 'merchants': 'Locales', 'products': 'Productos'};
@@ -107,7 +107,8 @@ class AdminHomeSections extends StatefulWidget {
 class _AdminHomeSectionsState extends State<AdminHomeSections> {
   List<Map<String, dynamic>>? rows;
   Object? error;
-  bool allServices = false;
+  /// Con Restaurante o Súper, más Viajes o Envíos, hay inicio; sin estos la app abre la portada.
+  bool shown = false;
   int request = 0;
 
   /// Los cambios de orden y de encendido se envían de uno en uno, en el orden en que se tocan.
@@ -142,7 +143,7 @@ class _AdminHomeSectionsState extends State<AdminHomeSections> {
     }
     rows = null;
     error = null;
-    allServices = false;
+    shown = false;
     request++;
     if (!_hasZone) return;
     _load();
@@ -154,7 +155,8 @@ class _AdminHomeSectionsState extends State<AdminHomeSections> {
     try {
       final active = await (widget.servicesLoader?.call() ?? loadZoneServices(channel, zone));
       if (mounted && zone == widget.zoneId && channel == widget.channel) {
-        setState(() => allServices = active.containsAll(const ['viaje', 'envio', 'rest', 'super']));
+        setState(() => shown = (active.contains('rest') || active.contains('super')) &&
+             (active.contains('viaje') || active.contains('envio')));
       }
     } catch (_) {
       // Sin ese dato se muestra el texto general.
@@ -345,12 +347,14 @@ class _AdminHomeSectionsState extends State<AdminHomeSections> {
     }
     final narrow = adminNarrow(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (allServices)
-        const SvNote('Los 4 servicios están activos: el cliente ve estas secciones al bajar en el inicio.', svBlue,
+      if (shown)
+        const SvNote(
+            'El cliente ve estas secciones al bajar en el inicio: solo las de Restaurante o Súper, según cuál esté activo.',
+            svBlue,
             Icons.info_outline_rounded)
       else
         const SvNote(
-            'Se ve solo cuando Viajes, Envíos, Restaurante y Súper están activos en la ciudad. Puedes dejarlo listo desde ahora.',
+            'Se ve cuando Restaurante o Súper está activo junto con Viajes o Envíos. Puedes dejarlo listo desde ahora.',
             svAmber,
             Icons.info_outline_rounded),
       const SizedBox(height: 14),

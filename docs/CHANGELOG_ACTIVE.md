@@ -1,3 +1,7 @@
+## 2026-12-28 · «General»: el inicio ya no pide los 4 servicios
+
+- El aviso de «Portada y categorías › General» dice cuándo se ven las secciones: con Restaurante o Súper activo junto con Viajes o Envíos, y solo las del que esté activo. La regla está en la app y el servidor (Expressdelivery #1316). No cambia la versión.
+
 ## 2026-12-28 · Express Admin 1.1.14 (62)
 
 - APK pedida por el propietario para que la app del panel se actualice desde ella misma. Trae lo que la web ya tenía desde el #425: precios separados por entorno, formas de pedir, Socure o fotos a mano, una sola foto del conductor y motivos en español. Falta la prueba en teléfono.
