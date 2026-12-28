@@ -1,3 +1,7 @@
+## 2026-12-28 · Precios separados en Prueba y Producción
+
+- «Servicios y precios» sigue el selector Prueba/Producción en todas sus pestañas: tarifas, tramos, lugares, horarios (nocturna), demanda, cancelación, redondeo y botones de oferta. Lo que se cambia en un entorno no toca el otro. Antes Prueba mostraba y usaba los precios de Producción (migración `20270202000000_cobros_por_entorno` de Expressdelivery). La lluvia conserva su propio selector. No cambia la versión.
+
 ## 2026-12-27 · Carnés: Gemini primero y motivo «aspecto raro»
 
 - Ficha del conductor y «Revisión de documentos»: una sola foto de la persona, «Foto de perfil», que es también la del reconocimiento facial. La «Selfie» del carné ya no sale aparte; al aprobar la foto de perfil queda aprobada también esa copia (migración `20270131000000_una_sola_foto_de_perfil` de Expressdelivery).

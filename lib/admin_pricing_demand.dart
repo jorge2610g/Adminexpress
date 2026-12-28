@@ -9,16 +9,16 @@ import 'core/admin_friendly_error.dart';
 import 'core/admin_ui.dart';
 import 'core/supabase_client.dart';
 
-// El servidor cotiza siempre con los ajustes de Producción, para todas las ciudades y cuentas.
-const _channel = 'production';
-
 /// Precio por demanda. Los nombres guardados de cada multiplicador están corridos un nivel:
 /// `elevated_multiplier` es «Elevada», `high_multiplier` «Media», `critical_multiplier` «Alta»
 /// y `max_multiplier` «Crítica» (y el tope).
 class AdminPricingDemandTab extends StatefulWidget {
-  const AdminPricingDemandTab({super.key, required this.zoneId, this.showSummary = false});
+  const AdminPricingDemandTab({super.key, required this.zoneId, this.showSummary = false, this.channel = 'production'});
 
   final String? zoneId;
+
+  /// Prueba y Producción guardan sus propios ajustes de demanda.
+  final String channel;
 
   /// El conteo de 30 días solo lo entrega el servidor al administrador central.
   final bool showSummary;
@@ -46,7 +46,7 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
   @override
   void didUpdateWidget(covariant AdminPricingDemandTab old) {
     super.didUpdateWidget(old);
-    if (old.zoneId != widget.zoneId || old.showSummary != widget.showSummary) {
+    if (old.zoneId != widget.zoneId || old.channel != widget.channel || old.showSummary != widget.showSummary) {
       settings = null;
       error = null;
       _load();
@@ -63,7 +63,7 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
     });
     try {
       final raw = await supabase
-          .rpc('admin_demand_summary_v1', params: {'p_channel': _channel, 'p_zone_id': widget.zoneId, 'p_days': 30});
+          .rpc('admin_demand_summary_v1', params: {'p_channel': widget.channel, 'p_zone_id': widget.zoneId, 'p_days': 30});
       final found = Map<String, dynamic>.from(raw as Map);
       if (mounted && load == _summaryLoad) setState(() => summary = found);
     } catch (e) {
@@ -91,7 +91,7 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
     if (error != null) setState(() => error = null);
     try {
       final raw = await supabase.rpc('admin_dynamic_pricing_qa_state_scoped',
-          params: {'p_zone_id': widget.zoneId, 'p_channel': _channel});
+          params: {'p_zone_id': widget.zoneId, 'p_channel': widget.channel});
       final found = raw is Map && raw['settings'] is Map ? Map<String, dynamic>.from(raw['settings'] as Map) : null;
       // Sin todos los ajustes del servidor no se muestra ni se guarda nada.
       if (found == null ||
@@ -119,7 +119,7 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
     setState(() => saving = true);
     var message = done;
     try {
-      await supabase.rpc('admin_update_dynamic_pricing_settings', params: {'p_channel': _channel, ...params});
+      await supabase.rpc('admin_update_dynamic_pricing_settings', params: {'p_channel': widget.channel, ...params});
       await _load();
     } catch (e) {
       message = 'No se pudo guardar: ${friendlyError(e)}';

@@ -50,7 +50,8 @@ void main() {
         .allMatches(environmentBlock!.group(1)!)
         .map((match) => int.parse(match.group(0)!))
         .toSet();
-    expect(environmentIndices, contains(35));
+    // Precios: servicios, lugares y cobros, y demanda se ven por Prueba o Producción.
+    expect(environmentIndices, containsAll([8, 16, 28, 35]));
   });
 
   test('el menú reúne en 18 módulos todas las pantallas y no repite ninguna', () {

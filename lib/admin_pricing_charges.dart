@@ -15,12 +15,12 @@ class AdminPricingChargesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AdminModulePage(children: [
         AdminZoneCancellationFeesEditor(
-            key: ValueKey('cancellation-fees-${data.zoneId}'), channel: 'production', zone: data.zone),
+            key: ValueKey('cancellation-fees-${data.zoneId}'), channel: data.channel, zone: data.zone),
         AdminFareRoundingEditor(
-            key: ValueKey('fare-rounding-${data.currency}'), channel: 'production', currencyCode: data.currency),
+            key: ValueKey('fare-rounding-${data.currency}'), channel: data.channel, currencyCode: data.currency),
         AdminDriverQuickOffersEditor(
             key: ValueKey('quick-offers-${data.zoneId}'),
-            channel: 'production',
+            channel: data.channel,
             zone: data.zone,
             services: data.services),
       ]);

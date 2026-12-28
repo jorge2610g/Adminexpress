@@ -38,9 +38,9 @@ class AdminPricingPlacesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AdminModulePage(children: [
-        _Places(key: ValueKey('places-${data.zoneId}'), data: data),
+        _Places(key: ValueKey('places-${data.channel}-${data.zoneId}'), data: data),
         AdminTimeFaresEditor(
-            key: ValueKey('time-fares-${data.zoneId}'), channel: 'production', zone: data.zone, services: data.services),
+            key: ValueKey('time-fares-${data.zoneId}'), channel: data.channel, zone: data.zone, services: data.services),
         if (_measuresRain) ...[
           const AdminRuleNote('Por ahora solo mide el clima de Trinidad.', icon: Icons.beach_access_outlined),
           const Padding(padding: EdgeInsets.only(bottom: 14), child: AdminRainStatusCard()),
@@ -85,7 +85,7 @@ class _PlacesState extends State<_Places> {
 
   Future<void> _load() async {
     try {
-      final found = rowList(await supabase.rpc('admin_special_fare_list', params: {'p_zone_id': d.zoneId}));
+      final found = rowList(await supabase.rpc('admin_special_fare_list', params: {'p_zone_id': d.zoneId, 'p_channel': d.channel}));
       if (mounted) {
         setState(() {
           rows = found;
@@ -113,7 +113,7 @@ class _PlacesState extends State<_Places> {
 
   Future<bool> _save(Map<String, dynamic> params) async {
     try {
-      await supabase.rpc('admin_upsert_special_fare_zone', params: params);
+      await supabase.rpc('admin_upsert_special_fare_zone', params: {...params, 'p_channel': d.channel});
       return true;
     } catch (e) {
       if (mounted) showPricingError(context, e);
