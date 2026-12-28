@@ -2417,6 +2417,7 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
   Map<String, dynamic> summary = const {};
   List<Map<String, dynamic>> zones = const [];
   String _tab = 'Resumen';
+  bool _madeDriver = false;
 
   final fullName = TextEditingController();
   final phone = TextEditingController();
@@ -2533,6 +2534,63 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
     }
   }
 
+  /// Aún no es conductor (o dejó un registro a medias).
+  bool get _canMakeDriver {
+    final driver = _map(detail['driver']);
+    return widget.central && accountStatus == 'active' && !_madeDriver &&
+        (driver.isEmpty || driver['approval_status'] == 'pending');
+  }
+
+  Future<void> _makeDriver() async {
+    var city = zones.any((z) => z['id']?.toString() == zoneId) ? zoneId : null;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (_, setLocal) => AlertDialog(
+          title: Text('Pasar a $_name a conductor'),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('En su perfil le aparecerá la opción de conducir, aunque el registro de la ciudad esté apagado. '
+                  'No podrá recibir pedidos hasta que lo apruebes.'),
+              const SizedBox(height: 14),
+              AdminDropdownField<String>(
+                initialValue: city,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Ciudad donde conducirá'),
+                items: [
+                  for (final z in zones)
+                    DropdownMenuItem(value: z['id']?.toString(), child: Text(_text(z['city'], _text(z['name'])))),
+                ],
+                onChanged: (v) => setLocal(() => city = v),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: city == null ? null : () => Navigator.pop(ctx, true), child: const Text('Pasar a conductor')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted || saving) return;
+    setState(() { saving = true; error = null; });
+    try {
+      await _rpc('admin_make_driver_v1', {'p_user_id': widget.userId, 'p_zone_id': city, 'p_channel': widget.channel});
+      changed = true;
+      _madeDriver = true;
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('$_name ya está en Conductores › Por aprobar.')));
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = friendlyError(e));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   String get _name => _text(_map(detail['user'])['full_name'], _text(_map(detail['user'])['email'], 'Cliente'));
   bool get _money => summary['money'] == true;
   String get _currency => _text(summary['currency_code'], '');
@@ -2578,6 +2636,11 @@ class _UserEditorDialogState extends State<_UserEditorDialog> {
         if (accountStatus != 'active') act('Activar cuenta', Icons.check_rounded, 'active', main: true),
         if (accountStatus == 'active') act('Suspender', Icons.schedule_rounded, 'suspended'),
         if (accountStatus != 'blocked') act('Bloquear', Icons.block_rounded, 'blocked', danger: true),
+        if (_canMakeDriver)
+          OutlinedButton.icon(
+              onPressed: saving ? null : _makeDriver,
+              icon: const Icon(Icons.two_wheeler_rounded, size: 18),
+              label: const Text('Pasar a conductor')),
       ]),
       const SizedBox(height: 12),
       PersonFigures([
