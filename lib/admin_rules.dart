@@ -79,7 +79,7 @@ const adminRuleTexts = <String, (String, String)>{
   // Se eligen con una lista, no con un interruptor; aquí solo su nombre para el registro.
   'auto_approval_shadow_enabled': ('Aprobación automática (anotar)', ''),
   'auto_approval_real_enabled': ('Aprobación automática', ''),
-  'didit_id_reader_enabled': ('Revisar con Didit los carnés dudosos', ''),
+  'didit_id_reader_enabled': ('Usar Didit en emergencias con el carné', ''),
   'socure_docv_enabled': ('Verificar identidad con Socure (Chile)', ''),
   'passenger_service_bar_enabled': ('Inicio con barra de servicios', ''),
 };

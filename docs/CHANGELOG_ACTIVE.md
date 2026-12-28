@@ -1,5 +1,6 @@
 ## 2026-12-27 · Carnés: Gemini primero y motivo «aspecto raro»
 
+- «Quién lee el carné» explica la regla nueva: Didit solo entra en emergencias (el carné sigue dudoso tras 2 repeticiones o Gemini no responde). Antes entraba con cualquier duda.
 - En «Quién lee el carné» se elige «Gemini, y Didit si hay dudas» o «Solo Gemini», que es como trabaja ahora el servidor. El motivo `odd_look` sale con palabras. Mismo interruptor (`didit_id_reader_enabled`); no enciende nada. No cambia la versión.
 
 ## 2026-12-27 · Interruptor «Revisar la foto de perfil del conductor»
