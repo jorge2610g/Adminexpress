@@ -18,7 +18,7 @@ class AdminManualIdentityPage extends StatelessWidget {
         Text('Verificación manual',
           style:Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height:6),
-        const Text('Un administrador verifica el carné y la selfie. '
+        const Text('Un administrador verifica el carné y la foto de perfil. '
           'Puede aprobar, rechazar o reactivar fotografías por separado.'),
         const SizedBox(height:16),
         AdminBoliviaKycPanel(channel:channel,countryCode:countryCode),

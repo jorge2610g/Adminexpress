@@ -779,7 +779,7 @@ class AdminIdentitySecurityPage extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Para revisar, aprobar, rechazar o reactivar por separado '
-                    'el frente, reverso y la selfie de un conductor, '
+                    'el frente, reverso y la foto de perfil de un conductor, '
                     'usa la pestaña «Revisión de documentos». '
                     'Las solicitudes de Prueba y Producción se gestionan '
                     'por separado.',

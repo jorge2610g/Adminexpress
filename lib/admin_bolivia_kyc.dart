@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'admin_driver_face_photo.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
 
@@ -69,10 +70,15 @@ class _AdminBoliviaKycPanelState extends State<AdminBoliviaKycPanel> {
     if (mounted) setState(() { _future = _load(); });
   }
 
+  Map<String,dynamic> _slotPart(Map<String,dynamic> doc,String slot) {
+    final parts=_map(doc['review_parts']);
+    return slot=='profile'
+      ? driverFacePhotoPart(parts,doc['profile_photo_path']) : _map(parts[slot]);
+  }
+
   String _slotLabel(String slot) => switch (slot) {
     'front' => 'Frente del carné',
     'back' => 'Reverso del carné',
-    'selfie' => 'Fotografía facial',
     _ => 'Foto de perfil',
   };
 
@@ -91,7 +97,7 @@ class _AdminBoliviaKycPanelState extends State<AdminBoliviaKycPanel> {
     int expectedVersion,
   ) async {
     if (_busy) return null;
-    final current = _map(_map(doc['review_parts'])[slot]);
+    final current = _slotPart(doc,slot);
     final oldStatus = _text(current['status']);
     if (oldStatus == nextStatus) return doc;
     final reasonController=TextEditingController();
@@ -225,8 +231,8 @@ class _AdminBoliviaKycPanelState extends State<AdminBoliviaKycPanel> {
     final slots=<String,String>{
       'front':'front_object_path',
       'back':'back_object_path',
-      'selfie':'selfie_object_path',
-      // Bolivia uses the verified selfie as the profile photograph.
+      // La foto de perfil es también la del reconocimiento facial.
+      'profile':'profile_photo_path',
     };
     for(final entry in slots.entries){
       final objectPath=_text(document[entry.value]);
@@ -281,7 +287,7 @@ class _AdminBoliviaKycPanelState extends State<AdminBoliviaKycPanel> {
                 style:const TextStyle(fontSize:16,fontWeight:FontWeight.w800)),
               const SizedBox(height:6),
               Builder(builder:(context) {
-                final part=_map(parts[slot]);
+                final part=_slotPart(currentDocument,slot);
                 final current=_text(part['status']).isEmpty
                   ? 'pending':_text(part['status']);
                 final version=int.tryParse(_text(part['version']))??0;
@@ -414,7 +420,7 @@ class _AdminBoliviaKycPanelState extends State<AdminBoliviaKycPanel> {
             const Text('Verificación manual de identidad',
               style:TextStyle(fontWeight:FontWeight.w800,fontSize:18)),
             const SizedBox(height:8),
-            const Text('Revisa cada fotografía del carné y la selfie '
+            const Text('Revisa cada fotografía del carné y la foto de perfil '
               'por separado. Puedes reactivar rechazos por error.'),
             const SizedBox(height:18),
               Row(children:[
