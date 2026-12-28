@@ -13,6 +13,7 @@ import 'core/admin_dropdown_field.dart';
 
 import 'core/supabase_client.dart';
 import 'admin_auto_approval_section.dart';
+import 'admin_driver_face_photo.dart';
 import 'admin_customers_board.dart';
 import 'admin_module_ui.dart';
 import 'admin_passenger_identity.dart';
@@ -1141,7 +1142,9 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     if (documentId == null || documentId.isEmpty) return;
 
     final parts = _map(document['review_parts']);
-    final entry = _map(parts[slot]);
+    final entry = slot == 'profile'
+        ? driverFacePhotoPart(parts, _map(detail['driver'])['profile_photo_path'])
+        : _map(parts[slot]);
     final version = int.tryParse(_text(entry['version'], '0')) ?? 0;
     final label = _identityPartLabel(slot);
     final rejecting = newStatus == 'rejected';
@@ -1257,11 +1260,10 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     String slot,
   ) {
     final parts = _map(document['review_parts']);
-    final entry = _map(parts[slot]);
-    var path = _text(entry['path'], '');
-    if (slot == 'profile' && path.isEmpty) {
-      path = _text(_map(detail['driver'])['profile_photo_path'], '');
-    }
+    final entry = slot == 'profile'
+        ? driverFacePhotoPart(parts, _map(detail['driver'])['profile_photo_path'])
+        : _map(parts[slot]);
+    final path = _text(entry['path'], '');
     if (path.isEmpty) return const SizedBox.shrink();
 
     final status = _text(entry['status'], 'pending').toLowerCase();
@@ -2015,7 +2017,8 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     final qa = _map(detail['qa']);
     final partner = _map(detail['partner']);
 
-    // Una sola rejilla, en el orden de la maqueta: perfil, carné, licencia y selfie.
+    // Una sola rejilla, en el orden de la maqueta: perfil, carné y licencia. La foto de perfil es
+    // también la del reconocimiento facial: la copia del carné no sale aparte.
     const slots = ['front', 'back', 'selfie'];
     const slotOrder = {'profile': 0, 'front': 1, 'back': 2, 'selfie': 5};
     final photoCards = <(int, Widget)>[];
@@ -2034,7 +2037,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
           if (parts.containsKey(slot)) photoCards.add((slotOrder[slot]!, _licensePartReviewCard(doc, slot, generic: true)));
         }
       } else if (manual) {
-        for (final slot in const ['profile', ...slots]) {
+        for (final slot in const ['profile', 'front', 'back']) {
           final card = _identityPartReviewCard(doc, slot);
           if (card is SizedBox) continue;
           if (slot == 'profile') hasProfileCard = true;

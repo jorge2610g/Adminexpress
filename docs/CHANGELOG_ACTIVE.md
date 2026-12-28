@@ -1,5 +1,6 @@
 ## 2026-12-27 · Carnés: Gemini primero y motivo «aspecto raro»
 
+- Ficha del conductor y «Revisión de documentos»: una sola foto de la persona, «Foto de perfil», que es también la del reconocimiento facial. La «Selfie» del carné ya no sale aparte; al aprobar la foto de perfil queda aprobada también esa copia (migración `20270131000000_una_sola_foto_de_perfil` de Expressdelivery).
 - «Quién lee el carné» explica la regla nueva: Didit solo entra en emergencias (el carné sigue dudoso tras 2 repeticiones o Gemini no responde). Antes entraba con cualquier duda.
 - En «Quién lee el carné» se elige «Gemini, y Didit si hay dudas» o «Solo Gemini», que es como trabaja ahora el servidor. El motivo `odd_look` sale con palabras. Mismo interruptor (`didit_id_reader_enabled`); no enciende nada. No cambia la versión.
 

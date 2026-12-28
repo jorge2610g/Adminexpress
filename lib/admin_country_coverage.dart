@@ -262,7 +262,7 @@ class _AdminCountryCoveragePageState
                         color: Color(0xFF14804A)),
                     title: Text('Identidad: verificación manual'),
                     subtitle: Text(
-                      'Carné frontal, reverso y selfie. La revisión '
+                      'Carné frontal, reverso y foto de perfil. La revisión '
                       'se gestiona en Verificación de identidad. '
                       'La verificación con Didit y por SMS está retirada.',
                     ),
