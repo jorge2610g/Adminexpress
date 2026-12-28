@@ -683,9 +683,9 @@ class AdminApprovalModeCard extends StatelessWidget {
       AdminDropdownField<bool>(
         key: ValueKey('reader-${on('didit_id_reader_enabled')}-$environment-$zoneId'),
         initialValue: on('didit_id_reader_enabled'),
-        decoration: const InputDecoration(helperText: 'Didit cobra US\$ 0,20 y solo revisa los dudosos o de aspecto raro.'),
+        decoration: const InputDecoration(helperText: 'Didit cobra US\$ 0,20 y solo entra en emergencias: si el carné sigue dudoso tras 2 repeticiones o Gemini no responde.'),
         items: const [
-          DropdownMenuItem(value: true, child: Text('Gemini, y Didit si hay dudas')),
+          DropdownMenuItem(value: true, child: Text('Gemini, y Didit en emergencias')),
           DropdownMenuItem(value: false, child: Text('Solo Gemini')),
         ],
         onChanged: editable ? (v) => set({'didit_id_reader_enabled': v == true}) : null,
