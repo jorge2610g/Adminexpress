@@ -1,3 +1,7 @@
+## 2026-12-28 · Express Admin 1.1.14 (62)
+
+- APK pedida por el propietario para que la app del panel se actualice desde ella misma. Trae lo que la web ya tenía desde el #425: precios separados por entorno, formas de pedir, Socure o fotos a mano, una sola foto del conductor y motivos en español. Falta la prueba en teléfono.
+
 ## 2026-12-28 · Precios separados en Prueba y Producción
 
 - «Servicios y precios» sigue el selector Prueba/Producción en todas sus pestañas: tarifas, tramos, lugares, horarios (nocturna), demanda, cancelación, redondeo y botones de oferta. Lo que se cambia en un entorno no toca el otro. Antes Prueba mostraba y usaba los precios de Producción (migración `20270202000000_cobros_por_entorno` de Expressdelivery). La lluvia conserva su propio selector. No cambia la versión.
