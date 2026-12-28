@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'admin_marketplace_phase2.dart';
 import 'admin_service_photos.dart';
+import 'admin_service_track.dart';
 import 'admin_services_model.dart';
 import 'core/admin_map_tiles.dart';
 import 'core/admin_friendly_error.dart';
@@ -948,6 +949,19 @@ class _ServiceDialogState extends State<ServiceDialog> {
         LayoutBuilder(builder: (context, box) {
           final left = [
             if (const {'busca', 'asig', 'curso'}.contains(p['state'])) _ServiceMap(key: ValueKey('map-${p['id']}-${p['state']}'), row: p),
+            if (const {'fin', 'canc'}.contains(p['state']))
+              _section('Mapa del ${serviceNoun(p)}', Icons.map_rounded, [
+                ServiceTrackCard(key: ValueKey('track-${p['id']}'), row: p, channel: widget.channel, onExpand: (child) => showDialog<void>(
+                  context: context,
+                  builder: (context) => _Shell(
+                    title: 'Mapa del ${serviceNoun(p)}',
+                    subtitle: '${kind.name} #${p['ref']} · ${serviceDetailOrigin(p)} → ${serviceTo(p)}',
+                    width: 1040,
+                    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))],
+                    children: [child],
+                  ),
+                )),
+              ]),
             _route(p),
             if (photos != null)
               _section(serviceHasMerchant(p) ? 'Fotos del pedido' : 'Fotos del envío', Icons.photo_camera_outlined,
@@ -1262,12 +1276,6 @@ class _Steps extends StatelessWidget {
       }),
     );
   }
-}
-
-LatLng? servicePoint(Object? lat, Object? lng) {
-  final a = lat is num ? lat.toDouble() : double.tryParse(svText(lat)), b = lng is num ? lng.toDouble() : double.tryParse(svText(lng));
-  if (a == null || b == null || a.abs() > 90 || b.abs() > 180 || (a == 0 && b == 0)) return null;
-  return LatLng(a, b);
 }
 
 class _ServiceMap extends StatefulWidget {

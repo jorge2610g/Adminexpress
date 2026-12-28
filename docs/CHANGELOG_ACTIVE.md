@@ -1,3 +1,9 @@
+## 2026-12-28 · Mapa del viaje en terminados y cancelados, y Express Admin 1.1.16 (64)
+
+- La ficha muestra la ruta calculada, el recorrido real del conductor y dónde terminó o canceló, con «Ver mapa grande». Pedido del propietario. Antes el mapa desaparecía al cerrarse el viaje.
+- El recorrido se conserva 90 días. El teléfono del pasajero al pedir se guarda desde hoy, también 90 días, y solo lo ve el panel (migración `20270206000000_mapa_del_viaje` de Expressdelivery).
+- APK pedida por el propietario. Lleva también «Pasar a conductor» (#439). Falta la prueba en teléfono.
+
 ## 2026-12-28 · A los conductores los puede registrar el administrador
 
 - Ficha del cliente: botón «Pasar a conductor» (solo central). Elige la ciudad; la persona queda en Conductores › Por aprobar y no se le envía ningún aviso.

@@ -122,7 +122,7 @@ Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciu
 
 **Formas de pedir un viaje:** interruptor en «Reglas de viajes» (R18). Un viaje puede no tener precio («Sin precio todavía»; al asignarlo a mano hay que escribir la tarifa, P6b) o no tener destino ni precio («Sin destino», «Precio acordado entre ellos», sin forma de pago ni PIN, P3b). Datos de ejemplo.
 
-**«Mapa del viaje» (P24 a P27, 2026-12-28): PROPUESTA sin aprobar, no está en el panel.** En viajes terminados y cancelados muestra recogida, destino, ruta calculada, recorrido real del conductor y dónde canceló o terminó. El recorrido sale de `trip_location_points`, que se guarda 90 días. «Teléfono del pasajero al pedir» no se puede mostrar hoy: el servidor lo comprueba y lo borra (`ride_pickup_near_guard_v1`). Datos de ejemplo.
+**«Mapa del viaje» (P24 a P27, 2026-12-28):** en viajes, envíos y pedidos terminados o cancelados (`lib/admin_service_track.dart`, función `admin_service_track_v1`). Recogida, destino, ruta calculada, recorrido real del conductor y dónde canceló o terminó. Si el último punto es viejo dice «Última ubicación». Si canceló otra persona dice «Aquí estaba al cancelarse». El recorrido y el teléfono del pasajero al pedir se guardan 90 días; este último, desde el 2026-12-28. Datos de ejemplo.
 
 ## Cambiar la maqueta
 

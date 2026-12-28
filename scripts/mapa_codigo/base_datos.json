@@ -1025,6 +1025,12 @@
    "admin_users",
    "users"
   ],
+  "admin_make_driver_v1": [
+   "driver_admin_invites",
+   "driver_profiles",
+   "service_zones",
+   "users"
+  ],
   "admin_map_follow_cards_set_v1": [
    "app_settings"
   ],
@@ -1848,6 +1854,11 @@
    "ride_requests",
    "trips",
    "users"
+  ],
+  "admin_service_track_v1": [
+   "ride_request_device_points",
+   "trip_location_points",
+   "trips"
   ],
   "admin_services_list_v1": [
    "delivery_requests",
@@ -2870,6 +2881,11 @@
    "delivery_requests",
    "trips"
   ],
+  "didit_emergency_v1": [
+   "app_settings",
+   "document_review_jobs",
+   "driver_auto_approval_decisions"
+  ],
   "didit_month_usage_v1": [
    "app_settings",
    "document_review_jobs"
@@ -3051,6 +3067,12 @@
    "ride_request_views",
    "ride_requests"
   ],
+  "driver_carries_parcels_v1": [
+   "driver_parcel_vehicle_grants",
+   "driver_profiles",
+   "driver_vehicles",
+   "driver_work_permissions"
+  ],
   "driver_championships_for_driver": [
    "driver_championships",
    "driver_profiles",
@@ -3117,7 +3139,8 @@
   "driver_document_retry_open_v1": [
    "driver_document_requirements",
    "driver_documents",
-   "driver_profiles"
+   "driver_profiles",
+   "service_zones"
   ],
   "driver_fixed_on_v1": [
    "driver_work_modes"
@@ -3350,6 +3373,13 @@
   "driver_quick_offer_steps": [
    "driver_quick_offer_rules"
   ],
+  "driver_registration_allowed_v1": [
+   "driver_admin_invites",
+   "driver_profiles",
+   "identity_verifications",
+   "service_countries",
+   "service_zones"
+  ],
   "driver_release_scheduled_ride_v1": [
    "driver_profiles",
    "ride_requests",
@@ -3418,6 +3448,11 @@
   "driver_ride_counts_v1": [
    "ride_requests"
   ],
+  "driver_ride_merchant_logo_v1": [
+   "marketplace_courier_requests",
+   "marketplace_merchants",
+   "trips"
+  ],
   "driver_ride_money_v1": [
    "benefit_coupon_reservations",
    "benefit_programs",
@@ -3426,6 +3461,9 @@
   "driver_scheduled_reservation_v1": [
    "ride_requests",
    "users"
+  ],
+  "driver_set_work_service_v1": [
+   "driver_profiles"
   ],
   "driver_shipment_photo_v1": [
    "ride_requests",
@@ -3512,6 +3550,9 @@
   "driver_work_permission_allowed": [
    "driver_profiles",
    "driver_work_permissions"
+  ],
+  "driver_work_service_on": [
+   "driver_profiles"
   ],
   "driver_work_settings_v1": [
    "driver_work_settings",
@@ -3698,6 +3739,9 @@
   "fare_rounding_increment": [
    "fare_rounding_currency_policies"
   ],
+  "fare_rules_seed_preview_v1": [
+   "fare_rules"
+  ],
   "fare_special_zones_check_service": [
    "service_catalog"
   ],
@@ -3836,6 +3880,9 @@
   ],
   "hold_extra_moto_trip": [
    "extra_trip_holds"
+  ],
+  "identity_look_text_v1": [
+   "document_review_jobs"
   ],
   "is_active_audit_user": [
    "audit_test_group_members",
@@ -4982,6 +5029,12 @@
    "ride_dispatch_attempts",
    "ride_requests"
   ],
+  "my_driver_signup_state_v1": [
+   "driver_admin_invites",
+   "driver_profiles",
+   "service_zones",
+   "users"
+  ],
   "my_driver_subscription_state": [
    "driver_subscription_history"
   ],
@@ -5050,7 +5103,8 @@
    "audit_test_group_members",
    "audit_test_groups",
    "driver_profiles",
-   "driver_vehicles"
+   "driver_vehicles",
+   "ride_requests"
   ],
   "notification_campaign_dispatch_internal": [
    "audit_test_group_members",
@@ -5125,10 +5179,6 @@
    "ride_requests"
   ],
   "parcel_driver_can_carry": [
-   "driver_parcel_vehicle_grants",
-   "driver_profiles",
-   "driver_vehicles",
-   "driver_work_permissions",
    "ride_requests"
   ],
   "partner_add_driver": [
@@ -5422,9 +5472,9 @@
    "ride_requests",
    "trips"
   ],
-  "pg_temp.parche": [
-   "marketplace_merchants",
-   "marketplace_orders"
+  "pg_temp.patch": [
+   "service_catalog",
+   "zone_service_catalog"
   ],
   "pg_temp.patch_fn": [
    "payment_transactions",
@@ -5479,7 +5529,6 @@
    "ride_requests"
   ],
   "publish_verified_play_build": [
-   "app_releases",
    "build_jobs"
   ],
   "push_close_signed_out_devices_v1": [
@@ -5688,6 +5737,9 @@
    "driver_work_permissions",
    "users",
    "zone_service_catalog"
+  ],
+  "ride_pickup_near_guard_v1": [
+   "ride_request_device_points"
   ],
   "ride_request_matches_user_scope": [
    "ride_requests"
@@ -6411,6 +6463,7 @@
    "document_review_card_types",
    "document_review_cases",
    "document_review_jobs",
+   "driver_auto_approval_decisions",
    "driver_document_reads",
    "driver_document_requirements",
    "driver_documents",
