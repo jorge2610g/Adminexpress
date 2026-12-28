@@ -1,3 +1,9 @@
+## 2026-12-28 · A los conductores los puede registrar el administrador
+
+- Ficha del cliente: botón «Pasar a conductor» (solo central). Elige la ciudad; la persona queda en Conductores › Por aprobar y no se le envía ningún aviso.
+- «Crear cuenta» de tipo Conductor funciona aunque el registro de la ciudad esté apagado, explica el paso siguiente y dice en español cuándo el correo ya tiene cuenta (`admin-create-app-user`).
+- El interruptor «Registro de conductores en esta zona» ahora explica qué oculta. La regla está en el servidor y la app (Expressdelivery, migración `20270205000000`). No cambia la versión.
+
 ## 2026-12-28 · Express Admin 1.1.15 (63)
 
 - APK pedida por el propietario junto con Express 1.6.29 (218). Trae el ajuste de «General» del #437: el inicio ya no pide los 4 servicios. Falta la prueba en teléfono.

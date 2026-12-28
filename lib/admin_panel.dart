@@ -20,7 +20,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show ResizeMode, TransformOptions;
+    show FunctionException, ResizeMode, TransformOptions;
 
 import 'core/supabase_client.dart';
 import 'admin_passenger_verification.dart';
@@ -2286,6 +2286,13 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                       'Después, el restaurante inicia sesión y completa la solicitud de alta.',
                     ),
                   ),
+                if (accountType == 'driver')
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Queda en Conductores › Por aprobar. Luego la persona entra y completa su registro, o tú llenas sus datos en la ficha y lo apruebas. Funciona aunque el registro de la ciudad esté apagado.',
+                    ),
+                  ),
               ],
             ),
           actions: [
@@ -2346,8 +2353,13 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           );
           _refresh();
         }
+      } on FunctionException catch (error) {
+        final details = error.details;
+        _showSnack(details is Map && details['error'] != null
+            ? '${details['error']}'
+            : 'No se pudo crear la cuenta. Inténtalo de nuevo.');
       } catch (error) {
-        _showSnack('No se pudo crear la cuenta: $error');
+        _showSnack('No se pudo crear la cuenta: ${friendlyError(error)}');
       }
     }
     email.dispose();

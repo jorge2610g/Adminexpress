@@ -1830,7 +1830,7 @@ class _CityFlows {
                         : null,
                     title: const Text('Registro de conductores en esta zona'),
                     subtitle: const Text(
-                      'Si está apagado, un conductor ubicado aquí verá que Express todavía no está disponible para registrarse.',
+                      'Si está apagado, aquí nadie ve «Conducir con Express»: a los conductores los registras tú desde el panel. Los que ya son conductores siguen igual.',
                     ),
                   ),
                 ],

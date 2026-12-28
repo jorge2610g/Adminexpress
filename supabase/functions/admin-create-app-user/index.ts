@@ -69,6 +69,11 @@ Deno.serve(async req => {
     email_confirm: true,
     user_metadata: { full_name: fullName, express_account_type: accountType },
   });
+  if (createError?.code === 'email_exists' || /already been registered/i.test(createError?.message ?? '')) {
+    return respond({ error: accountType === 'driver'
+      ? 'Ese correo ya tiene cuenta. Ábrela en Clientes y usa «Pasar a conductor».'
+      : 'Ese correo ya tiene cuenta.' }, 409);
+  }
   if (createError || !created.user) return respond({ error: createError?.message ?? 'No se pudo crear la cuenta.' }, 400);
 
   const userId = created.user.id;
@@ -103,6 +108,10 @@ Deno.serve(async req => {
       country_code: zone.country_code,
     });
     if (driverError) return await rollback('No se pudo preparar el perfil de conductor.');
+    // Permite completar el registro aunque el de la ciudad esté apagado.
+    const { error: inviteError } = await admin.from('driver_admin_invites')
+      .insert({ user_id: userId, zone_id: zone.id, created_by: identity.user.id });
+    if (inviteError) return await rollback('No se pudo habilitar el registro de conductor.');
   }
 
   return respond({
