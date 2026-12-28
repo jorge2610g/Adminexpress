@@ -84,13 +84,24 @@ void main() {
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
-    expect(find.textContaining('Se ve solo cuando'), findsOneWidget);
+    expect(find.textContaining('Se ve cuando Restaurante'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('con los 4 servicios lo dice', (tester) async {
-    await pump(tester, services: {'viaje', 'envio', 'rest', 'super'});
-    expect(find.textContaining('Los 4 servicios están activos'), findsOneWidget);
+  for (final services in [
+    {'envio', 'rest'},
+    {'envio', 'super'},
+    {'viaje', 'envio', 'rest', 'super'},
+  ]) {
+    testWidgets('con $services dice que se ve', (tester) async {
+      await pump(tester, services: services);
+      expect(find.textContaining('El cliente ve estas secciones'), findsOneWidget);
+    });
+  }
+
+  testWidgets('solo con Restaurante y Súper avisa que falta otro', (tester) async {
+    await pump(tester, services: {'rest', 'super'});
+    expect(find.textContaining('junto con Viajes o Envíos'), findsOneWidget);
   });
 
   testWidgets('apagar manda la sección completa, sin perder banners', (tester) async {
