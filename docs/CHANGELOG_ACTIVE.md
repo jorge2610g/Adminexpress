@@ -1,3 +1,9 @@
+## 2026-12-29 · «Servidor ocupado» ya no se muestra como falta de internet
+
+- En Producción, «Liberar y buscar otro» chocó con la ubicación del conductor y el panel dijo que no había conexión. Si la base de datos deshace la operación (bloqueo o consulta cortada), ahora dice «El servidor estaba ocupado. Inténtalo de nuevo.»
+- En las acciones de un viaje, envío o pedido, si no llega la respuesta se avisa que el cambio puede estar hecho y que hay que revisar antes de repetir. No se reintenta solo.
+- El bloqueo se corrige en Expressdelivery con la migración `20270212000000_punto_del_recorrido_sin_bloqueo`. Sin cambio de versión ni APK.
+
 ## 2026-12-29 · Redes sociales por país y ciudad
 
 - «Redes y descarga» sigue la ciudad elegida arriba, con tres pestañas: la ciudad, todo el país y General. Pedido del propietario. Gana el enlace de la ciudad, luego el del país y luego el general; cada campo vacío dice qué enlace se está viendo, y «No mostrar» oculta ese botón en ese lugar.
