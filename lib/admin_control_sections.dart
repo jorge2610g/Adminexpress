@@ -2041,7 +2041,8 @@ class _AdminSocialLinksSettingsCardState
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const _Loading(title: 'Cargando redes sociales');
+    // Va dentro de una página que ya se desplaza: aquí no sirve _Loading, que es otra lista.
+    if (_loading) return const _SettingsCard(title: 'Redes sociales', children: [LinearProgressIndicator()]);
 
     return _SettingsCard(
       title: 'Redes sociales',
