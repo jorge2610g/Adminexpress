@@ -785,7 +785,7 @@ class AdminAutoApprovalPage extends StatelessWidget {
         after: (context, rules, environment) => [
           AdminApprovalModeCard(rules: rules, environment: environment, zoneId: zoneId, canEdit: canEdit, reader: true),
           AdminSocureModeCard(rules: rules, environment: environment, zoneId: zoneId, canEdit: canEdit),
-          AdminAutoApprovalSection(onOpenDriver: onOpenDriver),
+          AdminAutoApprovalSection(zoneId: zoneId, onOpenDriver: onOpenDriver),
           AdminDocumentReviewSection(toolsOnly: true, canEdit: canEdit),
         ],
       );

@@ -101,8 +101,6 @@ class AdminDriverRequestsPage extends StatefulWidget {
   /// null: esta cuenta no ve documentos con dudas.
   final bool? canReviewDocuments;
 
-  /// Los documentos con dudas son los del entorno de la cuenta.
-  final String accountChannel;
   final Future<void> Function(String id)? onOpenDriver;
   final WidgetBuilder? automatic;
   final VoidCallback? onChanged;
@@ -115,7 +113,6 @@ class AdminDriverRequestsPage extends StatefulWidget {
     this.canApprove = false,
     this.canReject = false,
     this.canReviewDocuments,
-    this.accountChannel = '',
     this.onOpenDriver,
     this.automatic,
     this.onChanged,
@@ -152,11 +149,11 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
   List<Map<String, dynamic>> _rows(Object? value) =>
       [for (final e in (value as List? ?? const [])) Map<String, dynamic>.from(e as Map)];
 
-  bool get _documents => widget.canReviewDocuments != null && widget.accountChannel == widget.channel;
+  bool get _documents => widget.canReviewDocuments != null;
 
-  Future<List<AdminRequest>> _documentCases(String status) async {
+  Future<List<AdminRequest>> _documentCases(String status, String zone) async {
     if (!_documents) return const [];
-    final data = await supabase.rpc('admin_document_review_overview_v1', params: {'p_status': status, 'p_limit': 100});
+    final data = await supabase.rpc('admin_document_review_overview_v1', params: {'p_status': status, 'p_limit': 100, 'p_zone_id': zone});
     final cases = _rows((data as Map)['cases']).where((c) => status == 'pending' || c['status'] != 'pending').toList();
     final people = await loadDriverReviewPeople([for (final c in cases) '${c['id']}'], const []);
     return [for (final c in cases) AdminRequest.document(c, people)];
@@ -174,7 +171,7 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
           supabase.rpc('admin_drivers_board_v1', params: {
             'p_channel': widget.channel, 'p_zone_id': zone, 'p_search': null, 'p_tab': 'por_aprobar', 'p_limit': 200, 'p_offset': 0,
           }).then((v) => [for (final r in _rows((v as Map)['rows'])) AdminRequest.driver(r)]),
-        _documentCases(history ? 'all' : 'pending'),
+        _documentCases(history ? 'all' : 'pending', zone),
       ]);
       if (!mounted || mine != request) return;
       final all = parts.expand((e) => e).toList()..sort((a, b) => b.at.compareTo(a.at));

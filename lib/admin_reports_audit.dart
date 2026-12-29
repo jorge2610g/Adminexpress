@@ -7,17 +7,18 @@ import 'core/admin_friendly_labels.dart';
 import 'core/admin_zone_clock.dart';
 import 'core/supabase_client.dart';
 
-/// Reportes · Quién hizo qué: acciones de Producción y Prueba en una sola lista, cada una marcada.
+/// Reportes · Quién hizo qué: acciones de la ciudad y el entorno elegidos arriba. Las que no son de
+/// ninguna ciudad (ajustes generales) salen en todas, marcadas «General».
 /// El servidor solo la entrega al administrador central.
 class AdminAuditTrailPage extends StatefulWidget {
-  final bool includePreview;
-  final bool includeProduction;
+  final String channel;
+  final String? zoneId;
   final AdminSettingsRpc? rpc;
 
   /// La ciudad elegida arriba, para la cabecera.
   final String zoneName;
   const AdminAuditTrailPage(
-      {super.key, required this.includePreview, required this.includeProduction, this.rpc, this.zoneName = ''});
+      {super.key, required this.channel, required this.zoneId, this.rpc, this.zoneName = ''});
 
   @override
   State<AdminAuditTrailPage> createState() => _AdminAuditTrailPageState();
@@ -39,18 +40,11 @@ class _AdminAuditTrailPageState extends State<AdminAuditTrailPage> {
       widget.rpc != null ? widget.rpc!(name, params) : supabase.rpc(name, params: params);
 
   Future<void> _load() async {
-    final channels = [if (widget.includeProduction) 'production', if (widget.includePreview) 'preview'];
     try {
-      final results = await Future.wait(channels.map((channel) =>
-          _rpc('admin_audit_list_v2', {'p_channel': channel, 'p_limit': 200})));
-      final found = <Map<String, dynamic>>[];
-      for (var i = 0; i < channels.length; i++) {
-        final result = results[i];
-        if (result is! List) throw StateError('Respuesta de auditoría no válida');
-        for (final raw in result.whereType<Map>()) {
-          found.add({...Map<String, dynamic>.from(raw), 'source_channel': channels[i]});
-        }
-      }
+      final result = await _rpc(
+          'admin_audit_list_v2', {'p_channel': widget.channel, 'p_limit': 300, 'p_zone_id': widget.zoneId});
+      if (result is! List) throw StateError('Respuesta de auditoría no válida');
+      final found = [for (final raw in result.whereType<Map>()) Map<String, dynamic>.from(raw)];
       DateTime at(Map<String, dynamic> r) => DateTime.tryParse('${r['created_at']}') ?? DateTime(0);
       found.sort((a, b) => at(b).compareTo(at(a)));
       // Solo sirve para separar las pestañas; si falla, no se muestran.
@@ -64,7 +58,7 @@ class _AdminAuditTrailPageState extends State<AdminAuditTrailPage> {
       } catch (_) {}
       if (!mounted) return;
       setState(() {
-        rows = found.take(300).toList();
+        rows = found;
         operators = ops;
         error = null;
       });
@@ -104,9 +98,9 @@ class _AdminAuditTrailPageState extends State<AdminAuditTrailPage> {
     }
 
     return [
-      ['Fecha', 'Persona', 'Acción', 'Entorno'],
+      ['Fecha', 'Persona', 'Acción', 'Entorno', 'Ciudad'],
       for (final r in rows ?? const <Map<String, dynamic>>[])
-        [_when(r['created_at']), _who(r), _title(r), r['source_channel'] == 'preview' ? 'Prueba' : 'Producción'],
+        [_when(r['created_at']), _who(r), _title(r), widget.channel == 'preview' ? 'Prueba' : 'Producción', r['general'] == true ? 'General' : widget.zoneName],
     ].map((line) => line.map(cell).join(',')).join('\n');
   }
 
@@ -142,12 +136,12 @@ class _AdminAuditTrailPageState extends State<AdminAuditTrailPage> {
             empty: 'Sin acciones.',
             emptyIcon: Icons.history_rounded,
             row: (context, r) {
-              final test = r['source_channel'] == 'preview';
+              final test = widget.channel == 'preview';
               return AdminRow(
                 icon: test ? Icons.science_rounded : Icons.history_rounded,
                 color: test ? const Color(0xFFB54708) : const Color(0xFF2563EB),
                 title: _title(r),
-                subtitle: '${_who(r)}${test ? ' · Prueba' : ''}',
+                subtitle: '${_who(r)}${r['general'] == true ? ' · General' : ''}',
                 value: Text(_when(r['created_at']), style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
               );
             },

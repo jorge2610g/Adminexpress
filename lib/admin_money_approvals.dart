@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'core/admin_controls.dart';
-import 'admin_environment_store.dart';
 import 'admin_module_ui.dart';
 import 'admin_money_common.dart';
 import 'admin_people_board.dart';
@@ -59,17 +58,11 @@ class MoneyApprovals extends ChangeNotifier {
     return moneyByCurrency(totals);
   }
 
-  bool get _preview => AdminEnvironmentStore(channel).isPreview;
-
   Future<List<Map<String, dynamic>>> fetchWithdrawals(String status) async => moneyRows(moneyMap(await rpc(
       'admin_wallet_withdrawals_v1', {'p_zone_id': zoneId, 'p_status': status, 'p_search': null, 'p_limit': 100}))['rows']);
 
   Future<List<Map<String, dynamic>>> fetchTopups(String? status) async {
-    if (_preview) {
-      final all = await AdminEnvironmentStore(channel).previewList('wallet_topups');
-      return all.where((r) => status == null || (r['status'] ?? 'pending') == status).toList();
-    }
-    return moneyRows(await rpc('admin_topup_requests', {'p_status': status}));
+    return moneyRows(await rpc('admin_topup_requests', {'p_status': status, 'p_zone_id': zoneId, 'p_channel': channel}));
   }
 
   Future<List<Map<String, dynamic>>> _fetchCuts() async {
@@ -161,12 +154,7 @@ class MoneyApprovals extends ChangeNotifier {
     );
     if (!ok || !context.mounted) return;
     await _run(context, '${row['id']}', approved ? 'Recarga aprobada y saldo acreditado.' : 'Recarga rechazada.', () async {
-      if (_preview) {
-        await AdminEnvironmentStore(channel).previewUpsert('wallet_topups', AdminEnvironmentStore.recordKey(row),
-            {...row, 'status': status, 'resolved_at': DateTime.now().toUtc().toIso8601String()});
-      } else {
-        await rpc('admin_resolve_wallet_topup', {'p_request_id': row['id'], 'p_status': status});
-      }
+      await rpc('admin_resolve_wallet_topup', {'p_request_id': row['id'], 'p_status': status});
     });
   }
 

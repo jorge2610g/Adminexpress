@@ -152,8 +152,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   bool get _canSend => _can('notifications.send') && adminAccess['role'] != 'zone_monitor';
 
   static const Set<int> _environmentFilteredSections = <int>{
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30,
-    31, 33, 34, 35, 36, 39, 40, 41, 42, 43, 44,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30,
+    31, 33, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44,
   };
 
   String _sectionChannel(int sectionIndex) {
@@ -274,10 +274,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     10,
     11,
     12,
-    14,
     32,
     45,
-  }; // Reports, Configuración, Builds, Audit, Operadores, Enlaces
+  }; // Reports, Configuración, Builds, Operadores, Enlaces
   static bool _requiresZoneScope(int selectedSection) =>
       !_globalSections.contains(selectedSection);
 
@@ -416,6 +415,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
   Future<bool> _authorized() async {
     final savedZone = AdminDefaultZone.load();
+    // Al entrar manda el entorno de la cuenta.
+    setAdminEnvironmentHeader(null);
     final value = await supabase.rpc('admin_access_context');
     if (value is! Map) return false;
     final access = Map<String, dynamic>.from(value);
@@ -532,10 +533,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
               .rpc('admin_drivers_board_v1', params: {...scope, 'p_tab': 'por_aprobar', 'p_limit': 1}));
           waiting += (_map(drivers['counts'])['por_aprobar'] as num?)?.toInt() ?? 0;
         }
-        // Los documentos por revisar son los del entorno de esta cuenta.
-        if (channel != adminChannel || !(_centralAdmin || _can('drivers.review_documents'))) return waiting;
+        if (!(_centralAdmin || _can('drivers.review_documents'))) return waiting;
         final documents = _map(await supabase
-            .rpc('admin_document_review_overview_v1', params: {'p_status': 'pending', 'p_limit': 1}));
+            .rpc('admin_document_review_overview_v1', params: {'p_status': 'pending', 'p_limit': 1, 'p_zone_id': zone}));
         return waiting + ((_map(documents['counts'])['pending'] as num?)?.toInt() ?? 0);
       }),
       count(41, () async {
@@ -543,8 +543,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         return _list(data['tickets']).where((t) => t['last_sender_role'] == 'user').length;
       }),
       count(38, () async {
-        // La billetera solo mira el entorno de esta cuenta.
-        if (channel != adminChannel) return null;
         final data = _map(await supabase.rpc('admin_wallets_overview_v1', params: {'p_zone_id': zone}));
         int of(String key) => (_map(data[key])['count'] as num?)?.toInt() ?? 0;
         // Las recargas y los cortes de locales solo los aprueba el super administrador.
@@ -594,6 +592,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     for (final index in _environmentFilteredSections) {
       _sectionEnvironmentFilters[index] = value;
     }
+    setAdminEnvironmentHeader(value);
   }
 
   /// Todos los servicios de hoy. Si fallan, el Dashboard y el mapa siguen funcionando sin ellos.
@@ -1076,18 +1075,16 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   }
 
   Widget _scopePill() {
-    // Reportes muestra la ciudad elegida; sin ella, todas.
-    final global = !_requiresZoneScope(section) && !(section == 10 && _scopeReady);
+    // Reportes y Operadores muestran la ciudad elegida; sin ella, todas.
+    final global = !_requiresZoneScope(section) && !(const {10, 32}.contains(section) && _scopeReady);
     final shared = !_environmentFilteredSections.contains(section);
-    // Billeteras y deudas muestran siempre el entorno de la cuenta con la que se entró.
-    final account = section == 38 || section == 33;
-    final preview = account ? adminChannel == 'preview' : !shared && _sectionChannel(section) == 'preview';
+    final preview = !shared && _sectionChannel(section) == 'preview';
     return AdminScopePill(
       city: global ? 'Todas las ciudades' : _zoneLabel ?? (_scopeReady ? 'Ciudad' : 'Elige la ciudad'),
       // Lo que no se separa por entorno lo dice, para no cambiar algo real creyendo que es de prueba.
       detail: _zoneScoped
           ? (_readOnly ? 'Tu ciudad · solo lectura' : 'Tu ciudad')
-          : shared && !account
+          : shared
               ? 'Producción y Prueba'
               : preview
                   ? 'Prueba'
@@ -1653,8 +1650,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         return AdminAuditTrailPage(
           key: ValueKey('audit-$revision'),
           zoneName: _zoneNames[adminZoneId] ?? '',
-          includePreview: allowPreview,
-          includeProduction: allowProduction,
+          zoneId: adminZoneId,
+          channel: _sectionChannel(14),
         );
       case 15:
         return adminNoticeTabs(
@@ -1780,7 +1777,6 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           canApprove: _can('drivers.approve'),
           canReject: _can('drivers.reject'),
           canReviewDocuments: _centralAdmin ? _superAdminEdits : _can('drivers.review_documents') ? true : null,
-          accountChannel: adminChannel,
           onOpenDriver: _readOnly ? null : (id) => _openDriverRecord(id, 40),
           onChanged: () => _refreshAttention(force: true),
           automatic: !_centralAdmin ? null : (_) => AdminAutoApprovalPage(
@@ -1877,7 +1873,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           zoneId: adminZoneId,
         );
       case 32:
-        return const AdminOperatorsPage();
+        return AdminOperatorsPage(zoneId: adminZoneId);
       case 31:
         return AdminDeliverySettlementsPage(
           channel: _sectionChannel(31),
@@ -2167,7 +2163,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
               ]),
               AdminRuleGroup('Prueba de teléfono', ['driver_phone_test_enabled']),
             ],
-            after: (_, __, environment) => [AdminDriverPhoneTestCard(channel: environment)],
+            after: (_, __, environment) => [AdminDriverPhoneTestCard(channel: environment, zoneId: adminZoneId)],
           ),
         ),
       );

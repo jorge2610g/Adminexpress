@@ -26,7 +26,7 @@ void main() {
             'admin_report_summary_v2' => {'trips_total': 40, 'delivery_total': 3, 'emergencies': 1},
             'admin_report_detail_v1' => _detail(params!['p_zone_id'] == 'tr' ? 'BOB' : 'CLP'),
             'admin_audit_list_v2' => [
-                {'admin_user_id': 'op', 'admin_name': 'Operador Demo', 'action': 'x', 'created_at': '2026-12-01T10:00:00Z'},
+                {'admin_user_id': 'op', 'admin_name': 'Operador Demo', 'action': 'x', 'general': true, 'created_at': '2026-12-01T10:00:00Z'},
               ],
             'admin_panel_access_list' => [{'user_id': 'op', 'access_role': 'operator'}],
             _ => null,
@@ -65,7 +65,8 @@ void main() {
     calls.clear();
     await tester.tap(find.text('Hoy'));
     await tester.pumpAndSettle();
-    expect(calls.map((c) => c.$1), ['admin_report_summary_v2', 'admin_report_detail_v1']);
+    expect(calls.map((c) => c.$1), ['admin_report_detail_v1']);
+    expect(find.text('En todas las ciudades'), findsNothing);
   });
 
   testWidgets('sin ser administrador central no pide el detalle por ciudad', (tester) async {
@@ -102,11 +103,12 @@ void main() {
   });
 
   testWidgets('quién hizo qué separa operadores', (tester) async {
-    final calls = await pump(tester, (rpc) => AdminAuditTrailPage(includePreview: true, includeProduction: true, rpc: rpc));
-    expect(calls.where((c) => c.$1 == 'admin_audit_list_v2').map((c) => c.$2!['p_channel']), ['production', 'preview']);
+    final calls = await pump(tester, (rpc) => AdminAuditTrailPage(channel: 'preview', zoneId: 'iq', zoneName: 'Iquique', rpc: rpc));
+    expect(calls.where((c) => c.$1 == 'admin_audit_list_v2').map((c) => c.$2),
+        [{'p_channel': 'preview', 'p_limit': 300, 'p_zone_id': 'iq'}]);
     await tester.tap(find.text('Operadores'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Operador Demo'), findsNWidgets(2));
+    expect(find.text('Operador Demo · General'), findsOneWidget);
     await tester.tap(find.text('Sistema'));
     await tester.pumpAndSettle();
     expect(find.text('Sin acciones.'), findsOneWidget);

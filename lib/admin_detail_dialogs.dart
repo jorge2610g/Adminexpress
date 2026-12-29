@@ -2955,10 +2955,12 @@ class _TripDetailDialogState extends State<_TripDetailDialog> {
   Future<void> _reassign() async {
     List<Map<String, dynamic>> drivers;
     try {
+      // Solo los de la ciudad del viaje.
+      final zone = _map((await future)['zone'])['id'];
       drivers = _maps(await supabase.rpc(
         'admin_available_drivers_v2',
         params: {'p_channel': widget.channel},
-      ));
+      )).where((d) => zone == null || d['zone_id'] == zone).toList();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

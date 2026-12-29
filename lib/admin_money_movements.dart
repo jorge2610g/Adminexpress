@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'admin_csv_download.dart';
-import 'admin_environment_store.dart';
 import 'admin_module_ui.dart';
 import 'admin_money_common.dart';
 import 'admin_services_model.dart';
@@ -57,7 +56,6 @@ class MoneyMovementsTab extends StatefulWidget {
 class _MoneyMovementsTabState extends State<MoneyMovementsTab> {
   String period = 'today';
   DateTimeRange? custom;
-  bool allZones = false;
   List<MoneyMovement>? rows;
   /// Solo existe si los cobros cargaron: sin ellos no se muestran cifras.
   Map<String, dynamic>? summary;
@@ -113,32 +111,14 @@ class _MoneyMovementsTabState extends State<MoneyMovementsTab> {
       final data = moneyMap(await widget.rpc('admin_operator_payment_overview', {'p_zone_id': widget.zoneId, 'p_limit': 100}));
       return (moneyRows(data['recent']), {...data, 'totals_by_currency': data['paid_by_currency']});
     }
-    final environment = AdminEnvironmentStore(widget.channel);
-    if (environment.isPreview) {
-      final recent = (await environment.previewList('payment_transactions'))
-          .where((r) => _inRange(r['created_at']) && (allZones || r['zone_id']?.toString() == widget.zoneId))
-          .toList();
-      final totals = <String, num>{}, pending = <String, num>{};
-      var paid = 0, waiting = 0;
-      for (final row in recent) {
-        final currency = '${row['currency'] ?? row['currency_code'] ?? 'BOB'}';
-        totals[currency] = (totals[currency] ?? 0) + moneyNum(row['amount']);
-        if (row['status'] == 'paid' || row['status'] == 'approved') {
-          paid++;
-        } else {
-          waiting++;
-          pending[currency] = (pending[currency] ?? 0) + moneyNum(row['amount']);
-        }
-      }
-      return (recent, {'totals_by_currency': totals, 'pending_by_currency': pending, 'paid_count': paid, 'pending_count': waiting});
-    }
     final range = _bounds();
     final data = moneyMap(await widget.rpc('admin_payment_overview_v2', {
       'p_from': zoneInstant(range.from).toIso8601String(),
       'p_to': zoneInstant(range.to).toIso8601String(),
-      'p_zone_id': allZones ? null : widget.zoneId,
+      'p_zone_id': widget.zoneId,
       'p_limit': 150,
       'p_offset': 0,
+      'p_channel': widget.channel,
     }));
     return (moneyRows(data['recent']), moneyMap(data['summary']));
   }
@@ -285,14 +265,6 @@ class _MoneyMovementsTabState extends State<MoneyMovementsTab> {
                     ? '${range.start.day}/${range.start.month} – ${range.end.day}/${range.end.month}'
                     : 'Fecha'),
               ),
-            ]),
-          ),
-        if (!widget.operator)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [
-              pill('Esta ciudad', !allZones, () { allZones = false; _load(); }),
-              pill('Todas las zonas', allZones, () { allZones = true; _load(); }),
             ]),
           ),
         if (errors.isNotEmpty) moneyError(errors.join('\n'), _load),

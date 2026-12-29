@@ -6,7 +6,10 @@ import 'core/supabase_client.dart';
 /// Historial del servicio «Probar mi teléfono» de los conductores. El interruptor está en
 /// Conductores › App del conductor. Muestra cada prueba, quién la pidió, cómo se originó y qué respondió.
 class AdminDriverPhoneTestCard extends StatefulWidget {
-  const AdminDriverPhoneTestCard({super.key, required this.channel});
+  const AdminDriverPhoneTestCard({super.key, required this.channel, this.zoneId});
+
+  /// Ciudad elegida arriba.
+  final String? zoneId;
 
   final String channel;
 
@@ -28,7 +31,7 @@ class _AdminDriverPhoneTestCardState extends State<AdminDriverPhoneTestCard> {
   @override
   void didUpdateWidget(covariant AdminDriverPhoneTestCard old) {
     super.didUpdateWidget(old);
-    if (old.channel != widget.channel) _load();
+    if (old.channel != widget.channel || old.zoneId != widget.zoneId) _load();
   }
 
   Future<void> _load() async {
@@ -36,7 +39,7 @@ class _AdminDriverPhoneTestCardState extends State<AdminDriverPhoneTestCard> {
     try {
       final raw = await supabase.rpc(
         'admin_driver_phone_tests_v1',
-        params: {'p_channel': widget.channel, 'p_limit': 50},
+        params: {'p_channel': widget.channel, 'p_limit': 50, 'p_zone_id': widget.zoneId},
       );
       final data = Map<String, dynamic>.from(raw as Map);
       if (!mounted) return;

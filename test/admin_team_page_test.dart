@@ -4,13 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:adminexpress/core/admin_controls.dart';
 
 void main() {
-  Future<void> pump(WidgetTester tester, {required List<String> calls, String? fails, bool active = true}) async {
+  Future<void> pump(WidgetTester tester, {required List<String> calls, String? fails, bool active = true, String? zoneId}) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: AdminOperatorsPage(
+          zoneId: zoneId,
           create: (body) async => {'ok': true, 'user_id': 'u2'},
           rpc: (name, params) async {
             if (name.startsWith('admin_set_')) calls.add(name == 'admin_set_panel_access_v2' ? 'acceso ${params['p_active']}' : 'permisos');
@@ -34,6 +35,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('solo salen las personas de la ciudad elegida arriba', (tester) async {
+    await pump(tester, calls: [], zoneId: 'z');
+    expect(find.text('Ana Demo'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, calls: [], zoneId: 'otra');
+    expect(find.text('Ana Demo'), findsNothing);
+  });
 
   Future<void> save(WidgetTester tester, {bool toggle = false}) async {
     await tester.tap(find.text('Permisos'));

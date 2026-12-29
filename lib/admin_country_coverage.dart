@@ -13,9 +13,14 @@ const Color _countryMuted = Color(0xFF64748B);
 class AdminCountryCoveragePage extends StatefulWidget {
   final String channel;
 
+  /// País elegido arriba. Se ven también los que aún no tienen ciudades abiertas,
+  /// porque el selector no los ofrece.
+  final String? countryCode;
+
   const AdminCountryCoveragePage({
     super.key,
     required this.channel,
+    this.countryCode,
   });
 
   @override
@@ -47,7 +52,14 @@ class _AdminCountryCoveragePageState
       );
       return rows;
     }
-    return _list(await supabase.rpc('admin_country_list'));
+    final rows = _list(await supabase.rpc('admin_country_list'));
+    final code = widget.countryCode?.trim().toUpperCase() ?? '';
+    if (code.isEmpty) return rows;
+    return rows
+        .where((row) =>
+            '${row['country_code']}'.trim().toUpperCase() == code ||
+            (row['zones_active'] ?? 0) == 0)
+        .toList();
   }
 
   /// Seed only the QA shadow store with non-sensitive country references.

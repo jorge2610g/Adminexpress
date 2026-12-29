@@ -21,3 +21,10 @@ void validateAdminDeployment() {
 }
 
 SupabaseClient get supabase => Supabase.instance.client;
+
+/// Le dice al servidor qué entorno está elegido arriba. Lo usan billeteras, deudas y
+/// documentos; el servidor solo lo acepta si la cuenta lo tiene permitido.
+void setAdminEnvironmentHeader(String? channel) {
+  final headers = supabase.rest.headers;
+  channel == null ? headers.remove('x-admin-environment') : headers['x-admin-environment'] = channel;
+}

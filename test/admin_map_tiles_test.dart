@@ -58,6 +58,6 @@ void main() {
       expect('AdminMapAttribution()'.allMatches(source).length,
           greaterThanOrEqualTo(uses), reason: file.path);
     }
-    expect(maps, 11);
+    expect(maps, 12);
   });
 }
