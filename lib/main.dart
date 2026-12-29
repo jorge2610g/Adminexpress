@@ -13,7 +13,7 @@ import 'core/session_closed_guard.dart';
 import 'core/supabase_client.dart';
 import 'partner_panel.dart';
 
-const adminExpressVersion = 'Adminexpress v1.1.16 · build 64';
+const adminExpressVersion = 'Adminexpress v1.1.17 · build 65';
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 final _messengerKey = GlobalKey<ScaffoldMessengerState>();
