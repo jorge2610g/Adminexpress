@@ -793,13 +793,16 @@ class AdminAutoApprovalPage extends StatelessWidget {
 
 /// Redes y descarga: botones de redes del menú y QR de descarga.
 class AdminLinksPage extends StatelessWidget {
-  const AdminLinksPage({super.key, required this.canEdit});
+  const AdminLinksPage({super.key, required this.canEdit, this.zoneId});
 
   final bool canEdit;
 
+  /// Ciudad elegida arriba. Las redes son por ciudad; el QR de descarga es uno solo.
+  final String? zoneId;
+
   @override
   Widget build(BuildContext context) => AdminModulePage(children: [
-        AdminSocialLinksSettingsCard(canEdit: canEdit),
+        AdminSocialLinksSettingsCard(canEdit: canEdit, zoneId: zoneId),
         AdminAppDownloadLinksCard(canEdit: canEdit),
       ]);
 }

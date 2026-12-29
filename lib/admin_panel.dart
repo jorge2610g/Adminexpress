@@ -1075,8 +1075,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   }
 
   Widget _scopePill() {
-    // Reportes y Operadores muestran la ciudad elegida; sin ella, todas.
-    final global = !_requiresZoneScope(section) && !(const {10, 32}.contains(section) && _scopeReady);
+    // Reportes, Operadores y Enlaces muestran la ciudad elegida; sin ella, todas.
+    final global = !_requiresZoneScope(section) && !(const {10, 32, 45}.contains(section) && _scopeReady);
     final shared = !_environmentFilteredSections.contains(section);
     final preview = !shared && _sectionChannel(section) == 'preview';
     return AdminScopePill(
@@ -1741,6 +1741,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       case 45:
         return AdminLinksPage(
           canEdit: adminAccess['role'] == 'super_admin' && !_readOnly,
+          zoneId: adminZoneId,
         );
       case 20:
         return AdminRulesPage(

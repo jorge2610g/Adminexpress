@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'admin_people_board.dart' show CountTabs;
 import 'admin_module_ui.dart' show AdminDialogHeader, AdminMoreOptions, AdminWide, adminTitlePadding;
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
@@ -1757,16 +1758,25 @@ String _formatDate(Object? raw) {
       minute;
 }
 
-/// Redes sociales del menú de la app (pasajero y conductor).
+typedef AdminSocialLinksLoader = Future<Map<String, dynamic>> Function(String? zoneId);
+
+/// [url] nulo: usar lo del nivel de arriba. Vacío: no mostrar ese botón ahí.
+typedef AdminSocialLinksSaver = Future<void> Function(
+    String audience, String network, String? url, String? countryCode, String? zoneId);
+
+/// Redes sociales del menú de la app (pasajero y conductor): generales, por país o por ciudad.
 ///
-/// Es configuración compartida, no de entorno: no usa AdminEnvironmentStore.
-/// Solo el super admin edita (RPC admin_app_social_links_save_v1). Los demás
-/// ven los enlaces guardados en solo lectura, leídos de la RPC pública.
-/// Un campo vacío oculta su botón en la app.
+/// Gana la ciudad, luego el país, luego lo general; se decide red por red. La ciudad es la
+/// elegida arriba en el panel. Vale igual para Prueba y Producción: no usa AdminEnvironmentStore.
+/// Solo el super admin edita (RPC admin_app_social_links_save_v1). Los demás ven los enlaces
+/// en solo lectura.
 class AdminSocialLinksSettingsCard extends StatefulWidget {
   final bool canEdit;
+  final String? zoneId;
+  final AdminSocialLinksLoader? loader;
+  final AdminSocialLinksSaver? saver;
 
-  const AdminSocialLinksSettingsCard({super.key, required this.canEdit});
+  const AdminSocialLinksSettingsCard({super.key, required this.canEdit, this.zoneId, this.loader, this.saver});
 
   @override
   State<AdminSocialLinksSettingsCard> createState() =>
@@ -1785,13 +1795,32 @@ class _AdminSocialLinksSettingsCardState
     'instagram': 'Instagram',
   };
 
+  /// De lo más específico a lo general.
+  static const _levels = ['zone', 'country', 'general'];
+
   final Map<String, TextEditingController> _controllers = {};
   final Set<String> _saving = <String>{};
+
+  /// Enlaces guardados por nivel, público y red. Sin entrada: ese nivel no dice nada.
+  Map<String, String> _saved = {};
+  Map<String, dynamic> _scope = const {};
+  late String _level = widget.zoneId == null ? 'general' : 'zone';
   bool _loading = true;
   String? _loadError;
 
   static String _key(String audience, String network) =>
       '$audience:$network';
+
+  String get _country => '${_scope['country_name'] ?? 'el país'}';
+  String get _zone => '${_scope['zone_name'] ?? 'la ciudad'}';
+
+  String _place(String level) => switch (level) { 'zone' => _zone, 'country' => _country, _ => 'general' };
+
+  List<String> get _available => [
+        if (_scope['zone_id'] != null) 'zone',
+        if (_scope['country_code'] != null) 'country',
+        'general',
+      ];
 
   @override
   void initState() {
@@ -1805,6 +1834,14 @@ class _AdminSocialLinksSettingsCardState
   }
 
   @override
+  void didUpdateWidget(covariant AdminSocialLinksSettingsCard old) {
+    super.didUpdateWidget(old);
+    if (old.zoneId == widget.zoneId) return;
+    _level = widget.zoneId == null ? 'general' : 'zone';
+    _load();
+  }
+
+  @override
   void dispose() {
     for (final controller in _controllers.values) {
       controller.dispose();
@@ -1812,40 +1849,59 @@ class _AdminSocialLinksSettingsCardState
     super.dispose();
   }
 
+  static Future<Map<String, dynamic>> _remote(String? zoneId) async =>
+      _map(await supabase.rpc('admin_app_social_links_scope_v1', params: {'p_zone_id': zoneId}));
+
+  static Future<void> _remoteSave(
+          String audience, String network, String? url, String? countryCode, String? zoneId) =>
+      supabase.rpc(
+        'admin_app_social_links_save_v1',
+        params: {
+          'p_audience': audience,
+          'p_network': network,
+          'p_url': url,
+          'p_country_code': countryCode,
+          'p_zone_id': zoneId,
+        },
+      );
+
   Future<void> _load() async {
+    final zoneId = widget.zoneId;
     setState(() {
       _loading = true;
       _loadError = null;
     });
     try {
-      final values = <String, String>{};
-      if (widget.canEdit) {
-        final rows =
-            _list(await supabase.rpc('admin_app_social_links_list_v1'));
-        for (final row in rows) {
-          values[_key(row['audience'].toString(), row['network'].toString())] =
-              (row['url'] ?? '').toString();
-        }
-      } else {
-        final raw = _map(await supabase.rpc('app_social_links_public_v1'));
-        for (final audience in _audiences.keys) {
-          final block = raw[audience];
-          if (block is! Map) continue;
-          for (final network in _networks.keys) {
-            final url = block[network];
-            if (url is String) values[_key(audience, network)] = url;
-          }
-        }
-      }
-      if (!mounted) return;
-      for (final entry in _controllers.entries) {
-        entry.value.text = values[entry.key] ?? '';
-      }
+      final data = await (widget.loader ?? _remote)(zoneId);
+      // Si mientras tanto se eligió otra ciudad, manda la última.
+      if (!mounted || zoneId != widget.zoneId) return;
+      _scope = data;
+      _saved = {
+        for (final row in _list(data['links']))
+          '${row['level']}:${_key('${row['audience']}', '${row['network']}')}': '${row['url'] ?? ''}',
+      };
+      if (!_available.contains(_level)) _level = _available.first;
+      _fill();
     } catch (e) {
-      if (mounted) setState(() => _loadError = friendlyError(e));
+      if (mounted && zoneId == widget.zoneId) _loadError = friendlyError(e);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && zoneId == widget.zoneId) setState(() => _loading = false);
     }
+  }
+
+  void _fill() {
+    for (final entry in _controllers.entries) {
+      entry.value.text = _saved['$_level:${entry.key}'] ?? '';
+    }
+  }
+
+  /// Lo que se vería sin lo de este nivel: enlace ('' si nada) y de dónde sale.
+  (String, String) _above(String key) {
+    for (final level in _levels.skip(_levels.indexOf(_level) + 1)) {
+      final url = _saved['$level:$key'];
+      if (url != null) return (url, level);
+    }
+    return ('', 'general');
   }
 
   String? _validate(String url) {
@@ -1859,10 +1915,11 @@ class _AdminSocialLinksSettingsCardState
     return null;
   }
 
-  Future<void> _saveField(String audience, String network) async {
+  Future<void> _save(String audience, String network, String? url) async {
     final key = _key(audience, network);
-    final url = _controllers[key]!.text.trim();
-    final problem = _validate(url);
+    final level = _level;
+    final saved = '$level:$key';
+    final problem = _validate(url ?? '');
     if (problem != null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(problem)));
@@ -1870,22 +1927,33 @@ class _AdminSocialLinksSettingsCardState
     }
     setState(() => _saving.add(key));
     try {
-      final row = _map(await supabase.rpc(
-        'admin_app_social_links_save_v1',
-        params: {
-          'p_audience': audience,
-          'p_network': network,
-          'p_url': url,
-        },
-      ));
+      await (widget.saver ?? _remoteSave)(
+        audience,
+        network,
+        url,
+        level == 'country' ? '${_scope['country_code']}' : null,
+        level == 'zone' ? '${_scope['zone_id']}' : null,
+      );
       if (!mounted) return;
-      _controllers[key]!.text = (row['url'] ?? url).toString();
+      if (url == null) {
+        _saved.remove(saved);
+      } else {
+        _saved[saved] = url;
+      }
+      if (_level == level) _controllers[key]!.text = url ?? '';
+      final above = _above(key);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            url.isEmpty
-                ? 'Enlace quitado: su botón no se mostrará en la app.'
-                : 'Enlace guardado.',
+            url == null
+                ? above.$1.isEmpty
+                    ? 'Enlace quitado: su botón no se mostrará en ${_place(level)}.'
+                    : 'Listo: en ${_place(level)} se ve el enlace ${_from(above.$2)}.'
+                : url.isEmpty
+                    ? level == 'general'
+                        ? 'Enlace quitado: su botón no se mostrará en la app.'
+                        : 'Su botón no se mostrará en ${_place(level)}.'
+                    : 'Enlace guardado.',
           ),
         ),
       );
@@ -1896,38 +1964,78 @@ class _AdminSocialLinksSettingsCardState
     }
   }
 
+  String _from(String level) => level == 'general' ? 'general' : 'de ${_place(level)}';
+
   Widget _linkField(String audience, String network) {
     final key = _key(audience, network);
     final saving = _saving.contains(key);
+    final scoped = _level != 'general';
+    final own = _saved['$_level:$key'];
+    final hidden = scoped && own == '';
+    final (aboveUrl, aboveLevel) = _above(key);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _controllers[key],
-              enabled: widget.canEdit,
-              decoration: InputDecoration(
-                labelText: _networks[network],
-                hintText: 'https://',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: TextField(
+                key: ValueKey('social-$key'),
+                controller: _controllers[key],
+                enabled: widget.canEdit && !hidden,
+                decoration: InputDecoration(
+                  labelText: _networks[network],
+                  hintText: 'https://',
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          AdminSmallButtons(child: FilledButton(
-            onPressed: !widget.canEdit || saving
-                ? null
-                : () => _saveField(audience, network),
-            child: saving
-                ? const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Guardar'),
-          )),
+            const SizedBox(width: 8),
+            AdminSmallButtons(child: FilledButton(
+              key: ValueKey('social-save-$key'),
+              onPressed: !widget.canEdit || saving || hidden
+                  ? null
+                  : () {
+                      final url = _controllers[key]!.text.trim();
+                      _save(audience, network, scoped && url.isEmpty ? null : url);
+                    },
+              child: saving
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Guardar'),
+            )),
+          ],
+        ),
+        if (scoped) ...[
+          if (own == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                aboveUrl.isEmpty
+                    ? 'Sin enlace: el botón no se muestra.'
+                    : 'Se ve el ${_from(aboveLevel)}: $aboveUrl',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: _muted, fontSize: 12.5),
+              ),
+            ),
+          if (hidden || aboveUrl.isNotEmpty)
+            CheckboxListTile(
+              key: ValueKey('social-hide-$key'),
+              value: hidden,
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text('No mostrar ${_networks[network]} en ${_place(_level)}'),
+              onChanged: !widget.canEdit || saving
+                  ? null
+                  : (value) => _save(audience, network, value == true ? '' : null),
+            ),
         ],
-      ),
+      ]),
     );
   }
 
@@ -1937,9 +2045,12 @@ class _AdminSocialLinksSettingsCardState
 
     return _SettingsCard(
       title: 'Redes sociales',
-      subtitle: widget.canEdit
-          ? 'Enlaces de los botones de TikTok, Facebook e Instagram del menú de la app. Si un campo queda vacío, su botón no se muestra. Es configuración compartida por Prueba y Producción.'
-          : 'Solo el super admin puede editar estos enlaces. Aquí se ven los enlaces guardados.',
+      subtitle: [
+        if (!widget.canEdit) 'Solo el super admin puede editar estos enlaces.',
+        'Botones de TikTok, Facebook e Instagram del menú de la app. Gana el enlace de la ciudad, luego el del país y luego el general.',
+        if (widget.zoneId == null) 'Elige una ciudad arriba para poner los suyos.',
+        'Vale igual para Prueba y Producción.',
+      ].join(' '),
       children: [
         if (_loadError != null)
           Padding(
@@ -1948,17 +2059,31 @@ class _AdminSocialLinksSettingsCardState
               'No se pudieron cargar los enlaces: $_loadError',
               style: TextStyle(color: Colors.red.shade700),
             ),
-          ),
-        for (final audience in _audiences.entries) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 6, bottom: 8),
-            child: Text(
-              audience.value,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+          )
+        else ...[
+          if (_available.length > 1)
+            CountTabs(
+              tabs: [
+                for (final level in _available)
+                  (level, switch (level) { 'zone' => _zone, 'country' => 'Todo $_country', _ => 'General' }, null),
+              ],
+              value: _level,
+              onChanged: (level) => setState(() {
+                _level = level;
+                _fill();
+              }),
             ),
-          ),
-          for (final network in _networks.keys)
-            _linkField(audience.key, network),
+          for (final audience in _audiences.entries) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 8),
+              child: Text(
+                audience.value,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+            for (final network in _networks.keys)
+              _linkField(audience.key, network),
+          ],
         ],
       ],
     );

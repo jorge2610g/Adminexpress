@@ -124,6 +124,8 @@ Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciu
 
 **«Mapa del viaje» (P24 a P27, 2026-12-28):** en viajes, envíos y pedidos terminados o cancelados (`lib/admin_service_track.dart`, función `admin_service_track_v1`). Recogida, destino, ruta calculada, recorrido real del conductor y dónde canceló o terminó. Si el último punto es viejo dice «Última ubicación». Si canceló otra persona dice «Aquí estaba al cancelarse». El recorrido y el teléfono del pasajero al pedir se guardan 90 días; este último, desde el 2026-12-28. Datos de ejemplo.
 
+**Redes sociales por ciudad (Q12, 2026-12-29):** pestañas de la ciudad elegida, todo el país y General; cada campo vacío dice qué enlace se ve y «No mostrar» oculta el botón ahí. Enlaces de ejemplo. Falta rehacer la captura `Q12.webp`.
+
 ## Cambiar la maqueta
 
 Se edita en `generador/`, nunca en `proyecto/index.html`:

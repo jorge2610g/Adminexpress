@@ -146,7 +146,7 @@ return{...prev(o),
  admin_notification_schedule_list_v1:()=>[{id:'s1',label:'Almuerzo',title:'¿Ya almorzaste?',body:'Pide ahora',audience:'passengers',kind:'daily',time_of_day:'12:30',next_run_local:'2026-12-25 12:30',timezone:'America/Santiago',active:true,recent_runs:[]}],
  admin_live_meeting_get_v1:()=>({active:false}),
  admin_driver_tutorials_v1:()=>({zones:[{id:x.iq,name:'Iquique'}],tutorials:[{id:'t1',title:'Cómo recibir tu primer viaje',duration_seconds:160,views:41,completed:33,category:'primeros_pasos',sort_order:0,published:true,required:true,zone_ids:[]}]}),
- app_social_links_public_v1:()=>[],admin_app_social_links_list_v1:()=>[]});}
+ admin_app_social_links_scope_v1:b=>({...(b.p_zone_id?{zone_id:b.p_zone_id,zone_name:b.p_zone_id===x.tr?'Trinidad':'Iquique',country_code:b.p_zone_id===x.tr?'BO':'CL',country_name:b.p_zone_id===x.tr?'Bolivia':'Chile'}:{}),links:['passenger','driver'].flatMap(a=>['tiktok','facebook','instagram'].map(n=>({level:'general',audience:a,network:n,url:'https://ejemplo.com/'+n})).concat(b.p_zone_id?[{level:'zone',audience:a,network:'tiktok',url:'https://ejemplo.com/ciudad'},{level:'zone',audience:a,network:'facebook',url:''}]:[]))})});}
 
 // App y pruebas: datos inventados.
 {const antes=exports.base;exports.base=x=>({...antes(x),
