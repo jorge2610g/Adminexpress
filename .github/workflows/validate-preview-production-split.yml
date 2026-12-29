@@ -115,5 +115,8 @@ jobs:
       - name: Validate scheduled push notifications contract
         run: flutter test test/admin_notification_schedules_contract_test.dart
 
+      - name: Validate social links by country and city
+        run: flutter test test/admin_social_links_scope_test.dart test/admin_social_links_contract_test.dart
+
       - name: Compile canonical Adminexpress Web
         run: flutter build web --release --base-href /

@@ -7,22 +7,23 @@ void main() {
   final panel = File('lib/admin_panel.dart').readAsStringSync();
 
   test('Enlaces y redes muestra la tarjeta de redes sociales', () {
-    expect(File('lib/admin_config_pages.dart').readAsStringSync(), contains('AdminSocialLinksSettingsCard(canEdit: canEdit)'));
+    expect(File('lib/admin_config_pages.dart').readAsStringSync(), contains('AdminSocialLinksSettingsCard(canEdit: canEdit, zoneId: zoneId)'));
     expect(settings, contains("title: 'Redes sociales'"));
   });
 
-  test('la tarjeta usa las RPC de lectura pública, lista y guardado', () {
-    expect(settings, contains("supabase.rpc('admin_app_social_links_list_v1')"));
-    expect(settings, contains("supabase.rpc('app_social_links_public_v1')"));
-    expect(settings, contains("supabase.rpc(\n        'admin_app_social_links_save_v1'"));
+  test('la tarjeta usa las RPC de lectura por ciudad y guardado', () {
+    expect(settings, contains("supabase.rpc('admin_app_social_links_scope_v1', params: {'p_zone_id': zoneId})"));
+    expect(settings, contains("'admin_app_social_links_save_v1'"));
+    expect(settings, contains("'p_country_code': countryCode"));
+    expect(settings, contains("'p_zone_id': zoneId"));
     expect(settings, contains("'p_audience': audience"));
     expect(settings, contains("'p_network': network"));
     expect(settings, contains("'p_url': url"));
   });
 
   test('solo el super admin edita; el resto ve los campos en solo lectura', () {
-    expect(panel, contains("return AdminLinksPage(\n          canEdit: adminAccess['role'] == 'super_admin' && !_readOnly"));
-    expect(settings, contains('enabled: widget.canEdit'));
+    expect(panel, contains("return AdminLinksPage(\n          canEdit: adminAccess['role'] == 'super_admin' && !_readOnly,\n          zoneId: adminZoneId"));
+    expect(settings, contains('enabled: widget.canEdit && !hidden'));
     expect(settings, contains('!widget.canEdit || saving'));
   });
 

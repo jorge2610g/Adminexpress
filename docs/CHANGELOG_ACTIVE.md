@@ -1,3 +1,9 @@
+## 2026-12-29 · Redes sociales por país y ciudad
+
+- «Redes y descarga» sigue la ciudad elegida arriba, con tres pestañas: la ciudad, todo el país y General. Pedido del propietario. Gana el enlace de la ciudad, luego el del país y luego el general; cada campo vacío dice qué enlace se está viendo, y «No mostrar» oculta ese botón en ese lugar.
+- Los enlaces de hoy son los generales. Siguen siendo comunes a Prueba y Producción. El QR de descarga es uno solo.
+- Necesita la migración `20270211000000_redes_sociales_por_pais_y_zona` de Expressdelivery, aplicada. Express Admin instalada sigue editando lo general.
+
 ## 2026-12-29 · Todo el panel sigue la ciudad y el entorno elegidos arriba
 
 - «Solicitudes» mostraba en Iquique los carnés pendientes de Trinidad, y el número del menú también los sumaba. Ahora los dos usan la ciudad de arriba. Pedido del propietario.
