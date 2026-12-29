@@ -7,7 +7,8 @@
 - «Reportes» quitó «En todas las ciudades» cuando hay una elegida. «Quién hizo qué» muestra solo la ciudad y el entorno; lo que no es de ninguna ciudad sale marcado «General».
 - «Equipo» muestra a las personas de la ciudad y a quien entra a todas. «Prueba de teléfono» y «Reasignar viaje» solo ofrecen conductores de la ciudad.
 - Siguen siendo comunes: ajustes generales, versiones, enlaces, asesores de ventas y, entre Producción y Prueba, la cobertura, las formas de pago y los aliados de cada ciudad.
-- Necesita la migración `20270208000000_panel_sigue_ciudad_y_entorno` de Expressdelivery, antes de publicar el panel.
+- Necesita la migración `20270208000000_panel_sigue_ciudad_y_entorno` de Expressdelivery, aplicada.
+- Express Admin 1.1.18 (66) pedida por el propietario. Falta la prueba en teléfono.
 
 ## 2026-12-29 · Cada tutorial del conductor, en su ciudad y su entorno
 
