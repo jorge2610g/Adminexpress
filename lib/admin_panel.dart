@@ -153,7 +153,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
 
   static const Set<int> _environmentFilteredSections = <int>{
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 15, 16, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30,
-    31, 33, 34, 35, 36, 39, 40, 41, 43, 44,
+    31, 33, 34, 35, 36, 39, 40, 41, 42, 43, 44,
   };
 
   String _sectionChannel(int sectionIndex) {
@@ -276,9 +276,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     12,
     14,
     32,
-    42,
     45,
-  }; // Reports, Configuración, Builds, Audit, Operadores, Tutoriales, Enlaces
+  }; // Reports, Configuración, Builds, Audit, Operadores, Enlaces
   static bool _requiresZoneScope(int selectedSection) =>
       !_globalSections.contains(selectedSection);
 
@@ -1677,8 +1676,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         return AdminRulesPage(
           title: '',
           subtitle: '',
-          lead: const [AdminDriverTutorialsPage()],
-          channel: 'production', zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
+          lead: [AdminDriverTutorialsPage(channel: _sectionChannel(42), zoneId: adminZoneId!)],
+          channel: _sectionChannel(42), zoneId: adminZoneId, canEdit: _superAdminEdits, allowPreview: allowPreview,
           groups: const [
             AdminRuleGroup('Conductores nuevos', ['driver_tutorials_required_enabled']),
           ],

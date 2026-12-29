@@ -48,20 +48,6 @@ List<String> tutorialStepsFromText(String text) => text
     .where((l) => l.isNotEmpty)
     .toList();
 
-/// «Todas las zonas» o los nombres de las zonas elegidas.
-String tutorialZonesLabel(List<String> zoneIds, List<Map<String, dynamic>> zones) {
-  if (zoneIds.isEmpty) return 'Todas las zonas';
-  final names = <String>[
-    for (final id in zoneIds)
-      zones
-              .where((z) => '${z['id']}' == id)
-              .map((z) => '${z['name'] ?? z['city'] ?? ''}')
-              .firstOrNull ??
-          'Zona',
-  ];
-  return names.join(', ');
-}
-
 String _extOf(String name, {required String fallback}) {
   final i = name.lastIndexOf('.');
   if (i < 0 || i == name.length - 1) return fallback;
@@ -83,9 +69,12 @@ String _imageContentType(String ext) => switch (ext) {
 const int tutorialMaxVideoBytes = 200 * 1024 * 1024;
 
 /// Tutoriales en video para los conductores. Solo el super administrador los
-/// sube; cada conductor ve los de su zona (o los marcados para todas).
+/// sube. Cada video es de la ciudad y el entorno elegidos arriba.
 class AdminDriverTutorialsPage extends StatefulWidget {
-  const AdminDriverTutorialsPage({super.key});
+  const AdminDriverTutorialsPage({super.key, required this.channel, required this.zoneId});
+
+  final String channel;
+  final String zoneId;
 
   @override
   State<AdminDriverTutorialsPage> createState() =>
@@ -96,7 +85,6 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _tutorials = const [];
-  List<Map<String, dynamic>> _zones = const [];
 
   @override
   void initState() {
@@ -104,25 +92,34 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant AdminDriverTutorialsPage old) {
+    super.didUpdateWidget(old);
+    if (old.channel != widget.channel || old.zoneId != widget.zoneId) _load();
+  }
+
   Future<void> _load() async {
+    final channel = widget.channel, zoneId = widget.zoneId;
+    // Si se cambió de ciudad o entorno mientras cargaba, esta respuesta ya no vale.
+    bool stale() => !mounted || channel != widget.channel || zoneId != widget.zoneId;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final data = await supabase.rpc('admin_driver_tutorials_v1');
+      final data = await supabase.rpc('admin_driver_tutorials_v1',
+          params: {'p_channel': channel, 'p_zone_id': zoneId});
       final map = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
       List<Map<String, dynamic>> rows(Object? v) => v is List
           ? v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
           : <Map<String, dynamic>>[];
-      if (!mounted) return;
+      if (stale()) return;
       setState(() {
         _tutorials = rows(map['tutorials']);
-        _zones = rows(map['zones']);
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (stale()) return;
       setState(() {
         _error = friendlyError(e);
         _loading = false;
@@ -137,7 +134,8 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _TutorialFormDialog(tutorial: tutorial, zones: _zones),
+      builder: (_) => _TutorialFormDialog(
+          tutorial: tutorial, channel: widget.channel, zoneId: widget.zoneId),
     );
     if (saved == true) {
       _toast('Tutorial guardado.');
@@ -156,7 +154,8 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
         'p_video_path': null,
         'p_thumbnail_path': null,
         'p_duration_seconds': null,
-        'p_zone_ids': (t['zone_ids'] as List? ?? const []).map((e) => '$e').toList(),
+        'p_zone_ids': [widget.zoneId],
+        'p_channel': widget.channel,
         'p_sort_order': t['sort_order'],
         'p_published': t['published'] != true,
         'p_required': t['required'] == true,
@@ -200,7 +199,7 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
   @override
   Widget build(BuildContext context) => AdminCard(
         title: 'Videos para conductores',
-        subtitle: 'Cada conductor ve los de su zona en la app.',
+        subtitle: 'Solo los de esta ciudad y entorno.',
         trailing: AdminSmallButtons(child: OutlinedButton.icon(
           key: const ValueKey('tutorial-new'),
           onPressed: _loading || _error != null ? null : () => _edit(),
@@ -223,14 +222,13 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
 
   Widget _row(Map<String, dynamic> t, bool last) {
     final published = t['published'] == true;
-    final zoneIds = (t['zone_ids'] as List? ?? const []).map((e) => '$e').toList();
     final dur = formatTutorialSeconds((t['duration_seconds'] as num?)?.toInt());
     return AdminRow(
       key: ValueKey('tutorial-row-${t['id']}'),
       icon: Icons.play_circle_outline_rounded,
       title: '${t['title']}',
       subtitle: '${dur.isEmpty ? '' : '$dur · '}${t['completed'] ?? 0} de ${t['views'] ?? 0} lo vieron completo · '
-          '${tutorialCategoryLabels['${t['category']}'] ?? 'General'} · ${tutorialZonesLabel(zoneIds, _zones)} · orden ${t['sort_order']}',
+          '${tutorialCategoryLabels['${t['category']}'] ?? 'General'} · orden ${t['sort_order']}',
       last: last,
       chips: [
         if (t['required'] == true) const AdminStatusPill(label: 'Obligatorio', color: Color(0xFFB54708)),
@@ -247,9 +245,10 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
 }
 
 class _TutorialFormDialog extends StatefulWidget {
-  const _TutorialFormDialog({required this.tutorial, required this.zones});
+  const _TutorialFormDialog({required this.tutorial, required this.channel, required this.zoneId});
   final Map<String, dynamic>? tutorial;
-  final List<Map<String, dynamic>> zones;
+  final String channel;
+  final String zoneId;
 
   @override
   State<_TutorialFormDialog> createState() => _TutorialFormDialogState();
@@ -264,7 +263,6 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
   String _category = 'primeros_pasos';
   bool _published = true;
   bool _required = false;
-  final Set<String> _zoneIds = <String>{};
   XFile? _video;
   int _videoBytes = 0;
   XFile? _thumb;
@@ -286,7 +284,6 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
       _category = '${t['category'] ?? 'general'}';
       _published = t['published'] != false;
       _required = t['required'] == true;
-      _zoneIds.addAll((t['zone_ids'] as List? ?? const []).map((e) => '$e'));
     }
   }
 
@@ -376,7 +373,8 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
         'p_video_path': videoPath,
         'p_thumbnail_path': thumbPath,
         'p_duration_seconds': duration,
-        'p_zone_ids': _zoneIds.toList(),
+        'p_zone_ids': [widget.zoneId],
+        'p_channel': widget.channel,
         'p_sort_order': int.tryParse(_order.text.trim()) ?? 0,
         'p_published': _published,
         'p_required': _required,
@@ -468,24 +466,6 @@ class _TutorialFormDialogState extends State<_TutorialFormDialog> {
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Orden'),
                 ),
-              ]),
-              const SizedBox(height: 12),
-              const Text('Zonas donde se ve', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                FilterChip(
-                  label: const Text('Todas las zonas'),
-                  selected: _zoneIds.isEmpty,
-                  onSelected: (_) => setState(_zoneIds.clear),
-                ),
-                for (final z in widget.zones)
-                  FilterChip(
-                    label: Text('${z['name'] ?? z['city']}'),
-                    selected: _zoneIds.contains('${z['id']}'),
-                    onSelected: (on) => setState(() {
-                      on ? _zoneIds.add('${z['id']}') : _zoneIds.remove('${z['id']}');
-                    }),
-                  ),
               ]),
               AdminSwitchTile(
                 contentPadding: EdgeInsets.zero,

@@ -21,14 +21,4 @@ void main() {
     expect(tutorialStepsFromText('Abrir Billetera\n\n  Tocar Retirar  \n'),
         ['Abrir Billetera', 'Tocar Retirar']);
   });
-
-  test('zonas: todas o por nombre', () {
-    final zones = [
-      {'id': 'a', 'name': 'Trinidad'},
-      {'id': 'b', 'name': 'Iquique'},
-    ];
-    expect(tutorialZonesLabel(const [], zones), 'Todas las zonas');
-    expect(tutorialZonesLabel(const ['b', 'a'], zones), 'Iquique, Trinidad');
-    expect(tutorialZonesLabel(const ['x'], zones), 'Zona');
-  });
 }
