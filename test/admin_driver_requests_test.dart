@@ -35,4 +35,13 @@ void main() {
     expect(page, contains("'p_reason': reason"));
     expect(page, contains("r['request_kind'] == 'service'"));
   });
+
+  test('los documentos por revisar siguen la ciudad elegida, en la lista y en el número del menú', () {
+    for (final path in ['lib/admin_driver_requests.dart', 'lib/admin_panel.dart']) {
+      final calls = RegExp(r"admin_document_review_overview_v1',\s*params: \{([^}]*)\}")
+          .allMatches(File(path).readAsStringSync()).toList();
+      expect(calls, hasLength(1), reason: path);
+      expect(calls.single.group(1), contains("'p_zone_id': zone"), reason: path);
+    }
+  });
 }

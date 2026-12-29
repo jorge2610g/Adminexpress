@@ -535,7 +535,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         // Los documentos por revisar son los del entorno de esta cuenta.
         if (channel != adminChannel || !(_centralAdmin || _can('drivers.review_documents'))) return waiting;
         final documents = _map(await supabase
-            .rpc('admin_document_review_overview_v1', params: {'p_status': 'pending', 'p_limit': 1}));
+            .rpc('admin_document_review_overview_v1', params: {'p_status': 'pending', 'p_limit': 1, 'p_zone_id': zone}));
         return waiting + ((_map(documents['counts'])['pending'] as num?)?.toInt() ?? 0);
       }),
       count(41, () async {

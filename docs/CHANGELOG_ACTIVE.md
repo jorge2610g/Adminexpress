@@ -1,3 +1,8 @@
+## 2026-12-29 · Los documentos por revisar siguen la ciudad elegida
+
+- «Solicitudes» mostraba en Iquique los carnés pendientes de Trinidad, y el número del menú también los sumaba. Ahora los dos usan la ciudad de arriba. Pedido del propietario.
+- Necesita la migración `20270208000000_documentos_por_revisar_por_ciudad` de Expressdelivery, antes de publicar el panel.
+
 ## 2026-12-29 · Cada tutorial del conductor, en su ciudad y su entorno
 
 - «Avisos y tutoriales › Tutoriales» sigue la ciudad y Producción/Prueba elegidas arriba. Pedido del propietario. Subir, editar, ocultar o borrar un video cambia solo ese lado; el formulario ya no pregunta las zonas.
