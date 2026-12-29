@@ -261,7 +261,7 @@ class _AssignDialogState extends State<_AssignDialog> {
           ? '$name recibió el servicio. $old quedó libre.'
           : '$name recibió el servicio.');
     } catch (e) {
-      if (mounted) setState(() { busy = false; error = friendlyError(e); drivers = _load(); driver = null; });
+      if (mounted) setState(() { busy = false; error = actionError(e, serviceNoun(widget.row)); drivers = _load(); driver = null; });
     }
   }
 
@@ -439,7 +439,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
       if (cancel && result['refund'] == 'pending') message = 'Cancelado. El administrador principal decide el reembolso.';
       if (mounted) Navigator.pop(context, message);
     } catch (e) {
-      if (mounted) setState(() { busy = false; error = friendlyError(e); });
+      if (mounted) setState(() { busy = false; error = actionError(e, serviceNoun(p)); });
     }
   }
 
