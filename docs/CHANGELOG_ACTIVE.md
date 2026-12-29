@@ -1,7 +1,7 @@
 ## 2026-12-29 · Cada tutorial del conductor, en su ciudad y su entorno
 
 - «Avisos y tutoriales › Tutoriales» sigue la ciudad y Producción/Prueba elegidas arriba. Pedido del propietario. Subir, editar, ocultar o borrar un video cambia solo ese lado; el formulario ya no pregunta las zonas.
-- Necesita la migración `20270207000000_tutoriales_por_ciudad_y_entorno` de Expressdelivery: aplicarla antes de publicar el panel.
+- Necesita la migración `20270207000000_tutoriales_por_ciudad_y_entorno` de Expressdelivery, aplicada.
 
 ## 2026-12-28 · Mapa del viaje en terminados y cancelados, y Express Admin 1.1.16 (64)
 
