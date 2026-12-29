@@ -80,5 +80,7 @@ void main() {
     final panel = File('lib/admin_panel.dart').readAsStringSync();
     expect(panel, contains('for (final index in _environmentFilteredSections) {\n      _sectionEnvironmentFilters[index] = value;'));
     expect(panel, contains("? 'Producción y Prueba'"));
+    // Billeteras y documentos lo reciben del servidor: tiene que saber cuál está elegido.
+    expect(panel, contains('setAdminEnvironmentHeader(value);'));
   });
 }

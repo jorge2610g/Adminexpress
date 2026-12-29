@@ -101,8 +101,6 @@ class AdminDriverRequestsPage extends StatefulWidget {
   /// null: esta cuenta no ve documentos con dudas.
   final bool? canReviewDocuments;
 
-  /// Los documentos con dudas son los del entorno de la cuenta.
-  final String accountChannel;
   final Future<void> Function(String id)? onOpenDriver;
   final WidgetBuilder? automatic;
   final VoidCallback? onChanged;
@@ -115,7 +113,6 @@ class AdminDriverRequestsPage extends StatefulWidget {
     this.canApprove = false,
     this.canReject = false,
     this.canReviewDocuments,
-    this.accountChannel = '',
     this.onOpenDriver,
     this.automatic,
     this.onChanged,
@@ -152,7 +149,7 @@ class _AdminDriverRequestsPageState extends State<AdminDriverRequestsPage> {
   List<Map<String, dynamic>> _rows(Object? value) =>
       [for (final e in (value as List? ?? const [])) Map<String, dynamic>.from(e as Map)];
 
-  bool get _documents => widget.canReviewDocuments != null && widget.accountChannel == widget.channel;
+  bool get _documents => widget.canReviewDocuments != null;
 
   Future<List<AdminRequest>> _documentCases(String status, String zone) async {
     if (!_documents) return const [];

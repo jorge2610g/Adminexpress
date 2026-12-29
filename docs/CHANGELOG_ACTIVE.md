@@ -1,7 +1,13 @@
-## 2026-12-29 · Los documentos por revisar siguen la ciudad elegida
+## 2026-12-29 · Todo el panel sigue la ciudad y el entorno elegidos arriba
 
 - «Solicitudes» mostraba en Iquique los carnés pendientes de Trinidad, y el número del menú también los sumaba. Ahora los dos usan la ciudad de arriba. Pedido del propietario.
-- Necesita la migración `20270208000000_documentos_por_revisar_por_ciudad` de Expressdelivery, antes de publicar el panel.
+- «Ciudades» muestra solo la elegida arriba, y «Países» solo el suyo. Las de un país sin ninguna ciudad abierta se siguen viendo, porque el selector no las ofrece. «Aprobación automática» también filtra por ciudad.
+- «Dinero» (billeteras, retiros, recargas, deudas y ajustes) y los documentos por revisar siguen Producción o Prueba del selector; antes usaban el de la cuenta con la que se entró. El panel se lo dice al servidor en `x-admin-environment`.
+- «Movimientos» ya no suma viajes de Prueba en Producción, y perdió «Todas las zonas». Las recargas son solo de la ciudad.
+- «Reportes» quitó «En todas las ciudades» cuando hay una elegida. «Quién hizo qué» muestra solo la ciudad y el entorno; lo que no es de ninguna ciudad sale marcado «General».
+- «Equipo» muestra a las personas de la ciudad y a quien entra a todas. «Prueba de teléfono» y «Reasignar viaje» solo ofrecen conductores de la ciudad.
+- Siguen siendo comunes: ajustes generales, versiones, enlaces, asesores de ventas y, entre Producción y Prueba, la cobertura, las formas de pago y los aliados de cada ciudad.
+- Necesita la migración `20270208000000_panel_sigue_ciudad_y_entorno` de Expressdelivery, antes de publicar el panel.
 
 ## 2026-12-29 · Cada tutorial del conductor, en su ciudad y su entorno
 

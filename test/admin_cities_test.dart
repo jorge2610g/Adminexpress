@@ -21,6 +21,7 @@ void main() {
   // Respuesta de admin_zone_market_open_v1; null = la base aún no la tiene.
   Map<String, dynamic>? marketOpen;
   String? openError;
+  var trinidadOpen = true;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -38,13 +39,13 @@ void main() {
         'admin_zone_market_open_v1' => marketOpen ?? [],
         'admin_environment_allowed' => true,
         'admin_country_list' => [
-            {'country_code': 'CL', 'name': 'Chile', 'active': true},
-            {'country_code': 'BO', 'name': 'Bolivia', 'active': true},
+            {'country_code': 'CL', 'name': 'Chile', 'active': true, 'zones_active': 1},
+            {'country_code': 'BO', 'name': 'Bolivia', 'active': true, 'zones_active': trinidadOpen ? 1 : 0},
           ],
         'admin_zone_list_for_country' => params['p_country_code'] == 'CL'
             ? [_zone]
             : [
-                {..._zone, 'id': 'tr', 'name': 'Trinidad', 'country': 'Bolivia', 'country_code': 'BO', 'currency_code': 'BOB'},
+                {..._zone, 'id': 'tr', 'name': 'Trinidad', 'country': 'Bolivia', 'country_code': 'BO', 'currency_code': 'BOB', 'active': trinidadOpen},
               ],
         'admin_security_zone_list' => [
             {'id': 's1', 'zone_id': 'iq', 'name': 'Sector nocturno', 'zone_type': 'caution', 'severity': 3, 'active': true},
@@ -73,6 +74,7 @@ void main() {
     restaurants = 'coming_soon';
     marketOpen = null;
     openError = null;
+    trinidadOpen = true;
   });
 
   Future<void> show(WidgetTester tester, {bool all = true, double width = 1200}) async {
@@ -88,13 +90,18 @@ void main() {
     testWidgets('las ciudades muestran solo lo activo, ancho $width', (tester) async {
       await show(tester, width: width);
       expect(find.text('Iquique'), findsOneWidget);
-      expect(find.text('Trinidad'), findsOneWidget);
-      expect(find.text('Viajes'), findsNWidgets(2));
-      expect(find.text('Restaurante · muy pronto'), findsNWidgets(2));
+      expect(find.text('Trinidad'), findsNothing);
+      expect(find.text('Viajes'), findsOneWidget);
+      expect(find.text('Restaurante · muy pronto'), findsOneWidget);
       expect(find.textContaining('Súper'), findsNothing);
       expect(find.text('Envíos'), findsNothing);
-      expect(find.text('Efectivo'), findsNWidgets(2));
-      expect(find.text('Chile y Bolivia'), findsOneWidget);
+      expect(find.text('Efectivo'), findsOneWidget);
+      expect(find.text('Chile'), findsOneWidget);
+      expect(find.textContaining('Bolivia'), findsNothing);
+      await tester.tap(find.text('Países'));
+      await tester.pumpAndSettle();
+      expect(find.text('Países de operación'), findsOneWidget);
+      expect(find.text('Bolivia'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
@@ -185,8 +192,9 @@ void main() {
   }
 
   testWidgets('editar la ciudad de otro país no le cambia el país', (tester) async {
+    // Arriba está elegida Iquique. Trinidad, cerrada, no sale en el selector: se abre desde aquí.
+    trinidadOpen = false;
     await show(tester);
-    // Arriba está elegida Iquique; se edita Trinidad.
     await tester.tap(find.text('Editar ciudad').last);
     await tester.pumpAndSettle();
     expect(find.text('Editar zona · Trinidad'), findsOneWidget);

@@ -91,7 +91,10 @@ String autoApprovalOutcomeText(String? outcome) {
 /// Últimas decisiones de la aprobación automática, con sus motivos y porcentajes.
 /// Nunca muestra números de documento ni fotos.
 class AdminAutoApprovalSection extends StatefulWidget {
-  const AdminAutoApprovalSection({super.key, this.loader, this.evaluate, this.onOpenDriver});
+  const AdminAutoApprovalSection({super.key, this.zoneId, this.loader, this.evaluate, this.onOpenDriver});
+
+  /// Ciudad elegida arriba.
+  final String? zoneId;
 
   final AutoApprovalLoader? loader;
   final AutoApprovalAction? evaluate;
@@ -132,7 +135,7 @@ class _AdminAutoApprovalSectionState extends State<AdminAutoApprovalSection> {
       final raw = custom != null
           ? await custom(_mode)
           : Map<String, dynamic>.from((await supabase.rpc('admin_auto_approval_overview_v1',
-              params: {'p_mode': _mode, 'p_limit': 100})) as Map);
+              params: {'p_mode': _mode, 'p_limit': 100, 'p_zone_id': widget.zoneId})) as Map);
       if (!mounted) return;
       setState(() => _data = raw);
       if (custom == null) {

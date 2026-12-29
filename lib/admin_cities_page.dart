@@ -45,7 +45,8 @@ class AdminCitiesPage extends StatefulWidget {
   final String? zoneId;
   final String servicesChannel;
 
-  /// El administrador central ve todas sus ciudades; los demás solo la elegida arriba.
+  /// Todos ven solo la ciudad elegida arriba. El administrador central ve además las que el
+  /// selector no ofrece (país sin ninguna ciudad abierta): si no, no podría volver a abrirlas.
   final bool allCities;
   final int initialTab;
 
@@ -95,7 +96,11 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
         zones.addAll(_list(await supabase.rpc('admin_zone_list_for_country', params: {'p_country_code': c})));
       }
     }
-    if (!widget.allCities) zones = zones.where((z) => '${z['id']}' == selected).toList();
+    String country(Map<String, dynamic> z) => '${z['country_code']}'.trim().toUpperCase();
+    final open = {for (final z in zones) if (z['active'] == true) country(z)};
+    zones = zones
+        .where((z) => '${z['id']}' == selected || (widget.allCities && !open.contains(country(z))))
+        .toList();
     final safety = selected == null || selected.isEmpty
         ? <Map<String, dynamic>>[]
         : (_environment.isPreview
@@ -103,7 +108,14 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
                 : _list(await supabase.rpc('admin_security_zone_list')))
             .where((r) => '${r['zone_id']}' == selected)
             .toList();
-    return (countries: countries, zones: zones, safety: safety);
+    return (
+      countries: [
+        for (final c in countries)
+          if (code == null || code.isEmpty || '${c['country_code']}'.trim().toUpperCase() == code) c
+      ],
+      zones: zones,
+      safety: safety
+    );
   }
 
   int _loads = 0;
@@ -140,7 +152,7 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
   }
 
   Future<void> _countries() async {
-    await showAdminPageWindow(context, AdminCountryCoveragePage(channel: widget.channel), width: 620);
+    await showAdminPageWindow(context, AdminCountryCoveragePage(channel: widget.channel, countryCode: widget.countryCode), width: 620);
     if (mounted) await _load();
   }
 

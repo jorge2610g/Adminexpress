@@ -110,6 +110,10 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
   List<String> unknown = const [];
   String? totalsNote;
 
+  /// Con una ciudad elegida no se mezclan los totales de las demás. Quien no recibe el detalle
+  /// por ciudad sigue viendo los totales, lo único que el servidor le entrega.
+  bool get _totals => widget.zoneId == null || !widget.detail;
+
   @override
   void initState() {
     super.initState();
@@ -153,12 +157,12 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
       final selected = widget.zoneId == null ? null : adminZoneCountry;
       final country = known.isNotEmpty ? '${known.first['country_code']}' : selected;
       final results = await Future.wait<Object?>([
-        if (country != null && _known(country)) _rpc('admin_report_summary_v2', params(country)) else Future.value(null),
+        if (_totals && country != null && _known(country)) _rpc('admin_report_summary_v2', params(country)) else Future.value(null),
         for (final z in known)
           _rpc('admin_report_detail_v1', {...params('${z['country_code']}'), 'p_zone_id': z['id']}),
       ]);
       if (!mounted || ticket != request) return;
-      final summary = country != null && _known(country)
+      final summary = _totals && country != null && _known(country)
           ? _checked(results.first, const ['trips_total', 'delivery_total'])
           : const <String, dynamic>{};
       final found = [
@@ -246,7 +250,7 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
           for (final name in unknown)
             SvNote('No se conoce la zona horaria de $name: no se muestran sus cifras.', svRed, Icons.schedule_rounded),
           for (final c in list) ..._city(c, title: list.length > 1),
-          AdminCard(title: 'En todas las ciudades', subtitle: totalsNote ?? '', children: [
+          if (_totals) AdminCard(title: 'En todas las ciudades', subtitle: totalsNote ?? '', children: [
             if (all.isEmpty)
               const Text('No se conoce la zona horaria: elige una ciudad.', style: TextStyle(color: adminUiMuted))
             else

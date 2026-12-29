@@ -71,7 +71,10 @@ Future<dynamic> _serverCreate(Map<String, dynamic> body) async =>
     (await supabase.functions.invoke('admin-create-operator', body: body)).data;
 
 class AdminOperatorsPage extends StatefulWidget {
-  const AdminOperatorsPage({super.key, this.rpc, this.create});
+  const AdminOperatorsPage({super.key, this.zoneId, this.rpc, this.create});
+
+  /// Ciudad elegida arriba. Quien no tiene ciudad entra a todas y sale siempre.
+  final String? zoneId;
 
   /// Solo las pruebas los cambian.
   final OperatorRpc? rpc;
@@ -232,6 +235,10 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
   @override
   Widget build(BuildContext context) {
     final rows = operatorRows(catalog);
+    final people = [
+      for (final row in accesses)
+        if (widget.zoneId == null || '${row['zone_id'] ?? ''}'.isEmpty || '${row['zone_id']}' == widget.zoneId) row,
+    ];
     return AdminModulePage(
       summary: 'Quién entra al panel y qué puede hacer',
       onRefresh: _loadAll,
@@ -252,9 +259,9 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
         AdminCard(children: [
           if (loading && accesses.isEmpty)
             const PeopleSkeleton()
-          else if (accesses.isEmpty)
+          else if (people.isEmpty)
             const PeopleEmpty('Solo entras tú.', icon: Icons.group_outlined),
-          for (final (i, row) in accesses.indexed) _personRow(row, rows, i == accesses.length - 1),
+          for (final (i, row) in people.indexed) _personRow(row, rows, i == people.length - 1),
         ]),
         const SvNote('Cada persona ve solo su ciudad. Reembolsos, credenciales y ajustes generales quedan solo para ti.',
             adminUiMuted, Icons.lock_outline_rounded),
