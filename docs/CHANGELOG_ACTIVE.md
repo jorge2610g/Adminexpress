@@ -2,6 +2,7 @@
 
 - «Avisos y tutoriales › Tutoriales» sigue la ciudad y Producción/Prueba elegidas arriba. Pedido del propietario. Subir, editar, ocultar o borrar un video cambia solo ese lado; el formulario ya no pregunta las zonas.
 - Necesita la migración `20270207000000_tutoriales_por_ciudad_y_entorno` de Expressdelivery, aplicada.
+- Express Admin 1.1.17 (65) pedida por el propietario: la app instalada (1.1.16) mostraba juntos los de todos los lados. Falta la prueba en teléfono.
 
 ## 2026-12-28 · Mapa del viaje en terminados y cancelados, y Express Admin 1.1.16 (64)
 
