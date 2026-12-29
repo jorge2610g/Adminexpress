@@ -3,6 +3,7 @@
 - En Producción, «Liberar y buscar otro» chocó con la ubicación del conductor y el panel dijo que no había conexión. Si la base de datos deshace la operación (bloqueo o consulta cortada), ahora dice «El servidor estaba ocupado. Inténtalo de nuevo.»
 - En las acciones de un viaje, envío o pedido, si no llega la respuesta se avisa que el cambio puede estar hecho y que hay que revisar antes de repetir. No se reintenta solo.
 - El bloqueo se corrige en Expressdelivery con la migración `20270212000000_punto_del_recorrido_sin_bloqueo`. Sin cambio de versión ni APK.
+- Express Admin 1.1.20 (68) pedida por el propietario para llevar estos mensajes al teléfono. Falta la prueba en teléfono.
 
 ## 2026-12-29 · Redes sociales por país y ciudad
 
