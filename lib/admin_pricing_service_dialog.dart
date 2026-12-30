@@ -14,6 +14,7 @@ import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
+import 'core/admin_zone_passenger_services.dart';
 import 'core/admin_ui.dart';
 import 'core/supabase_client.dart';
 import 'core/admin_controls.dart';
@@ -21,9 +22,8 @@ import 'core/admin_controls.dart';
 void showPricingError(BuildContext context, Object error) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is String ? error : friendlyError(error))));
 
-/// Envíos (general, por vehículo y «delivery») se encienden en Ciudades, no aquí.
-bool hasOwnState(Json row) =>
-    !'${row['service_key']}'.startsWith('parcel') && row['service_key'] != 'delivery';
+/// Envíos y sus vehículos solo se ponen «Activo» o «Apagado».
+bool isParcelRow(Json row) => row['service_key'] == 'parcel' || parcelVehicleKeys.contains(row['service_key']);
 
 Map<String, dynamic> _zoneParams(Json row, String channel, String zoneId) => {
       'p_channel': channel,
@@ -57,9 +57,75 @@ Future<void> _saveZone(Json before, Json after, {required String channel, requir
   }
 }
 
-/// «Poner Activo / Muy pronto / Apagado» desde la lista.
-Future<void> saveServiceState(Json row, String state, {required String channel, required String zoneId}) =>
-    _saveZone(row, _withState(row, state), channel: channel, zoneId: zoneId);
+/// La ciudad no puede quedarse sin ningún módulo en el inicio (la misma regla de Ciudades).
+Future<void> _checkNotLast(PricingData d, String channel, String module) async {
+  if (module != 'ride' && d.landingOrder.contains('ride') && d.rideServices.any(zonePassengerServiceActive)) return;
+  if (module != 'delivery' && d.parcelState == 'Activo') return;
+  if (d.landingOrder.contains('market')) {
+    final market = zoneMarketOpenReadiness(
+        await supabase.rpc('admin_zone_market_open_v1', params: {'p_zone_id': d.zoneId, 'p_channel': channel}));
+    if (market?.channelEnabled == true) return;
+  }
+  throw 'La ciudad necesita al menos un servicio. Activa otro antes de apagar este.';
+}
+
+/// Pone o quita un módulo del inicio de la app en el entorno elegido.
+Future<void> _saveLanding(PricingData d, String module, bool on, {required String channel}) async {
+  final order = d.landingOrder;
+  if (order.contains(module) == on) return;
+  await supabase.rpc('admin_update_zone_landing_order_env_v1', params: {
+    'p_zone_id': d.zoneId,
+    'p_channel': channel,
+    'p_order': on ? [...order, module] : [...order.where((m) => m != module)],
+  });
+}
+
+/// Si apagar esa categoría deja a Viajes sin ninguna.
+bool _lastRide(PricingData d, Json row) =>
+    d.landingOrder.contains('ride') &&
+    appState(row) != 'Apagado' &&
+    !d.rideServices.any((s) => s['service_key'] != row['service_key'] && zonePassengerServiceActive(s));
+
+/// Enciende o apaga Envíos como lo hace Ciudades: «parcel», «delivery» y el inicio juntos. No toca Viajes.
+Future<void> _saveParcelModule(PricingData d, bool on, {required String channel, Json? parcel}) async {
+  if (!on) await _checkNotLast(d, channel, 'delivery');
+  final rows = {
+    for (final key in zonePassengerParcelServiceKeys)
+      if (d.service(key) != null) key: key == 'parcel' && parcel != null ? parcel : d.service(key)!,
+  };
+  final changes = {
+    for (final c in zonePassengerServiceChanges(
+        services: rows.values.toList(), rides: false, parcels: on, countryCode: '${d.zone['country_code'] ?? ''}'))
+      c['service_key']: c,
+  };
+  for (final key in zonePassengerParcelServiceKeys) {
+    final before = d.service(key) ?? <String, dynamic>{};
+    final change = changes[key];
+    // Desde el editor, «parcel» se guarda también por lo demás que se cambió.
+    final edited = key == 'parcel' && parcel != null && !identical(parcel, d.service(key));
+    if (change == null && !edited && before['coming_soon'] != true) continue;
+    await _saveZone(before, {...?(change ?? rows[key]), 'coming_soon': false}, channel: channel, zoneId: d.zoneId);
+  }
+  await _saveLanding(d, 'delivery', on, channel: channel);
+}
+
+/// «Poner Activo / Muy pronto / Apagado». [edited] trae lo demás que se cambió en el editor.
+Future<void> saveServiceState(PricingData d, Json row, String state, {required String channel, Json? edited}) async {
+  final key = '${row['service_key']}';
+  final next = edited ?? row;
+  if (key == 'parcel') return _saveParcelModule(d, state == 'Activo', channel: channel, parcel: next);
+  if (parcelVehicleKeys.contains(key)) {
+    final block = state == 'Activo' ? null : d.vehicleOffBlock(key);
+    if (block != null) throw block;
+    final after = {...next, 'enabled': state == 'Activo', if (state == 'Activo') 'coming_soon': false};
+    return _saveZone(row, after, channel: channel, zoneId: d.zoneId);
+  }
+  final last = state == 'Apagado' && _lastRide(d, row);
+  if (last) await _checkNotLast(d, channel, 'ride');
+  await _saveZone(row, _withState(next, state), channel: channel, zoneId: d.zoneId);
+  if (state == 'Activo') await _saveLanding(d, 'ride', true, channel: channel);
+  if (last) await _saveLanding(d, 'ride', false, channel: channel);
+}
 
 Future<bool> showServiceEditor(BuildContext context, PricingData data,
         {Json? row, required String channel, required bool canFares}) async =>
@@ -144,6 +210,9 @@ class _ServiceDialogState extends State<_ServiceDialog> {
         'sort_order': 100,
       };
   late Json draft = {...initial};
+
+  /// Estado elegido en un servicio que ya existe; `null` si no se tocó.
+  String? picked;
   late String mode = priceMode(initial);
   late String tab = isNew ? 'name' : 'price';
   late final keyCtrl = TextEditingController();
@@ -194,11 +263,23 @@ class _ServiceDialogState extends State<_ServiceDialog> {
     }
     final fares = shownBoxes.where((b) => b.changed).toList();
     if (fares.any((b) => !b.valid)) return setState(() => error = 'Revisa los números del precio.');
+    final newState = isNew || picked == null || picked == d.stateOf(initial) ? null : picked;
     setState(() {
       saving = true;
       error = null;
     });
     try {
+      // Lo que no se puede apagar se avisa antes de guardar nada.
+      if (newState == 'Apagado') {
+        if (vehicleKey) {
+          final block = d.vehicleOffBlock(key);
+          if (block != null) throw block;
+        } else if (key == 'parcel') {
+          await _checkNotLast(d, widget.channel, 'delivery');
+        } else if (_lastRide(d, initial)) {
+          await _checkNotLast(d, widget.channel, 'ride');
+        }
+      }
       // Siempre se guarda el servicio completo; las tarifas, solo las que cambiaron.
       if (!vehicleKey) {
         // El nombre y la descripción son del catálogo; en Prueba solo se crean si es nuevo.
@@ -219,8 +300,11 @@ class _ServiceDialogState extends State<_ServiceDialog> {
             'p_sort_order': next['sort_order'],
           });
         }
-        await _saveZone(initial, next, channel: widget.channel, zoneId: d.zoneId);
+        // Con un estado nuevo en Envíos, «parcel» se guarda junto con «delivery».
+        if (newState == null) await _saveZone(initial, next, channel: widget.channel, zoneId: d.zoneId);
       }
+      if (newState != null) await saveServiceState(d, initial, newState, channel: widget.channel, edited: next);
+      if (isNew && appState(next) == 'Activo') await _saveLanding(d, 'ride', true, channel: widget.channel);
       if (next['service_key'] != 'delivery' && mode != priceMode(initial)) {
         await supabase.rpc('admin_set_zone_service_price_mode_env_v1', params: {
           'p_channel': widget.channel,
@@ -253,7 +337,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
       if (mounted) {
         setState(() {
           saving = false;
-          error = friendlyError(e);
+          error = e is String ? e : friendlyError(e);
         });
       }
     }
@@ -372,31 +456,30 @@ class _ServiceDialogState extends State<_ServiceDialog> {
       );
 
   Widget _seenTab() {
-    final state = appState(draft);
+    final parcelRow = !isNew && isParcelRow(row!);
+    final state = isNew ? appState(draft) : picked ?? d.stateOf(initial);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('En ${d.zoneName}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: adminUiMuted)),
-      if (isNew || hasOwnState(row!))
-        for (final (e, help) in const [
-          ('Activo', 'Se puede pedir.'),
-          ('Muy pronto', 'No se ve en la app ni se puede pedir.'),
-          ('Apagado', 'Nadie lo ve.'),
-        ])
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            selected: state == e,
-            leading: Icon(state == e ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                color: state == e ? adminUiBlue : const Color(0xFF98A2B3)),
-            title: Text(e, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: adminUiInk)),
-            subtitle: Text(help, style: const TextStyle(fontSize: 12, color: adminUiMuted)),
-            onTap: () => setState(() => draft = _withState(draft, e)),
-          )
-      else ...[
-        const SvNote('Los envíos se encienden y apagan en Ciudades.', svBlue, Icons.info_outline_rounded),
-        _switch('coming_soon', 'Mostrar «Muy pronto» en ${d.zoneName}', help: 'No se ve en la app ni se puede pedir.'),
+      for (final (e, help) in [
+        ('Activo', 'Se puede pedir.'),
+        if (!parcelRow) ('Muy pronto', 'No se ve en la app ni se puede pedir.'),
+        ('Apagado', 'Nadie lo ve.'),
+      ])
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          selected: state == e,
+          leading: Icon(state == e ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              color: state == e ? adminUiBlue : const Color(0xFF98A2B3)),
+          title: Text(e, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: adminUiInk)),
+          subtitle: Text(help, style: const TextStyle(fontSize: 12, color: adminUiMuted)),
+          onTap: () => setState(() => isNew ? draft = _withState(draft, e) : picked = e),
+        ),
+      // En los vehículos solo se elige el estado; en Envíos los conductores siguen al estado.
+      if (!vehicleKey) ...[
+        if (!parcelRow) _switch('driver_visible', 'Lo ven los conductores'),
+        _switch('scheduled_enabled', 'Se puede programar', fallback: true),
+        _switch('allow_bidding', 'Permitir ofertas', fallback: true),
       ],
-      _switch('driver_visible', 'Lo ven los conductores'),
-      _switch('scheduled_enabled', 'Se puede programar', fallback: true),
-      _switch('allow_bidding', 'Permitir ofertas', fallback: true),
     ]);
   }
 
@@ -442,10 +525,10 @@ class _ServiceDialogState extends State<_ServiceDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final state = isNew ? appState(draft) : d.stateOf(draft);
+    final state = isNew ? appState(draft) : picked ?? d.stateOf(initial);
     final tabs = [
       ('price', 'Precio', null),
-      if (!vehicleKey) ('seen', 'Quién lo ve', null),
+      ('seen', 'Quién lo ve', null),
       if (!vehicleKey) ('name', 'Nombre y vehículo', null),
     ];
     return AlertDialog(

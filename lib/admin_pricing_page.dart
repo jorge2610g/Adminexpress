@@ -14,6 +14,7 @@ import 'admin_rules.dart';
 import 'admin_services_dialogs.dart' show SvNote;
 import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
+import 'core/admin_zone_passenger_services.dart';
 import 'core/supabase_client.dart';
 
 /// Lo que comparten las pestañas de «Servicios y precios» de la ciudad elegida.
@@ -40,17 +41,60 @@ class PricingData {
 
   Json? service(String key) => services.where((s) => s['service_key'] == key).firstOrNull;
 
-  /// Los envíos por vehículo siguen a «parcel»: solo se muestran si está en la app de la ciudad.
-  List<Json> get shown {
-    final parcel = service('parcel');
-    final parcelOn = parcel != null && appState(parcel) != 'Apagado';
-    return [
-      for (final s in services)
-        if (!parcelVehicleKeys.contains(s['service_key']) || parcelOn) s,
-    ];
+  /// Módulos que salen en el inicio de la app en el entorno elegido. El que no está no se ve.
+  List<String> get landingOrder {
+    final raw = (channel == 'preview' ? zone['passenger_landing_order_preview'] : null) ?? zone['passenger_landing_order'];
+    return raw is List ? [for (final m in raw) '$m'] : const ['ride', 'delivery', 'market'];
   }
 
-  String stateOf(Json s) => appState(parcelVehicleKeys.contains(s['service_key']) ? service('parcel') ?? s : s);
+  /// Todo lo que no es envío es una categoría de Viajes.
+  List<Json> get rideServices => [
+        for (final s in services)
+          if (s['service_key'] != 'delivery' && !'${s['service_key']}'.startsWith('parcel')) s,
+      ];
+
+  /// Envíos como lo ve la app: «parcel» y «delivery» encendidos y en el inicio.
+  String get parcelState {
+    final rows = [for (final key in zonePassengerParcelServiceKeys) service(key)];
+    if (service('parcel') == null || !landingOrder.contains('delivery')) return 'Apagado';
+    if (rows.any((s) => s?['coming_soon'] == true)) return 'Muy pronto';
+    return rows.every((s) => s != null && zonePassengerServiceActive(s)) ? 'Activo' : 'Apagado';
+  }
+
+  /// La app mira `enabled` de cada vehículo (`passenger_visible` siempre es falso en ellos).
+  bool _vehicleEnabled(String key) => service(key)?['enabled'] == true && service(key)?['coming_soon'] != true;
+
+  /// Sin ningún vehículo encendido la app ofrece Moto.
+  bool get noVehicleEnabled => !parcelVehicleKeys.any(_vehicleEnabled);
+
+  /// La lista no muestra «delivery» (acompaña a Envíos) ni los vehículos con Envíos apagado.
+  List<Json> get shown => [
+        for (final s in services)
+          if (s['service_key'] != 'delivery' &&
+              (!parcelVehicleKeys.contains(s['service_key']) || parcelState != 'Apagado'))
+            s,
+      ];
+
+  /// Los vehículos no cuentan aparte de Envíos.
+  int get activeCount =>
+      shown.where((s) => !parcelVehicleKeys.contains(s['service_key']) && stateOf(s) == 'Activo').length;
+
+  String stateOf(Json s) {
+    final key = '${s['service_key']}';
+    if (key == 'parcel') return parcelState;
+    if (parcelVehicleKeys.contains(key)) {
+      final on = _vehicleEnabled(key) || (key == 'parcel_moto' && noVehicleEnabled);
+      return on ? parcelState : 'Apagado';
+    }
+    final state = appState(s);
+    return state == 'Activo' && !landingOrder.contains('ride') ? 'Apagado' : state;
+  }
+
+  /// Por qué no se puede apagar ese vehículo; `null` si se puede.
+  String? vehicleOffBlock(String key) =>
+      parcelState != 'Apagado' && !parcelVehicleKeys.any((k) => k != key && _vehicleEnabled(k))
+          ? 'Deja al menos un vehículo. Para quitar Envíos de la app, apaga Envíos.'
+          : null;
 
   String nameOf(String? key) =>
       key == '*' ? 'Todos los servicios' : '${service(key ?? '')?['name'] ?? key ?? 'Servicio'}';
@@ -266,7 +310,7 @@ class _AdminPricingPageState extends State<AdminPricingPage> {
           builder: (context, snapshot) {
             final d = snapshot.data;
             if (d == null) return const SizedBox.shrink();
-            final active = d.shown.where((s) => d.stateOf(s) == 'Activo').length;
+            final active = d.activeCount;
             return AdminHeaderLine(
               summary: '$active ${active == 1 ? 'servicio activo' : 'servicios activos'} en ${d.zoneName}',
               actions: [

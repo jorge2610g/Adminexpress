@@ -1398,8 +1398,9 @@ class _CityFlows {
         }
       }
       final keys = key == 'ride' ? zonePassengerRideServiceKeys : zonePassengerParcelServiceKeys;
-      final on = zoneServiceRows
-          .any((service) => keys.contains(service['service_key']?.toString()) && zonePassengerServiceActive(service));
+      final on = landingOrderFor(servicesChannel).contains(key) &&
+          zoneServiceRows.any(
+              (service) => keys.contains(service['service_key']?.toString()) && zonePassengerServiceActive(service));
       return on ? 'Activo' : 'Apagado';
     }
 

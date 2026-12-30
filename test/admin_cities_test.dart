@@ -22,6 +22,7 @@ void main() {
   Map<String, dynamic>? marketOpen;
   String? openError;
   var trinidadOpen = true;
+  var landing = ['ride', 'delivery'];
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -43,7 +44,9 @@ void main() {
             {'country_code': 'BO', 'name': 'Bolivia', 'active': true, 'zones_active': trinidadOpen ? 1 : 0},
           ],
         'admin_zone_list_for_country' => params['p_country_code'] == 'CL'
-            ? [_zone]
+            ? [
+                {..._zone, 'passenger_landing_order': landing},
+              ]
             : [
                 {..._zone, 'id': 'tr', 'name': 'Trinidad', 'country': 'Bolivia', 'country_code': 'BO', 'currency_code': 'BOB', 'active': trinidadOpen},
               ],
@@ -75,6 +78,7 @@ void main() {
     marketOpen = null;
     openError = null;
     trinidadOpen = true;
+    landing = ['ride', 'delivery'];
   });
 
   Future<void> show(WidgetTester tester, {bool all = true, double width = 1200}) async {
@@ -105,6 +109,13 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('lo que no está en el inicio de la app no sale como activo', (tester) async {
+    landing = ['delivery'];
+    await show(tester);
+    expect(find.text('Iquique'), findsOneWidget);
+    expect(find.text('Viajes'), findsNothing);
+  });
 
   testWidgets('quien no es administrador central solo ve la ciudad elegida', (tester) async {
     await show(tester, all: false);

@@ -64,20 +64,48 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
     }
   }
 
+  /// Qué pasa en la app al confirmar.
+  String _effect(Json row, String state) {
+    final key = '${row['service_key']}';
+    if (key == 'parcel') {
+      return state == 'Activo' ? 'Los clientes podrán pedir envíos.' : 'Los clientes ya no podrán pedir envíos.';
+    }
+    if (parcelVehicleKeys.contains(key)) {
+      final kind = {'parcel_moto': 'en moto', 'parcel_auto': 'en auto', 'parcel_carga': 'de carga'}[key];
+      if (state != 'Activo') return 'Los clientes ya no podrán pedir un envío $kind.';
+      // Sin ninguno encendido la app ofrecía Moto, y deja de hacerlo al encender otro.
+      final moto = d.noVehicleEnabled && key != 'parcel_moto' ? ' Moto deja de salir hasta que la actives.' : '';
+      return 'Los clientes podrán pedir un envío $kind.$moto';
+    }
+    final text = '${row['name']} en ${d.zoneName}: ${switch (state) {
+      'Activo' => 'se puede pedir.',
+      'Muy pronto' => 'no se ve en la app ni se puede pedir.',
+      _ => 'nadie lo ve.',
+    }}';
+    if (state != 'Activo' || d.landingOrder.contains('ride')) return text;
+    // Viajes vuelve al inicio: con él salen las categorías que ya estaban encendidas.
+    final others = [
+      for (final s in d.rideServices)
+        if (s['service_key'] != key && appState(s) == 'Activo') '${s['name']}',
+    ];
+    return '$text Viajes vuelve a salir en el inicio de la app.'
+        '${others.isEmpty ? '' : ' También saldrán: ${others.join(', ')}.'}';
+  }
+
   Future<void> _setState(Json row, String state) async {
-    final name = '${row['name']}';
+    // El último vehículo no se apaga: se avisa sin preguntar.
+    final block = state == 'Apagado' && parcelVehicleKeys.contains(row['service_key'])
+        ? d.vehicleOffBlock('${row['service_key']}')
+        : null;
+    if (block != null) return showPricingError(context, block);
     if (!await adminConfirm(context,
         title: 'Poner «$state»',
-        text: '$name en ${d.zoneName}: ${switch (state) {
-          'Activo' => 'se puede pedir.',
-          'Muy pronto' => 'no se ve en la app ni se puede pedir.',
-          _ => 'nadie lo ve.',
-        }}',
+        text: _effect(row, state),
         action: 'Poner «$state»')) {
       return;
     }
     try {
-      await saveServiceState(row, state, channel: widget.channel, zoneId: d.zoneId);
+      await saveServiceState(d, row, state, channel: widget.channel);
       if (mounted) widget.onChanged();
     } catch (e) {
       if (mounted) showPricingError(context, e);
@@ -88,9 +116,10 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
   (String, String) _rate(Json row, String mode) {
     final key = '${row['service_key']}';
     final used = fareKey(d.fares, d.zoneId, key, mode);
+    if (priceMode(row) == (mode == 'offer' ? 'fixed' : 'offer')) return ('—', '');
     if ((d.steps[used] ?? const []).isNotEmpty) return ('Por tramos', '');
     final rule = effectiveFare(d.fares, d.zoneId, used, mode);
-    if (priceMode(row) == (mode == 'offer' ? 'fixed' : 'offer') || rule == null) return ('—', '');
+    if (rule == null) return ('—', '');
     return (adminMoney(rule['base_fare'], d.currency), '+ ${adminMoney(rule['per_km'], d.currency)} por km');
   }
 
@@ -109,16 +138,16 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
 
   Widget _menu(Json row) {
     final state = d.stateOf(row);
-    final fixedState = !hasOwnState(row);
+    // Un vehículo encendido con Envíos en «Muy pronto» solo se puede apagar.
+    final vehicleOn = parcelVehicleKeys.contains(row['service_key']) && state != 'Apagado';
     return AdminRowMenu([
       PeopleAction(Icons.edit_outlined, 'Editar', () => _edit(row)),
-      if (!fixedState)
-        for (final (e, icon) in const [
-          ('Activo', Icons.check_rounded),
-          ('Muy pronto', Icons.schedule_rounded),
-          ('Apagado', Icons.visibility_off_outlined),
-        ])
-          if (e != state) PeopleAction(icon, 'Poner «$e»', () => _setState(row, e)),
+      for (final (e, icon) in [
+        ('Activo', Icons.check_rounded),
+        if (!isParcelRow(row)) ('Muy pronto', Icons.schedule_rounded),
+        ('Apagado', Icons.visibility_off_outlined),
+      ])
+        if (e != state && !(vehicleOn && e == 'Activo')) PeopleAction(icon, 'Poner «$e»', () => _setState(row, e)),
     ]);
   }
 
