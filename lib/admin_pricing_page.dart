@@ -14,6 +14,7 @@ import 'admin_rules.dart';
 import 'admin_services_dialogs.dart' show SvNote;
 import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
+import 'core/admin_zone_passenger_services.dart';
 import 'core/supabase_client.dart';
 
 /// Lo que comparten las pestañas de «Servicios y precios» de la ciudad elegida.
@@ -50,7 +51,16 @@ class PricingData {
     ];
   }
 
-  String stateOf(Json s) => appState(parcelVehicleKeys.contains(s['service_key']) ? service('parcel') ?? s : s);
+  String stateOf(Json s) {
+    final key = '${s['service_key']}';
+    final state = appState(parcelVehicleKeys.contains(key) ? service('parcel') ?? s : s);
+    // Con una sola de las dos filas de Envíos la app no lo muestra: no está activo.
+    return state == 'Activo' && isParcelKey(key) && !parcelsOn ? 'Apagado' : state;
+  }
+
+  Object? get landingOrder =>
+      zone[channel == 'preview' ? 'passenger_landing_order_preview' : 'passenger_landing_order'];
+  bool get parcelsOn => zoneParcelsOn(services, landingOrder);
 
   String nameOf(String? key) =>
       key == '*' ? 'Todos los servicios' : '${service(key ?? '')?['name'] ?? key ?? 'Servicio'}';

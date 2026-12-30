@@ -16,6 +16,10 @@ String numText(Object? v) {
 }
 
 const parcelVehicleKeys = ['parcel_moto', 'parcel_auto', 'parcel_carga'];
+
+/// Envíos: el general, los de cada vehículo y «delivery», su segunda fila.
+bool isParcelKey(String key) => key.startsWith('parcel') || key == 'delivery';
+
 const priceModeLabels = {'offer': 'Solo ofertas', 'fixed': 'Solo precio fijo', 'both': 'Ofertas y precio fijo'};
 
 String priceMode(Json service) {

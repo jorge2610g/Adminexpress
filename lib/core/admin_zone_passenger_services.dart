@@ -49,14 +49,6 @@ List<Map<String, dynamic>> zonePassengerServiceChanges({
       if (row['service_key'] != null)
         row['service_key'].toString(): Map<String, dynamic>.from(row),
   };
-  for (final key in zonePassengerParcelServiceKeys) {
-    entries.putIfAbsent(key, () => <String, dynamic>{
-      'service_key': key, 'enabled': false, 'passenger_visible': false,
-      'driver_visible': false, 'allow_bidding': true,
-      'allow_fixed_price': true, 'scheduled_enabled': true,
-      'sort_order': key == 'parcel' ? 48 : 50,
-    });
-  }
   // New zones may have no zone service rows yet. Seed one passenger
   // category through the existing secure zone RPC, never the entire fleet.
   if (rides && !zonePassengerRideServiceKeys.any(entries.containsKey)) {
@@ -103,8 +95,22 @@ List<Map<String, dynamic>> zonePassengerServiceChanges({
       'passenger_visible': wantedVisible,
     });
   }
+  return updates..addAll(zoneParcelServiceChanges(services, parcels));
+}
+
+/// Encender o apagar Envíos: sus dos filas van siempre juntas. Lo usan la casilla
+/// de Ciudades y el interruptor de «Servicios y precios».
+List<Map<String, dynamic>> zoneParcelServiceChanges(
+    List<Map<String, dynamic>> services, bool parcels) {
+  final updates = <Map<String, dynamic>>[];
   for (final key in zonePassengerParcelServiceKeys) {
-    final old = entries[key]!;
+    final old = services.where((row) => row['service_key'] == key).firstOrNull ??
+        <String, dynamic>{
+          'service_key': key, 'enabled': false, 'passenger_visible': false,
+          'driver_visible': false, 'allow_bidding': true,
+          'allow_fixed_price': true, 'scheduled_enabled': true,
+          'sort_order': key == 'parcel' ? 48 : 50,
+        };
     // Module visibility for drivers follows the passenger-facing switch.
     // Individual driver approval and vehicle capacity are still required.
     if (old['enabled'] == parcels &&
@@ -121,6 +127,12 @@ List<Map<String, dynamic>> zonePassengerServiceChanges({
   }
   return updates;
 }
+
+/// Envíos se puede pedir de verdad: sus dos filas activas y en la portada de la ciudad.
+bool zoneParcelsOn(List<Map<String, dynamic>> services, Object? landingOrder) =>
+    zonePassengerParcelServiceKeys.every((key) =>
+        services.any((s) => s['service_key'] == key && zonePassengerServiceActive(s))) &&
+    (landingOrder is! List || landingOrder.contains('delivery'));
 
 /// Market del entorno según `admin_marketplace_state_scoped`: canal encendido y
 /// algún comercio visible. null si la respuesta no se entiende.
