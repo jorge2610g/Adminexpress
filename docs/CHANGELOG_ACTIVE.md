@@ -1,3 +1,10 @@
+## 2026-12-29 · Escalones a la vista y Envíos con su interruptor
+
+- «Guardar escalones» se salía de la ventana en el teléfono y el aviso de guardado quedaba detrás. Ahora el botón cabe y el aviso (o el error) sale dentro de la ventana. Pedido del propietario.
+- Con escalones, la ventana del servicio muestra solo los escalones y la comisión: el precio base, el precio por km, el mínimo, el minuto y el multiplicador no se cobran. El servidor ya cobraba así.
+- Envíos se enciende y apaga también en «Servicios y precios», con el interruptor «Envíos encendido». Cambia lo mismo que la casilla de «Ciudades» y permite apagarlo aunque sea el único servicio de la ciudad. El estado es el real: con una sola de sus dos filas activa dice Apagado.
+- Sin cambios en la base de datos ni de versión. Falta pasarlo a la maqueta y la prueba en teléfono.
+
 ## 2026-12-29 · «Servidor ocupado» ya no se muestra como falta de internet
 
 - En Producción, «Liberar y buscar otro» chocó con la ubicación del conductor y el panel dijo que no había conexión. Si la base de datos deshace la operación (bloqueo o consulta cortada), ahora dice «El servidor estaba ocupado. Inténtalo de nuevo.»

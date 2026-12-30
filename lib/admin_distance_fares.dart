@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'admin_services_dialogs.dart' show SvNote;
+import 'admin_services_model.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_dropdown_field.dart';
@@ -12,10 +14,14 @@ class AdminDistanceFaresEditor extends StatefulWidget {
     required this.channel,
     required this.zone,
     required this.services,
+    this.onSaved,
   });
   final String channel;
   final Map<String, dynamic> zone;
   final List<Map<String, dynamic>> services;
+
+  /// Avisa qué escalones quedaron guardados para el servicio.
+  final void Function(String service, List<Map<String, dynamic>> steps)? onSaved;
 
   @override
   State<AdminDistanceFaresEditor> createState() =>
@@ -43,6 +49,9 @@ class _AdminDistanceFaresEditorState extends State<AdminDistanceFaresEditor> {
   final List<_Step> _steps = <_Step>[];
   String? _service;
   String? _error;
+
+  // El aviso va dentro de la ventana: abajo en la pantalla quedaba tapado por ella.
+  String? _saved;
   bool _loading = true;
   bool _saving = false;
   int _revision = 0;
@@ -68,6 +77,7 @@ class _AdminDistanceFaresEditorState extends State<AdminDistanceFaresEditor> {
     super.didUpdateWidget(oldWidget);
     if (widget.zone['id']?.toString() != oldWidget.zone['id']?.toString()
         || widget.channel != oldWidget.channel) {
+      _saved = null;
       _load();
     } else if (!_services.contains(_service)) {
       _service = _services.isNotEmpty ? _services.first : null;
@@ -133,6 +143,7 @@ class _AdminDistanceFaresEditorState extends State<AdminDistanceFaresEditor> {
     final zone = widget.zone['id']?.toString();
     final service = _service;
     if (zone == null || service == null || _saving) return;
+    setState(() => _saved = null);
     final steps = <Map<String, num>>[];
     double previousKm = 0;
     double previousFare = 0;
@@ -161,11 +172,12 @@ class _AdminDistanceFaresEditorState extends State<AdminDistanceFaresEditor> {
         'p_service_key': service,
         'p_steps': steps,
       });
+      widget.onSaved?.call(service, steps);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(
-            'Tramos de ${widget.channel == 'preview' ? 'Prueba' : 'Producción'} guardados.')),
-      );
+      final where = widget.channel == 'preview' ? 'Prueba' : 'Producción';
+      setState(() => _saved = steps.isEmpty
+          ? 'Guardado en $where. Sin escalones: vuelve a cobrar el precio base.'
+          : 'Guardado en $where. Este servicio ya cobra por escalones.');
       await _load();
     } catch (error) {
       if (mounted) {
@@ -174,6 +186,11 @@ class _AdminDistanceFaresEditorState extends State<AdminDistanceFaresEditor> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// Lo que se está cambiando ya no es lo guardado.
+  void _edited() {
+    if (_saved != null) setState(() => _saved = null);
   }
 
   @override
@@ -223,6 +240,7 @@ class _AdminDistanceFaresEditorState extends State<AdminDistanceFaresEditor> {
                 onChanged: _saving ? null : (service) {
                   if (service == null) return;
                   _service = service;
+                  _saved = null;
                   _load();
                 },
               ),
@@ -243,6 +261,7 @@ class _AdminDistanceFaresEditorState extends State<AdminDistanceFaresEditor> {
                       Expanded(
                         child: TextField(
                           controller: _steps[index].km,
+                          onChanged: (_) => _edited(),
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
                           decoration: const InputDecoration(
@@ -253,6 +272,7 @@ class _AdminDistanceFaresEditorState extends State<AdminDistanceFaresEditor> {
                       Expanded(
                         child: TextField(
                           controller: _steps[index].amount,
+                          onChanged: (_) => _edited(),
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
                           decoration: InputDecoration(
@@ -263,6 +283,7 @@ class _AdminDistanceFaresEditorState extends State<AdminDistanceFaresEditor> {
                       IconButton(
                         tooltip: 'Eliminar escalón',
                         onPressed: _saving ? null : () => setState(() {
+                          _saved = null;
                           _steps.removeAt(index).dispose();
                         }),
                         icon: const Icon(Icons.delete_outline_rounded,
@@ -271,35 +292,42 @@ class _AdminDistanceFaresEditorState extends State<AdminDistanceFaresEditor> {
                     ],
                   ),
                 ),
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.add),
-                    label: const Text('Agregar escalón'),
-                    onPressed: _saving || _service == null ? null : () {
-                      final last = _steps.isEmpty ? null : _steps.last;
-                      final previousKm = double.tryParse(
-                          last?.km.text.replaceAll(',', '.') ?? '') ?? 2;
-                      final previousFare = double.tryParse(
-                          last?.amount.text.replaceAll(',', '.') ?? '') ?? 4;
-                      setState(() => _steps.add(_Step(
-                        upToKm: previousKm + 1,
-                        fare: previousFare + 1)));
-                    },
-                  ),
-                  const Spacer(),
-                  FilledButton.icon(
-                    icon: const Icon(Icons.save_outlined),
-                    label: const Text('Guardar escalones'),
-                    onPressed: _saving || _service == null ? null : _save,
-                  ),
-                ],
+              // En el teléfono no caben los dos en una línea: el segundo baja.
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.add),
+                      label: const Text('Agregar escalón'),
+                      onPressed: _saving || _service == null ? null : () {
+                        final last = _steps.isEmpty ? null : _steps.last;
+                        final previousKm = double.tryParse(
+                            last?.km.text.replaceAll(',', '.') ?? '') ?? 2;
+                        final previousFare = double.tryParse(
+                            last?.amount.text.replaceAll(',', '.') ?? '') ?? 4;
+                        setState(() {
+                          _saved = null;
+                          _steps.add(_Step(
+                            upToKm: previousKm + 1,
+                            fare: previousFare + 1));
+                        });
+                      },
+                    ),
+                    FilledButton.icon(
+                      icon: const Icon(Icons.save_outlined),
+                      label: Text(_saving ? 'Guardando…' : 'Guardar escalones'),
+                      onPressed: _saving || _service == null ? null : _save,
+                    ),
+                  ],
+                ),
               ),
             ],
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
-            ],
+            if (_error != null) SvNote(_error!, svRed, Icons.error_outline_rounded),
+            if (_saved != null) SvNote(_saved!, svGreen, Icons.check_circle_outline_rounded),
           ],
         ),
       ),

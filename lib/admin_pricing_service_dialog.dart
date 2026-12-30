@@ -15,15 +15,31 @@ import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
 import 'core/admin_ui.dart';
+import 'core/admin_zone_passenger_services.dart';
 import 'core/supabase_client.dart';
 import 'core/admin_controls.dart';
 
 void showPricingError(BuildContext context, Object error) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is String ? error : friendlyError(error))));
 
-/// Envíos (general, por vehículo y «delivery») se encienden en Ciudades, no aquí.
-bool hasOwnState(Json row) =>
-    !'${row['service_key']}'.startsWith('parcel') && row['service_key'] != 'delivery';
+/// Envíos se enciende entero (sus dos filas y la portada), con su propio interruptor.
+bool hasOwnState(Json row) => !isParcelKey('${row['service_key']}');
+
+/// Lo mismo que la casilla «Envíos · Paquetería» de Ciudades.
+Future<void> saveParcels(PricingData d, List<Json> services, bool on) async {
+  for (final row in zoneParcelServiceChanges(services, on)) {
+    await supabase.rpc('admin_set_zone_service_env_v1', params: _zoneParams(row, d.channel, d.zoneId));
+  }
+  final order = d.landingOrder;
+  // Al apagar no se toca la portada: sin las filas activas la app ya no lo muestra.
+  if (on && order is List && !order.contains('delivery')) {
+    await supabase.rpc('admin_update_zone_landing_order_env_v1', params: {
+      'p_zone_id': d.zoneId,
+      'p_channel': d.channel,
+      'p_order': [...order, 'delivery'],
+    });
+  }
+}
 
 Map<String, dynamic> _zoneParams(Json row, String channel, String zoneId) => {
       'p_channel': channel,
@@ -62,12 +78,16 @@ Future<void> saveServiceState(Json row, String state, {required String channel, 
     _saveZone(row, _withState(row, state), channel: channel, zoneId: zoneId);
 
 Future<bool> showServiceEditor(BuildContext context, PricingData data,
-        {Json? row, required String channel, required bool canFares}) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (_) => _ServiceDialog(data: data, row: row, channel: channel, canFares: canFares),
-    ) ==
-    true;
+        {Json? row, required String channel, required bool canFares}) async {
+  // Los escalones se guardan aparte: aunque después se cancele, la lista tiene que releerse.
+  var stepsSaved = false;
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (_) => _ServiceDialog(
+        data: data, row: row, channel: channel, canFares: canFares, onStepsSaved: () => stepsSaved = true),
+  );
+  return saved == true || stepsSaved;
+}
 
 const _fareFields = {
   'base': ('base_fare', 'Base', '5'),
@@ -117,12 +137,18 @@ class _FareBox {
 }
 
 class _ServiceDialog extends StatefulWidget {
-  const _ServiceDialog({required this.data, required this.row, required this.channel, required this.canFares});
+  const _ServiceDialog(
+      {required this.data,
+      required this.row,
+      required this.channel,
+      required this.canFares,
+      required this.onStepsSaved});
 
   final PricingData data;
   final Json? row;
   final String channel;
   final bool canFares;
+  final VoidCallback onStepsSaved;
 
   @override
   State<_ServiceDialog> createState() => _ServiceDialogState();
@@ -155,6 +181,8 @@ class _ServiceDialogState extends State<_ServiceDialog> {
     if (!isNew && widget.canFares)
       for (final m in ['offer', 'fixed']) m: _FareBox(d, key, m),
   };
+  late bool parcels = d.parcelsOn;
+  late final steps = <String, List<Json>>{...d.steps};
   bool saving = false;
   String? error;
 
@@ -220,6 +248,9 @@ class _ServiceDialogState extends State<_ServiceDialog> {
           });
         }
         await _saveZone(initial, next, channel: widget.channel, zoneId: d.zoneId);
+        if (parcels != d.parcelsOn) {
+          await saveParcels(d, [for (final s in d.services) s['service_key'] == key ? next : s], parcels);
+        }
       }
       if (next['service_key'] != 'delivery' && mode != priceMode(initial)) {
         await supabase.rpc('admin_set_zone_service_price_mode_env_v1', params: {
@@ -269,17 +300,38 @@ class _ServiceDialogState extends State<_ServiceDialog> {
         ),
       );
 
+  List<Widget> _tierLines(List<Json> tiers) {
+    final last = numOf(tiers.last['up_to_km']) ?? 0, top = numOf(tiers.last['fare']) ?? 0;
+    final next = fareAmount(null, tiers, last + 1, 0);
+    return [
+      for (final t in tiers)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text('Hasta ${numText(t['up_to_km'])} km: ${adminMoney(numOf(t['fare']) ?? 0, d.currency)}'),
+        ),
+      if (next != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(next > top
+              ? 'Más de ${numText(last)} km: suma ${adminMoney(next - top, d.currency)} por cada km que empieza'
+              : 'Más de ${numText(last)} km: ${adminMoney(top, d.currency)}'),
+        ),
+    ];
+  }
+
   Widget _box(_FareBox b) {
     final kilometers = numOf(km.text);
-    final steps = d.steps[fareKey(d.fares, d.zoneId, key, b.mode)];
+    final tiers = steps[fareKey(d.fares, d.zoneId, key, b.mode)];
+    final byTiers = (tiers ?? const []).isNotEmpty;
     final rule = {
       for (final e in _fareFields.entries) e.value.$1: b.value(e.key),
     };
     // Si la tarifa queda apagada no se sabe cuál se usará: no se muestra el precio.
     final price = kilometers == null || !b.valid || !b.active
         ? null
-        : fareAmount(rule, steps, kilometers, d.increment);
-    final main = ['base', 'km', 'min', 'commission'];
+        : fareAmount(rule, tiers, kilometers, d.increment);
+    // Con escalones, base, km, mínimo, minuto y multiplicador no se cobran: no se muestran.
+    final main = byTiers ? ['commission'] : ['base', 'km', 'min', 'commission'];
     return Container(
       key: ValueKey('fare-${b.mode}'),
       padding: const EdgeInsets.all(12),
@@ -287,8 +339,9 @@ class _ServiceDialogState extends State<_ServiceDialog> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(b.mode == 'offer' ? 'Con ofertas' : 'Precio fijo', style: const TextStyle(fontWeight: FontWeight.w800)),
         if (b.note.isNotEmpty) Text(b.note, style: const TextStyle(fontSize: 12, color: adminUiMuted)),
+        if (byTiers) ..._tierLines(tiers!),
         for (final f in main) _number(b.fields[f]!, _fareFields[f]!.$2),
-        ExpansionTile(
+        if (!byTiers) ExpansionTile(
           tilePadding: EdgeInsets.zero,
           childrenPadding: EdgeInsets.zero,
           shape: const Border(),
@@ -325,11 +378,13 @@ class _ServiceDialogState extends State<_ServiceDialog> {
           const SvNote('Guarda el servicio y después pon su precio.', svBlue, Icons.info_outline_rounded),
         if (boxes.isNotEmpty) ...[
           const SizedBox(height: 12),
-          if ((d.steps[key] ?? const []).isNotEmpty)
+          if (shownBoxes.any((b) => (steps[fareKey(d.fares, d.zoneId, key, b.mode)] ?? const []).isNotEmpty))
             const Padding(
               padding: EdgeInsets.only(bottom: 10),
-              child: SvNote('Este servicio cobra por tramos de distancia: reemplazan la base, el km y el mínimo.',
-                  svAmber, Icons.stacked_line_chart_rounded),
+              child: SvNote(
+                  'Mandan los escalones. El precio base, el precio por km y el mínimo no se cobran. '
+                  'Para volver a ellos, borra todos los escalones.',
+                  svGreen, Icons.stacked_line_chart_rounded),
             ),
           LayoutBuilder(builder: (_, c) {
             final all = shownBoxes;
@@ -352,7 +407,14 @@ class _ServiceDialogState extends State<_ServiceDialog> {
                   content: SizedBox(
                     width: 560,
                     child: SingleChildScrollView(
-                      child: AdminDistanceFaresEditor(channel: widget.channel, zone: d.zone, services: [row!]),
+                      child: AdminDistanceFaresEditor(
+                          channel: widget.channel,
+                          zone: d.zone,
+                          services: [row!],
+                          onSaved: (service, saved) {
+                            widget.onStepsSaved();
+                            if (mounted) setState(() => steps[service] = saved);
+                          }),
                     ),
                   ),
                   actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))],
@@ -391,7 +453,6 @@ class _ServiceDialogState extends State<_ServiceDialog> {
             onTap: () => setState(() => draft = _withState(draft, e)),
           )
       else ...[
-        const SvNote('Los envíos se encienden y apagan en Ciudades.', svBlue, Icons.info_outline_rounded),
         _switch('coming_soon', 'Mostrar «Muy pronto» en ${d.zoneName}', help: 'No se ve en la app ni se puede pedir.'),
       ],
       _switch('driver_visible', 'Lo ven los conductores'),
@@ -462,6 +523,20 @@ class _ServiceDialogState extends State<_ServiceDialog> {
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (!isNew) Align(alignment: Alignment.centerLeft, child: SvChip(state, serviceStateColors[state]!)),
+            if (!isNew && !vehicleKey && !hasOwnState(row!))
+              AdminSwitchTile(
+                contentPadding: EdgeInsets.zero,
+                value: parcels,
+                onChanged: saving ? null : (v) => setState(() => parcels = v),
+                title: const Text('Envíos encendido', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                    parcels == d.parcelsOn
+                        ? parcels
+                            ? 'Se puede pedir en ${d.zoneName}.'
+                            : 'Nadie lo ve en ${d.zoneName}.'
+                        : 'Toca Guardar para ${parcels ? 'encenderlo' : 'apagarlo'} en ${d.zoneName}.',
+                    style: const TextStyle(fontSize: 12)),
+              ),
             CountTabs(tabs: tabs, value: tab, onChanged: (v) => setState(() => tab = v)),
             const SizedBox(height: 14),
             switch (tab) { 'seen' => _seenTab(), 'name' => _nameTab(), _ => _priceTab() },
