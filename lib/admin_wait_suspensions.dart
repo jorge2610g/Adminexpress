@@ -10,7 +10,8 @@ import 'core/admin_ui.dart';
 import 'core/admin_zone_clock.dart';
 import 'core/supabase_client.dart';
 
-// Suspendidos por cancelar: aceptaron esperar a un conductor lejano y después cancelaron.
+// Suspendidos por cancelar: pasajeros que aceptaron esperar a un conductor lejano, o conductores
+// que tomaron un viaje de precio fijo lejano, y después cancelaron.
 // Las filas, su orden y quién puede reactivar los decide el servidor.
 
 typedef WaitSuspensionsLoader = Future<List<dynamic>> Function(String channel);
@@ -43,6 +44,7 @@ class AdminWaitSuspensions extends StatefulWidget {
     required this.channel,
     required this.canLift,
     this.zoneName,
+    this.role,
     this.revision = 0,
     this.loader,
     this.lifter,
@@ -55,6 +57,9 @@ class AdminWaitSuspensions extends StatefulWidget {
 
   /// Ciudad elegida arriba; sin ella se muestran todas.
   final String? zoneName;
+
+  /// 'driver' o 'passenger' para ver solo a esos; sin él, a todos.
+  final String? role;
   final int revision;
   final WaitSuspensionsLoader? loader;
   final WaitSuspensionLifter? lifter;
@@ -113,6 +118,7 @@ class _AdminWaitSuspensionsState extends State<AdminWaitSuspensions> {
   Future<void> _lift(Map<String, dynamic> row) async {
     var note = '';
     final name = _name(row);
+    final driver = _isDriver(row);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -120,7 +126,7 @@ class _AdminWaitSuspensionsState extends State<AdminWaitSuspensions> {
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Podrá volver a pedir viajes desde ahora.'),
+            Text(driver ? 'Podrá volver a conectarse desde ahora.' : 'Podrá volver a pedir viajes desde ahora.'),
             const SizedBox(height: 12),
             TextField(
               onChanged: (v) => note = v,
@@ -138,7 +144,7 @@ class _AdminWaitSuspensionsState extends State<AdminWaitSuspensions> {
     if (ok != true || !mounted) return;
     final id = svText(row['id']);
     setState(() => _lifting = id);
-    String message = '$name puede volver a pedir.';
+    String message = driver ? '$name puede volver a conectarse.' : '$name puede volver a pedir.';
     try {
       final text = note.trim();
       await (widget.lifter ?? _liftRemote)(id, text.isEmpty ? null : text, widget.channel);
@@ -151,17 +157,24 @@ class _AdminWaitSuspensionsState extends State<AdminWaitSuspensions> {
     await _load();
   }
 
-  static String _name(Map r) => svText(r['passenger_name']).isEmpty ? 'Sin nombre' : svText(r['passenger_name']);
+  static bool _isDriver(Map r) => svText(r['suspended_role']) == 'driver';
+
+  /// El nombre del suspendido.
+  static String _name(Map r) {
+    final name = svText(r[_isDriver(r) ? 'driver_name' : 'passenger_name']);
+    return name.isEmpty ? 'Sin nombre' : name;
+  }
 
   Widget _row(Map<String, dynamic> r) {
     final active = r['active'] == true;
     final review = active && r['requires_admin'] == true;
     final km = num.tryParse(svText(r['distance_km']));
     final eta = svText(r['eta_minutes']), elapsed = svText(r['elapsed_minutes']);
-    final phone = svText(r['passenger_phone']), zone = svText(r['zone_name']);
-    final driver = svText(r['driver_name']), reason = svText(r['cancel_reason']);
+    final isDriver = _isDriver(r);
+    final phone = svText(r[isDriver ? 'driver_phone' : 'passenger_phone']), zone = svText(r['zone_name']);
+    final other = svText(r[isDriver ? 'passenger_name' : 'driver_name']), reason = svText(r['cancel_reason']);
     final trip = [
-      'Conductor: ${driver.isEmpty ? 'sin nombre' : driver}',
+      '${isDriver ? 'Pasajero' : 'Conductor'}: ${other.isEmpty ? 'sin nombre' : other}',
       if (km != null) 'a ${km.toStringAsFixed(1).replaceAll('.', ',')} km',
       if (eta.isNotEmpty) '$eta min avisados',
     ].join(' · ');
@@ -177,6 +190,7 @@ class _AdminWaitSuspensionsState extends State<AdminWaitSuspensions> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(_name(r), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: svInk)),
+          SvChip(isDriver ? 'Conductor' : 'Pasajero', svBlue),
           SvChip('Vez ${r['occurrence'] ?? 1}', active ? svRed : svGray),
           SvChip(waitSuspensionUntil(r), review ? svAmber : active ? svRed : svGray),
         ]),
@@ -187,7 +201,8 @@ class _AdminWaitSuspensionsState extends State<AdminWaitSuspensions> {
         Text(trip, style: const TextStyle(fontSize: 12.5, color: svInk)),
         Text(
             [
-              elapsed.isEmpty ? 'Canceló' : 'Canceló al minuto $elapsed',
+              '${r['passenger_cancelled'] == true ? 'Canceló el pasajero' : 'Canceló'}'
+                  '${elapsed.isEmpty ? '' : ' al minuto $elapsed'}',
               reason.isEmpty ? 'sin motivo' : reason,
             ].join(' · '),
             style: const TextStyle(fontSize: 12.5, color: svInk)),
@@ -207,8 +222,10 @@ class _AdminWaitSuspensionsState extends State<AdminWaitSuspensions> {
   @override
   Widget build(BuildContext context) {
     final zone = widget.zoneName ?? '';
+    final role = widget.role;
     final rows = _rows
         ?.where((r) => zone.isEmpty || svText(r['zone_name']).isEmpty || svText(r['zone_name']) == zone)
+        .where((r) => role == null || _isDriver(r) == (role == 'driver'))
         .toList();
     return AdminModulePage(onRefresh: _load, children: [
       if (_missing)

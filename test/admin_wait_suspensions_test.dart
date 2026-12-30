@@ -88,6 +88,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('conductor suspendido: sus datos, filtro por papel y reactivar', (tester) async {
+    final row = {
+      ..._row('d'),
+      'suspended_role': 'driver',
+      'passenger_cancelled': true,
+      'driver_phone': '+56 9 0000 0002',
+    };
+    Future<void> open(String? role) => _show(
+        tester,
+        AdminWaitSuspensions(
+          key: ValueKey('role-$role'),
+          channel: 'preview',
+          canLift: true,
+          role: role,
+          loader: (_) async => [row, _row('p')],
+          lifter: (id, note, channel) async {},
+        ));
+
+    await open('passenger');
+    expect(find.text('Pasajero p'), findsOneWidget);
+    expect(find.text('Luis Demo'), findsNothing);
+
+    await open('driver');
+    expect(find.text('Luis Demo'), findsOneWidget);
+    expect(find.text('Conductor'), findsOneWidget);
+    expect(find.textContaining('+56 9 0000 0002'), findsOneWidget);
+    expect(find.textContaining('Pasajero: Pasajero d'), findsOneWidget);
+    expect(find.textContaining('Canceló el pasajero'), findsOneWidget);
+    expect(find.text('Pasajero p'), findsNothing);
+    await tester.tap(find.text('Reactivar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Podrá volver a conectarse desde ahora.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Reactivar').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Luis Demo puede volver a conectarse.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('el interruptor tiene su nombre', () {
     expect(adminRuleTitle('far_driver_warning_enabled'), 'Aviso de conductor lejos');
   });

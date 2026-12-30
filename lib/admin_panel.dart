@@ -2130,7 +2130,26 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     );
   }
 
-  Widget _driverList() => AdminDriversBoard(
+  Widget _driverList() => AdminModuleTabs(
+        atTop: true,
+        selected: _moduleTabs[4] ?? 0,
+        onSelected: (tab) => setState(() => _moduleTabs[4] = tab),
+        tabs: [
+          AdminModuleTab('Conductores', Icons.drive_eta_rounded, (_) => _driversBoard()),
+          AdminModuleTab('Suspendidos por cancelar', Icons.timer_off_outlined, (_) => _waitSuspensions(4, 'driver')),
+        ],
+      );
+
+  Widget _waitSuspensions(int value, String role) => AdminWaitSuspensions(
+        key: ValueKey('wait-$role-${_sectionChannel(value)}-$adminZoneId'),
+        channel: _sectionChannel(value),
+        zoneName: _zoneLabel,
+        role: role,
+        revision: revision,
+        canLift: _can('users.suspend'),
+      );
+
+  Widget _driversBoard() => AdminDriversBoard(
         key: ValueKey('drivers-${_sectionChannel(4)}-$adminZoneId-$_driversTab'),
         initialTab: _driversTab,
         channel: _sectionChannel(4),
@@ -2176,13 +2195,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         onSelected: (tab) => setState(() => _moduleTabs[5] = tab),
         tabs: [
           AdminModuleTab('Clientes', Icons.people_rounded, (_) => _customersBoard()),
-          AdminModuleTab('Suspendidos por cancelar', Icons.timer_off_outlined, (_) => AdminWaitSuspensions(
-                key: ValueKey('wait-${_sectionChannel(5)}-$adminZoneId'),
-                channel: _sectionChannel(5),
-                zoneName: _zoneLabel,
-                revision: revision,
-                canLift: _can('users.suspend'),
-              )),
+          AdminModuleTab('Suspendidos por cancelar', Icons.timer_off_outlined, (_) => _waitSuspensions(5, 'passenger')),
         ],
       );
 

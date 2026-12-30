@@ -1,6 +1,7 @@
 ## 2026-12-30 · Aviso de conductor lejos y «Suspendidos por cancelar»
 
 - Interruptor por ciudad «Aviso de conductor lejos» en «Reglas de viajes» y pestaña «Suspendidos por cancelar» en «Clientes», con «Reactivar» para quien puede bloquear cuentas. Pedido del propietario. Necesita la migración de Expressdelivery; sin publicar.
+- La lista incluye a los conductores que cancelan un viaje de precio fijo lejano, o a los que el pasajero se lo cancela por la espera: cada fila dice «Conductor» o «Pasajero», «Conductores» tiene su propia pestaña «Suspendidos por cancelar» y la de «Clientes» muestra solo pasajeros. Necesita la migración `20270216000000_precio_fijo_lejano_conductor` de Expressdelivery.
 
 ## 2026-12-29 · «Servidor ocupado» ya no se muestra como falta de internet
 
