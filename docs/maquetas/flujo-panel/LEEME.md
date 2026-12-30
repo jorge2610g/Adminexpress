@@ -126,6 +126,8 @@ Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciu
 
 **Redes sociales por ciudad (Q12, 2026-12-29):** pestañas de la ciudad elegida, todo el país y General; cada campo vacío dice qué enlace se ve y «No mostrar» oculta el botón ahí. Enlaces de ejemplo. Falta rehacer la captura `Q12.webp`.
 
+**«Suspendidos por cancelar» (R11b, 2026-12-30):** pestaña de «Clientes» (`lib/admin_wait_suspensions.dart`) y, en «Reglas de viajes» (R18), el interruptor «Aviso de conductor lejos». Datos de ejemplo. Falta la captura `R11b.webp`.
+
 ## Cambiar la maqueta
 
 Se edita en `generador/`, nunca en `proyecto/index.html`:

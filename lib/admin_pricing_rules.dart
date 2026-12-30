@@ -52,6 +52,7 @@ class _AdminPricingTripRulesTabState extends State<AdminPricingTripRulesTab> {
         groups: const [
           AdminRuleGroup('Precio de los programados', ['scheduled_fixed_price_enabled']),
           AdminRuleGroup('Formas de pedir', ['ride_request_modes_enabled']),
+          AdminRuleGroup('Conductor lejos', ['far_driver_warning_enabled']),
         ],
       ),
     ]);
