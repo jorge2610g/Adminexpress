@@ -50,6 +50,7 @@ import 'admin_default_zone.dart';
 import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
 import 'admin_customers_board.dart';
+import 'admin_wait_suspensions.dart';
 import 'admin_support_board.dart';
 import 'admin_drivers_board.dart';
 import 'admin_people_board.dart';
@@ -2169,7 +2170,23 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         ),
       );
 
-  Widget _userList() => !_scopeReady ? _ScopeSelectionRequired(onPick: _openScope) : AdminCustomersBoard(
+  Widget _userList() => !_scopeReady ? _ScopeSelectionRequired(onPick: _openScope) : AdminModuleTabs(
+        atTop: true,
+        selected: _moduleTabs[5] ?? 0,
+        onSelected: (tab) => setState(() => _moduleTabs[5] = tab),
+        tabs: [
+          AdminModuleTab('Clientes', Icons.people_rounded, (_) => _customersBoard()),
+          AdminModuleTab('Suspendidos por cancelar', Icons.timer_off_outlined, (_) => AdminWaitSuspensions(
+                key: ValueKey('wait-${_sectionChannel(5)}-$adminZoneId'),
+                channel: _sectionChannel(5),
+                zoneName: _zoneLabel,
+                revision: revision,
+                canLift: _can('users.suspend'),
+              )),
+        ],
+      );
+
+  Widget _customersBoard() => AdminCustomersBoard(
         key: ValueKey('customers-${_sectionChannel(5)}-$adminZoneId'),
         channel: _sectionChannel(5),
         zoneId: adminZoneId ?? '',

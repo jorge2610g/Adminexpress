@@ -1,3 +1,7 @@
+## 2026-12-30 · Aviso de conductor lejos y «Suspendidos por cancelar»
+
+- Interruptor por ciudad «Aviso de conductor lejos» en «Reglas de viajes» y pestaña «Suspendidos por cancelar» en «Clientes», con «Reactivar» para quien puede bloquear cuentas. Pedido del propietario. Necesita la migración de Expressdelivery; sin publicar.
+
 ## 2026-12-29 · «Servidor ocupado» ya no se muestra como falta de internet
 
 - En Producción, «Liberar y buscar otro» chocó con la ubicación del conductor y el panel dijo que no había conexión. Si la base de datos deshace la operación (bloqueo o consulta cortada), ahora dice «El servidor estaba ocupado. Inténtalo de nuevo.»
