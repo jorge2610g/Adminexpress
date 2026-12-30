@@ -92,6 +92,7 @@ void main() {
     final row = {
       ..._row('d'),
       'suspended_role': 'driver',
+      'passenger_cancelled': true,
       'driver_phone': '+56 9 0000 0002',
     };
     Future<void> open(String? role) => _show(
@@ -114,6 +115,7 @@ void main() {
     expect(find.text('Conductor'), findsOneWidget);
     expect(find.textContaining('+56 9 0000 0002'), findsOneWidget);
     expect(find.textContaining('Pasajero: Pasajero d'), findsOneWidget);
+    expect(find.textContaining('Canceló el pasajero'), findsOneWidget);
     expect(find.text('Pasajero p'), findsNothing);
     await tester.tap(find.text('Reactivar'));
     await tester.pumpAndSettle();

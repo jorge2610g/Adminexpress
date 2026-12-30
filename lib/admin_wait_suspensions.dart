@@ -201,7 +201,8 @@ class _AdminWaitSuspensionsState extends State<AdminWaitSuspensions> {
         Text(trip, style: const TextStyle(fontSize: 12.5, color: svInk)),
         Text(
             [
-              elapsed.isEmpty ? 'Canceló' : 'Canceló al minuto $elapsed',
+              '${r['passenger_cancelled'] == true ? 'Canceló el pasajero' : 'Canceló'}'
+                  '${elapsed.isEmpty ? '' : ' al minuto $elapsed'}',
               reason.isEmpty ? 'sin motivo' : reason,
             ].join(' · '),
             style: const TextStyle(fontSize: 12.5, color: svInk)),
