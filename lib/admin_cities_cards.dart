@@ -247,8 +247,9 @@ class _CityCardState extends State<_CityCard> {
           }
         } catch (_) {}
         return <(String, bool)>[
-          if (on(zonePassengerRideServiceKeys)) ('Viajes', false),
-          if (on(zonePassengerParcelServiceKeys)) ('Envíos', false),
+          // Lo que no está en el inicio no se ve en la app.
+          if ((order is! List || order.contains('ride')) && on(zonePassengerRideServiceKeys)) ('Viajes', false),
+          if ((order is! List || order.contains('delivery')) && on(zonePassengerParcelServiceKeys)) ('Envíos', false),
           // Activo sin Market abierto no se ve en la app; «Muy pronto» sí.
           for (final (key, label) in const [('restaurants', 'Restaurante'), ('markets', 'Súper')])
             if (modules[key] == 'coming_soon')

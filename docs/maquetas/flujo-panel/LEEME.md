@@ -128,6 +128,8 @@ Los números de «Reglas de viajes» y el mantenimiento valen para todas las ciu
 
 **«Suspendidos por cancelar» (R11b, 2026-12-30):** pestaña de «Clientes» (`lib/admin_wait_suspensions.dart`) y, en «Reglas de viajes» (R18), el interruptor «Aviso de conductor lejos». Datos de ejemplo. Falta la captura `R11b.webp`.
 
+**Envíos en «Servicios y precios» (R18, 2026-12-30):** «Envíos» y cada vehículo (moto, auto, carga) se ponen «Activo» o «Apagado» desde la lista o «Quién lo ve»; queda siempre un vehículo encendido y el conteo no suma los vehículos aparte. La fila «Delivery» no se muestra. Un servicio cuyo módulo no está en el inicio de la app sale «Apagado», y al activarlo vuelve al inicio. Falta rehacer las capturas `R18.webp` y `R19.webp`.
+
 ## Cambiar la maqueta
 
 Se edita en `generador/`, nunca en `proyecto/index.html`:

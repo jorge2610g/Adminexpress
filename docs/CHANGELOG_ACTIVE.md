@@ -1,3 +1,7 @@
+## 2026-12-30 · «Servicios y precios» muestra lo que ve la app
+
+- Cada vehículo de envío tiene su estado y se puede encender o apagar; «Envíos» también. «Delivery» ya no se lista, lo que no está en el inicio sale «Apagado» y al activarlo vuelve, un modo de precio sin uso sale «—» y «Ciudades» no marca como activo lo que no está en el inicio. Sin migración ni APK. Pedido del propietario.
+
 ## 2026-12-30 · Aviso de conductor lejos y «Suspendidos por cancelar»
 
 - Interruptor por ciudad «Aviso de conductor lejos» en «Reglas de viajes» y pestaña «Suspendidos por cancelar» en «Clientes», con «Reactivar» para quien puede bloquear cuentas. Pedido del propietario. Necesita la migración de Expressdelivery, ya aplicada; publicado en la web el 2026-12-30.
