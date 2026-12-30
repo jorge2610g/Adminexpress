@@ -25,7 +25,7 @@ const adminRuleTexts = <String, (String, String)>{
   'scheduled_fixed_price_enabled': ('Programados con precio fijo',
       'El viaje sale solo al conductor más cercano unos minutos antes. Apagado, va con ofertas.'),
   'far_driver_warning_enabled': ('Aviso de conductor lejos',
-      'Avisa al pasajero y al conductor cuando están a 3 km o más. Si el pasajero acepta esperar y luego cancela, su cuenta se suspende 1 día; a la tercera vez, hasta que la revises.'),
+      'Avisa al pasajero y al conductor cuando están a 3 km o más. Si el pasajero acepta esperar, o el conductor toma un viaje de precio fijo así de lejos, y luego cancela, su cuenta se suspende 1 día; a la tercera vez, hasta que la revises.'),
   'driver_floating_offer_enabled': ('Tarjeta flotante de ofertas',
       'La oferta aparece sobre otras apps y con la pantalla bloqueada.'),
   'driver_in_app_navigation_enabled': ('Navegación dentro de la app',
