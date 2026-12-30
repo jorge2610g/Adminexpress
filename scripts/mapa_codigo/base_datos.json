@@ -6647,6 +6647,7 @@
    "marketplace_orders",
    "native_push_tokens",
    "notification_delivery_events",
+   "notifications",
    "passenger_identity",
    "push_server_config",
    "push_subscriptions",
