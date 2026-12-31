@@ -212,7 +212,8 @@ class _AdminZoneCancellationFeesEditorState
               ]),
               const SizedBox(height: 10),
               const Text(
-                'Pasajero: se cobra si cancela antes de que el conductor llegue dentro de 5 minutos. '
+                'Pasajero: se cobra si cancela antes de esperar 5 minutos desde que el conductor acepta '
+                '(o desde que llega); después es gratis. '
                 'Conductor: se cobra si cancela antes de esperar 5 minutos desde “Ya llegué”.',
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),
               ),

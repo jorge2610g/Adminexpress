@@ -1,3 +1,7 @@
+## 2026-12-31 · Cobro por cancelar: el texto dice la regla correcta
+
+- El pasajero paga si cancela antes de esperar 5 minutos desde que el conductor acepta (o desde que llega); después es gratis. La regla se corrigió en el servidor (Expressdelivery #1369, migración `20270228000000`). Aquí cambia el texto de «Cobros» y su maqueta.
+
 ## 2026-12-31 · Reportes, despacho, viajes sospechosos y lo que faltaba para el operador de zona
 
 - Cuarta entrega, solo de su ciudad y en Producción. Reportes (sin «En todas las ciudades»; «Exportar» pide permiso sensible). Demanda y prioridad de conductores: solo mirar. Despacho manual: resumen, no concretadas, por conductor y asignar a mano un viaje que espera (no los de precio propuesto por el conductor). Viajes sospechosos, sancionados, sombrillas y avisos, con permisos nuevos (ver y sancionar, ambos sensibles). Tutoriales de su ciudad (permisos nuevos). Redes sociales de su ciudad (permiso «redes» que ya existía; ahora sí funciona). Quien ya tenía marcado «Despacho manual» lo usa en cuanto se aplique la migración. Quien hoy es de otra ciudad no sale con nombre ni teléfono. El principal no cambia. Necesita la migración `20270226000000_operador_reportes_y_resto` de Expressdelivery, sin aplicar. Sin APK.
