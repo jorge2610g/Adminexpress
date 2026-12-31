@@ -14,6 +14,7 @@ import 'business_hours.dart';
 import 'core/admin_map_tiles.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_money.dart';
+import 'core/admin_pasted_location.dart';
 import 'core/admin_restaurant_ui.dart';
 import 'core/supabase_client.dart';
 import 'core/admin_controls.dart';
@@ -400,9 +401,14 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
   Future<void> _searchAddress() async {
     final q = _search.text.trim();
     if (q.length < 3) return;
+    final zone = widget.zones.where((z) => z['id']?.toString() == _zoneId);
+    // Plus Code o coordenadas pegadas: va directo al punto, sin buscador y sin
+    // tocar la dirección que ven los clientes.
+    final pasted = parsePastedLocation(q,
+        reference: _zoneCenter(zone.isEmpty ? null : zone.first) ?? _point);
+    if (pasted != null) return _pickPoint(pasted);
     setState(() => _searching = true);
     try {
-      final zone = widget.zones.where((z) => z['id']?.toString() == _zoneId);
       final country = zone.isEmpty
           ? ''
           : (zone.first['country_code']?.toString() ?? '').toLowerCase();
@@ -432,6 +438,12 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
     } finally {
       if (mounted) setState(() => _searching = false);
     }
+  }
+
+  LatLng? _zoneCenter(Map<String, dynamic>? zone) {
+    final lat = double.tryParse(zone?['center_latitude']?.toString() ?? '');
+    final lng = double.tryParse(zone?['center_longitude']?.toString() ?? '');
+    return lat == null || lng == null ? null : LatLng(lat, lng);
   }
 
   void _pickPoint(LatLng p, {String? label}) {

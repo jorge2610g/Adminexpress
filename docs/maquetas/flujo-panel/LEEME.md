@@ -11,6 +11,8 @@ Todos los nombres, montos, teléfonos y correos son inventados.
 - «Servicios activos en la zona» quita de la propuesta los servicios apagados. «Listas: Vacías» enseña los textos sin datos.
 - El botón del administrador permite ver el panel como administrador, operador de zona o aliado.
 
+- En la ficha del restaurante, «Buscar dirección» también acepta un Plus Code, coordenadas o un enlace largo de Google Maps: mueve el pin sin buscar y deja la dirección del local como está (`lib/core/admin_pasted_location.dart`).
+
 ## Pantallas y de dónde salen
 
 | Grupo | Contenido | Código (`lib/`) |
