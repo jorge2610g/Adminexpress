@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'admin_module_ui.dart';
 import 'admin_people_board.dart' show PeopleAction;
 
+import 'core/admin_money.dart';
 import 'core/admin_controls.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_ui.dart';
@@ -46,7 +47,7 @@ class _AdminMarketplaceRequirementsPageState
   Future<void> _load() async {
     try {
       final countries = widget.countryCode == null
-          ? const ['BO', 'CL']
+          ? adminCountryCodes
           : [widget.countryCode!];
       final zoneLists = await Future.wait(countries.map((country) => supabase
           .rpc('admin_zone_list_for_country',

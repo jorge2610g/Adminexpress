@@ -22,6 +22,15 @@ void main() {
     expect(zoneInstant(DateTime(2026, 12, 23)), DateTime.utc(2026, 12, 23, 3));
   });
 
+  test('Panamá va en UTC-5 todo el año', () {
+    adminZoneCountry = 'PA';
+    expect(zoneLocal(at), DateTime(2026, 12, 23, 22, 17));
+    for (final m in [1, 7]) {
+      expect(zoneOffset(DateTime.utc(2026, m, 15)), const Duration(hours: -5));
+      expect(zoneInstant(DateTime(2026, m, 15)), DateTime.utc(2026, m, 15, 5));
+    }
+  });
+
   test('Chile cambia de hora el primer domingo de abril y de septiembre', () {
     Duration? h(DateTime d) => zoneOffset(d, 'CL');
     expect(h(DateTime.utc(2026, 4, 5, 2, 59)), const Duration(hours: -3));
@@ -31,7 +40,7 @@ void main() {
   });
 
   test('Ida y vuelta conserva la hora, en verano y en invierno', () {
-    for (final c in ['BO', 'CL']) {
+    for (final c in ['BO', 'CL', 'PA']) {
       adminZoneCountry = c;
       for (final m in [1, 4, 7, 9, 12]) {
         final wall = DateTime(2026, m, 15, 23, 59, 59);

@@ -43,3 +43,21 @@ num? parseAdminMoney(String text, String? currency) {
   }
   return num.parse('$whole.${decimal[3]}');
 }
+
+/// Moneda de las ciudades de un país cuando la pantalla solo conoce el país.
+String adminCountryCurrency(String? countryCode) => switch ((countryCode ?? '').trim().toUpperCase()) {
+      'BO' => 'BOB',
+      'PA' => 'USD',
+      _ => 'CLP',
+    };
+
+/// Países que se ofrecen cuando no hay uno elegido.
+const adminCountryCodes = ['BO', 'CL', 'PA'];
+
+/// Nombre del país; uno desconocido se muestra con su código.
+String adminCountryName(String code) => switch (code.trim().toUpperCase()) {
+      'BO' => 'Bolivia',
+      'CL' => 'Chile',
+      'PA' => 'Panamá',
+      _ => code,
+    };

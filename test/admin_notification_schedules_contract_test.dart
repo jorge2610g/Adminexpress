@@ -178,6 +178,7 @@ void main() {
   test('zona horaria por país y textos en hora local', () {
     expect(scheduleDefaultTimezone('CL'), 'America/Santiago');
     expect(scheduleDefaultTimezone('BO'), 'America/La_Paz');
+    expect(scheduleDefaultTimezone('pa'), 'America/Panama');
     expect(scheduleDefaultTimezone(null), 'America/La_Paz');
     expect(formatScheduleLocal('2026-11-07 08:00'), 'sáb 07/11 08:00');
     expect(

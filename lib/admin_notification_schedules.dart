@@ -153,9 +153,11 @@ String scheduleTimeLabel(TimeOfDay value) => scheduleTime(value).substring(0, 5)
 
 /// Zona horaria por defecto según el país de la zona.
 String scheduleDefaultTimezone(String? countryCode) =>
-    (countryCode ?? '').toUpperCase() == 'CL'
-        ? 'America/Santiago'
-        : 'America/La_Paz';
+    switch ((countryCode ?? '').toUpperCase()) {
+      'CL' => 'America/Santiago',
+      'PA' => 'America/Panama',
+      _ => 'America/La_Paz',
+    };
 
 TimeOfDay? parseScheduleTime(Object? raw) {
   final parts = (raw ?? '').toString().split(':');
@@ -911,6 +913,10 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
                     DropdownMenuItem(
                       value: 'America/Santiago',
                       child: Text('Chile (America/Santiago)'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'America/Panama',
+                      child: Text('Panamá (America/Panama)'),
                     ),
                   ],
                   onChanged: (value) {

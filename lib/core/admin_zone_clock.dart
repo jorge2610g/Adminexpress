@@ -13,6 +13,9 @@ Duration? zoneOffset(DateTime at, [String? country]) {
   switch (country ?? adminZoneCountry) {
     case 'BO':
       return const Duration(hours: -4);
+    case 'PA':
+      // Sin horario de verano.
+      return const Duration(hours: -5);
     case 'CL':
       // Horario de invierno: del primer domingo de abril al primero de septiembre (desde el día 2).
       final utc = at.toUtc();
