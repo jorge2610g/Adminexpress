@@ -259,7 +259,7 @@ class AdminHomePage extends StatelessWidget {
     final cancelled = rows.where((p) => p['state'] == 'canc').toList();
     final money = done.fold<double>(0, (sum, p) => sum + (double.tryParse(svText(p['total'])) ?? 0));
     final currency = done.map((p) => svText(p['currency'])).where((c) => c.isNotEmpty).firstOrNull ??
-        (adminZoneCountry == 'BO' ? 'BOB' : 'CLP');
+        adminCountryCurrency(adminZoneCountry);
     final hours = adminOrdersPerHour(orders, now);
     final top = hours.fold(1, (m, h) => math.max(m, h.$2));
     const head = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: adminUiMuted);

@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
 import 'core/admin_friendly_error.dart';
+import 'core/admin_money.dart';
 import 'core/admin_dropdown_field.dart';
 
 import 'admin_environment_store.dart';
 import 'core/supabase_client.dart';
 import 'core/admin_controls.dart';
+
+/// Países del desplegable: el del panel o todos. El valor ya guardado siempre se
+/// incluye, porque un desplegable sin su valor rompe el formulario.
+List<String> documentRequirementCountries(String? panelCountry, String? value) {
+  final countries = panelCountry == null ? [...adminCountryCodes] : [panelCountry];
+  if (value != null && !countries.contains(value)) countries.add(value);
+  return countries;
+}
 
 class AdminDriverDocumentRequirementsPanel extends StatefulWidget {
   final String channel;
@@ -218,17 +227,11 @@ class _AdminDriverDocumentRequirementsPanelState
                         initialValue: countryCode,
                         decoration: const InputDecoration(labelText: 'País'),
                         items: [
-                          if (widget.countryCode == null ||
-                              widget.countryCode == 'BO')
-                            const DropdownMenuItem(
-                              value: 'BO',
-                              child: Text('Bolivia'),
-                            ),
-                          if (widget.countryCode == null ||
-                              widget.countryCode == 'CL')
-                            const DropdownMenuItem(
-                              value: 'CL',
-                              child: Text('Chile'),
+                          for (final code in documentRequirementCountries(
+                              widget.countryCode, countryCode))
+                            DropdownMenuItem(
+                              value: code,
+                              child: Text(adminCountryName(code)),
                             ),
                         ],
                         onChanged: (value) => setLocal(() {
@@ -445,11 +448,7 @@ class _AdminDriverDocumentRequirementsPanelState
       return (row['zone_name'] ?? row['zone_key'] ?? 'Ciudad').toString();
     }
     if (row['country_code'] != null) {
-      return switch (row['country_code']?.toString()) {
-        'BO' => 'Bolivia',
-        'CL' => 'Chile',
-        _ => row['country_code'].toString(),
-      };
+      return adminCountryName(row['country_code'].toString());
     }
     return 'Todas las ciudades';
   }

@@ -1058,6 +1058,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   String get _zoneCountryName => switch ((adminZoneCountry ?? adminAccess['country_code'])?.toString().trim().toUpperCase()) {
         'CL' => 'Chile',
         'BO' => 'Bolivia',
+        'PA' => 'Panamá',
         _ => (adminAccess['country'] ?? '').toString(),
       };
 

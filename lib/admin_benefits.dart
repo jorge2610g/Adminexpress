@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'core/admin_money.dart';
 import 'core/admin_responsive.dart';
 
 import 'admin_module_ui.dart' show adminConfirm, AdminDialogHeader, AdminFields, AdminMoreOptions, AdminWide, adminTitlePadding;
@@ -158,7 +159,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
 
   String? _editingId;
   String? _zoneLabel;
-  String get _currencyLabel => widget.countryCode == 'BO' ? 'BOB' : 'CLP';
+  String get _currencyLabel => adminCountryCurrency(widget.countryCode);
 
   @override
   void initState() {

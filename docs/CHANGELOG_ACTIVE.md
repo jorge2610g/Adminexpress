@@ -1,3 +1,8 @@
+## 2026-12-31 · Panamá en el panel: hora, país y moneda
+
+- Con una ciudad de Panamá elegida, «hoy» y las fechas usan su hora (UTC-5 todo el año), y los avisos programados ofrecen «Panamá (America/Panama)» y la proponen solos. Pedido del propietario (abre David). Sin migración ni APK; la base de datos va aparte.
+- «Panamá» sale en los requisitos de documentos del conductor (un país desconocido ya no rompe el formulario) y en los requisitos de restaurantes; los beneficios y el resumen de envíos usan USD en sus ciudades.
+
 ## 2026-12-30 · «Servicios y precios» muestra lo que ve la app
 
 - Cada vehículo de envío tiene su estado y se puede encender o apagar; «Envíos» también. «Delivery» ya no se lista, lo que no está en el inicio sale «Apagado» y al activarlo vuelve, un modo de precio sin uso sale «—» y «Ciudades» no marca como activo lo que no está en el inicio. Sin migración ni APK. Pedido del propietario.

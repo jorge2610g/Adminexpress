@@ -24,6 +24,8 @@ String documentReadCountryText(String? c) {
       return 'Bolivia';
     case 'CL':
       return 'Chile';
+    case 'PA':
+      return 'Panamá';
     case 'OTHER':
       return 'otro país';
   }
