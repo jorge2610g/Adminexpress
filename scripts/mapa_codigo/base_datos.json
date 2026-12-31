@@ -3616,9 +3616,12 @@
   "driver_verified_requirement_overrides_v1": [
    "driver_documents"
   ],
+  "driver_wallet_parts_v1": [
+   "wallet_transactions",
+   "wallet_withdrawal_requests"
+  ],
   "driver_withdrawable_v1": [
    "wallet_country_accounts",
-   "wallet_transactions",
    "wallet_withdrawal_requests"
   ],
   "driver_withdrawal_status_v1": [
