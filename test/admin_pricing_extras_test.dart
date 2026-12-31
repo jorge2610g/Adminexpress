@@ -729,10 +729,12 @@ void main() {
     expect(others, ['admin_pricing_extras.dart', 'admin_rules.dart']);
   });
 
-  test('la pestaña va entre Demanda y Cobros y solo para el administrador central', () {
+  test('la pestaña va entre Demanda y Cobros; el operador la ve solo con «Precios»', () {
     List<String> tabs(String role) => pricingTabs(role: role, allowed: (_) => true).keys.toList();
     expect(tabs('super_admin'), ['services', 'places', 'demand', 'extras', 'modes', 'charges', 'rules']);
-    expect(tabs('operator'), isNot(contains('extras')));
+    // El operador la abre con «Precios»: sin esa sección no sale.
+    expect(tabs('operator'), contains('extras'));
+    expect(pricingTabs(role: 'operator', allowed: (s) => s == 16).keys, ['services']);
     expect(tabs('zone_monitor'), isNot(contains('extras')));
     expect(AdminPricingPage.labels['extras'], 'Adicionales');
     expect(adminRuleTitle('driver_zone_extras_enabled'), 'Adicionales por zona y hora');

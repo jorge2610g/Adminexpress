@@ -12,8 +12,9 @@ class AdminDriverQuickOffersEditor extends StatefulWidget {
     super.key,
     required this.channel,
     required this.zone,
-    required this.services,
-  });
+    required this.services, this.canEdit = true});
+
+  final bool canEdit;
 
   final String channel;
   final Map<String, dynamic> zone;
@@ -229,7 +230,7 @@ class _AdminDriverQuickOffersEditorState
                   child: Text('Valores heredados. Guárdalos para definirlos expresamente.',
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),),
                 ),
-              FilledButton.icon(
+              if (widget.canEdit) FilledButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: const Icon(Icons.save_outlined),
                 label: Text(_saving ? 'Guardando…' : 'Guardar aumentos'),

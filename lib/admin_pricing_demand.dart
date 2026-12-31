@@ -13,14 +13,18 @@ import 'core/supabase_client.dart';
 /// `elevated_multiplier` es «Elevada», `high_multiplier` «Media», `critical_multiplier` «Alta»
 /// y `max_multiplier` «Crítica» (y el tope).
 class AdminPricingDemandTab extends StatefulWidget {
-  const AdminPricingDemandTab({super.key, required this.zoneId, this.showSummary = false, this.channel = 'production'});
+  const AdminPricingDemandTab(
+      {super.key, required this.zoneId, this.showSummary = false, this.channel = 'production', this.readOnly = false});
+
+  /// Operador de zona: los ajustes valen para todas las ciudades, solo se miran.
+  final bool readOnly;
 
   final String? zoneId;
 
   /// Prueba y Producción guardan sus propios ajustes de demanda.
   final String channel;
 
-  /// El conteo de 30 días solo lo entrega el servidor al administrador central.
+  /// Conteo de 30 días de la ciudad.
   final bool showSummary;
 
   @override
@@ -208,7 +212,7 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
               ]),
             ),
             const SizedBox(width: 12),
-            Semantics(
+            if (!widget.readOnly) Semantics(
               label: 'Precio por demanda',
               child: AdminSwitch(
                 value: on,
@@ -222,7 +226,7 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
         AdminCard(
           title: 'Cuándo sube',
           subtitle: 'Cuenta los pedidos que buscan conductor cerca de un mismo punto.',
-          trailing: AdminSmallButtons(child: OutlinedButton.icon(
+          trailing: widget.readOnly ? null : AdminSmallButtons(child: OutlinedButton.icon(
             onPressed: saving ? null : _change,
             icon: const Icon(Icons.edit_outlined, size: 18),
             label: const Text('Cambiar'),
@@ -248,7 +252,8 @@ class _AdminPricingDemandTabState extends State<AdminPricingDemandTab> {
               Icons.lock_outline_rounded),
         ]),
         if (widget.showSummary) _summary(s),
-        const SvNote('Vale igual para todas las ciudades.', svGray, Icons.public_rounded),
+        SvNote(widget.readOnly ? 'Vale igual para todas las ciudades: lo cambia el administrador principal.'
+            : 'Vale igual para todas las ciudades.', svGray, Icons.public_rounded),
       ],
     ]);
   }

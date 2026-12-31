@@ -36,7 +36,9 @@ String _championshipState(String state) => switch (state) {
 class AdminDriverChampionshipPage extends StatefulWidget {
   final bool canEdit;
   final bool canNotify;
-  const AdminDriverChampionshipPage({this.canEdit=true, this.canNotify=false,
+  /// Premios y cierre. Sin esto se editan solo campeonatos sin premios.
+  final bool canMoney;
+  const AdminDriverChampionshipPage({this.canEdit=true, this.canNotify=false,this.canMoney=true,
     super.key,required this.channel,required this.zoneId,this.countryCode,
     this.startId,this.create=false,this.onDone,this.rpc});
   /// Con [onDone] no se dibuja la página: solo se abre el formulario ([create] o [startId]).
@@ -88,7 +90,7 @@ class _AdminDriverChampionshipPageState
       if(!mounted||!widget.canEdit)return;
       if(widget.create){await _showEditor();return;}
       final found=rows.where((r)=>'${r['id']}'==widget.startId);
-      if(found.isNotEmpty)await _showEditor(item:found.first);
+      if(found.isNotEmpty&&_editable(found.first))await _showEditor(item:found.first);
     }catch(e){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content:Text('No se pudieron cargar los campeonatos: '+friendlyError(e))));
@@ -96,6 +98,9 @@ class _AdminDriverChampionshipPageState
       widget.onDone?.call();
     }
   }
+  bool _prized(Map<String,dynamic> row)=>const ['first_prize','second_prize','third_prize']
+    .any((k)=>(row[k]??'').toString().trim().isNotEmpty);
+  bool _editable(Map<String,dynamic> row)=>widget.canEdit&&(widget.canMoney||!_prized(row));
   Future<dynamic> _rpc(String name,{required Map<String,dynamic> params}) =>
     (widget.rpc??moneyRpc)(name,params);
   @override
@@ -225,7 +230,7 @@ class _AdminDriverChampionshipPageState
     }
   }
   Widget _input(String label,TextEditingController controller,
-    {int maxLines=1})=>TextField(controller:controller,maxLines:maxLines,
+    {int maxLines=1,bool enabled=true})=>TextField(controller:controller,maxLines:maxLines,enabled:enabled,
       decoration:InputDecoration(labelText:label),
     );
   Widget _numberInput(String label,TextEditingController controller)=>
@@ -367,6 +372,7 @@ class _AdminDriverChampionshipPageState
       _goal2.text=(nextFrom['goal_second']??15).toString();
       _goal3.text=(nextFrom['goal_third']??10).toString();
       _state='draft';
+      if(!widget.canMoney){_first.clear();_second.clear();_third.clear();}
     }else if(item==null){_newRecord();}else{_open(item);}
     await showDialog<void>(context:context,builder:(dialogContext)=>
       StatefulBuilder(builder:(context,setLocal){
@@ -408,9 +414,9 @@ class _AdminDriverChampionshipPageState
             ]),
             AdminDialogSection(icon:Icons.emoji_events_outlined,title:'Premios para los 3 ganadores',children:[
               AdminFields([
-                _input('🥇 Primer lugar (ej. 50.000 CLP + bono)',_first),
-                _input('🥈 Segundo lugar',_second),
-                _input('🥉 Tercer lugar',_third),
+                _input('🥇 Primer lugar (ej. 50.000 CLP + bono)',_first,enabled:widget.canMoney),
+                _input('🥈 Segundo lugar',_second,enabled:widget.canMoney),
+                _input('🥉 Tercer lugar',_third,enabled:widget.canMoney),
               ]),
             ]),
             AdminDialogSection(icon:Icons.flag_outlined,title:'Metas de viajes para ganar cada puesto',children:[
@@ -573,15 +579,15 @@ class _AdminDriverChampionshipPageState
             +'/'+(row['goal_third']??10).toString()+' viajes',
             style:const TextStyle(fontSize:12.5,color:Color(0xFF667085))),
         ])),
-        if(widget.canEdit)...[
-          if(open)AdminSmallButtons(child:OutlinedButton.icon(onPressed:()=>_showEditor(item:row),
+        if(widget.canEdit||(widget.canMoney&&open))...[
+          if(open&&_editable(row))AdminSmallButtons(child:OutlinedButton.icon(onPressed:()=>_showEditor(item:row),
             icon:const Icon(Icons.edit_outlined,size:18),label:const Text('Editar'))),
           PopupMenuButton<String>(
             tooltip:'Más',
             onSelected:(v)=>v=='next'?_showEditor(nextFrom:row):_finalize(row),
             itemBuilder:(_)=>[
-              PopupMenuItem(value:'next',child:Text(_nextLabel(row))),
-              if(open)const PopupMenuItem(value:'end',child:Text('Finalizar')),
+              if(widget.canEdit)PopupMenuItem(value:'next',child:Text(_nextLabel(row))),
+              if(open&&widget.canMoney)const PopupMenuItem(value:'end',child:Text('Finalizar')),
             ]),
         ],
       ]),

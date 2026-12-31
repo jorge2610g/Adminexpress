@@ -15,8 +15,10 @@ class AdminMarketplaceRequirementsPage extends StatefulWidget {
     required this.channel,
     this.countryCode,
     this.zoneId,
+    this.canEdit = true,
   });
 
+  final bool canEdit;
   final String channel;
   final String? countryCode;
   final String? zoneId;
@@ -223,6 +225,7 @@ class _AdminMarketplaceRequirementsPageState
         requirements: requirements,
         zoneId: zoneId,
         loading: loading,
+        canEdit: widget.canEdit,
         onSelectZone: _selectZone,
         onAdd: () => _edit(),
         onEdit: (row) => _edit(row: row),
@@ -250,7 +253,10 @@ class AdminRequirementsView extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onToggle,
+    this.canEdit = true,
   });
+
+  final bool canEdit;
 
   final List<Map<String, dynamic>> zones;
   final List<Map<String, dynamic>> requirements;
@@ -283,7 +289,7 @@ class AdminRequirementsView extends StatelessWidget {
       title: row['label']?.toString() ?? 'Requisito',
       subtitle: [row['required'] == true ? 'Obligatorio' : 'Opcional', if (desc.isNotEmpty) desc].join('\n'),
       value: AdminStatusPill(label: active ? 'Activo' : 'Desactivado', color: color),
-      actions: [
+      actions: !canEdit ? const [] : [
         PeopleAction(Icons.edit_outlined, 'Editar', () => onEdit(row)),
         PeopleAction(active ? Icons.pause_circle_outline : Icons.play_circle_outline,
             active ? 'Desactivar' : 'Activar', () => onToggle(row)),
@@ -303,11 +309,12 @@ class AdminRequirementsView extends StatelessWidget {
       width: 620,
       actions: [
         TextButton(onPressed: () => Navigator.maybePop(context), child: const Text('Cerrar')),
-        FilledButton.icon(
-          onPressed: zoneId == null ? null : onAdd,
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('Añadir'),
-        ),
+        if (canEdit)
+          FilledButton.icon(
+            onPressed: zoneId == null ? null : onAdd,
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Añadir'),
+          ),
       ],
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text(

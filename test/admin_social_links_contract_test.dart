@@ -7,7 +7,7 @@ void main() {
   final panel = File('lib/admin_panel.dart').readAsStringSync();
 
   test('Enlaces y redes muestra la tarjeta de redes sociales', () {
-    expect(File('lib/admin_config_pages.dart').readAsStringSync(), contains('AdminSocialLinksSettingsCard(canEdit: canEdit, zoneId: zoneId)'));
+    expect(File('lib/admin_config_pages.dart').readAsStringSync(), contains('AdminSocialLinksSettingsCard(canEdit: canEdit, zoneId: zoneId, zoneOnly: operator)'));
     expect(settings, contains("title: 'Redes sociales'"));
   });
 
@@ -21,8 +21,9 @@ void main() {
     expect(settings, contains("'p_url': url"));
   });
 
-  test('solo el super admin edita; el resto ve los campos en solo lectura', () {
+  test('edita el super admin (y el operador con permiso, solo su ciudad); el resto, solo lectura', () {
     expect(panel, contains("return AdminLinksPage(\n          canEdit: adminAccess['role'] == 'super_admin' && !_readOnly,\n          zoneId: adminZoneId"));
+    expect(panel, contains("AdminLinksPage(canEdit: _can('dashboard.edit_social_links'), zoneId: adminZoneId, operator: true)"));
     expect(settings, contains('enabled: widget.canEdit && !hidden'));
     expect(settings, contains('!widget.canEdit || saving'));
   });

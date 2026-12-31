@@ -8,6 +8,7 @@ import 'admin_pricing_service_dialog.dart';
 import 'admin_pricing_fare_dialog.dart';
 import 'admin_services_dialogs.dart' show SvChip;
 import 'admin_services_model.dart';
+import 'admin_zone_access.dart';
 import 'core/admin_friendly_labels.dart';
 import 'core/admin_money.dart';
 import 'core/admin_ui.dart';
@@ -34,6 +35,7 @@ class AdminPricingServicesTab extends StatefulWidget {
     required this.onChanged,
     this.onOpenLocalDelivery,
     this.localName = '',
+    this.access = AdminPricingAccess.full,
   });
 
   final PricingData data;
@@ -42,6 +44,7 @@ class AdminPricingServicesTab extends StatefulWidget {
   final VoidCallback onChanged;
   final VoidCallback? onOpenLocalDelivery;
   final String localName;
+  final AdminPricingAccess access;
 
   @override
   State<AdminPricingServicesTab> createState() => _AdminPricingServicesTabState();
@@ -58,8 +61,12 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
 
   PricingData get d => widget.data;
 
+  bool get _canOpen => widget.access.editServices || (widget.canFares && widget.access.editFares);
+
   Future<void> _edit(Json row) async {
-    if (await showServiceEditor(context, d, row: row, channel: widget.channel, canFares: widget.canFares)) {
+    if (!_canOpen) return;
+    if (await showServiceEditor(context, d,
+        row: row, channel: widget.channel, canFares: widget.canFares, access: widget.access)) {
       if (mounted) widget.onChanged();
     }
   }
@@ -140,6 +147,7 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
     final state = d.stateOf(row);
     // Un vehículo encendido con Envíos en «Muy pronto» solo se puede apagar.
     final vehicleOn = parcelVehicleKeys.contains(row['service_key']) && state != 'Apagado';
+    if (!_canOpen) return const SizedBox.shrink();
     return AdminRowMenu([
       PeopleAction(Icons.edit_outlined, 'Editar', () => _edit(row)),
       for (final (e, icon) in [
@@ -147,7 +155,7 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
         if (!isParcelRow(row)) ('Muy pronto', Icons.schedule_rounded),
         ('Apagado', Icons.visibility_off_outlined),
       ])
-        if (e != state && !(vehicleOn && e == 'Activo')) PeopleAction(icon, 'Poner «$e»', () => _setState(row, e)),
+        if (widget.access.editServices && e != state && !(vehicleOn && e == 'Activo')) PeopleAction(icon, 'Poner «$e»', () => _setState(row, e)),
     ]);
   }
 
@@ -157,7 +165,7 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
     final chip = SvChip(state, serviceStateColors[state]!);
     final cost = Text(_cost(row), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: adminUiBlue));
     final head = InkWell(
-      onTap: () => _edit(row),
+      onTap: _canOpen ? () => _edit(row) : null,
       child: Row(children: [
         AdminIconTile(icon: serviceIcon(row), size: 38),
         const SizedBox(width: 11),
@@ -275,7 +283,8 @@ class _AdminPricingServicesTabState extends State<AdminPricingServicesTab> {
           if (widget.onOpenLocalDelivery != null)
             _link(Icons.delivery_dining_rounded, 'Envío de pedidos de locales', 'Se cambia en ${widget.localName}',
                 widget.onOpenLocalDelivery!),
-          if (widget.canFares)
+          // Valen para todas las ciudades: solo el principal.
+          if (widget.canFares && !widget.access.operator)
             _link(Icons.sell_outlined, 'Tarifas de respaldo',
                 'Por servicio o generales: se usan si la ciudad no tiene tarifa propia.', () async {
               await showBackupFares(context, d);

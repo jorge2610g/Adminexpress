@@ -11,8 +11,9 @@ class AdminZoneCancellationFeesEditor extends StatefulWidget {
   const AdminZoneCancellationFeesEditor({
     super.key,
     required this.channel,
-    required this.zone,
-  });
+    required this.zone, this.canEdit = true});
+
+  final bool canEdit;
 
   final String channel;
   final Map<String, dynamic> zone;
@@ -162,7 +163,7 @@ class _AdminZoneCancellationFeesEditorState
   Widget _amountField(TextEditingController controller, String label) =>
       TextField(
         controller: controller,
-        enabled: !_loading && !_saving && !_loadFailed,
+        enabled: widget.canEdit && !_loading && !_saving && !_loadFailed,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(labelText: label),
         onChanged: (_) {
@@ -198,7 +199,7 @@ class _AdminZoneCancellationFeesEditorState
                 subtitle: const Text(
                   'Todas las zonas nuevas comienzan apagadas.',
                 ),
-                onChanged: _saving || _loadFailed
+                onChanged: _saving || _loadFailed || !widget.canEdit
                     ? null
                     : (value) => setState(() {
                           _enabled = value;
@@ -229,7 +230,7 @@ class _AdminZoneCancellationFeesEditorState
                   label: const Text('Reintentar carga'),
                 ),
               const SizedBox(height: 10),
-              Align(
+              if (widget.canEdit) Align(
                 alignment: Alignment.centerLeft,
                 child: FilledButton.icon(
                   onPressed: _saving || _loading || _loadFailed ? null : _save,

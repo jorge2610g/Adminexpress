@@ -67,6 +67,7 @@ class AdminPricingExtrasTab extends StatefulWidget {
     required this.zoneName,
     required this.channel,
     this.canEdit = true,
+    this.canSwitch = true,
     this.api = const AdminExtrasApi(),
     this.tiles,
     this.clock = DateTime.now,
@@ -76,6 +77,9 @@ class AdminPricingExtrasTab extends StatefulWidget {
   final String zoneName;
   final String channel;
   final bool canEdit;
+
+  /// El interruptor de la función es solo del principal.
+  final bool canSwitch;
   final AdminExtrasApi api;
 
   /// Fondo del mapa; por defecto, el mismo de los demás mapas del panel.
@@ -667,7 +671,7 @@ class _AdminPricingExtrasTabState extends State<AdminPricingExtrasTab> with Widg
               'Puedes dejar todo preparado.',
       'Pagar adicionales',
       enabled,
-      _edit ? _toggle : null);
+      _edit && widget.canSwitch ? _toggle : null);
 
   Widget _demandSwitchCard() => _bigSwitch(
       'Encender solo donde falten conductores',

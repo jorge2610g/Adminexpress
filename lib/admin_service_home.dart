@@ -117,11 +117,17 @@ class AdminServiceCategoriesSection extends StatefulWidget {
     required this.service,
     required this.zoneId,
     required this.channel,
+    this.canEdit = true,
+    this.ownZoneOnly = false,
   });
 
   final String service;
   final String? zoneId;
   final String channel;
+  final bool canEdit;
+
+  /// Operador: las categorías compartidas entre ciudades solo se miran.
+  final bool ownZoneOnly;
 
   @override
   State<AdminServiceCategoriesSection> createState() =>
@@ -343,11 +349,12 @@ class _AdminServiceCategoriesSectionState
               ],
             ),
           ),
-          FilledButton.icon(
-            onPressed: () => _edit(null),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Nueva categoría'),
-          ),
+          if (widget.canEdit)
+            FilledButton.icon(
+              onPressed: () => _edit(null),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Nueva categoría'),
+            ),
         ]),
         const SizedBox(height: 10),
         FutureBuilder<List<Map<String, dynamic>>>(
@@ -412,7 +419,9 @@ class _AdminServiceCategoriesSectionState
                         label: Text(_envFlag(row) ? 'Disponible' : 'Oculta'),
                       ),
                     ]),
-                    onTap: () => _edit(row),
+                    onTap: !widget.canEdit || (widget.ownZoneOnly && row['zone_id']?.toString() != widget.zoneId)
+                        ? null
+                        : () => _edit(row),
                   ),
                 ),
             ]);

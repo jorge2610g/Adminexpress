@@ -56,6 +56,10 @@ class AdminLandingBannersPage extends StatefulWidget {
 
   /// Guardar y borrar banners (permiso marketplace.edit).
   final bool canEdit;
+  final bool canEditBackground;
+
+  /// Monto y estado de pago del anuncio.
+  final bool canEditMoney;
   final PromoAction startAction;
   final String? startId;
   const AdminLandingBannersPage({
@@ -63,10 +67,12 @@ class AdminLandingBannersPage extends StatefulWidget {
     required this.channel,
     required this.zoneId,
     this.canEdit = true,
+    bool? canEditBackground,
+    this.canEditMoney = true,
     this.startAction = PromoAction.open,
     this.startId,
     this.onDone,
-  });
+  }) : canEditBackground = canEditBackground ?? canEdit;
 
   /// Con esto no se dibuja la página: solo se abre la ventana pedida y al cerrarla se avisa.
   final VoidCallback? onDone;
@@ -645,6 +651,7 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
                               ),
                               TextField(
                                 controller: amount,
+                                enabled: widget.canEditMoney,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
                                   decimal: true,
@@ -678,9 +685,11 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
                                     child: Text('Cortesía'),
                                   ),
                                 ],
-                                onChanged: (value) => update(
-                                  () => paymentStatus = value ?? 'unpaid',
-                                ),
+                                onChanged: !widget.canEditMoney
+                                    ? null
+                                    : (value) => update(
+                                          () => paymentStatus = value ?? 'unpaid',
+                                        ),
                               ),
                             ]),
                           ]),
@@ -795,7 +804,7 @@ class _AdminLandingBannersPageState extends State<AdminLandingBannersPage> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                if (widget.canEdit) OutlinedButton.icon(
+                if (widget.canEditBackground) OutlinedButton.icon(
                   onPressed: _editFreeTripBackground,
                   icon: const Icon(Icons.card_giftcard_rounded),
                   label: const Text('Fondo de «viaje gratis»'),

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'admin_module_ui.dart';
 import 'admin_order_accounts.dart';
+import 'admin_store_access.dart';
 
 import 'core/admin_friendly_error.dart';
 import 'core/admin_dropdown_field.dart';
@@ -23,6 +24,7 @@ class AdminMarketplacePhase2Page extends StatefulWidget {
   final String? zoneId;
   /// Abre las cuentas de un pedido al entrar (desde su ficha en «Pedidos y viajes»).
   final String? openOrderId;
+  final AdminStoreAccess access;
 
   const AdminMarketplacePhase2Page({
     super.key,
@@ -31,6 +33,7 @@ class AdminMarketplacePhase2Page extends StatefulWidget {
     this.channel = 'preview',
     this.countryCode,
     this.zoneId,
+    this.access = AdminStoreAccess.full,
   });
 
   @override
@@ -252,10 +255,10 @@ class _AdminMarketplacePhase2PageState
                 children: [
                   AdminDialogSection(icon: Icons.payments_outlined, title: 'Tarifa que paga el cliente', children: [
                     AdminFields([
-                      TextField(controller: customerBase, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Base cliente')),
-                      TextField(controller: customerKm, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Por km cliente')),
-                      TextField(controller: customerMin, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Mínimo cliente')),
-                      TextField(controller: serviceFee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Servicio Express cliente')),
+                      TextField(controller: customerBase, enabled: widget.access.money, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Base cliente')),
+                      TextField(controller: customerKm, enabled: widget.access.money, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Por km cliente')),
+                      TextField(controller: customerMin, enabled: widget.access.money, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Mínimo cliente')),
+                      TextField(controller: serviceFee, enabled: widget.access.money, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Servicio Express cliente')),
                     ]),
                   ]),
                   AdminDialogSection(icon: Icons.two_wheeler_rounded, title: 'Pago independiente al repartidor', children: [
@@ -264,22 +267,22 @@ class _AdminMarketplacePhase2PageState
                         style: TextStyle(fontSize: 12, color: Color(0xFF667085))),
                     const SizedBox(height: 12),
                     AdminFields([
-                      TextField(controller: pickupFee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Recogida')),
-                      TextField(controller: dropoffFee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entrega')),
-                      TextField(controller: driverKm, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Por km repartidor')),
-                      TextField(controller: driverMin, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Mínimo repartidor')),
+                      TextField(controller: pickupFee, enabled: widget.access.money, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Recogida')),
+                      TextField(controller: dropoffFee, enabled: widget.access.money, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Entrega')),
+                      TextField(controller: driverKm, enabled: widget.access.money, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Por km repartidor')),
+                      TextField(controller: driverMin, enabled: widget.access.money, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Mínimo repartidor')),
                     ]),
                   ]),
                   AdminDialogSection(icon: Icons.bolt_rounded, title: 'Envío Plus · prioridad', children: [
                     AdminFields([
-                      TextField(controller: priorityFee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Recargo al cliente')),
-                      TextField(controller: priorityBonus, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Bono al repartidor')),
+                      TextField(controller: priorityFee, enabled: widget.access.money, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Recargo al cliente')),
+                      TextField(controller: priorityBonus, enabled: widget.access.money, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Bono al repartidor')),
                     ]),
                     const SizedBox(height: 6),
                   AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: priority,
-                    onChanged: (v) => setLocal(() => priority = v),
+                    onChanged: widget.access.money ? (v) => setLocal(() => priority = v) : null,
                     title: const Text('Habilitar Envío Plus prioritario'),
                   ),
                   AdminSwitchTile(
@@ -292,40 +295,42 @@ class _AdminMarketplacePhase2PageState
                   AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: cash,
-                    onChanged: (v) => setLocal(() => cash = v),
+                    onChanged: widget.access.money ? (v) => setLocal(() => cash = v) : null,
                     title: const Text('Efectivo'),
                   ),
                   AdminSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     value: transfer,
-                    onChanged: (v) => setLocal(() => transfer = v),
+                    onChanged: widget.access.money ? (v) => setLocal(() => transfer = v) : null,
                     title: const Text('Transferencia al comercio'),
                     subtitle: const Text(
                       'Requiere comprobante y aprobación del comercio.',
                     ),
                   ),
-                  AdminSwitchTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: online,
-                    onChanged: (v) => setLocal(() => online = v),
-                    title: const Text('Tarjeta / Mercado Pago'),
-                  ),
-                  AdminSwitchTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: plus,
-                    onChanged: (v) => setLocal(() => plus = v),
-                    title: const Text('Suscripción Express Plus clientes'),
-                  ),
-                  const Divider(),
-                  AdminSwitchTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: available,
-                    onChanged: (v) => setLocal(() => available = v),
-                    title: const Text('Delivery Fase 2 disponible'),
-                    subtitle: const Text(
-                      'La disponibilidad se comparte entre cuentas de prueba y producción.',
+                  if (!widget.access.operator) ...[
+                    AdminSwitchTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: online,
+                      onChanged: (v) => setLocal(() => online = v),
+                      title: const Text('Tarjeta / Mercado Pago'),
                     ),
-                  ),
+                    AdminSwitchTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: plus,
+                      onChanged: (v) => setLocal(() => plus = v),
+                      title: const Text('Suscripción Express Plus clientes'),
+                    ),
+                    const Divider(),
+                    AdminSwitchTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: available,
+                      onChanged: (v) => setLocal(() => available = v),
+                      title: const Text('Delivery Fase 2 disponible'),
+                      subtitle: const Text(
+                        'La disponibilidad se comparte entre cuentas de prueba y producción.',
+                      ),
+                    ),
+                  ],
                   ]),
                 ],
               ),
@@ -367,7 +372,8 @@ class _AdminMarketplacePhase2PageState
           'p_customer_per_km': _typed(customerKm) ?? 0,
           'p_customer_min_fee': _typed(customerMin) ?? 0,
           // Es la misma cifra que «Recogida»: la app usa una sola.
-          'p_driver_base_payout': _typed(pickupFee) ?? 0,
+          // Sin «dinero» se devuelve el valor guardado, sin cambiarlo.
+          'p_driver_base_payout': widget.access.money ? _typed(pickupFee) ?? 0 : _number(row['driver_base_payout']),
           'p_driver_per_km': _typed(driverKm) ?? 0,
           'p_driver_min_payout': _typed(driverMin) ?? 0,
           'p_priority_enabled': priority,
@@ -383,7 +389,8 @@ class _AdminMarketplacePhase2PageState
         },
       );
       // Solo si lo anterior se guardó: así no quedan tarifas a medias.
-      if (saved) {
+      if (saved && !widget.access.money) _snack('Cambios guardados.');
+      if (saved && widget.access.money) {
         await _save(
           'admin_marketplace_delivery_rate_components',
           {
@@ -722,6 +729,7 @@ class _AdminMarketplacePhase2PageState
                 const SizedBox(height: 8),
                 TextField(
                   controller: transfer,
+                  enabled: widget.access.money,
                   maxLines: 5,
                   decoration: const InputDecoration(
                     labelText: 'Datos/instrucciones de transferencia',
@@ -1026,6 +1034,8 @@ class _AdminMarketplacePhase2PageState
         order: order,
         detail: detail,
         rpc: (rpc, params) async => await supabase.rpc(rpc, params: params),
+        canOrders: widget.access.orders,
+        canMoney: widget.access.money,
         onChanged: () {
           if (mounted) _refresh();
         },
@@ -1077,19 +1087,22 @@ class _AdminMarketplacePhase2PageState
                               _editMerchantLogistics(merchant);
                             }
                           },
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: 'plus',
-                              child: Text('Beneficios Express Plus'),
-                            ),
-                            PopupMenuItem(
-                              value: 'logistics',
-                              child: Text('Ubicación / transferencia'),
-                            ),
-                            PopupMenuItem(
-                              value: 'access',
-                              child: Text('Usuarios del local'),
-                            ),
+                          itemBuilder: (_) => [
+                            if (widget.access.money)
+                              const PopupMenuItem(
+                                value: 'plus',
+                                child: Text('Beneficios Express Plus'),
+                              ),
+                            if (widget.access.edit)
+                              const PopupMenuItem(
+                                value: 'logistics',
+                                child: Text('Ubicación / transferencia'),
+                              ),
+                            if (!widget.access.operator)
+                              const PopupMenuItem(
+                                value: 'access',
+                                child: Text('Usuarios del local'),
+                              ),
                           ],
                         ),
                       ),
@@ -1230,12 +1243,14 @@ class _AdminMarketplacePhase2PageState
           final zone = zones.isEmpty ? null : zones.first;
           final currency = (zone ?? (plans.isEmpty ? null : plans.first))?['currency_code']?.toString() ?? '';
           String m(Object? v) => _money(v, currency);
-          Widget edit(VoidCallback? onTap) => OutlinedButton.icon(
-              onPressed: onTap, icon: const Icon(Icons.edit_outlined, size: 17), label: const Text('Editar'));
+          Widget? edit(bool allowed, VoidCallback? onTap) => allowed
+              ? OutlinedButton.icon(
+                  onPressed: onTap, icon: const Icon(Icons.edit_outlined, size: 17), label: const Text('Editar'))
+              : null;
           final shipping = AdminCard(
             title: 'Envío de los pedidos',
             subtitle: 'Tarifa general de la ciudad',
-            trailing: edit(zone == null ? null : () => _editZone(zone)),
+            trailing: edit(widget.access.edit, zone == null ? null : () => _editZone(zone)),
             children: [
               if (zone == null)
                 const Text('Elige una ciudad para ver sus tarifas.')
@@ -1254,7 +1269,7 @@ class _AdminMarketplacePhase2PageState
           Widget plusCard(Map<String, dynamic>? plan) => AdminCard(
                 title: plans.length > 1 ? '${plan?['name'] ?? 'Express Plus'}' : 'Express Plus',
                 subtitle: 'Plan mensual del cliente',
-                trailing: edit(plan == null ? null : () => _editPlan(plan)),
+                trailing: edit(widget.access.money, plan == null ? null : () => _editPlan(plan)),
                 children: [
                   if (plan == null)
                     const Text('Todavía no hay planes configurados.')
@@ -1278,11 +1293,14 @@ class _AdminMarketplacePhase2PageState
                     ? Column(children: [shipping, plus])
                     : AdminEqualRow(children: [shipping, plans.length > 1 ? plus : plusCard(plans.firstOrNull)]),
               ),
+              if (widget.access.edit || widget.access.money)
               AdminCard(children: [
                 AdminRow(
                   icon: Icons.storefront_rounded,
                   title: 'Condiciones de cada local',
-                  subtitle: 'Descuento Plus, ubicación, transferencia y accesos',
+                  subtitle: widget.access.operator
+                      ? 'Descuento Plus, ubicación y transferencia'
+                      : 'Descuento Plus, ubicación, transferencia y accesos',
                   onTap: () => _showMerchantsModule(merchants, benefitsByMerchant),
                   last: true,
                 ),

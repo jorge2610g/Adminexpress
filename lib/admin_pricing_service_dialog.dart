@@ -10,6 +10,7 @@ import 'admin_pricing_page.dart';
 import 'admin_pricing_services.dart' show serviceStateColors;
 import 'admin_services_dialogs.dart' show SvChip, SvNote;
 import 'admin_services_model.dart';
+import 'admin_zone_access.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_friendly_labels.dart';
@@ -128,10 +129,13 @@ Future<void> saveServiceState(PricingData d, Json row, String state, {required S
 }
 
 Future<bool> showServiceEditor(BuildContext context, PricingData data,
-        {Json? row, required String channel, required bool canFares}) async =>
+        {Json? row,
+        required String channel,
+        required bool canFares,
+        AdminPricingAccess access = AdminPricingAccess.full}) async =>
     await showDialog<bool>(
       context: context,
-      builder: (_) => _ServiceDialog(data: data, row: row, channel: channel, canFares: canFares),
+      builder: (_) => _ServiceDialog(data: data, row: row, channel: channel, canFares: canFares, access: access),
     ) ==
     true;
 
@@ -183,7 +187,9 @@ class _FareBox {
 }
 
 class _ServiceDialog extends StatefulWidget {
-  const _ServiceDialog({required this.data, required this.row, required this.channel, required this.canFares});
+  const _ServiceDialog(
+      {required this.data, required this.row, required this.channel, required this.canFares, required this.access});
+  final AdminPricingAccess access;
 
   final PricingData data;
   final Json? row;
@@ -214,7 +220,9 @@ class _ServiceDialogState extends State<_ServiceDialog> {
   /// Estado elegido en un servicio que ya existe; `null` si no se tocó.
   String? picked;
   late String mode = priceMode(initial);
-  late String tab = isNew ? 'name' : 'price';
+  AdminPricingAccess get access => widget.access;
+  bool get _showPrice => !access.operator || (widget.canFares && access.editFares);
+  late String tab = isNew ? 'name' : (_showPrice ? 'price' : 'seen');
   late final keyCtrl = TextEditingController();
   late final name = TextEditingController(text: '${row?['name'] ?? ''}');
   late final description = TextEditingController(text: '${row?['description'] ?? ''}');
@@ -281,9 +289,10 @@ class _ServiceDialogState extends State<_ServiceDialog> {
         }
       }
       // Siempre se guarda el servicio completo; las tarifas, solo las que cambiaron.
-      if (!vehicleKey) {
+      if (!vehicleKey && access.editServices) {
         // El nombre y la descripción son del catálogo; en Prueba solo se crean si es nuevo.
-        if (!catalogLocked) {
+        // El operador no cambia el catálogo: solo lo de su ciudad.
+        if (!catalogLocked && !access.operator) {
           await supabase.rpc('admin_upsert_service', params: {
             'p_id': row?['id'],
             'p_service_key': next['service_key'],
@@ -478,7 +487,8 @@ class _ServiceDialogState extends State<_ServiceDialog> {
       if (!vehicleKey) ...[
         if (!parcelRow) _switch('driver_visible', 'Lo ven los conductores'),
         _switch('scheduled_enabled', 'Se puede programar', fallback: true),
-        _switch('allow_bidding', 'Permitir ofertas', fallback: true),
+        // Ofertas o precio fijo son parte del precio.
+        if (!access.operator || access.editFares) _switch('allow_bidding', 'Permitir ofertas', fallback: true),
       ],
     ]);
   }
@@ -527,9 +537,9 @@ class _ServiceDialogState extends State<_ServiceDialog> {
   Widget build(BuildContext context) {
     final state = isNew ? appState(draft) : picked ?? d.stateOf(initial);
     final tabs = [
-      ('price', 'Precio', null),
-      ('seen', 'Quién lo ve', null),
-      if (!vehicleKey) ('name', 'Nombre y vehículo', null),
+      if (_showPrice) ('price', 'Precio', null),
+      if (access.editServices) ('seen', 'Quién lo ve', null),
+      if (!vehicleKey && !access.operator) ('name', 'Nombre y vehículo', null),
     ];
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),

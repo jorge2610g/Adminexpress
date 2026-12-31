@@ -11,6 +11,7 @@ import 'admin_people_board.dart';
 import 'admin_polygon_editor.dart';
 import 'admin_services_dialogs.dart' show SvChip, SvNote;
 import 'admin_services_model.dart';
+import 'admin_zone_access.dart';
 import 'admin_zone_coverage_editor.dart';
 import 'core/admin_map_tiles.dart';
 import 'core/admin_controls.dart';
@@ -38,7 +39,10 @@ class AdminCitiesPage extends StatefulWidget {
     this.servicesChannel = 'production',
     this.allCities = false,
     this.initialTab = 0,
+    this.access = AdminCityAccess.full,
   });
+
+  final AdminCityAccess access;
 
   final String channel;
   final String? countryCode;
@@ -101,7 +105,8 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
     zones = zones
         .where((z) => '${z['id']}' == selected || (widget.allCities && !open.contains(country(z))))
         .toList();
-    final safety = selected == null || selected.isEmpty
+    // Las zonas de riesgo no guardan ciudad: solo el principal.
+    final safety = widget.access.operator || selected == null || selected.isEmpty
         ? <Map<String, dynamic>>[]
         : (_environment.isPreview
                 ? await _environment.previewList('security_zones')
@@ -142,6 +147,7 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
         channel: channel,
         servicesChannel: services,
         countryCode: widget.countryCode,
+        access: widget.access,
         current: () => widget.zoneId == zone && widget.channel == channel && widget.servicesChannel == services);
   }
 
@@ -167,7 +173,7 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
     final side = adminNarrow(context) ? 12.0 : 22.0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // La cabecera va encima de las pestañas.
-      AdminHeaderLine(actions: [
+      if (!widget.access.operator) AdminHeaderLine(actions: [
         if (tab == 0)
           FilledButton.icon(
             onPressed: () => _run((f) => f.edit()),
@@ -181,7 +187,7 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
             label: const Text('Nueva zona'),
           ),
       ]),
-      Padding(
+      if (!widget.access.operator) Padding(
         padding: EdgeInsets.fromLTRB(side, 6, side, 0),
         child: CountTabs(
           tabs: [('0', 'Ciudades', d.zones.length), ('1', 'Zonas de riesgo', d.safety.length)],
@@ -208,6 +214,7 @@ class _AdminCitiesPageState extends State<AdminCitiesPage> {
                   if (mounted) await _load();
                 },
                 onCountries: _countries,
+                access: widget.access,
               )
             : _RiskTab(
                 rows: d.safety,

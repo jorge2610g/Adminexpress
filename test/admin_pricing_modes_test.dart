@@ -462,12 +462,12 @@ void main() {
     });
   });
 
-  test('la pestaña va entre Adicionales y Cobros y solo para el administrador central', () {
+  test('la pestaña va entre Adicionales y Cobros; el operador la ve solo con «Precios»', () {
     List<String> tabs(String role) => pricingTabs(role: role, allowed: (_) => true).keys.toList();
     final all = tabs('super_admin');
     expect(all.indexOf('modes'), all.indexOf('extras') + 1);
     expect(all.indexOf('charges'), all.indexOf('modes') + 1);
-    expect(tabs('operator'), isNot(contains('modes')));
+    expect(tabs('operator'), ['services', 'fares', 'places', 'demand', 'extras', 'modes', 'charges', 'rules']);
     expect(tabs('zone_monitor'), isNot(contains('modes')));
     expect(AdminPricingPage.labels['modes'], 'Ofertado y precio fijo');
     expect(adminRuleTitle('driver_work_modes_enabled'), 'El conductor elige cómo trabaja');

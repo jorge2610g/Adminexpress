@@ -62,6 +62,13 @@ Set<String> operatorPermissionsToggled(
     result
       ..add(key)
       ..add(viewKey);
+    // Los aliados se abren desde «Ciudades».
+    if (module == 'partners') result.add('zones.view');
+    // La prioridad lista nombres; lo que se asigna a mano se abre desde «Viajes».
+    if (module == 'driver_priority') result.add('drivers.view');
+    if (key == 'manual_dispatch.create') result.add('trips.view');
+    // Sin «cambiar tarifas» no sirve.
+    if (key == 'fares.money') result.add('fares.edit');
     if (module == 'live_operations' || module == 'safety_sos') {
       result.addAll(const ['dashboard.view', 'drivers.view']);
     }
@@ -69,6 +76,12 @@ Set<String> operatorPermissionsToggled(
     result.remove(key);
     if (key == viewKey) {
       result.removeWhere((k) => _moduleOf(k) == module);
+    }
+    if (key == 'fares.edit') result.remove('fares.money');
+    if (key == 'drivers.view') result.removeWhere((k) => _moduleOf(k) == 'driver_priority');
+    if (key == 'trips.view') result.remove('manual_dispatch.create');
+    if (key == 'zones.view') {
+      result.removeWhere((k) => _moduleOf(k) == 'partners');
     }
     if (key == 'dashboard.view' || key == 'drivers.view') {
       result = _withoutDependents(result);
@@ -117,6 +130,34 @@ Set<String> operatorViewPermissionsFor(
       .toSet();
 }
 
+/// Módulos que el servidor ya deja usar a un operador (`runtime_ready`). Cada uno debe tener
+/// su fila: la prueba lo comprueba. Al abrir otro módulo se añade aquí.
+const Set<String> operatorReadyModules = {
+  'dashboard',
+  'live_operations',
+  'trips',
+  'delivery',
+  'drivers',
+  'users',
+  'safety_sos',
+  'payments',
+  'fares',
+  'subscriptions',
+  'notifications',
+  'marketplace',
+  'benefits',
+  'passenger_ads',
+  'services',
+  'zones',
+  'partners',
+  'reports',
+  'dynamic_pricing',
+  'manual_dispatch',
+  'integrity',
+  'tutorials',
+  'driver_priority',
+};
+
 /// Solo del administrador central: aunque el catálogo los trajera, no se ofrecen.
 const Set<String> operatorCentralOnlyModules = {
   'operators',
@@ -147,26 +188,44 @@ class OperatorRow {
 
 // id de la fila: (módulos, nombre, texto, ícono). Lo que no esté aquí usa el nombre del catálogo.
 const Map<String, (Set<String>, String, String, IconData)> _rowTexts = {
-  'home': ({'dashboard', 'live_operations'}, 'Inicio y En vivo', 'Ver el mapa y las cifras', Icons.map_rounded),
+  'home': ({'dashboard', 'live_operations'}, 'Inicio y En vivo', 'Ver el mapa y las cifras; redes sociales de su ciudad', Icons.map_rounded),
   'trips': ({'trips'}, 'Pedidos y viajes', 'Asignar, reasignar, liberar, cancelar', Icons.receipt_long_rounded),
   'drivers': ({'drivers'}, 'Conductores y solicitudes', 'Aprobar, suspender, documentos y servicios', Icons.drive_eta_rounded),
   'users': ({'users'}, 'Clientes', 'Editar, suspender y bloquear', Icons.people_rounded),
   'safety_sos': ({'safety_sos'}, 'Alertas y SOS', 'Resolver emergencias', Icons.shield_rounded),
   'payments': ({'payments'}, 'Dinero', 'Ver pagos y ajustar saldos', Icons.account_balance_wallet_rounded),
-  'fares': ({'fares'}, 'Precios', 'Cambiar tarifas de su ciudad', Icons.sell_outlined),
+  'services': ({'services'}, 'Servicios', 'Encender y apagar los servicios de su ciudad', Icons.local_taxi_rounded),
+  'fares': ({'fares'}, 'Precios', 'Tarifas, adicionales y cobros de su ciudad', Icons.sell_outlined),
+  'zones': ({'zones', 'partners'}, 'Ciudades y aliados', 'Servicios, portada, barra, aliados y sus cortes en su ciudad', Icons.location_city_rounded),
+  'marketplace': ({'marketplace'}, 'Restaurantes y Súper', 'Locales, portada, pedidos y cortes de su ciudad', Icons.storefront_rounded),
+  'benefits': ({'benefits'}, 'Cupones y premios', 'Cupones, regalos, retos, campeonato y niveles de su ciudad', Icons.card_giftcard_rounded),
+  'passenger_ads': ({'passenger_ads'}, 'Banners e inicio de la app', 'Los anuncios y las secciones que ve el pasajero de su ciudad', Icons.view_carousel_outlined),
   'subscriptions': ({'subscriptions'}, 'Suscripciones', 'Crear planes', Icons.workspace_premium_outlined),
   'notifications': ({'notifications'}, 'Avisos y soporte', 'Enviar avisos y responder a las personas', Icons.notifications_active_rounded),
+  'manual_dispatch': ({'manual_dispatch'}, 'Despacho manual', 'Ver el despacho y asignar un conductor a mano', Icons.hail_rounded),
+  'integrity': ({'integrity'}, 'Viajes sospechosos', 'Revisar viajes marcados y sancionar en su ciudad', Icons.policy_outlined),
+  'driver_priority': ({'driver_priority'}, 'Prioridad de conductores', 'Ver la prioridad por reputación de su ciudad', Icons.low_priority_rounded),
+  'dynamic_pricing': ({'dynamic_pricing'}, 'Demanda', 'Ver el precio por demanda; los ajustes son del principal', Icons.trending_up_rounded),
+  'reports': ({'reports'}, 'Reportes', 'Los resultados de su ciudad y exportarlos', Icons.bar_chart_rounded),
+  'tutorials': ({'tutorials'}, 'Tutoriales', 'Los videos para conductores de su ciudad', Icons.play_circle_outline_rounded),
 };
+
+/// Filas sin «Todo». En estas, además, el permiso de cambiar no existe para el operador.
+const _viewOnlyModules = {'driver_priority', 'dynamic_pricing'};
 
 /// Las filas salen del catálogo del servidor: solo lo que ya funciona (`ready`).
 List<OperatorRow> operatorRows(List<OperatorPermission> catalog) {
-  final usable = catalog.where((p) => p.ready && !operatorCentralOnlyModules.contains(p.moduleKey)).toList();
+  final usable = catalog
+      .where((p) => p.ready && !operatorCentralOnlyModules.contains(p.moduleKey)
+          && (!_viewOnlyModules.contains(p.moduleKey) || _isView(p.key)))
+      .toList();
   final rows = <OperatorRow>[];
   for (final entry in _rowTexts.entries) {
     final (modules, name, description, icon) = entry.value;
     final permissions = usable.where((p) => modules.contains(p.moduleKey)).toList();
     if (permissions.isEmpty) continue;
-    rows.add(OperatorRow(entry.key, name, description, icon, permissions, viewOnly: entry.key == 'home'));
+    rows.add(OperatorRow(entry.key, name, description, icon, permissions,
+        viewOnly: entry.key == 'home' || _viewOnlyModules.contains(entry.key)));
   }
   final known = _rowTexts.values.expand((t) => t.$1).toSet();
   for (final module in usable.map((p) => p.moduleKey).toSet()) {

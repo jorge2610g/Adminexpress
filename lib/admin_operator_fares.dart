@@ -6,7 +6,8 @@ import 'core/admin_controls.dart';
 
 /// Tarifas editables solo dentro de la zona asignada al operador.
 class AdminOperatorFaresPage extends StatefulWidget {
-  const AdminOperatorFaresPage({super.key, required this.zoneId, required this.zoneName});
+  const AdminOperatorFaresPage({super.key, required this.zoneId, required this.zoneName, this.canEdit = true});
+  final bool canEdit;
   final String zoneId;
   final String zoneName;
   @override
@@ -166,7 +167,7 @@ class _AdminOperatorFaresPageState extends State<AdminOperatorFaresPage> {
       if (loading) const Center(child: CircularProgressIndicator()),
       if (error != null) Text('No se pudieron cargar las tarifas: ${friendlyError(error)}'),
       if (!loading && error == null) ...[
-        FilledButton.icon(
+        if (widget.canEdit) FilledButton.icon(
           onPressed: services.isEmpty ? null : () => _edit(),
           icon: const Icon(Icons.add), label: const Text('Crear tarifa de zona')),
         const SizedBox(height: 12),
@@ -175,7 +176,7 @@ class _AdminOperatorFaresPageState extends State<AdminOperatorFaresPage> {
           child: ListTile(
             title: Text(_name(fare['service_key']?.toString())),
             subtitle: Text('Base: ${fare['base_fare']} · Km: ${fare['per_km']} · Mínima: ${fare['minimum_fare']}'),
-            trailing: IconButton(
+            trailing: !widget.canEdit ? null : IconButton(
               onPressed: () => _edit(fare),
               icon: const Icon(Icons.edit_outlined),
               tooltip: 'Editar tarifa local'),

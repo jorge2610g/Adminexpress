@@ -47,8 +47,10 @@ class AdminTimeFaresEditor extends StatefulWidget {
     required this.channel,
     required this.zone,
     required this.services,
+    this.canEdit = true,
   });
 
+  final bool canEdit;
   final String channel;
   final Map<String, dynamic> zone;
   final List<Map<String, dynamic>> services;
@@ -493,7 +495,7 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
   Widget build(BuildContext context) {
     return AdminCard(
       title: 'Horarios con precio propio',
-      trailing: _services.isEmpty
+      trailing: _services.isEmpty || !widget.canEdit
           ? null
           : AdminSmallButtons(child: OutlinedButton.icon(
               onPressed: () => _edit(),
@@ -516,7 +518,7 @@ class _AdminTimeFaresEditorState extends State<AdminTimeFaresEditor> {
                 '${adminMoney(rule['base_fare'], _currency)} + ${adminMoney(rule['per_km'], _currency)} por km'
                 '${rule['price_mode'] == 'fixed' ? ' · solo precio fijo' : rule['price_mode'] == 'offer' ? ' · solo ofertas' : ''}',
             // Borrar está dentro de «Editar».
-            value: Row(mainAxisSize: MainAxisSize.min, children: [
+            value: !widget.canEdit ? null : Row(mainAxisSize: MainAxisSize.min, children: [
               Semantics(
                 label: 'Activa',
                 child: AdminSwitch(value: rule['active'] != false, onChanged: (v) => _toggle(rule, v)),
