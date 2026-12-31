@@ -14,7 +14,11 @@ class AdminDeliveryDashboard extends StatefulWidget {
     required this.channel,
     required this.zoneId,
     this.onOpenTab,
+    this.servicesLink = true,
   });
+
+  /// Falso si la cuenta no puede abrir «Pedidos y viajes».
+  final bool servicesLink;
 
   final String channel;
   final String? zoneId;
@@ -140,7 +144,7 @@ class _AdminDeliveryDashboardState extends State<AdminDeliveryDashboard> {
                 child: Text(title,
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w800, color: _ink))),
-            if (action != null && tab != null && widget.onOpenTab != null)
+            if (action != null && tab != null && widget.onOpenTab != null && (tab >= 0 || widget.servicesLink))
               TextButton(
                   onPressed: () => widget.onOpenTab!(tab), child: Text(action)),
           ]),

@@ -82,6 +82,9 @@ class AdminHomeSections extends StatefulWidget {
   final List<Map<String, dynamic>> merchants;
   final bool readOnly;
 
+  /// Operador: solo cambia las secciones de Restaurante o Súper.
+  final bool storesOnly;
+
   /// Cambia cuando se actualiza la pantalla: vuelve a cargar las secciones.
   final int revision;
 
@@ -95,6 +98,7 @@ class AdminHomeSections extends StatefulWidget {
     required this.zoneId,
     required this.merchants,
     this.readOnly = false,
+    this.storesOnly = false,
     this.revision = 0,
     this.rpc,
     this.servicesLoader,
@@ -300,9 +304,15 @@ class _AdminHomeSectionsState extends State<AdminHomeSections> {
     });
   }
 
+  /// Puede cambiar esta sección (los banners y lo de otros servicios son del principal).
+  bool _editable(Map<String, dynamic> s) =>
+      !widget.readOnly && (!widget.storesOnly || (s['kind'] != 'banners' && _services.containsKey(s['service_key'])));
+
   Widget _row(int i, bool narrow) {
     final s = rows![i], on = s['active'] == true, title = '${s['title'] ?? ''}';
-    final last = rows!.length - 1;
+    final editable = _editable(s);
+    // Una sección que no se puede cambiar tampoco se salta: no se mueve de su puesto.
+    final up = i > 0 && _editable(rows![i - 1]), down = i < rows!.length - 1 && _editable(rows![i + 1]);
     Widget button(IconData icon, String tooltip, VoidCallback? onPressed) => IconButton(
         tooltip: tooltip, visualDensity: VisualDensity.compact, icon: Icon(icon, size: 18), onPressed: onPressed);
     return AdminRow(
@@ -315,16 +325,16 @@ class _AdminHomeSectionsState extends State<AdminHomeSections> {
       title: title,
       subtitle: homeSectionDetail(s, widget.merchants),
       value: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (!widget.readOnly)
+        if (editable)
           if (narrow)
             AdminRowMenu([
-              if (i > 0) PeopleAction(Icons.arrow_upward_rounded, 'Subir', () => _move(i, -1)),
-              if (i < last) PeopleAction(Icons.arrow_downward_rounded, 'Bajar', () => _move(i, 1)),
+              if (up) PeopleAction(Icons.arrow_upward_rounded, 'Subir', () => _move(i, -1)),
+              if (down) PeopleAction(Icons.arrow_downward_rounded, 'Bajar', () => _move(i, 1)),
               PeopleAction(Icons.edit_outlined, 'Editar', () => _edit(s)),
             ])
           else ...[
-            button(Icons.arrow_upward_rounded, 'Subir $title', i > 0 ? () => _move(i, -1) : null),
-            button(Icons.arrow_downward_rounded, 'Bajar $title', i < last ? () => _move(i, 1) : null),
+            button(Icons.arrow_upward_rounded, 'Subir $title', up ? () => _move(i, -1) : null),
+            button(Icons.arrow_downward_rounded, 'Bajar $title', down ? () => _move(i, 1) : null),
             button(Icons.edit_outlined, 'Editar $title', () => _edit(s)),
           ],
         Semantics(
@@ -332,11 +342,11 @@ class _AdminHomeSectionsState extends State<AdminHomeSections> {
           child: AdminSwitch(
             key: ValueKey('home-on-${s['id']}'),
             value: on,
-            onChanged: widget.readOnly ? null : (v) => _toggle(i, v),
+            onChanged: editable ? (v) => _toggle(i, v) : null,
           ),
         ),
       ]),
-      onTap: widget.readOnly ? null : () => _edit(s),
+      onTap: editable ? () => _edit(s) : null,
     );
   }
 
@@ -368,7 +378,7 @@ class _AdminHomeSectionsState extends State<AdminHomeSections> {
                 enabled: rows != null,
                 onSelected: _add,
                 itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'banners', child: Text('Banner')),
+                  if (!widget.storesOnly) const PopupMenuItem(value: 'banners', child: Text('Banner')),
                   for (final k in _kinds.entries) PopupMenuItem(value: k.key, child: Text(k.value)),
                 ],
                 child: IgnorePointer(

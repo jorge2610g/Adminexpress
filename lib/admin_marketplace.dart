@@ -15,6 +15,7 @@ import 'admin_module_ui.dart';
 import 'admin_stores_list.dart';
 import 'admin_stores_preview.dart';
 import 'admin_service_home.dart';
+import 'admin_store_access.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'core/admin_zone_clock.dart';
 import 'core/admin_controls.dart';
@@ -37,6 +38,7 @@ class AdminMarketplacePage extends StatefulWidget {
 
   /// Solo lectura: la ficha no cambia destacados ni crea banners.
   final bool readOnly;
+  final AdminStoreAccess access;
 
   /// Solo las tarjetas que van en «Ajustes» (tipos de local y textos de la portada),
   /// sin desplazamiento propio.
@@ -52,6 +54,7 @@ class AdminMarketplacePage extends StatefulWidget {
     this.showMerchants = true,
     this.showPromos = true,
     this.readOnly = false,
+    this.access = AdminStoreAccess.full,
     this.settingsOnly = false,
     this.onOpenOrder,
     this.onSummary,
@@ -1023,6 +1026,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
       required String flatLabel,
       required TextEditingController flatController,
       required String flatField,
+      bool locked = false,
     }) =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           RadioListTile<String>(
@@ -1030,7 +1034,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
             dense: true,
             value: 'zone',
             groupValue: value,
-            onChanged: (v) => onChanged(v ?? 'zone'),
+            onChanged: locked ? null : (v) => onChanged(v ?? 'zone'),
             title: Text(zoneLabel),
           ),
           RadioListTile<String>(
@@ -1038,7 +1042,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
             dense: true,
             value: 'flat',
             groupValue: value,
-            onChanged: (v) => onChanged(v ?? 'flat'),
+            onChanged: locked ? null : (v) => onChanged(v ?? 'flat'),
             title: Text(flatLabel),
           ),
           if (value == 'flat')
@@ -1046,6 +1050,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
               padding: const EdgeInsets.only(left: 4, right: 4, bottom: 6),
               child: TextField(
                 controller: flatController,
+                enabled: !locked,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: flatField,
@@ -1102,6 +1107,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       flatLabel: 'Tarifa fija de este restaurante',
                       flatController: menuFee,
                       flatField: 'Envío fijo del menú (0 = gratis)',
+                      locked: !widget.access.money,
                     ),
                   ],
                   if (mode != 'menu') ...[
@@ -1118,6 +1124,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                       flatLabel: 'Tarifa fija de este restaurante',
                       flatController: courierFare,
                       flatField: 'Delivery fijo de Solicitar repartidor',
+                      locked: !widget.access.money,
                     ),
                   ],
                 ],
@@ -1147,9 +1154,10 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         'p_merchant_id': row['id'],
         'p_mode': mode,
         'p_courier_pricing': courierPricing,
-        'p_courier_flat_fare': courierValue,
+        // Sin «dinero» vuelven los valores guardados tal cual.
+        'p_courier_flat_fare': widget.access.money ? courierValue : row['courier_flat_fare'],
         'p_menu_pricing': menuPricing,
-        'p_menu_flat_fee': menuValue,
+        'p_menu_flat_fee': widget.access.money ? menuValue : row['menu_flat_fee'],
       });
       if (!mounted) return;
       _snack('Configuración guardada.');
@@ -1177,6 +1185,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         initialTab: access ? AdminRestaurantEditorPage.accessTab : 0,
         onEditServices: _editCourier,
         channel: widget.channel,
+        access: widget.access,
       ),
     );
     if (mounted) _refresh();
@@ -1197,6 +1206,7 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
         merchant: row,
         channel: widget.channel,
         readOnly: widget.readOnly,
+        access: widget.access,
         loader: () => loadStoreDetail(row, widget.channel, widget.zoneId),
         onEnter: () => _openProducts(row),
         onEdit: () => close(() => _editMerchant(row, categories)),
@@ -1210,7 +1220,9 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
   }
 
   void _previewStore(Map<String, dynamic> row) => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => AdminStorePreview(merchant: row, channel: widget.channel, readOnly: widget.readOnly),
+        // Entrar al panel del local es del principal.
+        builder: (_) => AdminStorePreview(
+            merchant: row, channel: widget.channel, readOnly: widget.readOnly || widget.access.operator),
       ));
 
   /// Tarjetas de «Ajustes»: tipos de local y textos de la portada.
@@ -1236,10 +1248,11 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
             AdminStoreTypesCard(
               categories: _rows(data['categories']),
               visible: (row) => _envFlag(row, 'visible'),
-              onNew: widget.readOnly ? null : () => _editCategory(null),
-              onEdit: widget.readOnly ? null : _editCategory,
+              // Los tipos de local y los textos son de todas las ciudades.
+              onNew: widget.readOnly || widget.access.operator ? null : () => _editCategory(null),
+              onEdit: widget.readOnly || widget.access.operator ? null : _editCategory,
             ),
-            if (!widget.readOnly)
+            if (!widget.readOnly && !widget.access.operator)
               AdminCard(children: [
                 AdminRow(
                   icon: Icons.edit_outlined,
@@ -1296,22 +1309,22 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                 zoneId: widget.zoneId,
                 merchants: merchants,
                 onRefresh: () async => _refresh(),
-                onNew: () => _editMerchant(null, categories),
+                onNew: widget.access.edit ? () => _editMerchant(null, categories) : null,
                 onOpen: (row) => _openStore(row, categories),
-                onEnter: widget.readOnly ? null : _openProducts,
+                onEnter: widget.readOnly || widget.access.operator ? null : _openProducts,
                 onPreview: _previewStore,
-                onEdit: (row) => _editMerchant(row, categories),
-                onServices: _editCourier,
-                onAccess: (row) => _editMerchant(row, categories, access: true),
+                onEdit: widget.access.edit ? (row) => _editMerchant(row, categories) : null,
+                onServices: widget.access.edit ? _editCourier : null,
+                onAccess: widget.access.operator ? null : (row) => _editMerchant(row, categories, access: true),
                 onSummary: widget.onSummary,
                 // Al reintentar no se deja el error viejo a la vista.
                 applications: applications.hasError ? null : applications.data,
                 applicationsError: waiting ? null : applications.error,
                 onRetryApplications: _refresh,
-                onApprove: widget.readOnly || widget.zoneId == null
+                onApprove: widget.readOnly || widget.zoneId == null || !widget.access.approve
                     ? null
                     : (row) => _reviewApplication(row, approve: true),
-                onReject: widget.readOnly ? null : (row) => _reviewApplication(row, approve: false),
+                onReject: widget.readOnly || !widget.access.approve ? null : (row) => _reviewApplication(row, approve: false),
                 onDocuments: _showApplicationDocuments,
               );
             },
@@ -1323,11 +1336,13 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
             merchants: merchants,
             visible: (row) => _envFlag(row, 'visible'),
             onRefresh: () async => _refresh(),
-            onSettings: () => _editSettings(settings),
-            onNewBanner: () => _editBanner(null),
-            onNewSection: () => _editHomeSection(null),
-            onBanner: _editBanner,
-            onSection: _editHomeSection,
+            onSettings: widget.access.operator ? null : () => _editSettings(settings),
+            onNewBanner: widget.access.edit ? () => _editBanner(null) : null,
+            onNewSection: widget.access.edit ? () => _editHomeSection(null) : null,
+            onBanner: widget.access.edit ? _editBanner : null,
+            onSection: widget.access.edit ? _editHomeSection : null,
+            // Lo que comparten varias ciudades lo cambia solo el principal.
+            editable: (row) => !widget.access.operator || row['zone_id']?.toString() == widget.zoneId,
             scope: ServiceScopeSelector(
               value: _service,
               onChanged: (v) => setState(() => _service = v),
@@ -1339,7 +1354,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                     channel: widget.channel,
                     zoneId: widget.zoneId,
                     merchants: merchants,
-                    readOnly: widget.readOnly,
+                    readOnly: widget.readOnly || !widget.access.edit,
+                    storesOnly: widget.access.operator,
                     revision: _revision,
                   ),
             serviceCategories: _service == null
@@ -1349,6 +1365,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                     service: _service!,
                     zoneId: widget.zoneId,
                     channel: widget.channel,
+                    canEdit: widget.access.edit,
+                    ownZoneOnly: widget.access.operator,
                   ),
           );
           if (!widget.showMerchants) return home;

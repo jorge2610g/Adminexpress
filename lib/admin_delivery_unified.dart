@@ -9,6 +9,7 @@ import 'admin_marketplace_requirements.dart';
 import 'admin_module_ui.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'admin_rules.dart';
+import 'admin_store_access.dart';
 
 /// Restaurantes y Súper: los locales de la ciudad, su portada, el envío, los cortes y sus ajustes.
 /// Abrir la pantalla no escribe nada.
@@ -18,6 +19,7 @@ class AdminDeliveryUnifiedPage extends StatefulWidget {
   final String? zoneId;
   final String zoneName;
   final bool readOnly;
+  final AdminStoreAccess access;
   final VoidCallback? onOpenServices;
   final void Function(String orderId)? onOpenOrder;
 
@@ -31,6 +33,7 @@ class AdminDeliveryUnifiedPage extends StatefulWidget {
     this.zoneId,
     this.zoneName = '',
     this.readOnly = false,
+    this.access = AdminStoreAccess.full,
     this.onOpenServices,
     this.onOpenOrder,
     this.settings,
@@ -54,6 +57,7 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
         body: AdminDeliveryDashboard(
           channel: widget.channel,
           zoneId: widget.zoneId,
+          servicesLink: widget.onOpenServices != null || !widget.access.operator,
           onOpenTab: (value) {
             Navigator.of(page).pop();
             if (value < 0) {
@@ -65,13 +69,26 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
         ),
       ));
 
-  List<Widget> _extras(BuildContext context, AdminRulesController rules, String environment) => [
+  /// El operador abre las cuentas del pedido aquí mismo: «Pedidos y viajes» pide otros permisos.
+  void _openOrderAccounts(String id) => _open((_) => AdminMarketplacePhase2Page(
+        ordersOnly: true,
+        channel: widget.channel,
+        zoneId: widget.zoneId,
+        openOrderId: id,
+        access: widget.access,
+      ));
+
+  List<Widget> _extras(BuildContext context, AdminRulesController rules, String environment) =>
+      _cards(context, environment);
+
+  List<Widget> _cards(BuildContext context, String environment) => [
         AdminMarketplacePage(
           key: ValueKey('store-types-$environment-${widget.zoneId}'),
           channel: environment,
           zoneId: widget.zoneId,
           countryCode: widget.countryCode,
           readOnly: widget.readOnly,
+          access: widget.access,
           settingsOnly: true,
         ),
         AdminCard(children: [
@@ -86,10 +103,11 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
                       channel: widget.channel,
                       countryCode: widget.countryCode,
                       zoneId: widget.zoneId,
+                      canEdit: widget.access.edit,
                     )),
-            last: widget.zoneId == null || environment != 'preview',
+            last: widget.zoneId == null || environment != 'preview' || widget.access.operator,
           ),
-          if (widget.zoneId != null && environment == 'preview')
+          if (widget.zoneId != null && environment == 'preview' && !widget.access.operator)
             AdminRow(
               icon: Icons.restaurant_rounded,
               title: 'Locales de demostración',
@@ -117,7 +135,8 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
         showMerchants: stores,
         showPromos: !stores,
         readOnly: widget.readOnly,
-        onOpenOrder: widget.onOpenOrder,
+        access: widget.access,
+        onOpenOrder: widget.access.operator ? _openOrderAccounts : widget.onOpenOrder,
         onSummary: _summary,
       );
 
@@ -134,14 +153,20 @@ class _AdminDeliveryUnifiedPageState extends State<AdminDeliveryUnifiedPage> {
                 channel: widget.channel,
                 zoneId: widget.zoneId,
                 countryCode: widget.countryCode,
+                access: widget.access,
               )),
           AdminModuleTab('Cortes', Icons.account_balance_wallet_outlined, (_) => AdminDeliverySettlementsPage(
                 key: ValueKey('settlements-$_scope'),
                 channel: widget.channel,
                 zoneId: widget.zoneId,
                 zoneName: widget.zoneName,
+                access: widget.access,
               )),
-          if (widget.settings != null)
+          // El operador no ve los interruptores: solo lo de su ciudad.
+          if (widget.access.operator)
+            AdminModuleTab('Ajustes', Icons.tune_rounded,
+                (context) => ListView(padding: const EdgeInsets.all(16), children: _cards(context, widget.channel)))
+          else if (widget.settings != null)
             AdminModuleTab('Ajustes', Icons.tune_rounded, (_) => widget.settings!(_extras)),
         ],
       );

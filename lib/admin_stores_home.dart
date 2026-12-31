@@ -13,8 +13,12 @@ class AdminStoresHome extends StatelessWidget {
   /// Disponible en el entorno que se está viendo.
   final bool Function(Map<String, dynamic> row) visible;
   final Future<void> Function() onRefresh;
-  final VoidCallback onSettings, onNewBanner, onNewSection;
-  final void Function(Map<String, dynamic>) onBanner, onSection;
+  /// `null`: la cuenta no puede.
+  final VoidCallback? onSettings, onNewBanner, onNewSection;
+  final void Function(Map<String, dynamic>)? onBanner, onSection;
+
+  /// Filas que esta cuenta puede abrir para cambiarlas.
+  final bool Function(Map<String, dynamic> row)? editable;
 
   /// Selector de servicio y, si hay uno elegido, sus categorías.
   final Widget scope;
@@ -38,6 +42,7 @@ class AdminStoresHome extends StatelessWidget {
     required this.scope,
     this.serviceCategories,
     this.general,
+    this.editable,
   });
 
   bool _on(Map<String, dynamic> row) => row['active'] == true && visible(row);
@@ -50,17 +55,23 @@ class AdminStoresHome extends StatelessWidget {
     return 'Banner';
   }
 
-  Widget _row(IconData icon, Map<String, dynamic> row, String fallback, String subtitle, VoidCallback onTap) => AdminRow(
-        icon: icon,
-        title: '${row['title'] ?? fallback}',
-        subtitle: subtitle,
-        badge: _on(row) ? null : const SvChip('Apagado', svGray),
-        value: IconButton(
-            tooltip: 'Editar ${row['title'] ?? fallback}',
-            icon: const Icon(Icons.edit_outlined, size: 20, color: adminUiInk),
-            onPressed: onTap),
-        onTap: onTap,
-      );
+  Widget _row(IconData icon, Map<String, dynamic> row, String fallback, String subtitle,
+      void Function(Map<String, dynamic>)? action) {
+    final onTap = action == null || !(editable?.call(row) ?? true) ? null : () => action(row);
+    return AdminRow(
+      icon: icon,
+      title: '${row['title'] ?? fallback}',
+      subtitle: subtitle,
+      badge: _on(row) ? null : const SvChip('Apagado', svGray),
+      value: onTap == null
+          ? null
+          : IconButton(
+              tooltip: 'Editar ${row['title'] ?? fallback}',
+              icon: const Icon(Icons.edit_outlined, size: 20, color: adminUiInk),
+              onPressed: onTap),
+      onTap: onTap,
+    );
+  }
 
   @override
   Widget build(BuildContext context) => AdminModulePage(
@@ -74,17 +85,20 @@ class AdminStoresHome extends StatelessWidget {
             AdminCard(
               title: 'Portada de la app',
               subtitle: 'Lo que ve el cliente al entrar.',
-              trailing: PopupMenuButton<String>(
+              trailing: onNewBanner == null && onNewSection == null && onSettings == null
+                  ? null
+                  : PopupMenuButton<String>(
                 tooltip: 'Agregar',
                 onSelected: (v) => v == 'banner'
-                    ? onNewBanner()
+                    ? onNewBanner!()
                     : v == 'section'
-                        ? onNewSection()
-                        : onSettings(),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'banner', child: Text('Banner')),
-                  PopupMenuItem(value: 'section', child: Text('Carrusel')),
-                  PopupMenuItem(value: 'texts', child: Text('Nombre y textos de la portada')),
+                        ? onNewSection!()
+                        : onSettings!(),
+                itemBuilder: (_) => [
+                  if (onNewBanner != null) const PopupMenuItem(value: 'banner', child: Text('Banner')),
+                  if (onNewSection != null) const PopupMenuItem(value: 'section', child: Text('Carrusel')),
+                  if (onSettings != null)
+                    const PopupMenuItem(value: 'texts', child: Text('Nombre y textos de la portada')),
                 ],
                 child: IgnorePointer(
                   child: OutlinedButton.icon(onPressed: () {}, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Agregar')),
@@ -92,9 +106,9 @@ class AdminStoresHome extends StatelessWidget {
               ),
               children: [
                 const Divider(height: 1, color: adminUiLine),
-                for (final b in banners) _row(Icons.campaign_outlined, b, 'Banner', _bannerKind(b), () => onBanner(b)),
+                for (final b in banners) _row(Icons.campaign_outlined, b, 'Banner', _bannerKind(b), onBanner),
                 for (final s in sections)
-                  _row(Icons.view_carousel_outlined, s, 'Sección', 'Carrusel · orden ${s['sort_order'] ?? ''}', () => onSection(s)),
+                  _row(Icons.view_carousel_outlined, s, 'Sección', 'Carrusel · orden ${s['sort_order'] ?? ''}', onSection),
                 if (banners.isEmpty && sections.isEmpty) const Text('Todavía no hay banners ni carruseles.'),
               ],
             ),

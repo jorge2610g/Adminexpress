@@ -9,7 +9,10 @@ void main() {
     expect(panel, contains('return AdminOperatorsPage(zoneId: adminZoneId);'));
     expect(panel, contains('onTap: _zoneScoped ? null : _openScope'));
     expect(panel, contains('section = available.first;'));
-    expect(panel, contains("index == 23 && adminAccess['role'] == 'operator'"));
+    // Restaurantes y Súper (23) abre al operador con sus permisos; las pantallas sueltas no.
+    expect(panel, isNot(contains("index == 23 && adminAccess['role'] == 'operator'")));
+    expect(panel, contains("(index == 30 || index == 34) && adminAccess['role'] == 'operator'"));
+    expect(panel, contains('AdminStoreAccess.forOperator(_can)'));
     expect(panel, contains("canResolve: canResolve,"));
   });
 

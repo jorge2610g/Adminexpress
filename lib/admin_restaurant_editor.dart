@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'admin_image_upload_field.dart';
 import 'admin_restaurant_panel_access.dart';
 import 'admin_service_home.dart';
+import 'admin_store_access.dart';
 import 'business_hours.dart';
 import 'core/admin_map_tiles.dart';
 import 'core/admin_friendly_error.dart';
@@ -49,6 +50,7 @@ class AdminRestaurantEditorPage extends StatefulWidget {
     this.channel = 'production',
     this.initialCategoryKey,
     this.initialTab = 0,
+    this.access = AdminStoreAccess.full,
     @visibleForTesting this.preloadedDetail,
     @visibleForTesting this.preloadedUsers,
     @visibleForTesting this.preloadedCommission,
@@ -67,6 +69,9 @@ class AdminRestaurantEditorPage extends StatefulWidget {
   static const accessTab = 5;
 
   final int initialTab;
+
+  /// El operador no toca cuentas de acceso; sin «dinero», tampoco comisión ni transferencia.
+  final AdminStoreAccess access;
 
   /// Categoría preseleccionada al crear un comercio nuevo (p. ej. 'markets').
   final String? initialCategoryKey;
@@ -471,7 +476,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
         }
       }
     }
-    if (_commissionAvailable && _commissionError != null) {
+    if (widget.access.money && _commissionAvailable && _commissionError != null) {
       return _snack('Comisión de Express: ${_commissionError!}');
     }
     setState(() => _saving = true);
@@ -490,8 +495,9 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
         'p_rating': _rating,
         'p_eta_min_minutes': int.tryParse(_etaMin.text.trim()) ?? 15,
         'p_eta_max_minutes': int.tryParse(_etaMax.text.trim()) ?? 40,
-        'p_delivery_fee':
-            double.tryParse(_fee.text.trim().replaceAll(',', '.')) ?? 0,
+        'p_delivery_fee': widget.access.money
+            ? double.tryParse(_fee.text.trim().replaceAll(',', '.')) ?? 0
+            : double.tryParse('${_row['delivery_fee'] ?? 0}') ?? 0,
         'p_sort_order': int.tryParse(_order.text.trim()) ?? 100,
       });
       final id = (saved ?? _id)?.toString();
@@ -520,7 +526,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
         'p_merchant_id': id,
         'p_cover_image_url': _cover.text.trim(),
       });
-      if (_commissionAvailable && _commissionValue != _commissionInitial) {
+      if (widget.access.money && _commissionAvailable && _commissionValue != _commissionInitial) {
         await supabase.rpc('admin_marketplace_merchant_commission_set',
             params: {'p_merchant_id': id, 'p_percent': _commissionValue});
         _commissionInitial = _commissionValue;
@@ -551,7 +557,8 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
       } else if (_id == null) {
         _id = id;
         _snack(
-            '${_isMarket ? 'Supermercado creado' : 'Restaurante creado'}. Ahora puedes vincular su cuenta.');
+            '${_isMarket ? 'Supermercado creado' : 'Restaurante creado'}.'
+            '${widget.access.operator ? '' : ' Ahora puedes vincular su cuenta.'}');
         setState(() => _row = {..._row, 'id': id, 'name': name});
         await _loadUsers();
       } else {
@@ -780,6 +787,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
           child: TextField(
             key: const Key('commission_percent'),
             controller: _commission,
+            enabled: widget.access.money,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
                 labelText: 'Comisión %', suffixText: '%', errorText: error),
@@ -960,8 +968,38 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
       ]);
 
   Widget _accessSection() {
+    if (_id != null && widget.access.operator) {
+      // Ver quién entra; las cuentas y contraseñas las maneja el principal.
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (_users.isEmpty)
+          const Text('Todavía no hay cuentas vinculadas.', style: TextStyle(color: Color(0xFF667085))),
+        for (final u in _users)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text((u['full_name']?.toString().trim().isNotEmpty == true)
+                ? u['full_name'].toString()
+                : (u['email']?.toString() ?? 'Usuario')),
+            subtitle: Text('${u['email'] ?? ''} · ${u['role'] ?? 'manager'}'
+                '${u['active'] == true ? '' : ' · apagada'}'),
+          ),
+        if (widget.onEditServices != null) ...[
+          _gap(),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await widget.onEditServices!({..._row, 'id': _id, 'name': _name.text});
+              await _load();
+            },
+            icon: const Icon(Icons.tune, size: 18),
+            label: const Text('Servicios y tarifas'),
+          ),
+        ],
+      ]);
+    }
     if (_id == null) {
-      return Text('Guarda el $_noun primero para vincular su cuenta de acceso.',
+      return Text(
+          widget.access.operator
+              ? 'Guarda el $_noun primero.'
+              : 'Guarda el $_noun primero para vincular su cuenta de acceso.',
           style: TextStyle(color: Color(0xFF667085)));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1401,6 +1439,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                 _gap(),
                 TextField(
                     controller: _fee,
+                    enabled: widget.access.money,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
                         labelText: 'Costo de envío que se muestra',
@@ -1409,6 +1448,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
                 _gap(),
                 TextField(
                     controller: _transfer,
+                    enabled: widget.access.money,
                     maxLines: 3,
                     decoration: const InputDecoration(
                         labelText: 'Datos para pagos por transferencia',
@@ -1426,7 +1466,7 @@ class _AdminRestaurantEditorPageState extends State<AdminRestaurantEditorPage> {
         ])),
       ),
       (
-        'Credenciales',
+        widget.access.operator ? 'Cuentas' : 'Credenciales',
         Icons.key_outlined,
         _tabPage(_section('Cuentas de acceso y servicios', [_accessSection()],
             hint:

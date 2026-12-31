@@ -222,7 +222,12 @@ class AdminOrderAccountsDialog extends StatefulWidget {
     this.onChanged,
     this.onError,
     this.receiptUrl = _signedUrl,
+    this.canOrders = true,
+    this.canMoney = true,
   });
+
+  /// Atender el pedido y saldar cuentas.
+  final bool canOrders, canMoney;
 
   @override
   State<AdminOrderAccountsDialog> createState() => _AdminOrderAccountsDialogState();
@@ -279,6 +284,7 @@ class _AdminOrderAccountsDialogState extends State<AdminOrderAccountsDialog> {
     final muted = theme.colorScheme.onSurfaceVariant;
 
     final actions = <Widget>[
+      if (widget.canOrders) ...[
       if (canReview) ...[
         FilledButton.icon(
           onPressed: busy ? null : () => _review(order, true),
@@ -306,6 +312,7 @@ class _AdminOrderAccountsDialogState extends State<AdminOrderAccountsDialog> {
           icon: const Icon(Icons.payments_outlined),
           label: const Text('Confirmar pago al repartidor'),
         ),
+      ],
     ];
 
     final narrow = adminNarrow(context);
@@ -478,7 +485,7 @@ class _AdminOrderAccountsDialogState extends State<AdminOrderAccountsDialog> {
             Text(d.reason, style: _small),
             const SizedBox(height: 6),
             Text(d.next, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-            if (d.action.isNotEmpty)
+            if (d.action.isNotEmpty && widget.canMoney)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: OutlinedButton(

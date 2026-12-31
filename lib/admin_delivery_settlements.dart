@@ -8,6 +8,7 @@ import 'admin_module_ui.dart';
 import 'admin_people_board.dart';
 import 'admin_services_dialogs.dart' show SvChip;
 import 'admin_services_model.dart';
+import 'admin_store_access.dart';
 import 'admin_stores_list.dart' show storeIcon;
 import 'core/admin_controls.dart';
 import 'core/admin_friendly_error.dart';
@@ -26,7 +27,11 @@ class AdminDeliverySettlementsPage extends StatefulWidget {
     this.zoneName = '',
     this.loader,
     this.rpc,
+    this.access = AdminStoreAccess.full,
   });
+
+  /// La cuenta donde le pagan a Express la cambia solo el principal.
+  final AdminStoreAccess access;
 
   final String channel;
   final String? zoneId;
@@ -599,10 +604,11 @@ class _AdminDeliverySettlementsPageState
             ),
           ]),
         _orders(_rows(row['orders']), currency,
-            action: (order) => TextButton(
-                onPressed:
-                    _busy ? null : () => _paidToMerchant(row, order, currency),
-                child: const Text('Ya le pagué'))),
+            action: !widget.access.money
+                ? null
+                : (order) => TextButton(
+                    onPressed: _busy ? null : () => _paidToMerchant(row, order, currency),
+                    child: const Text('Ya le pagué'))),
       ]),
     );
   }
@@ -709,7 +715,7 @@ class _AdminDeliverySettlementsPageState
                 data['account'] is Map
                     ? Map<String, dynamic>.from(data['account'] as Map)
                     : null,
-                canReview),
+                canReview && !widget.access.operator),
             AdminCard(children: [
               TextField(
                 decoration: const InputDecoration(labelText: 'Buscar corte'),

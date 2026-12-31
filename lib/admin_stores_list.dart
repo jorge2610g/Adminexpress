@@ -57,8 +57,10 @@ class AdminStoresList extends StatefulWidget {
   final String? zoneId;
   final List<Map<String, dynamic>> merchants;
   final Future<void> Function() onRefresh;
-  final VoidCallback onNew;
-  final void Function(Map<String, dynamic>) onOpen, onEdit, onServices, onAccess, onPreview;
+  /// `null`: la cuenta no puede.
+  final VoidCallback? onNew;
+  final void Function(Map<String, dynamic>) onOpen, onPreview;
+  final void Function(Map<String, dynamic>)? onEdit, onServices, onAccess;
 
   /// `null` en solo lectura: no se entra al panel del local.
   final void Function(Map<String, dynamic>)? onEnter;
@@ -126,9 +128,11 @@ class _AdminStoresListState extends State<AdminStoresList> {
 
   List<PeopleAction> _actions(Map<String, dynamic> m) => [
         if (widget.onEnter != null) PeopleAction(Icons.open_in_new_rounded, 'Entrar a su panel', () => widget.onEnter!(m)),
-        PeopleAction(Icons.edit_outlined, 'Editar local', () => widget.onEdit(m)),
-        PeopleAction(Icons.tune_rounded, 'Qué usa y tarifas', () => widget.onServices(m)),
-        PeopleAction(Icons.key_outlined, 'Correo y contraseña', () => widget.onAccess(m)),
+        if (widget.onEdit != null) PeopleAction(Icons.edit_outlined, 'Editar local', () => widget.onEdit!(m)),
+        if (widget.onServices != null)
+          PeopleAction(Icons.tune_rounded, 'Qué usa y tarifas', () => widget.onServices!(m)),
+        if (widget.onAccess != null)
+          PeopleAction(Icons.key_outlined, 'Correo y contraseña', () => widget.onAccess!(m)),
         PeopleAction(Icons.visibility_outlined, 'Vista del local (como la ve el cliente)', () => widget.onPreview(m)),
       ];
 
@@ -277,7 +281,8 @@ class _AdminStoresListState extends State<AdminStoresList> {
       summary: '${rows.length} ${rows.length == 1 ? 'local' : 'locales'}'
           '${today == null ? '' : ' · ${_orders['total'] ?? 0} pedidos hoy · ${adminMoney(_orders['sales'], currency)} vendidos'}',
       actions: [
-        FilledButton.icon(onPressed: widget.onNew, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Nuevo local')),
+        if (widget.onNew != null)
+          FilledButton.icon(onPressed: widget.onNew, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Nuevo local')),
       ],
       onRefresh: () async {
         await widget.onRefresh();

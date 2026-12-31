@@ -1,3 +1,7 @@
+## 2026-12-31 · «Restaurantes y Súper» para el operador de zona
+
+- El módulo se puede dar a un operador: ve y cambia solo lo de su ciudad, en Producción. Permisos: ver, editar, aprobar locales nuevos, atender pedidos y dinero (tarifas y formas de pago, comisión, cortes, saldos y Express Plus). En el inicio de la app el operador solo cambia las secciones de Restaurante o Súper; los banners siguen siendo del principal. Con solo «Ver» no sale ningún botón de cambiar. Siguen siendo solo del principal: entrar al panel del local, sus correos y contraseñas, locales de demostración, reembolsos, la cuenta de Express, tipos de local, textos generales e interruptores. El principal no cambia en nada. Necesita la migración `20270223000000_operador_restaurantes` de Expressdelivery, sin aplicar. Sin APK.
+
 ## 2026-12-31 · Pegar Plus Code o coordenadas en el restaurante
 
 - En la ficha del restaurante, «Buscar dirección» acepta un Plus Code de Google Maps (completo, o corto completado con el centro de la zona), coordenadas o un enlace largo de Google Maps: el pin va a ese punto sin llamar al buscador y la dirección que ven los clientes no cambia. Sin migración ni APK.

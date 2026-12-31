@@ -117,6 +117,23 @@ Set<String> operatorViewPermissionsFor(
       .toSet();
 }
 
+/// Módulos que el servidor ya deja usar a un operador (`runtime_ready`). Cada uno debe tener
+/// su fila: la prueba lo comprueba. Al abrir otro módulo se añade aquí.
+const Set<String> operatorReadyModules = {
+  'dashboard',
+  'live_operations',
+  'trips',
+  'delivery',
+  'drivers',
+  'users',
+  'safety_sos',
+  'payments',
+  'fares',
+  'subscriptions',
+  'notifications',
+  'marketplace',
+};
+
 /// Solo del administrador central: aunque el catálogo los trajera, no se ofrecen.
 const Set<String> operatorCentralOnlyModules = {
   'operators',
@@ -154,6 +171,7 @@ const Map<String, (Set<String>, String, String, IconData)> _rowTexts = {
   'safety_sos': ({'safety_sos'}, 'Alertas y SOS', 'Resolver emergencias', Icons.shield_rounded),
   'payments': ({'payments'}, 'Dinero', 'Ver pagos y ajustar saldos', Icons.account_balance_wallet_rounded),
   'fares': ({'fares'}, 'Precios', 'Cambiar tarifas de su ciudad', Icons.sell_outlined),
+  'marketplace': ({'marketplace'}, 'Restaurantes y Súper', 'Locales, portada, pedidos y cortes de su ciudad', Icons.storefront_rounded),
   'subscriptions': ({'subscriptions'}, 'Suscripciones', 'Crear planes', Icons.workspace_premium_outlined),
   'notifications': ({'notifications'}, 'Avisos y soporte', 'Enviar avisos y responder a las personas', Icons.notifications_active_rounded),
 };

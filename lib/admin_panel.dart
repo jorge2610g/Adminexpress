@@ -66,6 +66,7 @@ import 'admin_marketplace.dart';
 import 'admin_marketplace_requirements.dart';
 import 'admin_marketplace_phase2.dart';
 import 'admin_delivery_unified.dart';
+import 'admin_store_access.dart';
 import 'admin_delivery_settlements.dart';
 import 'admin_detail_dialogs.dart';
 import 'admin_reports_audit.dart';
@@ -252,9 +253,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     if (index == 32 && adminAccess['role'] != 'super_admin') return false;
     // «Quién hizo qué» abarca todas las ciudades: solo el administrador central.
     if (index == 14 && adminAccess['role'] != 'super_admin') return false;
-    // El panel Delivery unificado requiere funciones centrales. Para operadores
-    // se autoriza solo el listado de entregas (sección 3), restringido por zona.
-    if (index == 23 && adminAccess['role'] == 'operator') return false;
+    // Las pantallas sueltas de comercios (fuera del menú) siguen siendo centrales: el operador
+    // entra por «Restaurantes y Súper» (23), con su ciudad y sus permisos.
+    if ((index == 30 || index == 34) && adminAccess['role'] == 'operator') return false;
     final module = _sectionModuleKeys[index];
     if (module == null) return false;
     final allowed = _allowedModules;
@@ -1825,7 +1826,10 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         return AdminSalesAdvisorsPage(canEdit: !_readOnly);
       case 23:
         return AdminDeliveryUnifiedPage(
-          onOpenServices: () => _openServices(tab: 'Todos'),
+          access: adminAccess['role'] == 'operator' ? AdminStoreAccess.forOperator(_can) : AdminStoreAccess.full,
+          onOpenServices: adminAccess['role'] == 'operator' && !_sectionAllowed(43)
+              ? null
+              : () => _openServices(tab: 'Todos'),
           onOpenOrder: (id) => _openServices(tab: 'Todos', id: id),
           channel: _sectionChannel(23),
           countryCode: adminCountryCode,

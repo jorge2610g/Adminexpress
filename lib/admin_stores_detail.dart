@@ -7,6 +7,7 @@ import 'admin_people_board.dart';
 import 'admin_services_board.dart' show loadServices;
 import 'admin_services_dialogs.dart' show SvChip, SvNote;
 import 'admin_services_model.dart';
+import 'admin_store_access.dart';
 import 'admin_stores_list.dart';
 import 'business_hours.dart';
 import 'core/admin_friendly_error.dart';
@@ -123,6 +124,7 @@ class AdminStoreDetail extends StatefulWidget {
   final Map<String, dynamic> merchant;
   final String channel;
   final bool readOnly;
+  final AdminStoreAccess access;
   final Future<StoreDetailData> Function() loader;
   final VoidCallback onEnter, onEdit, onServices, onAccess, onBanner, onPreview;
   final void Function(String orderId)? onOpenOrder;
@@ -132,6 +134,7 @@ class AdminStoreDetail extends StatefulWidget {
     required this.merchant,
     required this.channel,
     this.readOnly = false,
+    this.access = AdminStoreAccess.full,
     required this.loader,
     required this.onEnter,
     required this.onEdit,
@@ -153,6 +156,8 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
 
   Map<String, dynamic> get m => data?.merchant ?? widget.merchant;
 
+  bool get _canEdit => !widget.readOnly && widget.access.edit;
+
   @override
   void initState() {
     super.initState();
@@ -165,7 +170,7 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
   }
 
   Future<void> _write(String rpc, Map<String, dynamic> params) async {
-    if (widget.readOnly || busy) return;
+    if (!_canEdit || busy) return;
     setState(() => busy = true);
     try {
       await supabase.rpc(rpc, params: params);
@@ -236,7 +241,7 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
             IconButton(
               tooltip: p['is_featured'] == true ? 'Quitar de destacados' : 'Destacar producto',
               icon: Icon(p['is_featured'] == true ? Icons.star_rounded : Icons.star_border_rounded, color: svAmber),
-              onPressed: widget.readOnly || busy ? null : () => _featured(p, p['is_featured'] != true),
+              onPressed: !_canEdit || busy ? null : () => _featured(p, p['is_featured'] != true),
             ),
           ],
         ),
@@ -301,7 +306,7 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
               FilterChip(
                 label: const Text('Destacado en la app'),
                 selected: m['is_sponsored'] == true,
-                onSelected: widget.readOnly || busy || d == null ? null : _sponsored,
+                onSelected: !_canEdit || busy || d == null ? null : _sponsored,
               ),
               AdminRowMenu([PeopleAction(Icons.visibility_outlined, 'Vista del local (como la ve el cliente)', widget.onPreview)]),
             ]),
@@ -325,10 +330,13 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
             ],
             const SizedBox(height: 14),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              _button(Icons.edit_outlined, 'Editar local', widget.onEdit),
-              _button(Icons.tune_rounded, 'Qué usa y tarifas', widget.onServices),
-              _button(Icons.key_outlined, 'Correo y contraseña', widget.onAccess),
-              _button(Icons.campaign_outlined, 'Crear banner', widget.readOnly ? null : widget.onBanner),
+              if (widget.access.edit) ...[
+                _button(Icons.edit_outlined, 'Editar local', widget.onEdit),
+                _button(Icons.tune_rounded, 'Qué usa y tarifas', widget.onServices),
+              ],
+              if (!widget.access.operator) _button(Icons.key_outlined, 'Correo y contraseña', widget.onAccess),
+              if (widget.access.edit)
+                _button(Icons.campaign_outlined, 'Crear banner', widget.readOnly ? null : widget.onBanner),
             ]),
             if (widget.readOnly)
               const Padding(
@@ -340,12 +348,14 @@ class _AdminStoreDetailState extends State<AdminStoreDetail> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar')),
-        const Text('Acceso temporal de 30 min · queda registrado', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-        FilledButton.icon(
-          onPressed: widget.readOnly ? null : widget.onEnter,
-          icon: const Icon(Icons.open_in_new_rounded, size: 17),
-          label: const Text('Entrar a su panel'),
-        ),
+        if (!widget.access.operator) ...[
+          const Text('Acceso temporal de 30 min · queda registrado', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+          FilledButton.icon(
+            onPressed: widget.readOnly ? null : widget.onEnter,
+            icon: const Icon(Icons.open_in_new_rounded, size: 17),
+            label: const Text('Entrar a su panel'),
+          ),
+        ],
       ],
     );
   }
