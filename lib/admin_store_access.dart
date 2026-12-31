@@ -8,6 +8,7 @@ class AdminStoreAccess {
     this.approve = true,
     this.orders = true,
     this.money = true,
+    this.ads = true,
   });
 
   factory AdminStoreAccess.forOperator(bool Function(String permission) can) => AdminStoreAccess(
@@ -16,6 +17,7 @@ class AdminStoreAccess {
         approve: can('marketplace.approve'),
         orders: can('marketplace.orders'),
         money: can('marketplace.money'),
+        ads: can('passenger_ads.edit'),
       );
 
   static const full = AdminStoreAccess();
@@ -23,4 +25,7 @@ class AdminStoreAccess {
   /// Operador de zona: lo que es solo del principal no sale.
   final bool operator;
   final bool edit, approve, orders, money;
+
+  /// «Banners e inicio de la app»: cambia todas las secciones del inicio de su ciudad.
+  final bool ads;
 }

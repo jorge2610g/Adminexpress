@@ -40,6 +40,7 @@ class AdminBenefitsPage extends StatefulWidget {
     this.startId,
     this.startAction = PromoAction.open,
     this.canEdit = true,
+    this.ownZoneOnly = false,
     super.key,
     required this.channel,
     required this.zoneId,
@@ -60,6 +61,9 @@ class AdminBenefitsPage extends StatefulWidget {
   final String? startId;
   final PromoAction startAction;
   final bool canEdit;
+
+  /// Operador de zona: no hay retos de todas las ciudades, ni para crear ni para cambiar.
+  final bool ownZoneOnly;
 
   @override
   State<AdminBenefitsPage> createState() => _AdminBenefitsPageState();
@@ -158,6 +162,9 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       };
 
   String? _editingId;
+  /// Se abrió un reto de todas las ciudades: el operador solo lo ve.
+  bool _shared = false;
+  bool get _canSave => widget.canEdit && !(widget.ownZoneOnly && _shared);
   String? _zoneLabel;
   String get _currencyLabel => adminCountryCurrency(widget.countryCode);
 
@@ -236,7 +243,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
       return;
     }
     if (action == PromoAction.turnOff) {
-      if (!widget.canEdit) return;
+      if (!widget.canEdit || (widget.ownZoneOnly && (row['config'] as Map?)?['zone_scope'] == 'all')) return;
       final name = '${row['name'] ?? 'Promoción'}';
       final sure = await adminConfirm(context,
           title: 'Apagar promoción', text: '«$name» dejará de aplicarse.', action: 'Apagar', danger: true);
@@ -417,6 +424,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
 
   void _clear() {
     _editingId = null;
+    _shared = false;
     _compatibleChallengeIds.clear();
     for (final controller in [
       _name,
@@ -467,7 +475,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     _sameDayCredits = false;
     _lifetime = true;
     _exclusive = false;
-    _allChallengeZones = true;
+    _allChallengeZones = !widget.ownZoneOnly;
     _enabled = false;
     _startsAt = zoneNow();
     _endsAt = null;
@@ -488,6 +496,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
         ? Map<String, dynamic>.from(item['config'] as Map)
         : <String, dynamic>{};
     _editingId = item['id']?.toString();
+    _shared = config['zone_scope'] == 'all';
     _name.text = item['name']?.toString() ?? '';
     _description.text = item['description']?.toString() ?? '';
     _code.text = config['code']?.toString() ?? '';
@@ -1177,7 +1186,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
     final programName = _name.text.trim().isNotEmpty
         ? _name.text.trim()
         : (_programType == 'coupon' ? _code.text.trim().toUpperCase() : defaultProgramName);
-    if (!widget.canEdit || _saving || widget.zoneId == null || programName.length < 2) {
+    if (!_canSave || _saving || widget.zoneId == null || programName.length < 2) {
       return;
     }
     if (_programType == 'coupon' &&
@@ -1329,7 +1338,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
                       onPressed: () => Navigator.of(dialogContext).pop(),
                       child: const Text('Cancelar'),
                     ),
-                    if (widget.canEdit) FilledButton.icon(
+                    if (_canSave) FilledButton.icon(
                       onPressed: _saving ? null : () => _save(dialogContext),
                       icon: const Icon(Icons.save_outlined),
                       label: Text(_saving ? 'Guardando…' : _editorActionLabel),
@@ -1488,7 +1497,7 @@ class _AdminBenefitsPageState extends State<AdminBenefitsPage> {
               ? _textField('Número de viajes sin comisión', _challengeFreeTrips, hint: 'Ej.: 100', keyboard: TextInputType.number)
               : _textField('Monto del bono ($_currencyLabel)', _value, keyboard: const TextInputType.numberWithOptions(decimal: true)),
           _dropdown('Dirigido a', _audience, const {'drivers': 'Conductores', 'all': 'Todos los usuarios'}, (value) => _refreshEditor(() => _audience = value)),
-          _dropdown('Zona', _allChallengeZones ? 'all' : 'selected', const {
+          if (!widget.ownZoneOnly) _dropdown('Zona', _allChallengeZones ? 'all' : 'selected', const {
             'all': 'Toda la app (todas las zonas)',
             'selected': 'Solo esta zona',
           }, (value) => _refreshEditor(() => _allChallengeZones = value == 'all')),

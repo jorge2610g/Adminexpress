@@ -17,7 +17,11 @@ class Promo {
   /// coupon, gift, activation, loyalty, referral, referral_commission, driver_challenge, banner o championship.
   final String type, id, name, detail, usage, state;
   final bool drivers;
-  const Promo(this.type, this.id, this.name, {this.detail = '', this.usage = '', this.state = 'active', this.drivers = false});
+
+  /// Vale para todas las ciudades (solo lo cambia el principal) o promete un premio.
+  final bool shared, prized;
+  const Promo(this.type, this.id, this.name,
+      {this.detail = '', this.usage = '', this.state = 'active', this.drivers = false, this.shared = false, this.prized = false});
 
   bool get running => state == 'active' || state == 'scheduled';
 
@@ -50,6 +54,7 @@ Promo promoFromProgram(String type, Map<String, dynamic> row) {
     usage: usage,
     state: '${row['state'] ?? 'draft'}',
     drivers: const {'driver_challenge', 'referral', 'referral_commission'}.contains(type) || config['audience'] == 'drivers',
+    shared: config['zone_scope'] == 'all',
   );
 }
 
@@ -115,6 +120,9 @@ class AdminPromosList extends StatefulWidget {
     this.gifts = false,
     this.canEditPrograms = true,
     this.canEditBanners = true,
+    this.canEditChampionship,
+    this.canMoney = true,
+    this.ownZoneOnly = false,
     MoneyRpc? rpc,
   }) : rpc = rpc ?? moneyRpc;
 
@@ -127,6 +135,10 @@ class AdminPromosList extends StatefulWidget {
   /// Los cupones de regalo solo los lee el super administrador.
   final bool gifts;
   final bool canEditPrograms, canEditBanners;
+
+  /// Sin indicarlo, los campeonatos siguen a [canEditPrograms].
+  final bool? canEditChampionship;
+  final bool canMoney, ownZoneOnly;
   final Future<void> Function(Promo promo, PromoAction action) onAction;
   final MoneyRpc rpc;
 
@@ -175,7 +187,9 @@ class _AdminPromosListState extends State<AdminPromosList> {
                 Promo('championship', '${r['id']}', '${r['title'] ?? 'Campeonato'}',
                     detail: _goals(r),
                     usage: r['finalized_at'] != null ? '' : _endsIn(r['ends_at']),
-                    state: r['finalized_at'] != null ? 'closed' : '${r['state'] ?? 'draft'}', drivers: true),
+                    state: r['finalized_at'] != null ? 'closed' : '${r['state'] ?? 'draft'}', drivers: true,
+                    prized: const ['first_prize', 'second_prize', 'third_prize']
+                        .any((k) => '${r[k] ?? ''}'.trim().isNotEmpty)),
             ]),
       if (widget.banners)
         read('Banners', () async => [
@@ -199,7 +213,11 @@ class _AdminPromosListState extends State<AdminPromosList> {
     if (mounted) await _load();
   }
 
-  bool _canEdit(Promo p) => p.type == 'banner' ? widget.canEditBanners : widget.canEditPrograms;
+  bool _canEdit(Promo p) => switch (p.type) {
+        'banner' => widget.canEditBanners,
+        'championship' => (widget.canEditChampionship ?? widget.canEditPrograms) && (widget.canMoney || !p.prized),
+        _ => widget.canEditPrograms && !(widget.ownZoneOnly && p.shared),
+      };
 
   Widget _row(Promo p) {
     final edit = _canEdit(p);

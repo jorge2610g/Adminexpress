@@ -1354,8 +1354,8 @@ class _AdminMarketplacePageState extends State<AdminMarketplacePage> {
                     channel: widget.channel,
                     zoneId: widget.zoneId,
                     merchants: merchants,
-                    readOnly: widget.readOnly || !widget.access.edit,
-                    storesOnly: widget.access.operator,
+                    readOnly: widget.readOnly || !(widget.access.edit || widget.access.operator && widget.access.ads),
+                    storesOnly: widget.access.operator && !widget.access.ads,
                     revision: _revision,
                   ),
             serviceCategories: _service == null

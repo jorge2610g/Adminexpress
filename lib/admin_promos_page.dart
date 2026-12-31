@@ -5,9 +5,11 @@ import 'admin_driver_championship.dart';
 import 'admin_driver_levels.dart';
 import 'admin_driver_priority.dart';
 import 'admin_free_trip_background.dart';
+import 'admin_home_sections.dart';
 import 'admin_landing_banners.dart';
 import 'admin_module_ui.dart';
 import 'admin_money_common.dart' show MoneyRpc;
+import 'admin_promo_access.dart';
 import 'admin_promos_list.dart';
 import 'admin_rules.dart';
 
@@ -25,9 +27,8 @@ class AdminPromosPage extends StatefulWidget {
     this.banners = true,
     this.championship = true,
     this.levels = true,
-    this.canEdit = true,
+    this.access = const AdminPromoAccess(),
     this.canNotify = false,
-      this.canEditBanners = true,
     this.canEditLevels = false,
     this.canEditRules = false,
     this.centralAdmin = false,
@@ -46,7 +47,8 @@ class AdminPromosPage extends StatefulWidget {
   final bool programs, banners, championship, levels;
   /// Con permiso para enviar avisos al teléfono.
   final bool canNotify;
-  final bool canEdit, canEditBanners, canEditLevels, canEditRules, centralAdmin, allowPreview;
+  final bool canEditLevels, canEditRules, centralAdmin, allowPreview;
+  final AdminPromoAccess access;
 
   /// Cupones de regalo: el servidor solo responde al super administrador.
   final bool superAdmin;
@@ -90,14 +92,17 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
         startType: type,
         startId: id,
         startAction: action,
-        canEdit: widget.canEdit,
+        canEdit: widget.access.programs,
+        ownZoneOnly: widget.access.operator,
         onDone: done,
       ));
 
   Future<void> _banner(PromoAction action, [String? id]) => _window((done) => AdminLandingBannersPage(
         channel: widget.bannersChannel,
         zoneId: widget.zoneId,
-        canEdit: widget.canEditBanners,
+        canEdit: widget.access.banners,
+        canEditBackground: widget.access.background,
+        canEditMoney: widget.access.adMoney,
         startAction: action,
         startId: id,
         onDone: done,
@@ -107,7 +112,8 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
         channel: widget.championshipChannel,
         countryCode: widget.countryCode,
         zoneId: widget.zoneId,
-        canEdit: widget.canEdit,
+        canEdit: widget.access.championship,
+        canMoney: widget.access.money,
         canNotify: widget.canNotify,
         startId: id,
         create: id == null,
@@ -145,16 +151,16 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
 
   Widget _createMenu() {
     final items = [
-      if (widget.programs && widget.canEdit) ...[
+      if (widget.programs && widget.access.programs) ...[
         ('coupon', 'Cupón', Icons.local_offer_outlined),
-        if (widget.superAdmin) ('gifts', 'Cupones de regalo', Icons.card_giftcard_outlined),
+        if (widget.superAdmin || widget.access.operator) ('gifts', 'Cupones de regalo', Icons.card_giftcard_outlined),
         ('loyalty', 'Fidelidad', Icons.loyalty_outlined),
         ('activation', 'Regla automática', Icons.auto_awesome_rounded),
         ('referral', 'Referidos', Icons.group_add_outlined),
         ('driver_challenge', 'Reto', Icons.flag_outlined),
       ],
-      if (widget.championship && widget.canEdit) ('championship', 'Campeonato', Icons.emoji_events_outlined),
-      if (widget.banners && widget.canEditBanners) ('banner', 'Banner', Icons.view_carousel_outlined),
+      if (widget.championship && widget.access.championship) ('championship', 'Campeonato', Icons.emoji_events_outlined),
+      if (widget.banners && widget.access.banners) ('banner', 'Banner', Icons.view_carousel_outlined),
     ];
     if (items.isEmpty) return const SizedBox.shrink();
     return PopupMenuButton<String>(
@@ -185,9 +191,12 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
                   programs: widget.programs,
                   banners: widget.banners,
                   championship: widget.championship,
-                  gifts: widget.superAdmin,
-                  canEditPrograms: widget.canEdit,
-                  canEditBanners: widget.canEditBanners,
+                  gifts: widget.superAdmin || widget.access.operator,
+                  canEditPrograms: widget.access.programs,
+                  canEditBanners: widget.access.banners,
+                  canEditChampionship: widget.access.championship,
+                  canMoney: widget.access.money,
+                  ownZoneOnly: widget.access.operator,
                   onAction: _act,
                   rpc: widget.rpc,
                 )),
@@ -199,7 +208,9 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
                   channel: widget.levelsChannel,
                   zoneId: widget.zoneId,
                   canEditSettings: widget.canEditLevels,
-                  onOpenPriority: _priority,
+                  showSettings: widget.access.operator,
+                  // La prioridad es de toda la app: solo el principal.
+                  onOpenPriority: widget.access.operator ? null : _priority,
                 )),
           ),
         if (widget.championship)
@@ -210,11 +221,25 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
                   channel: widget.championshipChannel,
                   countryCode: widget.countryCode,
                   zoneId: widget.zoneId,
-                  canEdit: widget.canEdit,
+                  canEdit: widget.access.championship,
+                  canMoney: widget.access.money,
                   canNotify: widget.canNotify,
                 )),
           ),
-        if (widget.programs) ('reglas', AdminModuleTab('Reglas', Icons.tune_rounded, (_) => _rules())),
+        if (widget.banners && widget.access.home)
+          (
+            'inicio',
+            AdminModuleTab('Inicio', Icons.home_outlined, (_) => AdminModulePage(children: [
+                  AdminHomeSections(
+                    channel: widget.bannersChannel,
+                    zoneId: widget.zoneId,
+                    merchants: const [],
+                    readOnly: !widget.access.editHome,
+                  ),
+                ])),
+          ),
+        if (widget.programs && (widget.centralAdmin || widget.access.background))
+          ('reglas', AdminModuleTab('Reglas', Icons.tune_rounded, (_) => _rules())),
       ];
 
   Future<void> _priority() => showDialog<void>(
@@ -237,7 +262,7 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
                   configChannel: 'production',
                   countryCode: widget.countryCode,
                   zoneId: widget.zoneId,
-                  canEdit: widget.canEdit,
+                  canEdit: widget.access.programs,
                 ),
               ),
             ]),
@@ -258,7 +283,7 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
             allowPreview: widget.allowPreview,
             groups: widget.couponRules,
           ),
-        if (widget.canEditBanners)
+        if (widget.access.background)
           AdminCard(children: [
             AdminRow(
               icon: Icons.card_giftcard_rounded,

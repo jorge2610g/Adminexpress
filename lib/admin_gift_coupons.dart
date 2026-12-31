@@ -649,7 +649,7 @@ class _AdminGiftCouponsPanelState extends State<AdminGiftCouponsPanel> {
                   onSelected: (_) => setState(() => _filter = f.$1),
                 ),
             ]),
-            if (loose.isNotEmpty) ...[
+            if (loose.isNotEmpty && widget.canEdit) ...[
               const SizedBox(height: 8),
               TextButton.icon(
                 onPressed: () => _print(_specFromRow(loose.first),

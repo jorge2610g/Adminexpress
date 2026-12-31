@@ -132,6 +132,8 @@ const Set<String> operatorReadyModules = {
   'subscriptions',
   'notifications',
   'marketplace',
+  'benefits',
+  'passenger_ads',
 };
 
 /// Solo del administrador central: aunque el catálogo los trajera, no se ofrecen.
@@ -172,6 +174,8 @@ const Map<String, (Set<String>, String, String, IconData)> _rowTexts = {
   'payments': ({'payments'}, 'Dinero', 'Ver pagos y ajustar saldos', Icons.account_balance_wallet_rounded),
   'fares': ({'fares'}, 'Precios', 'Cambiar tarifas de su ciudad', Icons.sell_outlined),
   'marketplace': ({'marketplace'}, 'Restaurantes y Súper', 'Locales, portada, pedidos y cortes de su ciudad', Icons.storefront_rounded),
+  'benefits': ({'benefits'}, 'Cupones y premios', 'Cupones, regalos, retos, campeonato y niveles de su ciudad', Icons.card_giftcard_rounded),
+  'passenger_ads': ({'passenger_ads'}, 'Banners e inicio de la app', 'Los anuncios y las secciones que ve el pasajero de su ciudad', Icons.view_carousel_outlined),
   'subscriptions': ({'subscriptions'}, 'Suscripciones', 'Crear planes', Icons.workspace_premium_outlined),
   'notifications': ({'notifications'}, 'Avisos y soporte', 'Enviar avisos y responder a las personas', Icons.notifications_active_rounded),
 };

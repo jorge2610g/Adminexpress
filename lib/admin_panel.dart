@@ -56,6 +56,7 @@ import 'admin_drivers_board.dart';
 import 'admin_people_board.dart';
 import 'admin_operators.dart';
 import 'admin_money_page.dart';
+import 'admin_promo_access.dart';
 import 'admin_promos_page.dart';
 import 'admin_single_app_release.dart';
 import 'admin_audit_sandbox.dart';
@@ -208,10 +209,10 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     22: 'subscriptions',
     23: 'marketplace',
     24: 'delivery_phase2',
-    25: 'driver_priority',
+    25: 'benefits',
     26: 'delivery_orders',
     28: 'dynamic_pricing',
-    29: 'fares',
+    29: 'benefits',
     30: 'marketplace',
     31: 'payments',
     32: 'operators',
@@ -256,8 +257,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     // Las pantallas sueltas de comercios (fuera del menú) siguen siendo centrales: el operador
     // entra por «Restaurantes y Súper» (23), con su ciudad y sus permisos.
     if ((index == 30 || index == 34) && adminAccess['role'] == 'operator') return false;
-    final module = _sectionModuleKeys[index];
-    if (module == null) return false;
+    final key = _sectionModuleKeys[index];
+    if (key == null) return false;
+    final module = promoSectionModule(index, adminAccess['role'], key);
     final allowed = _allowedModules;
     // «Pedidos y viajes» junta Viajes, Envíos, Pedidos y Despacho manual: basta con tener uno.
     if (index == 43) {
@@ -1902,9 +1904,10 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           banners: _sectionAllowed(36),
           championship: _sectionAllowed(29),
           levels: _sectionAllowed(25),
-          canEdit: !_readOnly,
+          access: adminAccess['role'] == 'operator'
+              ? AdminPromoAccess.forOperator(_can)
+              : AdminPromoAccess.central(canEdit: !_readOnly, banners: _can('marketplace.edit')),
           canNotify: _canSend,
-          canEditBanners: _can('marketplace.edit'),
           canEditLevels: adminAccess['role'] == 'super_admin' && !_readOnly,
           canEditRules: _superAdminEdits,
           centralAdmin: _centralAdmin,

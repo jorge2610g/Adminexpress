@@ -69,10 +69,14 @@ class AdminDriverLevelsPage extends StatefulWidget {
     required this.zoneId,
     required this.canEditSettings,
     this.onOpenPriority,
+    this.showSettings = false,
     this.rpc,
   });
 
   final MoneyRpc? rpc;
+
+  /// Mostrar las reglas aunque no se puedan cambiar (operador de zona).
+  final bool showSettings;
 
   @override
   State<AdminDriverLevelsPage> createState() => _AdminDriverLevelsPageState();
@@ -120,7 +124,7 @@ class _AdminDriverLevelsPageState extends State<AdminDriverLevelsPage> {
     final zone = widget.zoneId;
     if (zone == null || zone.isEmpty) return const [];
     final rpc = widget.rpc ?? moneyRpc;
-    if (widget.canEditSettings) {
+    if (widget.canEditSettings || widget.showSettings) {
       final s = await rpc(AdminDriverLevelsRpc.settingsGet, {});
       if (s is Map) {
         loadedSettings = Map<String, dynamic>.from(s);

@@ -686,7 +686,7 @@ class _OperatorEditDialogState extends State<OperatorEditDialog> {
                     ),
                 ],
                 const SvNote(
-                    'Lo que ves aquí funciona de verdad. Promociones, Servicios, Ciudades y Reportes todavía son solo tuyos. También operadores y accesos, APK y versiones, ajustes generales, claves de pago, asesores, pruebas y registro de actividad: tocan todas las ciudades o dan acceso.',
+                    'Lo que ves aquí funciona de verdad. Servicios, Ciudades y Reportes todavía son solo tuyos; también las reglas de los niveles y los interruptores. También operadores y accesos, APK y versiones, ajustes generales, claves de pago, asesores, pruebas y registro de actividad: tocan todas las ciudades o dan acceso.',
                     svBlue, Icons.verified_user_outlined),
               ],
             ],
