@@ -1,3 +1,7 @@
+## 2026-12-31 · Pegar Plus Code o coordenadas en el restaurante
+
+- En la ficha del restaurante, «Buscar dirección» acepta un Plus Code de Google Maps (completo, o corto completado con el centro de la zona), coordenadas o un enlace largo de Google Maps: el pin va a ese punto sin llamar al buscador y la dirección que ven los clientes no cambia. Sin migración ni APK.
+
 ## 2026-12-31 · Panamá en el panel: hora, país y moneda
 
 - Con una ciudad de Panamá elegida, «hoy» y las fechas usan su hora (UTC-5 todo el año), y los avisos programados ofrecen «Panamá (America/Panama)» y la proponen solos. Pedido del propietario (abre David). Sin migración ni APK; la base de datos va aparte.
