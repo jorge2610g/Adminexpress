@@ -67,6 +67,7 @@ Para ir directo a algo concreto, usar el mapa (skill `mapa-codigo`): `python3 sc
 
 ## 6. Estado (2026-12-24)
 
+- **Versión 1.1.22 (70)**, web y Android: todos los módulos con datos por ciudad se pueden dar a un operador, solo de su ciudad.
 - **Versión 1.1.21 (69)**, web y Android: suspendidos por cancelar en Clientes y Conductores, mensajes claros cuando el servidor está ocupado o no responde, redes sociales por país y ciudad, todo el panel sigue la ciudad y el entorno elegidos, tutoriales por ciudad y entorno, mapa del viaje en terminados y cancelados, precios separados por entorno, formas de pedir, Socure, una sola foto del conductor, horarios que pasan la medianoche, «Pedidos y viajes», liquidaciones por país, PIN del cliente, zona predeterminada, Configuración ordenada, operador de ciudad y panel del restaurante por entorno.
 - **Rediseño completo (grupo R de la maqueta), en la web:** los 18 módulos del menú usan el diseño nuevo. Android lo trae desde la 1.1.5. Cómo se hizo: `docs/historico/REDISENO_PANEL_2026-12-24.md`.
 - **Falta probar con sesiones reales** (solo se comprobó con datos inventados, 1360 y 390 de ancho): los módulos nuevos como super administrador y como operador de ciudad.
