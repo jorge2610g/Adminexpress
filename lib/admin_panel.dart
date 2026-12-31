@@ -56,6 +56,7 @@ import 'admin_support_board.dart';
 import 'admin_drivers_board.dart';
 import 'admin_people_board.dart';
 import 'admin_operators.dart';
+import 'admin_module_ui.dart' show AdminModulePage;
 import 'admin_money_page.dart';
 import 'admin_promo_access.dart';
 import 'admin_promos_page.dart';
@@ -241,9 +242,13 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     if (index == 36 && adminAccess['role'] == 'super_admin') return true;
     // Asesores de ventas: solo super admin (el servidor lo vuelve a comprobar).
     if (index == 37) return adminAccess['role'] == 'super_admin';
-    // Viajes sospechosos: revisión de irregularidades, solo super admin (el servidor lo vuelve a comprobar).
+    // Viajes sospechosos y tutoriales: super admin y operador con su permiso; las redes, además,
+    // solo para quien puede cambiarlas en su ciudad (el servidor lo vuelve a comprobar).
+    if (const {39, 42, 45}.contains(index) && adminAccess['role'] == 'operator') {
+      final module = const {39: 'integrity', 42: 'tutorials', 45: 'dashboard'}[index]!;
+      return _allowedModules.contains(module) && (index != 45 || _can('dashboard.edit_social_links'));
+    }
     if (index == 39) return adminAccess['role'] == 'super_admin';
-    // Tutoriales en video para conductores: solo super admin (el servidor lo vuelve a comprobar).
     if (index == 42) return adminAccess['role'] == 'super_admin';
     // Identity review is already part of the driver record. The old standalone
     // identity entries are deliberately unreachable.
@@ -1254,6 +1259,10 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     }
   }
 
+  /// Asignar a mano: el operador, además de ver el despacho, con su permiso.
+  bool get _canDispatch =>
+      !_readOnly && _sectionAllowed(13) && (adminAccess['role'] != 'operator' || _can('manual_dispatch.create'));
+
   /// «Nuevo viaje» lleva a lo que está buscando conductor, para asignarlo a mano.
   void _newTrip() => _openServices(tab: 'Buscando');
 
@@ -1458,7 +1467,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                             AdminTopBar(
                               title: adminMenuItemOf(section)?.label ?? sections[section].$1,
                               scope: _scopePill(),
-                              onNewTrip: !_readOnly && _sectionAllowed(13) ? _newTrip : null,
+                              onNewTrip: _canDispatch ? _newTrip : null,
                               onRefresh: _refresh,
                               account: _accountMenu(),
                             ),
@@ -1505,7 +1514,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         tooltip: 'Cuenta',
         onSelected: (value) => value == 'refresh' ? _refresh() : value == 'new' ? _newTrip() : widget.onExit(),
         itemBuilder: (_) => [
-          if (compact && !_readOnly && _sectionAllowed(13))
+          if (compact && _canDispatch)
             const PopupMenuItem(value: 'new', child: Text('Nuevo viaje')),
           if (compact) const PopupMenuItem(value: 'refresh', child: Text('Actualizar')),
           const PopupMenuItem(value: 'logout', child: Text('Cerrar sesión')),
@@ -1581,7 +1590,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       operatorZone: operator ? (adminAccess['zone_name'] ?? 'Mi zona').toString() : null,
       canFares: _sectionAllowed(8) && (!operator || _can('fares.view')),
       access: operator ? AdminPricingAccess.forOperator(_can) : AdminPricingAccess.full,
-      demandSummary: adminAccess['role'] == 'super_admin',
+      demandSummary: adminAccess['role'] == 'super_admin' || operator,
       allowPreview: allowPreview,
       onOpenLocalDelivery: _localServices != false && _sectionAllowed(23) ? () => _goTo(23) : null,
       onOpenPlans: _sectionAllowed(22) ? () => _goTo(22) : null,
@@ -1590,6 +1599,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
   }
 
   Widget _body(int value) {
+    final operator = adminAccess['role'] == 'operator';
     // Preview y Producción comparten el mismo árbol de navegación.
     // La autorización de cada acción la resuelve el backend y los permisos del admin.
     if (_requiresZoneScope(value) && !_scopeReady) {
@@ -1628,9 +1638,10 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
         return AdminReportsPage(
           key: ValueKey('reports-$revision-${_sectionChannel(10)}-$adminZoneId'),
           channel: _sectionChannel(10),
-          zoneId: adminZoneId,
+          zoneId: operator ? adminAccess['zone_id']?.toString() : adminZoneId,
           cities: _scopeCities,
-          detail: _centralAdmin,
+          detail: _centralAdmin || operator,
+          canExport: !operator || _can('reports.export'),
           onCancelled: _sectionAllowed(43) ? () => _openServices(tab: 'Cancelados') : null,
         );
       case 11:
@@ -1677,6 +1688,12 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           onSelected: (tab) => setState(() => _moduleTabs[15] = tab),
         );
       case 42:
+        // El operador solo ve los videos de su ciudad: si son obligatorios es un interruptor del principal.
+        if (operator) {
+          return AdminModulePage(children: [
+            AdminDriverTutorialsPage(channel: 'production', zoneId: adminZoneId!, canEdit: _can('tutorials.edit')),
+          ]);
+        }
         // Los videos y, debajo, si los conductores nuevos están obligados a verlos.
         return AdminRulesPage(
           title: '',
@@ -1747,6 +1764,9 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           ),
         );
       case 45:
+        if (operator) {
+          return AdminLinksPage(canEdit: _can('dashboard.edit_social_links'), zoneId: adminZoneId, operator: true);
+        }
         return AdminLinksPage(
           canEdit: adminAccess['role'] == 'super_admin' && !_readOnly,
           zoneId: adminZoneId,
@@ -2414,6 +2434,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
     final channel = _sectionChannel(39), zone = adminZoneId!;
     final canResolve = _can('safety_sos.resolve');
     final suspects = _sectionAllowed(39);
+    final canReview = adminAccess['role'] == 'operator' ? _can('integrity.review') : !_readOnly;
     void changed() => _refreshAttention(force: true);
     return AdminAlertsFrame(
       key: ValueKey('alerts-$zone-${_sectionChannel(6)}'),
@@ -2441,15 +2462,19 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
                 )),
               if (suspects) ...[
                 AdminModuleTab('Viajes sospechosos', Icons.policy_outlined, count: pending[39] ?? 0, (_) => AdminSuspectTripsTab(
-                  channel: channel, zoneId: zone, revision: revision, canEdit: !_readOnly, onChanged: changed,
-                  onOpenDriver: _readOnly ? null : (id) => _openDriverRecord(id, 39),
+                  channel: channel, zoneId: zone, revision: revision, canEdit: canReview, onChanged: changed,
+                  canViewTrip: adminAccess['role'] != 'operator' || _can('trips.view'),
+                  onOpenDriver: _readOnly || (adminAccess['role'] == 'operator' && !_can('drivers.view'))
+                      ? null
+                      : (id) => _openDriverRecord(id, 39),
                 )),
                 AdminModuleTab('Conductores sancionados', Icons.person_off_outlined, (_) => AdminSanctionedTab(
-                  channel: channel, zoneId: zone, revision: revision, canEdit: !_readOnly,
+                  channel: channel, zoneId: zone, revision: revision, canEdit: canReview,
+                  canDisable: adminAccess['role'] != 'operator' || _can('drivers.suspend'),
                 )),
                 if (umbrellas)
                   AdminModuleTab('Sombrillas', Icons.beach_access_outlined, (_) => AdminUmbrellaTab(
-                    channel: channel, zoneId: zone, revision: revision, canEdit: !_readOnly,
+                    channel: channel, zoneId: zone, revision: revision, canEdit: canReview,
                   )),
                 AdminModuleTab('Avisos enviados', Icons.notifications_active_outlined, (_) => AdminSentNoticesTab(
                   channel: channel, zoneId: zone, revision: revision,

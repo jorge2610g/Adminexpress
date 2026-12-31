@@ -12,6 +12,7 @@ class AdminPromoAccess {
     this.home = false,
     this.editHome = false,
     this.adMoney = true,
+    this.priority = true,
   });
 
   const AdminPromoAccess.central({required bool canEdit, required bool banners})
@@ -29,6 +30,8 @@ class AdminPromoAccess {
         home: can('passenger_ads.view') && !can('marketplace.view'),
         editHome: can('passenger_ads.edit'),
         adMoney: can('passenger_ads.money'),
+        // La lista trae nombres: pide además «Conductores».
+        priority: can('driver_priority.view') && can('drivers.view'),
       );
 
   /// Operador de zona: solo su ciudad; lo de toda la app no sale.
@@ -42,6 +45,9 @@ class AdminPromoAccess {
 
   /// Monto y estado de pago de los anuncios.
   final bool adMoney;
+
+  /// Ver la prioridad por reputación (el operador no cambia sus ajustes).
+  final bool priority;
 }
 
 /// Módulo del que cuelgan «Niveles» (25) y «Campeonato» (29). El operador los abre con

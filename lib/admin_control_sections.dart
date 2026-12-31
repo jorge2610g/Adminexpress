@@ -1776,7 +1776,11 @@ class AdminSocialLinksSettingsCard extends StatefulWidget {
   final AdminSocialLinksLoader? loader;
   final AdminSocialLinksSaver? saver;
 
-  const AdminSocialLinksSettingsCard({super.key, required this.canEdit, this.zoneId, this.loader, this.saver});
+  const AdminSocialLinksSettingsCard(
+      {super.key, required this.canEdit, this.zoneId, this.loader, this.saver, this.zoneOnly = false});
+
+  /// Operador de zona: no cambia las redes del país ni las generales.
+  final bool zoneOnly;
 
   @override
   State<AdminSocialLinksSettingsCard> createState() =>
@@ -1816,11 +1820,13 @@ class _AdminSocialLinksSettingsCardState
 
   String _place(String level) => switch (level) { 'zone' => _zone, 'country' => _country, _ => 'general' };
 
-  List<String> get _available => [
-        if (_scope['zone_id'] != null) 'zone',
-        if (_scope['country_code'] != null) 'country',
-        'general',
-      ];
+  List<String> get _available => widget.zoneOnly
+      ? const ['zone']
+      : [
+          if (_scope['zone_id'] != null) 'zone',
+          if (_scope['country_code'] != null) 'country',
+          'general',
+        ];
 
   @override
   void initState() {

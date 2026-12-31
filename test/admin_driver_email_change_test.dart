@@ -22,7 +22,9 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
-    await Supabase.initialize(url: 'https://correo.example', anonKey: 'test', httpClient: MockClient((request) async {
+    // Sin escucha de enlaces del teléfono: en pruebas no existe y su error caía en el primer caso.
+    await Supabase.initialize(url: 'https://correo.example', anonKey: 'test',
+        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false), httpClient: MockClient((request) async {
       final body = Map<String, dynamic>.from(jsonDecode(request.body) as Map);
       _calls.add(body);
       final ok = body['release_empty'] == true;

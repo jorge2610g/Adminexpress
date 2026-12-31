@@ -263,8 +263,8 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
             const PeopleEmpty('Solo entras tú.', icon: Icons.group_outlined),
           for (final (i, row) in people.indexed) _personRow(row, rows, i == people.length - 1),
         ]),
-        const SvNote('Cada persona ve solo su ciudad. Crear ciudades, la cobertura, el catálogo de servicios, los pagos, '
-            'los interruptores, los accesos, reembolsos y ajustes generales quedan solo para ti.',
+        const SvNote('Cada persona ve solo su ciudad. Lo que vale para todas las ciudades, da acceso o mueve claves de pago '
+            'queda solo para ti.',
             adminUiMuted, Icons.lock_outline_rounded),
       ],
     );
@@ -687,7 +687,10 @@ class _OperatorEditDialogState extends State<OperatorEditDialog> {
                     ),
                 ],
                 const SvNote(
-                    'Lo que ves aquí funciona de verdad. Servicios, Ciudades y Reportes todavía son solo tuyos; también las reglas de los niveles y los interruptores. También operadores y accesos, APK y versiones, ajustes generales, claves de pago, asesores, pruebas y registro de actividad: tocan todas las ciudades o dan acceso.',
+                    'Solo en su ciudad. Quedan solo para ti: operadores y accesos (dan acceso); APK y versiones, ajustes generales, '
+                    'interruptores, reglas de viajes, demanda, niveles, prioridad, redes generales y catálogo (valen para todas las ciudades); '
+                    'claves y proveedores de pago, reembolsos y tarifas puestas a mano (dinero); crear ciudades y cobertura, zonas de riesgo '
+                    '(no tienen ciudad); asesores, pruebas y registro de actividad.',
                     svBlue, Icons.verified_user_outlined),
               ],
             ],

@@ -208,7 +208,7 @@ class AdminPricingPage extends StatefulWidget {
   final String? operatorZone;
   final bool canFares;
 
-  /// Conteo de la demanda: solo administrador central.
+  /// Conteo de la demanda: administrador central y operador (su ciudad).
   final bool demandSummary;
   final bool allowPreview;
   final VoidCallback? onOpenLocalDelivery;
@@ -291,7 +291,8 @@ class _AdminPricingPageState extends State<AdminPricingPage> {
             access: widget.access)),
         'fares' => AdminOperatorFaresPage(
             zoneId: widget.zoneId ?? '', zoneName: widget.operatorZone ?? 'Mi zona', canEdit: widget.access.editFares),
-        'demand' => AdminPricingDemandTab(channel: widget.channel, zoneId: widget.zoneId, showSummary: widget.demandSummary),
+        'demand' => AdminPricingDemandTab(
+            channel: widget.channel, zoneId: widget.zoneId, showSummary: widget.demandSummary, readOnly: widget.access.operator),
         'extras' => _withData((d) => AdminPricingExtrasTab(
             zoneId: d.zoneId,
             zoneName: d.zoneName,

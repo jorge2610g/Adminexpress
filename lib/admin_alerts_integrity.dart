@@ -139,7 +139,11 @@ class AdminSuspectTripsTab extends _AlertsTab {
     super.canEdit = true,
     this.onOpenDriver,
     this.onChanged,
+    this.canViewTrip = true,
   });
+
+  /// «Ver viaje completo» pide además «Viajes».
+  final bool canViewTrip;
 
   final void Function(String driverId)? onOpenDriver;
   final VoidCallback? onChanged;
@@ -395,7 +399,7 @@ class _SuspectTripsState extends _AlertsTabState<AdminSuspectTripsTab, _Suspects
               label: const Text('Volver a confirmar')),
         TextButton.icon(
             onPressed: () => _showTrail(f), icon: const Icon(Icons.map_outlined, size: 18), label: const Text('Ver recorrido')),
-        TextButton.icon(
+        if (widget.canViewTrip) TextButton.icon(
             onPressed: f['trip_id'] == null
                 ? null
                 : () => showAdminTripDetail(context, f['trip_id'].toString(), channel: widget.channel),
@@ -419,7 +423,11 @@ class AdminSanctionedTab extends _AlertsTab {
     required super.zoneId,
     required super.revision,
     super.canEdit = true,
+    this.canDisable = true,
   });
+
+  /// Inhabilitar la cuenta es «Suspender conductores».
+  final bool canDisable;
 
   @override
   State<AdminSanctionedTab> createState() => _SanctionedState();
@@ -515,7 +523,7 @@ class _SanctionedState extends _AlertsTabState<AdminSanctionedTab, List<Map<Stri
         : suspended
             ? 'Suspendido hasta ${_when(d['suspended_until'])}'
             : '${cycle == 2 ? 'Segundo' : 'Primer'} ciclo · ${d['warnings']} de 3 avisos';
-    final canDisable = widget.canEdit && !disabled;
+    final canDisable = widget.canEdit && widget.canDisable && !disabled;
     return AdminRow(
       leading: PersonAvatar(name),
       title: name,

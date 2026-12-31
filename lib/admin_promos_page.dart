@@ -209,8 +209,8 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
                   zoneId: widget.zoneId,
                   canEditSettings: widget.canEditLevels,
                   showSettings: widget.access.operator,
-                  // La prioridad es de toda la app: solo el principal.
-                  onOpenPriority: widget.access.operator ? null : _priority,
+                  // Sus ajustes son de toda la app: el operador solo mira su ciudad.
+                  onOpenPriority: widget.access.priority ? _priority : null,
                 )),
           ),
         if (widget.championship)
@@ -262,7 +262,7 @@ class _AdminPromosPageState extends State<AdminPromosPage> {
                   configChannel: 'production',
                   countryCode: widget.countryCode,
                   zoneId: widget.zoneId,
-                  canEdit: widget.access.programs,
+                  canEdit: !widget.access.operator && widget.access.programs,
                 ),
               ),
             ]),

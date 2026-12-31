@@ -68,10 +68,12 @@ String _imageContentType(String ext) => switch (ext) {
 
 const int tutorialMaxVideoBytes = 200 * 1024 * 1024;
 
-/// Tutoriales en video para los conductores. Solo el super administrador los
-/// sube. Cada video es de la ciudad y el entorno elegidos arriba.
+/// Tutoriales en video para los conductores. Los suben el super administrador
+/// y el operador con permiso (solo en su ciudad). Cada video es de la ciudad y el entorno elegidos arriba.
 class AdminDriverTutorialsPage extends StatefulWidget {
-  const AdminDriverTutorialsPage({super.key, required this.channel, required this.zoneId});
+  const AdminDriverTutorialsPage({super.key, required this.channel, required this.zoneId, this.canEdit = true});
+
+  final bool canEdit;
 
   final String channel;
   final String zoneId;
@@ -200,7 +202,7 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
   Widget build(BuildContext context) => AdminCard(
         title: 'Videos para conductores',
         subtitle: 'Solo los de esta ciudad y entorno.',
-        trailing: AdminSmallButtons(child: OutlinedButton.icon(
+        trailing: !widget.canEdit ? null : AdminSmallButtons(child: OutlinedButton.icon(
           key: const ValueKey('tutorial-new'),
           onPressed: _loading || _error != null ? null : () => _edit(),
           icon: const Icon(Icons.upload_rounded, size: 18),
@@ -234,7 +236,7 @@ class _AdminDriverTutorialsPageState extends State<AdminDriverTutorialsPage> {
         if (t['required'] == true) const AdminStatusPill(label: 'Obligatorio', color: Color(0xFFB54708)),
         if (!published) const AdminStatusPill(label: 'Oculto', color: Color(0xFF64748B)),
       ],
-      actions: [
+      actions: !widget.canEdit ? const [] : [
         PeopleAction(Icons.edit_outlined, 'Editar', () => _edit(t)),
         PeopleAction(published ? Icons.visibility_off_outlined : Icons.visibility_outlined, published ? 'Ocultar' : 'Publicar',
             () => _togglePublished(t)),

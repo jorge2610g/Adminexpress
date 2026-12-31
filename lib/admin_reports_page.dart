@@ -87,12 +87,16 @@ class AdminReportsPage extends StatefulWidget {
   final String? zoneId;
   final Future<List<Map<String, dynamic>>> Function() cities;
 
-  /// El detalle por ciudad es solo del administrador central.
+  /// Detalle por ciudad: administrador central y el operador en la suya.
   final bool detail;
   final VoidCallback? onCancelled;
   final AdminSettingsRpc? rpc;
   const AdminReportsPage(
-      {super.key, required this.channel, required this.zoneId, required this.cities, this.detail = true, this.onCancelled, this.rpc});
+      {super.key, required this.channel, required this.zoneId, required this.cities, this.detail = true, this.onCancelled, this.rpc,
+      this.canExport = true});
+
+  /// El operador exporta solo con su permiso.
+  final bool canExport;
 
   @override
   State<AdminReportsPage> createState() => _AdminReportsPageState();
@@ -213,7 +217,7 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
     return AdminModulePage(
       summary: list != null && list.length == 1 ? list.first.name : '',
       actions: [
-        OutlinedButton.icon(
+        if (widget.canExport) OutlinedButton.icon(
           onPressed: list == null
               ? null
               : () => adminDownloadTextFile(
