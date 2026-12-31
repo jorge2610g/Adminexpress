@@ -62,6 +62,10 @@ Set<String> operatorPermissionsToggled(
     result
       ..add(key)
       ..add(viewKey);
+    // Los aliados se abren desde «Ciudades».
+    if (module == 'partners') result.add('zones.view');
+    // Sin «cambiar tarifas» no sirve.
+    if (key == 'fares.money') result.add('fares.edit');
     if (module == 'live_operations' || module == 'safety_sos') {
       result.addAll(const ['dashboard.view', 'drivers.view']);
     }
@@ -69,6 +73,10 @@ Set<String> operatorPermissionsToggled(
     result.remove(key);
     if (key == viewKey) {
       result.removeWhere((k) => _moduleOf(k) == module);
+    }
+    if (key == 'fares.edit') result.remove('fares.money');
+    if (key == 'zones.view') {
+      result.removeWhere((k) => _moduleOf(k) == 'partners');
     }
     if (key == 'dashboard.view' || key == 'drivers.view') {
       result = _withoutDependents(result);
@@ -134,6 +142,9 @@ const Set<String> operatorReadyModules = {
   'marketplace',
   'benefits',
   'passenger_ads',
+  'services',
+  'zones',
+  'partners',
 };
 
 /// Solo del administrador central: aunque el catálogo los trajera, no se ofrecen.
@@ -172,7 +183,9 @@ const Map<String, (Set<String>, String, String, IconData)> _rowTexts = {
   'users': ({'users'}, 'Clientes', 'Editar, suspender y bloquear', Icons.people_rounded),
   'safety_sos': ({'safety_sos'}, 'Alertas y SOS', 'Resolver emergencias', Icons.shield_rounded),
   'payments': ({'payments'}, 'Dinero', 'Ver pagos y ajustar saldos', Icons.account_balance_wallet_rounded),
-  'fares': ({'fares'}, 'Precios', 'Cambiar tarifas de su ciudad', Icons.sell_outlined),
+  'services': ({'services'}, 'Servicios', 'Encender y apagar los servicios de su ciudad', Icons.local_taxi_rounded),
+  'fares': ({'fares'}, 'Precios', 'Tarifas, adicionales y cobros de su ciudad', Icons.sell_outlined),
+  'zones': ({'zones', 'partners'}, 'Ciudades y aliados', 'Servicios, portada, barra, aliados y sus cortes en su ciudad', Icons.location_city_rounded),
   'marketplace': ({'marketplace'}, 'Restaurantes y Súper', 'Locales, portada, pedidos y cortes de su ciudad', Icons.storefront_rounded),
   'benefits': ({'benefits'}, 'Cupones y premios', 'Cupones, regalos, retos, campeonato y niveles de su ciudad', Icons.card_giftcard_rounded),
   'passenger_ads': ({'passenger_ads'}, 'Banners e inicio de la app', 'Los anuncios y las secciones que ve el pasajero de su ciudad', Icons.view_carousel_outlined),

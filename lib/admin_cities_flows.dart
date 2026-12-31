@@ -3,7 +3,13 @@ part of 'admin_cities_page.dart';
 /// Ventanas de «Ciudades»: editor, aliados y sectores de riesgo.
 class _CityFlows {
   _CityFlows(this.context,
-      {this.channel = 'production', this.servicesChannel = 'production', this.countryCode, this.current});
+      {this.channel = 'production',
+      this.servicesChannel = 'production',
+      this.countryCode,
+      this.current,
+      this.access = AdminCityAccess.full});
+
+  final AdminCityAccess access;
 
   final BuildContext context;
   final String channel;
@@ -187,6 +193,7 @@ class _CityFlows {
                   const SizedBox(height: 10),
                   TextField(
                     controller: commission,
+                    enabled: access.partnerMoney,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
                       labelText: 'Comisión para el aliado (%)',
@@ -803,7 +810,7 @@ class _CityFlows {
                 label: const Text('Período'),
               ),
               const SizedBox(width: 8),
-              FilledButton.icon(
+              if (access.partnerMoney) FilledButton.icon(
                 onPressed: () => createSettlement(setLocal),
                 icon: const Icon(Icons.receipt_long_outlined, size: 17),
                 label: const Text('Crear liquidación'),
@@ -930,7 +937,9 @@ class _CityFlows {
                                     text: 'Pagada',
                                     positive: true,
                                   )
-                                : FilledButton(
+                                : !access.partnerMoney
+                                    ? _MiniStatus(text: 'Pendiente', positive: false)
+                                    : FilledButton(
                                     onPressed: () => markPaid(settlement, setLocal),
                                     child: const Text('Marcar pagada'),
                                   ),
@@ -1008,7 +1017,7 @@ class _CityFlows {
                   'Aliados y sindicatos · ${zone['name'] ?? 'Zona'}',
                 ),
               ),
-              FilledButton.icon(
+              if (access.editPartners) FilledButton.icon(
                 onPressed: () async {
                   final saved = await _editPartner(zone);
                   if (saved) setLocal(() => localRevision++);
@@ -1105,7 +1114,8 @@ class _CityFlows {
                               positive: active,
                             ),
                             const SizedBox(width: 4),
-                            IconButton(
+                            // El panel del aliado y sus usuarios son accesos: solo el principal.
+                            if (!access.operator) IconButton(
                               tooltip: _environment.isPreview
                                   ? 'El panel real está separado de Preview'
                                   : 'Abrir panel del sindicato',
@@ -1130,7 +1140,7 @@ class _CityFlows {
                                 size: 19,
                               ),
                             ),
-                            IconButton(
+                            if (!access.operator) IconButton(
                               tooltip: 'Usuarios del panel',
                               onPressed: () => _managePartnerAccess(row),
                               icon: const Icon(
@@ -1138,7 +1148,7 @@ class _CityFlows {
                                 size: 19,
                               ),
                             ),
-                            IconButton(
+                            if (access.editPartners) IconButton(
                               tooltip: 'Editar aliado',
                               onPressed: () async {
                                 final saved = await _editPartner(zone, row);
@@ -1304,13 +1314,19 @@ class _CityFlows {
         'admin_zone_service_list_env_v1',
         params: {'p_zone_id': currentZoneId, 'p_channel': channel},
       ));
-      final marketData = await supabase.rpc(
-        'admin_marketplace_state_scoped',
-        params: {
-          'p_country_code': row?['country_code']?.toString() ?? '',
-          'p_zone_id': currentZoneId,
-        },
-      );
+      // El operador sin «Restaurantes y Súper» no puede leer esto: basta con la apertura por zona.
+      dynamic marketData;
+      try {
+        marketData = await supabase.rpc(
+          'admin_marketplace_state_scoped',
+          params: {
+            'p_country_code': row?['country_code']?.toString() ?? '',
+            'p_zone_id': currentZoneId,
+          },
+        );
+      } catch (_) {
+        if (!access.operator) rethrow;
+      }
       var nextSettings = <String, dynamic>{};
       if (marketData is Map && marketData['settings'] is Map) {
         nextSettings = Map<String, dynamic>.from(marketData['settings'] as Map);
@@ -1415,7 +1431,12 @@ class _CityFlows {
     var showParcels = false;
     var savedMarket = false;
     // Sin la función de selectores en la base, Market se conserva como está.
-    bool showMarket() => marketModulesAvailable ? zoneMarketOpen(marketModuleStates) : savedMarket;
+    // El operador no cambia Restaurante ni Súper: su lugar en la portada queda como está.
+    bool showMarket() => access.operator
+        ? row != null && landingOrderFor(servicesChannel).contains('market')
+        : marketModulesAvailable
+            ? zoneMarketOpen(marketModuleStates)
+            : savedMarket;
     List<String> startHintModules() => [
           if (showRides) 'ride',
           if (showParcels) 'delivery',
@@ -1484,12 +1505,12 @@ class _CityFlows {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  if (!access.operator) const Text(
                     'Cada zona puede tener servicios, tarifas, suscripciones y varios métodos de pago propios. Las credenciales sensibles se administran de forma segura por integración.',
                     style: TextStyle(fontSize: 12, color: _muted, height: 1.35),
                   ),
                   const SizedBox(height: 14),
-                  AdminFields([
+                  if (!access.operator) AdminFields([
                     TextField(
                       controller: name,
                       decoration: const InputDecoration(labelText: 'Nombre'),
@@ -1554,7 +1575,7 @@ class _CityFlows {
                   ]),
                   const SizedBox(height: 10),
                   const SizedBox(height: 6),
-                  Align(
+                  if (!access.operator) Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
                       onPressed: () async {
@@ -1626,6 +1647,8 @@ class _CityFlows {
                               subtitle: const Text('Paquetes y documentos'),
                               onChanged: (value) => setLocal(() => showParcels = value == true),
                             )),
+                        // Restaurante y Súper los cambia solo el principal.
+                        if (!access.operator) ...[
                         const SizedBox(height: 10),
                         Text(
                           marketModulesAvailable
@@ -1674,6 +1697,7 @@ class _CityFlows {
                             svAmber,
                             Icons.info_outline_rounded,
                           ),
+                        ],
                     ],
                   ),
                   // Barra de la app: orden de los botones de servicio.
@@ -1799,6 +1823,8 @@ class _CityFlows {
                         ]),
                     ],
                   ),
+                  // La cobertura y los datos de la ciudad son los mismos en Prueba y Producción: solo el principal.
+                  if (!access.operator) ...[
                   AdminZoneCoverageEditor(
                     mode: coverageMode,
                     latitude: lat,
@@ -1834,6 +1860,7 @@ class _CityFlows {
                       'Si está apagado, aquí nadie ve «Conducir con Express»: a los conductores los registras tú desde el panel. Los que ya son conductores siguen igual.',
                     ),
                   ),
+                  ],
                 ],
               ),
             ),
@@ -1846,7 +1873,7 @@ class _CityFlows {
             FilledButton.icon(
               onPressed: () => Navigator.pop(dialogContext, true),
               icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-              label: const Text('Guardar zona y cobertura'),
+              label: Text(access.operator ? 'Guardar servicios' : 'Guardar zona y cobertura'),
             ),
           ],
         ),
@@ -1859,11 +1886,12 @@ class _CityFlows {
         if (mounted) _snack(context, 'Selecciona al menos un servicio.');
         return;
       }
-      if (coverageMode == 'polygon' && polygonPoints.length < 3) {
+      if (!access.operator && coverageMode == 'polygon' && polygonPoints.length < 3) {
         _snack(context, 'Dibuja tres o más puntos para el polígono.');
         return;
       }
-      if (coverageMode == 'radius' &&
+      if (!access.operator &&
+          coverageMode == 'radius' &&
           (_num(lat.text) == null || _num(lng.text) == null || (_num(radius.text) ?? 0) <= 0)) {
         _snack(context, 'Selecciona un centro y un radio válido.');
         return;
@@ -1871,7 +1899,7 @@ class _CityFlows {
       try {
         // Se abre Market antes de escribir nada: si faltan las tarifas, no queda
         // nada a medias. Los selectores solo existen en zonas ya guardadas.
-        if (zoneMarketRpc && showMarket() && !marketChannelEnabled) {
+        if (!access.operator && zoneMarketRpc && showMarket() && !marketChannelEnabled) {
           await supabase.rpc('admin_open_zone_market_v1', params: {
             'p_zone_id': currentZoneId,
             'p_channel': servicesChannel,
@@ -1879,7 +1907,9 @@ class _CityFlows {
         }
         Object? savedZoneId;
         final zoneRecordKey = row == null ? _environment.createRecordKey('zone') : AdminEnvironmentStore.recordKey(row);
-        if (_environment.isPreview) {
+        if (access.operator) {
+          savedZoneId = row?['id'];
+        } else if (_environment.isPreview) {
           savedZoneId = row?['id'] ?? zoneRecordKey;
         } else {
           savedZoneId = await supabase.rpc(
@@ -1944,7 +1974,7 @@ class _CityFlows {
           });
         }
 
-        if (marketModulesAvailable) {
+        if (!access.operator && marketModulesAvailable) {
           final writes = zoneMarketModuleWrites(
             stored: marketModuleStored,
             shown: marketModuleShown,
@@ -1962,7 +1992,7 @@ class _CityFlows {
 
         // Base sin la apertura por zona: se enciende solo el canal del entorno;
         // never turn off another zone's business availability.
-        if (!zoneMarketRpc && showMarket() && !marketChannelEnabled) {
+        if (!access.operator && !zoneMarketRpc && showMarket() && !marketChannelEnabled) {
           await supabase.rpc('admin_marketplace_update_settings', params: {
             'p_preview_enabled': servicesChannel == 'preview' || marketSettings['preview_enabled'] == true,
             'p_production_enabled': servicesChannel == 'production' || marketSettings['production_enabled'] == true,
@@ -2009,13 +2039,13 @@ class _CityFlows {
               'passenger_landing_order': landingModules,
             },
           );
-        } else if (servicesChannel == 'preview') {
-          // Prueba tiene su propia lista de servicios en la portada.
+        } else if (access.operator || servicesChannel == 'preview') {
+          // Prueba tiene su propia lista de servicios en la portada. El operador cambia solo la lista.
           await supabase.rpc(
             'admin_update_zone_landing_order_env_v1',
             params: {
               'p_zone_id': savedZoneId,
-              'p_channel': 'preview',
+              'p_channel': servicesChannel,
               'p_order': landingModules,
             },
           );

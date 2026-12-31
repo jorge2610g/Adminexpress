@@ -10,8 +10,9 @@ class AdminFareRoundingEditor extends StatefulWidget {
   const AdminFareRoundingEditor({
     super.key,
     required this.channel,
-    required this.currencyCode,
-  });
+    required this.currencyCode, this.canEdit = true});
+
+  final bool canEdit;
 
   final String channel;
   final String currencyCode;
@@ -139,7 +140,7 @@ class _AdminFareRoundingEditorState extends State<AdminFareRoundingEditor> {
                 items: _increments.entries
                     .map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value)))
                     .toList(),
-                onChanged: _saving
+                onChanged: _saving || !widget.canEdit
                     ? null
                     : (value) {
                         if (value != null) setState(() => _increment = value);
@@ -151,7 +152,7 @@ class _AdminFareRoundingEditorState extends State<AdminFareRoundingEditor> {
               'Los viajes anteriores mantienen su tarifa.',
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),
             ),
-            if (!_loading) ...[
+            if (!_loading && widget.canEdit) ...[
               const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: (_saving || _loadFailed) ? null : _save,

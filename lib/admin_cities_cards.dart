@@ -124,8 +124,10 @@ class _CitiesTab extends StatelessWidget {
     required this.onPayments,
     required this.onPartners,
     required this.onCountries,
+    required this.access,
   });
 
+  final AdminCityAccess access;
   final List<Map<String, dynamic>> zones, countries;
   final String channel, servicesChannel;
   final Future<void> Function() onRefresh;
@@ -154,11 +156,12 @@ class _CitiesTab extends StatelessWidget {
                 onEdit: () => onEdit(zone),
                 onPayments: () => onPayments(zone),
                 onPartners: () => onPartners(zone),
+                access: access,
               ),
             ),
         ]);
       }),
-      AdminCard(children: [
+      if (!access.operator) AdminCard(children: [
         AdminRow(
           icon: Icons.public_rounded,
           title: 'Países',
@@ -180,8 +183,10 @@ class _CityCard extends StatefulWidget {
     required this.onEdit,
     required this.onPayments,
     required this.onPartners,
+    required this.access,
   });
 
+  final AdminCityAccess access;
   final Map<String, dynamic> zone;
   final String channel, servicesChannel;
   final VoidCallback onEdit, onPayments, onPartners;
@@ -311,11 +316,16 @@ class _CityCardState extends State<_CityCard> {
                   : 'Cerrada',
           open ? svGreen : svGray,
         ),
-        AdminRowMenu([
-          PeopleAction(Icons.edit_outlined, 'Editar todo', widget.onEdit),
-          PeopleAction(Icons.payments_outlined, 'Formas de pago', widget.onPayments),
-          PeopleAction(Icons.groups_2_outlined, 'Sindicatos y aliados', widget.onPartners),
-        ]),
+        if (!widget.access.operator || widget.access.editCity || widget.access.viewPartners)
+          AdminRowMenu([
+            if (widget.access.editCity)
+              PeopleAction(Icons.edit_outlined, widget.access.operator ? 'Servicios y barra' : 'Editar todo', widget.onEdit),
+            // El operador ve los nombres en la tarjeta; cambiarlos es del principal.
+            if (!widget.access.operator)
+              PeopleAction(Icons.payments_outlined, 'Formas de pago', widget.onPayments),
+            if (widget.access.viewPartners)
+              PeopleAction(Icons.groups_2_outlined, 'Sindicatos y aliados', widget.onPartners),
+          ]),
       ]),
       const SizedBox(height: 12),
       _MiniMap(
@@ -339,15 +349,17 @@ class _CityCardState extends State<_CityCard> {
         ('Conductores nuevos', zone['driver_registration_enabled'] == false ? 'Pausado' : 'Aceptando'),
         ('Aliados', partners?.toString() ?? '—'),
       ]),
-      const SizedBox(height: 12),
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: widget.onEdit,
-          icon: const Icon(Icons.edit_outlined, size: 18),
-          label: const Text('Editar ciudad'),
+      if (widget.access.editCity) ...[
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: widget.onEdit,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text(widget.access.operator ? 'Servicios y barra' : 'Editar ciudad'),
+          ),
         ),
-      ),
+      ],
     ]);
   }
 }

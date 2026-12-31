@@ -47,6 +47,7 @@ import 'admin_services_dialogs.dart';
 import 'admin_services_model.dart';
 import 'admin_app_update.dart';
 import 'admin_default_zone.dart';
+import 'admin_zone_access.dart';
 import 'admin_driver_tutorials.dart';
 import 'admin_driver_requests.dart';
 import 'admin_customers_board.dart';
@@ -1578,7 +1579,8 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
       canEdit: !_readOnly,
       canEditRules: _superAdminEdits,
       operatorZone: operator ? (adminAccess['zone_name'] ?? 'Mi zona').toString() : null,
-      canFares: !operator && _sectionAllowed(8),
+      canFares: _sectionAllowed(8) && (!operator || _can('fares.view')),
+      access: operator ? AdminPricingAccess.forOperator(_can) : AdminPricingAccess.full,
       demandSummary: adminAccess['role'] == 'super_admin',
       allowPreview: allowPreview,
       onOpenLocalDelivery: _localServices != false && _sectionAllowed(23) ? () => _goTo(23) : null,
@@ -1618,6 +1620,7 @@ class _ExpressAdminPanelState extends State<_ExpressAdminPanel> {
           zoneId: adminZoneId,
           servicesChannel: _sectionChannel(7),
           allCities: adminAccess['role'] == 'super_admin',
+          access: adminAccess['role'] == 'operator' ? AdminCityAccess.forOperator(_can) : AdminCityAccess.full,
         );
       case 8 || 16 || 28 || 44:
         return _pricing(value);

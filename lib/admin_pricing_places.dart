@@ -10,6 +10,7 @@ import 'admin_pricing_page.dart';
 import 'admin_pricing_service_dialog.dart' show showPricingError;
 import 'admin_rain_status_card.dart';
 import 'admin_rules.dart';
+import 'admin_zone_access.dart';
 import 'admin_time_fares.dart';
 import 'core/admin_dropdown_field.dart';
 import 'core/admin_friendly_error.dart';
@@ -21,7 +22,14 @@ const _placeTypes = {'airport': 'Aeropuerto', 'terminal': 'Terminal', 'custom': 
 /// Lugares y horarios con precio propio y, donde se mide el clima, la lluvia.
 class AdminPricingPlacesTab extends StatelessWidget {
   const AdminPricingPlacesTab(
-      {super.key, required this.data, required this.rules, required this.canEditRules, this.allowPreview = true});
+      {super.key,
+      required this.data,
+      required this.rules,
+      required this.canEditRules,
+      this.allowPreview = true,
+      this.access = AdminPricingAccess.full});
+
+  final AdminPricingAccess access;
 
   final PricingData data;
   final AdminRulesController rules;
@@ -38,10 +46,15 @@ class AdminPricingPlacesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AdminModulePage(children: [
-        _Places(key: ValueKey('places-${data.channel}-${data.zoneId}'), data: data),
+        _Places(key: ValueKey('places-${data.channel}-${data.zoneId}'), data: data, canEdit: access.editFares),
         AdminTimeFaresEditor(
-            key: ValueKey('time-fares-${data.zoneId}'), channel: data.channel, zone: data.zone, services: data.services),
-        if (_measuresRain) ...[
+            key: ValueKey('time-fares-${data.zoneId}'),
+            channel: data.channel,
+            zone: data.zone,
+            services: data.services,
+            canEdit: access.editFares),
+        // La lluvia se enciende con un interruptor: solo el principal.
+        if (_measuresRain && !access.operator) ...[
           const AdminRuleNote('Por ahora solo mide el clima de Trinidad.', icon: Icons.beach_access_outlined),
           const Padding(padding: EdgeInsets.only(bottom: 14), child: AdminRainStatusCard()),
           AdminRulesPage(
@@ -63,9 +76,10 @@ class AdminPricingPlacesTab extends StatelessWidget {
 }
 
 class _Places extends StatefulWidget {
-  const _Places({super.key, required this.data});
+  const _Places({super.key, required this.data, required this.canEdit});
 
   final PricingData data;
+  final bool canEdit;
 
   @override
   State<_Places> createState() => _PlacesState();
@@ -143,7 +157,7 @@ class _PlacesState extends State<_Places> {
   Widget build(BuildContext context) => AdminCard(
         title: 'Lugares con precio propio',
         subtitle: 'Si el viaje sale o llega ahí, manda este precio.',
-        trailing: AdminSmallButtons(child: OutlinedButton.icon(
+        trailing: !widget.canEdit ? null : AdminSmallButtons(child: OutlinedButton.icon(
           onPressed: d.services.isEmpty ? null : () => _edit(),
           icon: const Icon(Icons.add_location_alt_outlined, size: 18),
           label: const Text('Agregar lugar'),
@@ -166,7 +180,7 @@ class _PlacesState extends State<_Places> {
               title: '${row['name'] ?? 'Lugar'}',
               subtitle: _subtitle(row),
               // Interruptor y lápiz siempre a la derecha, como en la maqueta.
-              value: Row(mainAxisSize: MainAxisSize.min, children: [
+              value: !widget.canEdit ? null : Row(mainAxisSize: MainAxisSize.min, children: [
                 Semantics(
                   label: 'Activa',
                   child: AdminSwitch(
@@ -179,7 +193,7 @@ class _PlacesState extends State<_Places> {
                     onPressed: () => _edit(row)),
               ]),
               last: true,
-              onTap: () => _edit(row),
+              onTap: widget.canEdit ? () => _edit(row) : null,
             ),
         ],
       );

@@ -13,6 +13,7 @@ import 'admin_pricing_services.dart';
 import 'admin_rules.dart';
 import 'admin_services_dialogs.dart' show SvNote;
 import 'admin_services_model.dart';
+import 'admin_zone_access.dart';
 import 'core/admin_friendly_error.dart';
 import 'core/admin_zone_passenger_services.dart';
 import 'core/supabase_client.dart';
@@ -152,11 +153,16 @@ Map<String, (int, int)> pricingTabs({required String? role, required bool Functi
     if (allowed(16)) 'services': (16, 0),
     if (allowed(8) && !operator) 'places': (8, 0),
     if (allowed(8) && operator) 'fares': (8, 0),
+    if (allowed(8) && operator) 'places': (8, 1),
     if (allowed(28)) 'demand': (28, 0),
     // Va con «Servicios» porque, como ella, se ve por Prueba o Producción.
     if (allowed(16) && role == 'super_admin') 'extras': (16, 1),
     if (allowed(16) && role == 'super_admin') 'modes': (16, 2),
+    // El operador las abre con «Precios»: son dinero.
+    if (allowed(8) && operator) 'extras': (8, 2),
+    if (allowed(8) && operator) 'modes': (8, 3),
     if (allowed(8) && !operator) 'charges': (8, 1),
+    if (allowed(8) && operator) 'charges': (8, 4),
     if (allowed(44)) 'rules': (44, 0),
   };
 }
@@ -182,6 +188,7 @@ class AdminPricingPage extends StatefulWidget {
     this.onOpenPlans,
     this.onOpenDriver,
     this.localName = 'Restaurantes y Súper',
+    this.access = AdminPricingAccess.full,
   });
 
   /// `services`, `places`, `fares` (operador), `demand`, `extras`, `modes`, `charges` y `rules`.
@@ -206,6 +213,7 @@ class AdminPricingPage extends StatefulWidget {
   final bool allowPreview;
   final VoidCallback? onOpenLocalDelivery;
   final String localName;
+  final AdminPricingAccess access;
 
   /// Desde «Ofertado y precio fijo»: ir a los planes y abrir la ficha de un conductor.
   final VoidCallback? onOpenPlans;
@@ -275,23 +283,32 @@ class _AdminPricingPageState extends State<AdminPricingPage> {
               onChanged: _reload,
               onOpenLocalDelivery: widget.onOpenLocalDelivery,
               localName: widget.localName,
+              access: widget.access,
             )),
         'places' => _withData((d) =>
             AdminPricingPlacesTab(
-            allowPreview: widget.allowPreview,data: d, rules: rules, canEditRules: widget.canEditRules)),
-        'fares' => AdminOperatorFaresPage(zoneId: widget.zoneId ?? '', zoneName: widget.operatorZone ?? 'Mi zona'),
+            allowPreview: widget.allowPreview,data: d, rules: rules, canEditRules: widget.canEditRules,
+            access: widget.access)),
+        'fares' => AdminOperatorFaresPage(
+            zoneId: widget.zoneId ?? '', zoneName: widget.operatorZone ?? 'Mi zona', canEdit: widget.access.editFares),
         'demand' => AdminPricingDemandTab(channel: widget.channel, zoneId: widget.zoneId, showSummary: widget.demandSummary),
         'extras' => _withData((d) => AdminPricingExtrasTab(
-            zoneId: d.zoneId, zoneName: d.zoneName, channel: widget.channel, canEdit: widget.canEditRules)),
+            zoneId: d.zoneId,
+            zoneName: d.zoneName,
+            channel: widget.channel,
+            canEdit: widget.access.operator ? widget.access.editPay : widget.canEditRules,
+            canSwitch: !widget.access.operator)),
         'modes' => _withData((d) => AdminPricingModesTab(
               zoneId: d.zoneId,
               zoneName: d.zoneName,
               channel: widget.channel,
-              canEdit: widget.canEditRules,
+              canEdit: widget.access.operator ? widget.access.editPay : widget.canEditRules,
+              canSwitch: !widget.access.operator,
+              canSeePeople: widget.access.seeDrivers,
               onOpenPlans: widget.onOpenPlans,
               onOpenDriver: widget.onOpenDriver,
             )),
-        'charges' => _withData((d) => AdminPricingChargesTab(data: d)),
+        'charges' => _withData((d) => AdminPricingChargesTab(data: d, access: widget.access)),
         _ => AdminPricingTripRulesTab(
             channel: widget.rulesChannel,
             zoneId: widget.zoneId,
@@ -314,7 +331,8 @@ class _AdminPricingPageState extends State<AdminPricingPage> {
             return AdminHeaderLine(
               summary: '$active ${active == 1 ? 'servicio activo' : 'servicios activos'} en ${d.zoneName}',
               actions: [
-                FilledButton.icon(
+                // El catálogo de servicios es de todas las ciudades: solo el principal.
+                if (!widget.access.operator) FilledButton.icon(
                   onPressed: () async {
                     if (await showServiceEditor(context, d, channel: widget.channel, canFares: widget.canFares)) {
                       _reload();

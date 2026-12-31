@@ -263,7 +263,8 @@ class _AdminOperatorsPageState extends State<AdminOperatorsPage> {
             const PeopleEmpty('Solo entras tú.', icon: Icons.group_outlined),
           for (final (i, row) in people.indexed) _personRow(row, rows, i == people.length - 1),
         ]),
-        const SvNote('Cada persona ve solo su ciudad. Reembolsos, credenciales y ajustes generales quedan solo para ti.',
+        const SvNote('Cada persona ve solo su ciudad. Crear ciudades, la cobertura, el catálogo de servicios, los pagos, '
+            'los interruptores, los accesos, reembolsos y ajustes generales quedan solo para ti.',
             adminUiMuted, Icons.lock_outline_rounded),
       ],
     );

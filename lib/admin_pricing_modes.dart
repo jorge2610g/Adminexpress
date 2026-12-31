@@ -93,6 +93,8 @@ class AdminPricingModesTab extends StatefulWidget {
     required this.zoneName,
     required this.channel,
     this.canEdit = true,
+    this.canSwitch = true,
+    this.canSeePeople = true,
     this.api = const AdminModesApi(),
     this.onOpenPlans,
     this.onOpenDriver,
@@ -102,6 +104,12 @@ class AdminPricingModesTab extends StatefulWidget {
   final String zoneName;
   final String channel;
   final bool canEdit;
+
+  /// El interruptor de la función es solo del principal.
+  final bool canSwitch;
+
+  /// Las listas con nombres piden además «Conductores».
+  final bool canSeePeople;
   final AdminModesApi api;
   final VoidCallback? onOpenPlans;
   final Future<void> Function(String driverId)? onOpenDriver;
@@ -294,7 +302,7 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
                 : 'Apagado en $_where: todo sigue como hoy. Puedes dejar todo preparado.',
             15,
             enabled,
-            _edit ? _toggle : null),
+            _edit && widget.canSwitch ? _toggle : null),
       ]);
 
   Widget _field(TextEditingController controller, String label, String help) => TextField(
