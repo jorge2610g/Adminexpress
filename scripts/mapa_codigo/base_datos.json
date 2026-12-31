@@ -176,6 +176,12 @@
    "trips",
    "users"
   ],
+  "admin_banner_money_check_v1": [
+   "passenger_landing_banners"
+  ],
+  "admin_banner_operator_upload_v1": [
+   "admin_users"
+  ],
   "admin_benefit_program_list": [
    "benefit_driver_challenge_awards",
    "benefit_driver_challenge_enrollments",
@@ -1157,10 +1163,23 @@
    "marketplace_merchant_users",
    "users"
   ],
+  "admin_marketplace_merchant_zone_v1": [
+   "marketplace_demo_restaurants",
+   "marketplace_merchants"
+  ],
+  "admin_marketplace_op_can_v1": [
+   "admin_operator_module_capabilities"
+  ],
   "admin_marketplace_open_orders_v1": [
    "marketplace_express_payouts",
    "marketplace_merchants",
    "service_zones"
+  ],
+  "admin_marketplace_operator_file_v1": [
+   "marketplace_merchant_applications",
+   "marketplace_merchant_requirement_submissions",
+   "marketplace_orders",
+   "marketplace_weekly_cuts"
   ],
   "admin_marketplace_phase2_state": [
    "marketplace_merchants",
@@ -1499,6 +1518,9 @@
    "partner_organizations",
    "users"
   ],
+  "admin_partner_operator_logo_v1": [
+   "partner_organizations"
+  ],
   "admin_partner_payment_list": [
    "driver_subscription_payments",
    "users"
@@ -1581,6 +1603,9 @@
   ],
   "admin_phone_verification_settings_update": [
    "app_settings"
+  ],
+  "admin_promos_op_can_v1": [
+   "admin_operator_module_capabilities"
   ],
   "admin_promote_production_candidate": [
    "app_release_gate",
@@ -2127,6 +2152,12 @@
    "trips",
    "users"
   ],
+  "admin_tutorial_operator_v1": [
+   "admin_users"
+  ],
+  "admin_tutorial_path_used_v1": [
+   "driver_tutorials"
+  ],
   "admin_update_driver_priority_settings": [
    "driver_priority_settings"
   ],
@@ -2358,6 +2389,22 @@
    "wallet_topup_requests",
    "wallet_withdrawal_requests"
   ],
+  "admin_zone_any_v1": [
+   "admin_operator_module_capabilities",
+   "admin_permission_catalog",
+   "admin_users",
+   "driver_profiles",
+   "driver_zone_extra_demand_events",
+   "driver_zone_extra_places",
+   "fare_rules",
+   "fare_special_zones",
+   "fare_time_rules",
+   "partner_organizations",
+   "partner_settlements",
+   "service_catalog",
+   "service_zones",
+   "zone_service_catalog_base"
+  ],
   "admin_zone_cancellation_fee_get": [
    "cancellation_fee_debts",
    "service_zones",
@@ -2433,6 +2480,9 @@
    "driver_profiles",
    "users"
   ],
+  "admin_zone_op_v1": [
+   "admin_operator_module_capabilities"
+  ],
   "admin_zone_payment_methods": [
    "payment_method_catalog",
    "zone_payment_methods"
@@ -2442,6 +2492,11 @@
    "service_zones"
   ],
   "admin_zone_role_now": [
+   "admin_users",
+   "users"
+  ],
+  "admin_zone_scope_v1": [
+   "admin_operator_module_capabilities",
    "admin_users",
    "users"
   ],
