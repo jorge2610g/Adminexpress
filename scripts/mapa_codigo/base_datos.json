@@ -5469,6 +5469,9 @@
   "passenger_cancellation_fee_due_v1": [
    "trips"
   ],
+  "passenger_cancellation_free_at_v1": [
+   "trips"
+  ],
   "passenger_extra_trip_status_v1": [
    "account_runtime_bindings",
    "app_settings",
