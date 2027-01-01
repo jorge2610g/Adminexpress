@@ -43,6 +43,8 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
   Map<String, dynamic> status = const {};
   List<Map<String, dynamic>> releases = const [];
   Map<String, dynamic>? noticeBuild;
+  // Última compilación firmada y lista (la que se subió a Prueba interna).
+  Map<String, dynamic>? internalBuild;
   List<Map<String, dynamic>> distributions = const [];
   int request = 0;
   Map<String, dynamic> publishedRelease = const {};
@@ -126,6 +128,12 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
         final inPlay = androidRows
             .where((row) => verifiedId != null && row['id']?.toString() == verifiedId);
         noticeBuild = inPlay.isEmpty ? null : inPlay.first;
+        final signed = androidRows
+            .where((row) => row['status'] == 'ready' &&
+                row['signing_mode'] == 'production' && row['aab_url'] != null)
+            .toList()
+          ..sort((a, b) => _buildOf(b).compareTo(_buildOf(a)));
+        internalBuild = signed.isEmpty ? null : signed.first;
         releases = androidRows
             .where((row) => row['artifact_type'] == 'apk+aab')
             .take(15)
@@ -139,6 +147,97 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
         error = friendlyError(e);
         loading = false;
       });
+    }
+  }
+
+  static int _buildOf(Map<String, dynamic> row) =>
+      int.tryParse(row['build_number']?.toString() ?? '') ?? 0;
+
+  /// Lanza como crítica la última versión subida a Prueba interna con la sola
+  /// confirmación del administrador, sin esperar al sondeo de Google Play.
+  Future<void> _confirmPlayRelease(Map<String, dynamic> build) async {
+    if (!canManage || busy) return;
+    final label = 'Express ${build['version_name']} (${build['build_number']})';
+    final notes = TextEditingController(
+        text: 'Actualiza Express para seguir usándola.');
+    var confirmed = false;
+    final text = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
+          titlePadding: adminTitlePadding(context),
+          title: const AdminDialogHeader(child: Text('Lanzar actualización crítica')),
+          content: SizedBox(
+            width: 475,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('$label. Las versiones anteriores quedan bloqueadas hasta '
+                    'actualizar${widget.canNotify ? ' y se envía el aviso a pasajeros y conductores' : ''}. '
+                    'Si todavía no está en Play Store, nadie con una versión '
+                    'anterior podrá usar la app.'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: notes,
+                  minLines: 2,
+                  maxLines: 4,
+                  maxLength: 800,
+                  decoration: const InputDecoration(
+                      labelText: 'Texto del aviso en la app'),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: confirmed,
+                  onChanged: (value) => setDialog(() => confirmed = value == true),
+                  title: const Text(
+                      'Confirmo que esta versión ya está en producción de Play Store'),
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: confirmed
+                  ? () => Navigator.pop(dialogContext, notes.text.trim())
+                  : null,
+              child: const Text('Lanzar crítica'),
+            ),
+          ],
+        ),
+      ),
+    );
+    notes.dispose();
+    if (text == null || busy || !mounted) return;
+    setState(() => busy = true);
+    try {
+      await _rpc('admin_confirm_play_release_v1', params: {
+        'p_build_id': build['id'],
+        'p_notes': text,
+        'p_confirmed': true,
+      });
+      var done = '$label lanzada como crítica.';
+      if (widget.canNotify) {
+        try {
+          await _rpc('admin_send_app_update_push_v1', params: {
+            'p_channel': 'production',
+            'p_build_number': build['build_number'],
+            'p_audience': 'all',
+            'p_zone_id': null,
+          });
+          done = '$done Aviso enviado.';
+        } catch (e) {
+          done = '$done El aviso no se envió: usa «Enviar aviso». $e';
+        }
+      }
+      await _refresh();
+      _message(done);
+    } catch (e) {
+      _message('No se pudo realizar la operación: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -953,6 +1052,9 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
     final storeDetail = 'build ${storeBuildNumber ?? '—'}'
         '${'${playSync['build_number']}' != '$storeBuildNumber' ? '' : playSync['available_to_all'] == true ? ' · 100 %' : ' · ${playSync['status'] ?? 'en reparto'}'}';
     final noticeBuild = this.noticeBuild;
+    final internalBuild = this.internalBuild;
+    final pending = internalBuild != null &&
+        _buildOf(internalBuild) > _buildOf(publishedRelease);
     final syncTime = playSync['observed_at']?.toString();
     final failedFirst = error != null && status.isEmpty;
 
@@ -1093,6 +1195,22 @@ class _AdminSingleAppReleasePageState extends State<AdminSingleAppReleasePage> {
             ('Aviso en la app', _noticeState(noticeBuild)),
             ('Versión avisada', publishedRelease['version_name']?.toString() ?? '—'),
           ]),
+          if (pending) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Última versión subida a Prueba interna: Express '
+              '${internalBuild['version_name']} · Build ${internalBuild['build_number']}.',
+              style: _small,
+            ),
+            const SizedBox(height: 6),
+            FilledButton.icon(
+              onPressed: canManage && !busy
+                  ? () => _confirmPlayRelease(internalBuild)
+                  : null,
+              icon: const Icon(Icons.verified_rounded, size: 18),
+              label: const Text('Ya está en Play Store: lanzar crítica'),
+            ),
+          ],
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             if (widget.canNotify) OutlinedButton.icon(
