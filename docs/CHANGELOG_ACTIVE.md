@@ -1,3 +1,8 @@
+## 2027-01-01 · Sin plan, el conductor recibe todos los viajes con comisión
+
+- Regla del propietario: el conductor sin plan recibe también ofertados y «Pedir sin destino», no solo precio fijo. En ofertado paga la comisión sobre el precio acordado; «Pedir sin destino» no tiene precio y no paga. Con plan nada cambia. Aquí cambian los textos y su maqueta.
+- En el ranking del campeonato y en los viajes de cada conductor cuenta también «Pedir sin destino» desde el 1 de enero. Migraciones `20270301000000` y `20270301010000` de Expressdelivery.
+
 ## 2026-12-31 · Cobro por cancelar: el texto dice la regla correcta
 
 - El pasajero paga si cancela antes de esperar 5 minutos desde que el conductor acepta (o desde que llega); después es gratis. La regla se corrigió en el servidor (Expressdelivery #1369, migración `20270228000000`). Aquí cambia el texto de «Cobros» y su maqueta.

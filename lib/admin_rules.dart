@@ -59,7 +59,7 @@ const adminRuleTexts = <String, (String, String)>{
   'driver_zone_extras_enabled': ('Adicionales por zona y hora',
       'Express paga al conductor un extra por barrio. Se configura en Servicios y precios.'),
   'driver_work_modes_enabled': ('El conductor elige cómo trabaja',
-      'Con plan elige y no paga comisión; sin plan, solo precio fijo con comisión. Se configura en Servicios y precios.'),
+      'Con plan elige y no paga comisión. Sin plan: recibe todos los viajes, con comisión por viaje. Se configura en Servicios y precios.'),
   'ride_request_modes_enabled': ('Más formas de pedir un viaje',
       'El pasajero puede pedir sin destino, dejar que el conductor proponga la tarifa u ofrecer menos que lo sugerido.'),
   'rain_surcharge_enabled': ('Cobrar adicional por lluvia',
