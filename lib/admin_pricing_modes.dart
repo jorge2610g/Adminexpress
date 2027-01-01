@@ -192,7 +192,7 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
       final ok = await adminConfirm(context,
           title: '${value ? 'Encender' : 'Apagar'} en $_where',
           text: '«El conductor elige cómo trabaja». ${value ? 'Los conductores reales con plan eligen Ofertado, '
-              'Precio fijo o los dos; sin plan reciben solo precio fijo, con comisión.' : 'Todos los conductores vuelven a trabajar como hoy.'}',
+              'Precio fijo o los dos. Sin plan: reciben todos los viajes, con comisión por viaje.' : 'Todos los conductores vuelven a trabajar como hoy.'}',
           action: value ? 'Encender' : 'Apagar',
           danger: !value);
       if (!ok || !mounted) return;
@@ -298,7 +298,7 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
         _switchRow(
             'El conductor elige cómo trabaja',
             enabled
-                ? 'Encendido en $_where. Con plan el conductor elige; sin plan recibe solo precio fijo.'
+                ? 'Encendido en $_where. Con plan el conductor elige. Sin plan: recibe todos los viajes, con comisión por viaje.'
                 : 'Apagado en $_where: todo sigue como hoy. Puedes dejar todo preparado.',
             15,
             enabled,
@@ -323,7 +323,7 @@ class _AdminPricingModesTabState extends State<AdminPricingModesTab> {
     return AdminCard(
       title: 'Plan o comisión',
       subtitle: 'Con plan: elige ofertado, precio fijo o los dos, sin comisión.\n'
-          'Sin plan: solo precio fijo, con comisión por viaje.',
+          'Sin plan: recibe todos los viajes, con comisión por viaje.',
       children: [
         AdminFields([
           _field(percent, 'Comisión de Express · %', 'De 0 a 30, sobre el valor completo del viaje.'),

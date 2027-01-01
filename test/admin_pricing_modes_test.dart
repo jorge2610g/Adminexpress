@@ -27,7 +27,7 @@ class _Api extends AdminModesApi {
   final switched = <(String, String, bool)>[];
   final asked = <String>[];
   List<Json> list = [
-    {'driver_id': 'd9', 'name': 'Hugo Salas', 'offered': false, 'fixed': true, 'balance': -10, 'paused': true, 'has_plan': false, 'plan': null},
+    {'driver_id': 'd9', 'name': 'Hugo Salas', 'offered': true, 'fixed': true, 'balance': -10, 'paused': true, 'has_plan': false, 'plan': null},
   ];
 
   Json _data() => {
@@ -181,7 +181,7 @@ void main() {
     expect(find.text('Apagado: los envíos siguen como hoy, sin comisión.'), findsOneWidget);
     expect(find.text('Paga su plan. Sin cupones ni adicionales.'), findsOneWidget);
     expect(find.text('Con plan: elige ofertado, precio fijo o los dos, sin comisión.\n'
-        'Sin plan: solo precio fijo, con comisión por viaje.'), findsOneWidget);
+        'Sin plan: recibe todos los viajes, con comisión por viaje.'), findsOneWidget);
     expect(find.text('Al llegar a este monto deja de recibir viajes hasta recargar.'), findsOneWidget);
     expect(find.text('Con plan: se queda con todo, sin comisión.'), findsOneWidget);
     expect(find.textContaining('Saldo mínimo'), findsNothing);
@@ -276,7 +276,7 @@ void main() {
     await tester.pumpAndSettle();
     await _press(tester, 'Encender');
     expect(api.switched.single, ('tr', 'production', true));
-    expect(find.textContaining('Con plan el conductor elige; sin plan recibe solo precio fijo.'), findsOneWidget);
+    expect(find.textContaining('Con plan el conductor elige. Sin plan: recibe todos los viajes, con comisión por viaje.'), findsOneWidget);
   });
 
   testWidgets('en Prueba se enciende sin preguntar', (tester) async {
@@ -399,7 +399,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpCard(tester, {
       'enabled': true,
-      'offered': false,
+      'offered': true,
       'fixed': true,
       'has_plan': false,
       'plan': null,
@@ -409,7 +409,7 @@ void main() {
       'balance': -9.5,
       'debt_limit': 10,
     }, width: 360);
-    for (final text in ['Solo precio fijo', 'Sin plan · 10 %', 'Debe Bs 9,50 de Bs 10', 'En pausa por deuda']) {
+    for (final text in ['Ofertado y precio fijo', 'Sin plan · 10 %', 'Debe Bs 9,50 de Bs 10', 'En pausa por deuda']) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(tester.takeException(), isNull);
